@@ -22,8 +22,7 @@ overrides:
   zod: ">=4.6.7 <5"
   fast-uri: ">=3.1.9 <4"
   cross-spawn: ">=7.1.0 <8"
-  "app-builder-lib>tar": ">=8.0.2 <9"
-  "node-gyp>tar": ">=7.5.24 <8"
+  tar: ">=8.0.2 <9"
   ws: ">=8.23.0 <9"
   # GHSA-g3hv-75wg-m249: not compatible with mac universal/x64 merges, Squirrel.Windows,
   # or legacy @electron/asar createPackage*; revisit before enabling any of those.
@@ -34,21 +33,5 @@ auditConfig:
   ignoreGhsas:
     - GHSA-vfj7-8cjw-p6xm # braces: stack-exhaustion DoS on deeply nested patterns (build tooling only)
     - GHSA-hp3w-g68c-fv3c # sprintf-js: unbounded precision DoS (electron-builder, build time only)
-    # node-gyp tar 7.x: drop these when node-gyp moves to tar 8
-    - GHSA-25mm-r35j-6hgm
-    - GHSA-3wwj-8j6r-q339
-    - GHSA-4pf9-5fpx-xmr6
-    - GHSA-6wwr-g865-f46r
-    - GHSA-72fp-85cc-g945
-    - GHSA-7c32-79xj-j3jp
-    - GHSA-98v3-7xjr-fg83
-    - GHSA-ffhw-4r4q-5cwv
-    - GHSA-gvrf-jx37-rjv5
-    - GHSA-hqgx-p3r3-2cfg
-    - GHSA-jmj2-9c5q-vw73
-    - GHSA-mhqm-9wj8-w7r4
-    - GHSA-mpg7-vg3p-wc3m
-    - GHSA-p96f-8xj2-g85p
-    - GHSA-qv2w-fc3h-pm27
-    - GHSA-rgjp-p5j7-w36x
-    - GHSA-wpwg-r92p-fjjh
+patchedDependencies:
+  node-gyp@12.4.0: patches/node-gyp@12.4.0.patch
