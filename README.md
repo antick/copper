@@ -2,8 +2,6 @@
 
 A local-first workspace for notes, tasks, and projects.
 
-**Website: [copper.potion.sh](https://copper.potion.sh)**
-
 Copper brings **Notes** and **Tasks** into one desktop workspace. A **Vault** is
 any folder you choose. Notes, projects, and issues are Markdown files in that
 folder. There is no account and no cloud. The SQLite search index lives in app data, not inside your notes.
@@ -33,8 +31,22 @@ _Choose light and dark palettes, or follow your system appearance._
   - **Linux:** see [docs/release/linux.md](docs/release/linux.md)
   - **Windows:** see [docs/release/windows.md](docs/release/windows.md)
 
-Native module `better-sqlite3` is rebuilt for Electron during `mise run setup`
+Native module `better-sqlite3` is rebuilt for Electron during `mise run install`
 (`electron-builder install-app-deps`).
+
+## Mise tasks
+
+Pinned tools: Node.js 24.22.0 and pnpm 12.14.0 (same as CI and `package.json`).
+
+| Task | Purpose |
+| --- | --- |
+| `install` (`setup`) | Install dependencies from the lockfile |
+| `dev`, `dev:web`, `dev:landing`, `dev:all` | Start development servers |
+| `build`, `build:desktop`, `build:landing`, `build:web` | Production builds |
+| `test`, `typecheck`, `lint`, `format`, `check` | Tests and quality checks |
+| `preview` | Preview the built landing site |
+
+Run `mise tasks` for the full list (packaging, release helpers, and more).
 
 ## Run locally
 
@@ -43,7 +55,7 @@ One-time setup from the repository root:
 ```sh
 mise trust
 mise install
-mise run setup
+mise run install
 ```
 
 Then start development:
@@ -72,7 +84,7 @@ lives at `apps/desktop/tests/fixtures/demo-vault` if you want sample notes.
 This is a pnpm + Turborepo monorepo:
 
 - `apps/desktop`: the existing Electron app, renderer, native tests, and packaging.
-- `apps/landing`: the Astro site for `copper.potion.sh`, with Tailwind CSS and shadcn/ui.
+- `apps/landing`: the Astro landing site, with Tailwind CSS and shadcn/ui.
 - `docs` and `scripts`: shared documentation, screenshots, and repository security checks.
 
 ```sh
@@ -86,12 +98,11 @@ mise run dev:all      # both apps
 `mise run preview` serves that build locally. `mise run build:web` still builds the
 browser version of the desktop renderer.
 
-The landing page is hosted on Vercel at [copper.potion.sh](https://copper.potion.sh).
-The `copper` Vercel project connects to this repository with its root directory
-left at the repository root. `vercel.json` installs only the landing workspace
-with install scripts disabled, builds the site, and serves `apps/landing/dist`.
-Pushes to `main` deploy the production site. This does not package or publish
-the desktop app. Cloudflare manages the DNS-only CNAME for `copper`.
+The landing page source is retained for local previews and future hosting.
+Set `SITE_URL` when building for a public address to include canonical and social URLs and a sitemap entry.
+Automatic Vercel deployments are disabled by `git.deploymentEnabled: false`
+in `vercel.json`. There is no landing deployment workflow: pushes, pull requests,
+merges, and desktop releases do not deploy it. Local landing commands remain available.
 
 The landing page and README share the current Notes, Tasks list, project board,
 and Appearance screenshots in `docs/images`. They show the real renderer with
@@ -218,7 +229,7 @@ and Apple-notarized, with in-app updates. Windows installers remain unsigned;
 Windows and Linux updates use the latest installer. The maintainer process is in [docs/release/github.md](docs/release/github.md).
 
 ```sh
-mise run setup
+mise run install
 mise run package
 ```
 
@@ -226,8 +237,18 @@ This produces local test artifacts under `apps/desktop/release/` and never publi
 Public releases follow the approved installer policy and checks in
 [SECURITY.md](SECURITY.md) and [docs/release/github.md](docs/release/github.md).
 
-Outstanding work and release prerequisites are tracked in [TODO.md](TODO.md).
+Outstanding work and release prerequisites are tracked in
+[GitHub issues](https://github.com/antick/copper/issues).
+
+## Planning and specifications
+
+Use the repo-local OpenSpec workflow for future changes. Start with
+[the workflow guide](openspec/README.md) and
+[existing-product baseline](openspec/baseline.md). Current specs capture core
+contracts; the linked source inventory preserves the existing docs and tests,
+including areas that still need deeper specification. Run `pnpm run specs:check`
+to validate specs and `pnpm run specs list --specs` to browse capabilities.
 
 ## License
 
-Copper is licensed under the [GNU Affero General Public License v3.0](LICENSE).
+Copper is licensed under the [MIT License](LICENSE).

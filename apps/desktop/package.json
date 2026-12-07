@@ -3,8 +3,8 @@
   "version": "0.2.2",
   "private": true,
   "description": "A local-first workspace for notes, tasks, and projects.",
-  "homepage": "https://copper.potion.sh",
-  "license": "AGPL-3.0-only",
+  "homepage": "https://github.com/antick/copper",
+  "license": "MIT",
   "author": {
     "name": "Pankaj",
     "email": "antick@users.noreply.github.com"
@@ -72,7 +72,7 @@
     "yaml": "2.9.0"
   },
   "devDependencies": {
-    "@electron/rebuild": "4.2.0",
+    "@electron/rebuild": "4.2.1",
     "@tailwindcss/vite": "4.3.3",
     "@tanstack/router-plugin": "1.168.35",
     "@testing-library/jest-dom": "6.9.1",
@@ -84,7 +84,7 @@
     "@types/react-dom": "19.2.5",
     "@vitejs/plugin-react": "4.7.0",
     "electron": "44.9.3",
-    "electron-builder": "26.15.3",
+    "electron-builder": "26.18.1",
     "electron-vite": "5.0.0",
     "jsdom": "26.1.0",
     "tailwindcss": "4.3.3",

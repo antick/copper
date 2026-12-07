@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Install pinned, repository-local OpenSpec tooling and workflow skills. Add current-behavior baseline specs, a source inventory and a workflow for planning, implementation and ongoing spec maintenance, with coverage gaps recorded explicitly.
+
 ## 0.2.2 — 2026-10-18
 
 - Support Apple Silicon only for macOS releases; remove Intel builds and download guidance.
@@ -40,7 +44,7 @@ Electron app replaces the legacy Tauri app and its separate release feed.
 
 - Run on Electron with Copper branding, light and dark palettes, and shared Notes/Tasks navigation.
 - Keep files local without an account, with guarded file access and opt-in Git and remote images.
-- Add the website at https://copper.potion.sh with Notes and Tasks screenshots.
+- Add the landing page with Notes and Tasks screenshots.
 - Organize the desktop app and Astro landing page in a pnpm/Turborepo workspace.
 
 ### Release status

@@ -26,8 +26,9 @@ No signing or GitHub credentials are included in the app.
 
 ## Ship a version
 
-1. Update versions, `CHANGELOG.md`, and `docs/release/<version>.md`. Synchronize `TODO.md` with
-   actual verification. Do not claim platform acceptance based only on a passing build.
+1. Update versions, `CHANGELOG.md`, and `docs/release/<version>.md`. Synchronize
+   [GitHub issues](https://github.com/antick/copper/issues) with actual verification. Do not
+   claim platform acceptance based only on a passing build.
 2. Run `pnpm check`, `pnpm build:web`, `pnpm build`, `pnpm audit --audit-level=moderate`,
    `pnpm security:scan`, and `git diff --check`. Review any configured audit exceptions.
 3. Commit and push the verified change to main. Create and push the matching `v<version>` tag.
@@ -42,10 +43,9 @@ No signing or GitHub credentials are included in the app.
 6. Publish the verified draft using the maintainer CLI (`pnpm release:publish` with the matching
    `GITHUB_REF_NAME`). The script revalidates downloaded assets before publication. A maintainer
    GitHub credential is needed for this action; never ship it inside the application.
-7. Confirm public downloads, update metadata, signatures, checksums, and the production website.
-   Publication using a maintainer credential triggers Vercel production. GitHub's automatic
-   `GITHUB_TOKEN` does not trigger a second release-event workflow: if used, manually dispatch
-   `vercel-production.yml` after publication and verify the deployed page.
+7. Confirm public downloads, update metadata, signatures, and checksums.
+   Desktop releases do not deploy the retained landing page. Automatic Vercel Git
+   deployments are disabled, and the former landing deployment workflow is removed.
 
 `workflow_dispatch` can rebuild a candidate from an existing matching version tag without publishing. Ordinary `pnpm build` and
 `pnpm package` never publish. Local packaging is not proof of a verified public release.

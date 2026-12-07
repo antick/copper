@@ -2,7 +2,7 @@
   "name": "copper",
   "version": "0.2.2",
   "private": true,
-  "license": "AGPL-3.0-only",
+  "license": "MIT",
   "scripts": {
     "dev": "pnpm dev:desktop",
     "dev:desktop": "pnpm --filter @copper/desktop dev",
@@ -23,6 +23,8 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "check": "pnpm run lint && pnpm run format:check && pnpm run typecheck && pnpm run test",
+    "specs": "OPENSPEC_TELEMETRY=0 openspec",
+    "specs:check": "OPENSPEC_TELEMETRY=0 openspec validate --all --strict --no-interactive",
     "fixtures:perf": "pnpm --filter @copper/desktop fixtures:perf",
     "icons:generate": "pnpm --filter @copper/desktop icons:generate",
     "security:scan": "node scripts/scan-secrets.mjs",
@@ -31,6 +33,7 @@
   },
   "devDependencies": {
     "@astrojs/compiler-rs": "0.5.2",
+    "@fission-ai/openspec": "1.14.1",
     "oxfmt": "0.74.0",
     "oxlint": "1.89.0",
     "turbo": "2.11.3"
