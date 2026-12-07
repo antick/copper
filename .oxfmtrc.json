@@ -17,6 +17,8 @@
     "**/tests/fixtures/**",
     ".cursor/**",
     ".agents/**",
+    ".claude/**",
+    ".dsh/**",
     "pnpm-lock.yaml",
     "**/public/tauri.svg",
     "**/vercel.json"
