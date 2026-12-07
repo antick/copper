@@ -13,20 +13,20 @@ in this adoption. See the PR validation report for commands actually run.
 
 ## Coverage
 
-| Existing area | Baseline spec | Remaining depth to audit |
-| --- | --- | --- |
-| Vault open, recents, tree | vault | Full permission revocation, cross-platform path edge cases |
-| Notes shell, tabs, file tree | notes-workspace | Every tree mutation, archive view and pinned workflow |
-| Markdown editor and saves | markdown-editor | Every extension, performance mode and conflict branch |
-| Tasks issues, projects, board | tasks | Full recurrence, comments, attachments and signed macOS board acceptance |
-| Search and SQLite index | search-index | Reindex failure recovery and large vault performance gates |
-| Properties and backlinks | properties-backlinks | Every property type and link variant in live preview |
-| Shared shell and routing | application-shell | Full keyboard map, transparency and responsive overflow |
-| Settings and session | settings-session | Every settings route and migration of legacy session fields |
-| Commands and palette | commands | Complete shortcut matrix across Notes and Tasks |
-| Git publish in vault | git-integration | Live remote credentials, trust prompts and case renames |
-| Electron IPC, watcher, updates | desktop-platform | Packaged update acceptance on every release platform |
-| Marketing site | landing-site | Accessibility, responsive layout and download link policy |
+| Existing area                  | Baseline spec        | Remaining depth to audit                                                 |
+| ------------------------------ | -------------------- | ------------------------------------------------------------------------ |
+| Vault open, recents, tree      | vault                | Full permission revocation, cross-platform path edge cases               |
+| Notes shell, tabs, file tree   | notes-workspace      | Every tree mutation, archive view and pinned workflow                    |
+| Markdown editor and saves      | markdown-editor      | Every extension, performance mode and conflict branch                    |
+| Tasks issues, projects, board  | tasks                | Full recurrence, comments, attachments and signed macOS board acceptance |
+| Search and SQLite index        | search-index         | Reindex failure recovery and large vault performance gates               |
+| Properties and backlinks       | properties-backlinks | Every property type and link variant in live preview                     |
+| Shared shell and routing       | application-shell    | Full keyboard map, transparency and responsive overflow                  |
+| Settings and session           | settings-session     | Every settings route and migration of legacy session fields              |
+| Commands and palette           | commands             | Complete shortcut matrix across Notes and Tasks                          |
+| Git publish in vault           | git-integration      | Live remote credentials, trust prompts and case renames                  |
+| Electron IPC, watcher, updates | desktop-platform     | Packaged update acceptance on every release platform                     |
+| Marketing site                 | landing-site         | Accessibility, responsive layout and download link policy                |
 
 Detailed product intent in `PLAN.md` and release checklists in
 [GitHub issues](https://github.com/antick/copper/issues) remain

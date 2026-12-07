@@ -38,13 +38,13 @@ Native module `better-sqlite3` is rebuilt for Electron during `mise run install`
 
 Pinned tools: Node.js 24.22.0 and pnpm 12.14.0 (same as CI and `package.json`).
 
-| Task | Purpose |
-| --- | --- |
-| `install` (`setup`) | Install dependencies from the lockfile |
-| `dev`, `dev:web`, `dev:landing`, `dev:all` | Start development servers |
-| `build`, `build:desktop`, `build:landing`, `build:web` | Production builds |
-| `test`, `typecheck`, `lint`, `format`, `check` | Tests and quality checks |
-| `preview` | Preview the built landing site |
+| Task                                                   | Purpose                                |
+| ------------------------------------------------------ | -------------------------------------- |
+| `install` (`setup`)                                    | Install dependencies from the lockfile |
+| `dev`, `dev:web`, `dev:landing`, `dev:all`             | Start development servers              |
+| `build`, `build:desktop`, `build:landing`, `build:web` | Production builds                      |
+| `test`, `typecheck`, `lint`, `format`, `check`         | Tests and quality checks               |
+| `preview`                                              | Preview the built landing site         |
 
 Run `mise tasks` for the full list (packaging, release helpers, and more).
 
