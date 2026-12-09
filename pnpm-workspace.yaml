@@ -27,15 +27,19 @@ overrides:
   # GHSA-g3hv-75wg-m249 and GHSA-3924-r96c-gp9w: not compatible with mac universal/x64 merges,
   # Squirrel.Windows, or legacy @electron/asar createPackage*; revisit before enabling any of those.
   minimatch: ">=11.0.10 <12"
+  # GHSA-c6wh-w8c3-cv3g: @electron/asar 3.4.1 calls the glob 7 callback API, so glob itself
+  # cannot be overridden (glob 14 never resolves the promisified call). Use @electron/asar 4,
+  # which electron-builder 27 adopts, and drop the unused Squirrel.Windows peer chain
+  # (electron-winstaller > temp > rimraf 2 > glob 7). Copper builds nsis, not squirrel.
+  # Revisit when electron-builder 27 is stable.
+  "app-builder-lib@26.18.1>@electron/asar": "4.3.4"
+  "@electron/universal@2.0.3>@electron/asar": "4.3.4"
+  "app-builder-lib@26.18.1>electron-builder-squirrel-windows": "-"
 
 auditConfig:
   # No patched release exists yet for these. Remove each entry when a fix ships.
   ignoreGhsas:
     - GHSA-vfj7-8cjw-p6xm # braces: stack-exhaustion DoS on deeply nested patterns (build tooling only)
     - GHSA-hp3w-g68c-fv3c # sprintf-js: unbounded precision DoS (electron-builder, build time only)
-    # glob 7.2.3: build time only, via electron-builder > app-builder-lib > @electron/asar and
-    # electron-winstaller > temp > rimraf; patterns come from repo config, never user input.
-    # Revisit when electron-builder 27 is stable or these consumers accept glob >=14.0.6.
-    - GHSA-c6wh-w8c3-cv3g
 patchedDependencies:
   node-gyp@12.4.0: patches/node-gyp@12.4.0.patch
