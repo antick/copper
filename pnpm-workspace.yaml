@@ -24,9 +24,9 @@ overrides:
   cross-spawn: ">=7.1.0 <8"
   tar: ">=8.0.2 <9"
   ws: ">=8.23.0 <9"
-  # GHSA-g3hv-75wg-m249: not compatible with mac universal/x64 merges, Squirrel.Windows,
-  # or legacy @electron/asar createPackage*; revisit before enabling any of those.
-  minimatch: ">=11.0.8 <11.0.9"
+  # GHSA-g3hv-75wg-m249 and GHSA-3924-r96c-gp9w: not compatible with mac universal/x64 merges,
+  # Squirrel.Windows, or legacy @electron/asar createPackage*; revisit before enabling any of those.
+  minimatch: ">=11.0.10 <12"
 
 auditConfig:
   # No patched release exists yet for these. Remove each entry when a fix ships.
@@ -37,10 +37,5 @@ auditConfig:
     # electron-winstaller > temp > rimraf; patterns come from repo config, never user input.
     # Revisit when electron-builder 27 is stable or these consumers accept glob >=14.0.6.
     - GHSA-c6wh-w8c3-cv3g
-    # minimatch 11.0.8: build time only, via electron-builder (app-builder-lib, @electron/asar,
-    # @electron/universal, dir-compare, filelist); patterns come from repo config, never user input.
-    # The patched 11.0.10 is blocked by our own override pin minimatch ">=11.0.8 <11.0.9" above;
-    # revisit by raising that pin to ">=11.0.10 <12" once the electron-builder chain is verified on it.
-    - GHSA-3924-r96c-gp9w
 patchedDependencies:
   node-gyp@12.4.0: patches/node-gyp@12.4.0.patch
