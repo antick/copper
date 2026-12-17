@@ -24,6 +24,9 @@ overrides:
   cross-spawn: ">=7.1.0 <8"
   tar: ">=8.0.2 <9"
   ws: ">=8.23.0 <9"
+  # GHSA-rfgr-cjwv-66j6: app-builder-lib 26.18.1 and electron-updater 6.8.x (latest included) pin
+  # semver ~7.7.3, and no 7.7.x patch exists. 7.8 keeps the same API. Drop when they allow 7.8.6.
+  "semver@>=7.0.0 <7.8.6": ">=7.8.6 <8"
   # GHSA-4x64-245j-54h4, GHSA-9j36-46c5-8qff, GHSA-2xp8-p559-r942: svgo 4.1.0 (latest, via astro)
   # still requires css-what ^7 and css-select ^6, so no parent release pulls 8.1.0. css-what 8 keeps
   # the parse, isTraversal and SelectorType API svgo and css-select use. Drop when svgo moves to 8.
