@@ -10,7 +10,10 @@ import {
   saveDocument,
 } from "./standalone";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "copper-view-"));
+// Match the viewer's canonical paths even when the system temp directory is a symlink.
+const root = fs.realpathSync(
+  fs.mkdtempSync(path.join(os.tmpdir(), "copper-view-")),
+);
 const file = path.join(root, "My Note.MD");
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 it("resolves launches against the caller and skips switches", () => {
