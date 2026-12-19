@@ -120,6 +120,33 @@ yet compatible. Existing desktop dependency versions are preserved. Astro’s
 checker validates its templates; Biome checks their frontmatter and the other
 source files.
 
+## Open a single Markdown file
+
+Choose **Open With → Copper** for a local `.md` or `.markdown` file. On Linux,
+use the installed Debian package or integrate the AppImage with your desktop.
+Where the executable is on your PATH, try `copper README.md "Design notes.md"`.
+Launching Copper without a file opens the workspace.
+
+The viewer starts in reading mode. Drop files or press Ctrl/Cmd+O to add tabs.
+Press Ctrl/Cmd+Shift+T to reopen a closed tab. Choose **Edit** and save with
+Ctrl/Cmd+S. Changes on disk refresh clean tabs. If another app edits a file
+while you have a draft, copy the draft before discarding it and reloading.
+**More** can open the document in a Vault or copy a saved file to a chosen
+folder without replacing an existing file. Opening a file alone never makes
+its containing folder a Vault.
+
+In Notes, select the book icon for **Reading mode**. Use **Outline** to jump
+between headings or **Edit order** to move sibling sections. Moving a section
+edits the document and follows the usual save behavior for that window.
+**Aa** adjusts typography and focus mode. **Share** offers clipboard formats,
+Markdown, HTML, PNG, PDF and printing. Select text to create an issue.
+Standalone relative links and raster images must stay inside the document's
+directory or its subdirectories. Remote images do not load in reading mode.
+
+For the desktop smoke test, run `pnpm build:desktop` and then
+`pnpm --dir apps/desktop exec node scripts/test-viewer.mjs` in a graphical session.
+Set `COPPER_TEST_BINARY` to an absolute packaged executable path to test it.
+
 ## Supported files and file safety
 
 Copper’s full file tree intentionally opens a fixed set of local formats:

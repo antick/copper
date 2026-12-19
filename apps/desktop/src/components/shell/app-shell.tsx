@@ -194,6 +194,21 @@ export function AppShell({
       void unlisten.then((stop) => stop());
     };
   }, [noteActions.restoreHistory, vaultId]);
+  useEffect(() => {
+    if (!vaultId || restoredVaultId !== vaultId) return;
+    const key = `viewer-note:${vaultId}`;
+    function open() {
+      const path = sessionStorage.getItem(key);
+      if (!path) return;
+      sessionStorage.removeItem(key);
+      setSettingsOpen(false);
+      setWorkspaceMode("notes");
+      noteActions.openPinned(path);
+    }
+    open();
+    window.addEventListener("viewer-note", open);
+    return () => window.removeEventListener("viewer-note", open);
+  }, [vaultId, restoredVaultId, noteActions]);
 
   useEffect(() => {
     if (

@@ -67,6 +67,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.5.8",
     "@electron/rebuild": "4.2.1",
+    "@mdit/plugin-katex": "1.2.1",
     "@tailwindcss/vite": "4.3.3",
     "@tanstack/router-plugin": "1.168.35",
     "@testing-library/jest-dom": "6.9.1",
@@ -77,10 +78,19 @@
     "@types/react": "19.2.18",
     "@types/react-dom": "19.2.5",
     "@vitejs/plugin-react": "4.7.0",
+    "dompurify": "3.5.1",
     "electron": "44.9.3",
     "electron-builder": "26.18.1",
     "electron-vite": "5.0.0",
+    "highlight.js": "11.13.0",
+    "html-to-image": "1.11.13",
     "jsdom": "26.1.0",
+    "katex": "0.19.1",
+    "markdown-it": "15.1.0",
+    "markdown-it-emoji": "3.1.0",
+    "markdown-it-footnote": "4.1.0",
+    "mermaid": "13.0.0",
+    "playwright-core": "1.66.1",
     "tailwindcss": "4.3.3",
     "typescript": "5.8.3",
     "vite": "7.3.8",
@@ -137,7 +147,18 @@
       "artifactName": "Copper-${version}-mac-${arch}.${ext}",
       "notarize": false,
       "entitlements": "build/entitlements.mac.plist",
-      "entitlementsInherit": "build/entitlements.mac.plist"
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "fileAssociations": [
+        {
+          "ext": [
+            "md",
+            "markdown"
+          ],
+          "name": "Markdown",
+          "role": "Viewer",
+          "rank": "Alternate"
+        }
+      ]
     },
     "publish": {
       "provider": "github",
@@ -151,7 +172,8 @@
       ]
     },
     "nsis": {
-      "artifactName": "Copper-Setup-${version}-${arch}.${ext}"
+      "artifactName": "Copper-Setup-${version}-${arch}.${ext}",
+      "include": "build/markdown.nsh"
     },
     "linux": {
       "category": "Office",
@@ -161,14 +183,22 @@
       "target": [
         "AppImage",
         "deb"
+      ],
+      "mimeTypes": [
+        "text/markdown",
+        "text/x-markdown"
       ]
     },
     "appImage": {
-      "artifactName": "Copper-${version}-${arch}.${ext}"
+      "artifactName": "Copper-${version}-${arch}.${ext}",
+      "executableArgs": []
     },
     "deb": {
       "packageName": "copper",
-      "artifactName": "copper_${version}_${arch}.${ext}"
+      "artifactName": "copper_${version}_${arch}.${ext}",
+      "executableArgs": [
+        "%F"
+      ]
     }
   },
   "description": "A local-first workspace for notes, tasks, and projects.",

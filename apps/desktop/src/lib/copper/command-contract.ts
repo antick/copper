@@ -90,6 +90,13 @@ const session = object({
 });
 
 const commands: Record<string, Record<string, Rule>> = {
+  save_reader_pdf: {},
+  viewer: {
+    action: text,
+    id: optional(text),
+    value: optional(text),
+    hash: optional(text),
+  },
   app_info: {},
   list_recent_vaults: {},
   pick_vault_folder: {},
