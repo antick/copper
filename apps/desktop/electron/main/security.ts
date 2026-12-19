@@ -23,9 +23,12 @@ export function secureWindow(
   window: BrowserWindow,
   location: string,
   developmentUrl?: string,
+  viewer = false,
 ): void {
-  trustedWindow = window;
-  trustedLocation = location;
+  if (!viewer) {
+    trustedWindow = window;
+    trustedLocation = location;
+  }
   const contents = window.webContents;
   contents.session.setPermissionRequestHandler(
     (sender, permission, callback, details) =>

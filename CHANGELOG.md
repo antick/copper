@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Open Markdown files directly in Copper with tabs, explicit saves and external change detection. Reading mode in Notes and the viewer adds an outline, typography controls, diagrams, math, document statistics and export.
+
 - Install pinned, repository-local OpenSpec tooling and workflow skills. Add current-behavior baseline specs, a source inventory and a workflow for planning, implementation and ongoing spec maintenance, with coverage gaps recorded explicitly.
 
 ## 0.2.2 — 2026-10-18

@@ -12,7 +12,11 @@ export type CopperDesktopApi = {
   on: (channel: string, handler: (payload: unknown) => void) => () => void;
 };
 
-const allowedSubscribe = new Set(["vault://fs", UPDATE_EVENT_CHANNEL]);
+const allowedSubscribe = new Set([
+  "vault://fs",
+  "workspace:open",
+  UPDATE_EVENT_CHANNEL,
+]);
 
 const api: CopperDesktopApi = {
   pathForFile: (file) => webUtils.getPathForFile(file),
@@ -51,21 +55,46 @@ const api: CopperDesktopApi = {
   },
 };
 
-contextBridge.exposeInMainWorld("copperDesktop", api);
+if (process.argv.includes("--copper-viewer")) {
+  const viewer: import("../../shared/viewer").ViewerBridge = {
+    request: (action, id, value, hash) => {
+      if (typeof action !== "string" || action === "drop")
+        throw Error("Invalid viewer action");
+      return api.invoke("viewer", { action, id, value, hash });
+    },
+    drop: (file) =>
+      api.invoke("viewer", {
+        action: "drop",
+        value: webUtils.getPathForFile(file),
+      }),
+    subscribe: (callback) => {
+      const listener = (
+        _: unknown,
+        event: import("../../shared/viewer").ViewerEvent,
+      ) => callback(event);
+      ipcRenderer.on("viewer:file", listener);
+      return () => ipcRenderer.removeListener("viewer:file", listener);
+    },
+  };
+  contextBridge.exposeInMainWorld("viewer", viewer);
+} else contextBridge.exposeInMainWorld("copperDesktop", api);
 
-window.addEventListener(
-  "click",
-  (event) => {
-    if (!event.isTrusted || event.defaultPrevented || event.button !== 0)
-      return;
-    const target = event.target;
-    if (!(target instanceof Element)) return;
-    const link = target.closest("a[href]");
-    const href = link?.getAttribute("href");
-    const url = href ? safeExternalUrl(href) : undefined;
-    if (!url) return;
-    event.preventDefault();
-    void ipcRenderer.invoke("copper:open-external", url).catch(() => undefined);
-  },
-  true,
-);
+if (!process.argv.includes("--copper-viewer"))
+  window.addEventListener(
+    "click",
+    (event) => {
+      if (!event.isTrusted || event.defaultPrevented || event.button !== 0)
+        return;
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const link = target.closest("a[href]");
+      const href = link?.getAttribute("href");
+      const url = href ? safeExternalUrl(href) : undefined;
+      if (!url) return;
+      event.preventDefault();
+      void ipcRenderer
+        .invoke("copper:open-external", url)
+        .catch(() => undefined);
+    },
+    true,
+  );
