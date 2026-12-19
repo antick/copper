@@ -1,5 +1,5 @@
 import { openSearchPanel } from "@codemirror/search";
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from "react";
 import {
   createCopperEditor,
   reconfigureCopperEditor,
@@ -27,6 +27,9 @@ import {
   MISSING_DOCUMENT_MESSAGE,
 } from "../../../shared/document-save";
 
+const Reader = lazy(() =>
+  import("@/reader/reader").then((m) => ({ default: m.Reader })),
+);
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|svg|avif)$/i;
 
 export function CopperEditor({
@@ -34,6 +37,9 @@ export function CopperEditor({
   path,
   livePreviewEnabled = true,
   fileKind = "markdown",
+  reading,
+  onEdit,
+  onLink,
   onSaveStatus,
   onInteraction,
 }: {
@@ -41,6 +47,9 @@ export function CopperEditor({
   path: string;
   livePreviewEnabled?: boolean;
   fileKind?: SupportedFileKind;
+  reading?: boolean;
+  onEdit?: () => void;
+  onLink?: (path: string) => void;
   onSaveStatus?: (status: DocumentSaveStatus) => void;
   onInteraction?: () => void;
 }) {
@@ -245,11 +254,62 @@ export function CopperEditor({
           </button>
         </div>
       ) : null}
+      {reading && onEdit && (
+        <Suspense fallback="Opening reader…">
+          <Reader
+            identity={`${vaultId}:${path}`}
+            name={path.split("/").at(-1) ?? path}
+            source={document.draft()?.contents ?? document.query.data[0]}
+            edit={onEdit}
+            reorder={(text) => {
+              const view = viewRef.current;
+              if (!view || view.state.readOnly || document.conflict)
+                return window.alert(
+                  "Resolve pending changes before moving sections.",
+                );
+              view.dispatch({
+                changes: { from: 0, to: view.state.doc.length, insert: text },
+              });
+            }}
+            image={async (ref) =>
+              (await loadVaultImage(vaultId, relativePath(path, ref))).url
+            }
+            link={(ref) => {
+              try {
+                onLink?.(relativePath(path, ref));
+              } catch (e) {
+                window.alert(String(e));
+              }
+            }}
+            issue={(text) => {
+              if (confirm("Create an issue from this selection?"))
+                void copper.tasks
+                  .createIssue(vaultId, {
+                    title: text.split("\n")[0].slice(0, 100),
+                    body: text,
+                  })
+                  .then(() => window.alert("Issue created"))
+                  .catch((e) => window.alert(String(e)));
+            }}
+          />
+        </Suspense>
+      )}
       <div
+        style={reading ? { display: "none" } : undefined}
         ref={hostRef}
         className="copper-editor-host"
         data-testid="copper-editor"
       />
     </div>
   );
+}
+
+function relativePath(path: string, ref: string) {
+  const parts = path.split("/").slice(0, -1);
+  for (const piece of decodeURIComponent(ref.split(/[?#]/)[0]).split("/")) {
+    if (piece === "..") {
+      if (!parts.pop()) throw Error("Outside Vault");
+    } else if (piece && piece !== ".") parts.push(piece);
+  }
+  return parts.join("/");
 }

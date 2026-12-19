@@ -2,6 +2,7 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
   Archive,
   ArchiveRestore,
+  BookOpen,
   Circle,
   Code2,
   LoaderCircle,
@@ -32,6 +33,8 @@ const SAVE_CHROME = {
 } as const;
 
 export function EditorPane({
+  reading,
+  onRead,
   children,
   path,
   fileKind,
@@ -68,6 +71,8 @@ export function EditorPane({
   path?: string;
   fileKind?: SupportedFileKind;
   archived?: boolean;
+  reading?: boolean;
+  onRead?: () => void;
   tabs?: EditorTab[];
   favorited?: boolean;
   livePreviewEnabled?: boolean;
@@ -128,6 +133,17 @@ export function EditorPane({
         onToggleNavigation={onToggleNoteList}
         actions={
           <>
+            {markdown && onRead && (
+              <Tooltip content="Reading mode">
+                <IconButton
+                  label="Reading mode"
+                  aria-pressed={reading}
+                  onClick={onRead}
+                >
+                  <BookOpen size={16} />
+                </IconButton>
+              </Tooltip>
+            )}
             {editable && saveStatus !== "saved" ? (
               <SaveIndicator status={saveStatus} />
             ) : null}

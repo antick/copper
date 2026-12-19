@@ -1,0 +1,83 @@
+function download(name: string, blob: Blob) {
+  const link = document.createElement("a");
+  link.download = name;
+  link.href = URL.createObjectURL(blob);
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+}
+export async function share(
+  action: string,
+  article: HTMLElement,
+  name: string,
+  source: string,
+) {
+  if (action === "Save PDF") {
+    if (window.viewer) return window.viewer.request("pdf");
+    if (window.copperDesktop)
+      return window.copperDesktop.invoke<string>("save_reader_pdf");
+    return window.print();
+  }
+  const base = name.replace(/\.(md|markdown)$/i, "");
+  const copy = article.cloneNode(true) as HTMLElement;
+  for (const button of copy.querySelectorAll("button")) button.remove();
+  for (const img of copy.querySelectorAll("img")) {
+    img.removeAttribute("data-local");
+    if (img.src.startsWith("blob:")) {
+      const bytes = await (await fetch(img.src)).blob();
+      img.src = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = reject;
+        reader.readAsDataURL(bytes);
+      });
+    }
+  }
+  const html = copy.innerHTML;
+  const plain = copy.textContent ?? "";
+  switch (action) {
+    case "Markdown":
+      return navigator.clipboard.writeText(source);
+    case "Plain text":
+      return navigator.clipboard.writeText(plain);
+    case "HTML":
+      return navigator.clipboard.writeText(html);
+    case "Rich text":
+      return navigator.clipboard.write([
+        new ClipboardItem({
+          "text/html": new Blob([html], { type: "text/html" }),
+          "text/plain": new Blob([plain], { type: "text/plain" }),
+        }),
+      ]);
+    case "Save Markdown":
+      return download(name, new Blob([source], { type: "text/markdown" }));
+    case "Save HTML":
+      return download(
+        `${base}.html`,
+        new Blob(
+          [
+            '<!doctype html><meta charset="utf-8"><style>body{max-width:46rem;margin:3rem auto;font:18px/1.65 system-ui}img{max-width:100%}pre{overflow:auto}table,td,th{border:1px solid #aaa}</style>',
+            html,
+          ],
+          { type: "text/html" },
+        ),
+      );
+    case "Print":
+      return window.print();
+    default: {
+      const { toBlob } = await import("html-to-image");
+      const blob = await toBlob(article, {
+        backgroundColor:
+          getComputedStyle(article).getPropertyValue("--editor-bg"),
+        filter: (n) => n.nodeName !== "BUTTON",
+        pixelRatio: 1,
+        skipFonts: true,
+      });
+      if (!blob) throw Error("Image export failed");
+      if (action === "Image")
+        return navigator.clipboard.write([
+          new ClipboardItem({ "image/png": blob }),
+        ]);
+      download(`${base}.png`, blob);
+    }
+  }
+}

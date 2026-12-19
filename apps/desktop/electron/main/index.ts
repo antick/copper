@@ -7,6 +7,7 @@ import { applyNativeBrand, brandIconPath } from "./brand";
 import { handleCommand } from "./handlers";
 import { APP_IDENTITY, userDataPath } from "./identity";
 import { installApplicationMenu } from "./menu";
+import { saveReaderPdf } from "./reader-pdf";
 import { assertTrustedSender, openExternalLink } from "./security";
 import { appState } from "./state";
 import {
@@ -15,9 +16,9 @@ import {
   installUpdate,
   onUpdateEvent,
 } from "./updater";
+import { installViewer } from "./viewer";
 import { setWatchWindow } from "./watch";
 import { createMainWindow } from "./window";
-import { bindWindowActivation } from "./window-lifecycle";
 
 app.setName(APP_IDENTITY.appName);
 app.setPath(
@@ -39,8 +40,12 @@ ipcMain.handle(
   "copper:invoke",
   async (event, command: string, args?: unknown) => {
     try {
+      if (command === "viewer")
+        return await viewer.invoke(event, validateInvocation(command, args));
       assertTrustedSender(event);
       const payload = validateInvocation(command, args);
+      if (command === "save_reader_pdf")
+        return await saveReaderPdf(event.sender);
       if (command === "check_for_update") {
         return await checkForUpdate();
       }
@@ -62,33 +67,46 @@ ipcMain.handle(
 
 ipcMain.handle("copper:open-external", openExternalLink);
 
-app.whenReady().then(() => {
-  readyPaths();
-  applyNativeBrand();
-  app.setAboutPanelOptions({
-    applicationName: APP_IDENTITY.appName,
-    applicationVersion: app.getVersion(),
-    version: "",
-    copyright: APP_IDENTITY.appName,
-    iconPath: brandIconPath(),
-  });
-  installApplicationMenu();
-  const window = createMainWindow();
-  setWatchWindow(window);
-  onUpdateEvent((payload) => {
-    for (const target of BrowserWindow.getAllWindows()) {
-      if (!target.isDestroyed() && !target.webContents.isDestroyed()) {
-        target.webContents.send(UPDATE_EVENT_CHANNEL, payload);
-      }
-    }
-  });
-  bindWindowActivation({
-    app,
-    initialWindow: window,
-    createWindow: createMainWindow,
-    setWatchWindow,
-  });
+let main: BrowserWindow | undefined;
+const primary = app.requestSingleInstanceLock();
+if (!primary) app.quit();
+const viewer = installViewer((folder, issue, note) => {
+  if (!main || main.isDestroyed()) {
+    main = createMainWindow();
+    setWatchWindow(main);
+  }
+  if (main.isMinimized()) main.restore();
+  main.show();
+  main.focus();
+  if (folder) {
+    const path = appState.vaults?.grantSelection(folder);
+    const target = main.webContents;
+    const send = () => target.send("workspace:open", { path, issue, note });
+    if (target.isLoadingMainFrame()) target.once("did-finish-load", send);
+    else send();
+  }
 });
+if (primary)
+  app.whenReady().then(() => {
+    readyPaths();
+    applyNativeBrand();
+    app.setAboutPanelOptions({
+      applicationName: APP_IDENTITY.appName,
+      applicationVersion: app.getVersion(),
+      version: "",
+      copyright: APP_IDENTITY.appName,
+      iconPath: brandIconPath(),
+    });
+    installApplicationMenu();
+    viewer.start();
+    onUpdateEvent((payload) => {
+      for (const target of BrowserWindow.getAllWindows()) {
+        if (!target.isDestroyed() && !target.webContents.isDestroyed()) {
+          target.webContents.send(UPDATE_EVENT_CHANNEL, payload);
+        }
+      }
+    });
+  });
 
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") {

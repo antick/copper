@@ -1,4 +1,5 @@
 import type { Dispatch, ReactNode, RefObject, SetStateAction } from "react";
+import { useState } from "react";
 import { EditorPane } from "@/components/shell/editor-pane";
 import { LeftSidebar } from "@/components/shell/left-sidebar";
 import { NoteListPane } from "@/components/shell/note-list-pane";
@@ -87,6 +88,7 @@ export function NotesWorkspace({
   onToggleNoteList: () => void;
   onOpenInTasks?: () => void;
 }) {
+  const [reading, setReading] = useState(false);
   const fileActions: NoteFileActions = {
     onRename: (path, returnFocus) =>
       actions.renameActiveFile(path, returnFocus),
@@ -167,6 +169,8 @@ export function NotesWorkspace({
         </>
       ) : null}
       <EditorPane
+        reading={reading}
+        onRead={() => setReading(!reading)}
         path={selectedPath}
         fileKind={activeFileKind}
         archived={activeIsArchived}
@@ -233,6 +237,9 @@ export function NotesWorkspace({
               />
             ) : (
               <CopperEditor
+                reading={reading && activeIsMarkdown}
+                onEdit={() => setReading(false)}
+                onLink={actions.openPinned}
                 key={`${vaultId}:${selectedPath}:${activeFileKind}`}
                 vaultId={vaultId}
                 path={selectedPath}

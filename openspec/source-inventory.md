@@ -135,3 +135,10 @@ plans distinguishable from implementation evidence.
 - [git-integration](specs/git-integration/spec.md)
 - [desktop-platform](specs/desktop-platform/spec.md)
 - [landing-site](specs/landing-site/spec.md)
+
+## Document reader
+
+- [Standalone launch and handoff](../apps/desktop/electron/main/viewer.ts)
+- [Document validation and revision checks](../apps/desktop/electron/native/standalone.ts)
+- [Shared reading surface](../apps/desktop/src/reader/reader.tsx)
+- [Electron acceptance script](../apps/desktop/scripts/test-viewer.mjs)
