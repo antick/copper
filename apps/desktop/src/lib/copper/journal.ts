@@ -64,8 +64,13 @@ export function updateEntry(
 export function archiveEntry(
   vaultId: string,
   path: string,
+  input: { expectedHash?: string } = {},
 ): Promise<JournalEntry> {
-  return copperInvoke<JournalEntry>("archive_journal_entry", { vaultId, path });
+  return copperInvoke<JournalEntry>("archive_journal_entry", {
+    vaultId,
+    path,
+    ...input,
+  });
 }
 
 export function restoreEntry(

@@ -400,6 +400,7 @@ export async function handleCommand(
         vaultRoot(str("vaultId")),
         dbPath(str("vaultId")),
         str("path"),
+        typeof args.expectedHash === "string" ? args.expectedHash : undefined,
       );
     case "restore_journal_entry":
       return restoreJournalEntry(

@@ -192,6 +192,18 @@ describe("journal service", () => {
     expect(fs.readFileSync(file, "utf8")).toBe(external);
   });
 
+  it("refuses to archive a newer revision during conversion", () => {
+    const { root, db } = vault();
+    const entry = createJournalEntry(root, db, "First");
+    fs.appendFileSync(path.join(root, entry.path), "Newer");
+    expect(
+      caught(() => archiveJournalEntry(root, db, entry.path, entry.hash)).code,
+    ).toBe(DOCUMENT_CONFLICT_CODE);
+    expect(fs.readFileSync(path.join(root, entry.path), "utf8")).toContain(
+      "Newer",
+    );
+  });
+
   it("archives, restores and deletes entries", async () => {
     const { root, db } = vault();
     const entry = createJournalEntry(

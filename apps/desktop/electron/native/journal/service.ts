@@ -313,6 +313,7 @@ function moveEntry(
   dbPath: string,
   entryPath: string,
   archived: boolean,
+  expectedHash?: string,
 ): JournalEntry {
   const from = requireEntryPath(root, entryPath);
   const to = counterpartPath(from, archived);
@@ -324,6 +325,14 @@ function moveEntry(
     );
   }
   fs.mkdirSync(path.dirname(target), { recursive: true });
+  if (
+    expectedHash !== undefined &&
+    readFile(root, from)[1].hash !== expectedHash
+  )
+    throw new CopperError(
+      DOCUMENT_CONFLICT_CODE,
+      "The entry changed during conversion. The newer version is still active.",
+    );
   fs.renameSync(resolveInVault(root, from), target);
   removeIndexedPath(dbPath, from);
   reindex(root, dbPath, to);
@@ -334,8 +343,9 @@ export function archiveJournalEntry(
   root: string,
   dbPath: string,
   entryPath: string,
+  expectedHash?: string,
 ): JournalEntry {
-  return moveEntry(root, dbPath, entryPath, true);
+  return moveEntry(root, dbPath, entryPath, true, expectedHash);
 }
 
 export function restoreJournalEntry(

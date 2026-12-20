@@ -335,7 +335,7 @@ export function JournalWorkspace({
         setNotice({ kind: "info", text: "Entry text copied." });
       } else if (action === "archive") {
         const archived = await withBusy(entry.path, () =>
-          mutations.archive.mutateAsync(entry.path),
+          mutations.archive.mutateAsync({ path: entry.path }),
         );
         focusAfterRemoval(next);
         setNotice({
@@ -372,7 +372,10 @@ export function JournalWorkspace({
         };
         try {
           await withBusy(entry.path, () =>
-            mutations.archive.mutateAsync(entry.path),
+            mutations.archive.mutateAsync({
+              path: entry.path,
+              expectedHash: entry.hash,
+            }),
           );
           focusAfterRemoval(next);
           setNotice({

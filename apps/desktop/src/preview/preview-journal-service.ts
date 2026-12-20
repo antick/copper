@@ -207,6 +207,14 @@ export function dispatchPreviewJournal(
     case "archive_journal_entry":
     case "restore_journal_entry": {
       const from = locate(files, payload.path);
+      if (
+        typeof payload.expectedHash === "string" &&
+        hashOf(files.get(from) ?? "") !== payload.expectedHash
+      )
+        throw previewError(
+          "conflict",
+          "The entry changed during conversion. The newer version is still active.",
+        );
       const to =
         command === "archive_journal_entry"
           ? from.replace("/entries/", "/archive/")

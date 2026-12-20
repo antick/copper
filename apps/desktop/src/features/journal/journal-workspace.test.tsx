@@ -518,6 +518,30 @@ describe("JournalWorkspace", () => {
     ).toHaveLength(1);
   });
 
+  it("keeps a newer edit active during conversion and links to the issue", async () => {
+    const user = userEvent.setup();
+    const id = "20261220-090000-aaab";
+    seed(id, "Original\n");
+    mocks.createIssue.mockImplementationOnce(async (_, input) => {
+      seed(id, "Newer text\n");
+      return { id: "ISSUE-8", title: input.title };
+    });
+    const onOpenIssue = vi.fn();
+    renderJournal({ onOpenIssue });
+    await user.click(
+      await screen.findByRole("button", { name: "More entry actions" }),
+    );
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Convert to issue" }),
+    );
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Created ISSUE-8");
+    expect(await screen.findByText("Newer text")).toBeTruthy();
+    expect(mocks.files.has(journalEntryPath(id, true))).toBe(false);
+    await user.click(within(alert).getByRole("button", { name: "Open issue" }));
+    expect(onOpenIssue).toHaveBeenCalledWith("ISSUE-8");
+  });
+
   it("reports a created issue when archiving the converted entry fails", async () => {
     const user = userEvent.setup();
     seed("20261220-090000-aaaa", "Turn into issue\n");

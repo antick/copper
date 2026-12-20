@@ -92,8 +92,14 @@ export function useJournalMutations(vaultId: string) {
     ...settle,
   });
   const archive = useMutation({
-    mutationFn: (path: string) => copper.journal.archiveEntry(vaultId, path),
-    onSuccess: (entry: JournalEntry, path: string) => cache.put(entry, path),
+    mutationFn: ({
+      path,
+      expectedHash,
+    }: {
+      path: string;
+      expectedHash?: string;
+    }) => copper.journal.archiveEntry(vaultId, path, { expectedHash }),
+    onSuccess: (entry: JournalEntry, { path }) => cache.put(entry, path),
     ...settle,
   });
   const restore = useMutation({

@@ -173,7 +173,7 @@ const commands: Record<string, Record<string, Rule>> = {
     pinned: optional(boolean),
     expectedHash: optional(text),
   },
-  archive_journal_entry: file,
+  archive_journal_entry: { ...file, expectedHash: optional(text) },
   restore_journal_entry: file,
   delete_journal_entry: file,
   git_status: vault,
