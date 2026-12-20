@@ -128,9 +128,10 @@ export async function handleVaultFileSystemEvent(
   }
 
   await invalidateVaultNoteQueries(vaultId);
-  await queryClient.invalidateQueries({
-    queryKey: ["vault", vaultId, "tasks"],
-  });
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: ["vault", vaultId, "tasks"] }),
+    queryClient.invalidateQueries({ queryKey: ["vault", vaultId, "journal"] }),
+  ]);
 }
 
 export function subscribeToVaultFs(

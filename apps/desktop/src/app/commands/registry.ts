@@ -16,6 +16,8 @@ export type CommandId =
   | "settings"
   | "publish-vault-git"
   | "toggle-tasks"
+  | "toggle-journal"
+  | "new-journal-entry"
   | "new-issue"
   | "new-project"
   | "set-issue-status"
@@ -114,6 +116,16 @@ export const commandDefinitions: CommandDefinition[] = [
     shortcut: { mac: "⇧⌘T", default: "Ctrl+Shift+T" },
   },
   {
+    id: "toggle-journal",
+    label: "Switch to Journal",
+    shortcut: { mac: "⇧⌘J", default: "Ctrl+Shift+J" },
+  },
+  {
+    id: "new-journal-entry",
+    label: "New Journal entry",
+    shortcut: { mac: "", default: "" },
+  },
+  {
     id: "new-issue",
     label: "New issue",
     shortcut: { mac: "C", default: "C" },
@@ -200,6 +212,7 @@ export function commandFromKeyboard(
   if (key === "/") return "toggle-live-preview";
   if (key === ",") return "settings";
   if (key === "t" && event.shiftKey) return "toggle-tasks";
+  if (key === "j" && event.shiftKey) return "toggle-journal";
   if (key === "]" && event.shiftKey) return "next-tab";
   if (key === "[" && event.shiftKey) return "previous-tab";
   if (key === "tab" && event.shiftKey) return "previous-tab";

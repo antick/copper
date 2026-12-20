@@ -1,0 +1,266 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { type ComponentProps, useReducer } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { JournalMarkdown } from "@/features/journal/journal-markdown";
+import {
+  initialJournalTabsState,
+  journalTabsReducer,
+} from "@/features/journal/journal-tabs";
+import { JournalWorkspace } from "@/features/journal/journal-workspace";
+import { journalEntryPath } from "../../../shared/journal";
+
+const mocks = vi.hoisted(() => ({
+  files: new Map<string, string>(),
+  createIssue: vi.fn(async (_vaultId: string, input: { title: string }) => ({
+    id: "ISSUE-7",
+    title: input.title,
+  })),
+}));
+
+vi.mock("@/lib/copper", async () => {
+  const service = await import("@/preview/preview-journal-service");
+  const call =
+    (command: string) =>
+    async (_vaultId: string, id?: unknown, input?: Record<string, unknown>) =>
+      service.dispatchPreviewJournal(
+        command,
+        typeof id === "string"
+          ? { id, ...(input ?? {}) }
+          : { ...((id as object) ?? {}) },
+        mocks.files,
+      );
+  return {
+    copper: {
+      journal: {
+        listEntries: call("list_journal_entries"),
+        createEntry: (_vaultId: string, body: string) =>
+          Promise.resolve().then(() =>
+            service.dispatchPreviewJournal(
+              "create_journal_entry",
+              { body },
+              mocks.files,
+            ),
+          ),
+        updateEntry: call("update_journal_entry"),
+        archiveEntry: call("archive_journal_entry"),
+        restoreEntry: call("restore_journal_entry"),
+        deleteEntry: call("delete_journal_entry"),
+      },
+      tasks: { createIssue: mocks.createIssue },
+    },
+  };
+});
+
+function seed(id: string, body: string, extra = "") {
+  const created = new Date().toISOString();
+  mocks.files.set(
+    journalEntryPath(id, false),
+    `---\ntype: journal\nid: ${id}\ncreated: ${created}\nupdated: ${created}\n${extra}---\n${body}`,
+  );
+}
+
+function Harness(props: Partial<ComponentProps<typeof JournalWorkspace>> = {}) {
+  const [tabs, dispatch] = useReducer(
+    journalTabsReducer,
+    initialJournalTabsState,
+  );
+  return (
+    <JournalWorkspace
+      vaultId="demo"
+      vaultName="Demo"
+      platform="macos"
+      leftCollapsed={false}
+      onToggleLeft={() => undefined}
+      tabsState={tabs}
+      onTabsAction={dispatch}
+      onOpenNote={() => false}
+      onPromoteToNote={async () => "note.md"}
+      onOpenIssue={() => undefined}
+      {...props}
+    />
+  );
+}
+
+function renderJournal(
+  props: Partial<ComponentProps<typeof JournalWorkspace>> = {},
+) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={client}>
+      <TooltipProvider>
+        <Harness {...props} />
+      </TooltipProvider>
+    </QueryClientProvider>,
+  );
+}
+
+describe("JournalWorkspace", () => {
+  beforeEach(() => {
+    mocks.files.clear();
+    mocks.createIssue.mockClear();
+  });
+
+  it("captures an entry with the keyboard and shows it in today's timeline", async () => {
+    const user = userEvent.setup();
+    renderJournal();
+    expect(await screen.findByText("Your Journal is empty")).toBeTruthy();
+
+    const composer = screen.getByRole("textbox", { name: "Journal entry" });
+    await user.type(composer, "Ship the board #copper/ux");
+    await user.keyboard("{Meta>}{Enter}{/Meta}");
+
+    const timeline = await screen.findByRole("region", { name: "Today" });
+    expect(within(timeline).getByText("Ship the board")).toBeTruthy();
+    expect((composer as HTMLTextAreaElement).value).toBe("");
+    expect(screen.getByRole("button", { name: /ux\s*1/ })).toBeTruthy();
+    expect(screen.getByText("Day streak").nextSibling?.textContent).toBe("1");
+  });
+
+  it("toggles a checklist item, filters by tag and pins an entry", async () => {
+    const user = userEvent.setup();
+    seed("20261220-090000-aaaa", "Plan #work\n- [ ] Draft\n- [x] Review\n");
+    seed("20261220-080000-bbbb", "Unrelated #home\n");
+    renderJournal();
+
+    const draft = await screen.findByRole("checkbox", { name: "Draft" });
+    await user.click(draft);
+    await waitFor(() =>
+      expect(
+        mocks.files.get(journalEntryPath("20261220-090000-aaaa", false)),
+      ).toContain("- [x] Draft"),
+    );
+
+    await user.click(screen.getAllByRole("button", { name: "#work" })[0]);
+    expect(
+      await screen.findByRole("heading", { level: 1, name: /#work/ }),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Unrelated/)).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Pin entry" }));
+    expect(await screen.findByRole("region", { name: "Pinned" })).toBeTruthy();
+    expect(
+      mocks.files.get(journalEntryPath("20261220-090000-aaaa", false)),
+    ).toContain("pinned: true");
+  });
+
+  it("keeps the draft and reports a conflict when the file changed on disk", async () => {
+    const user = userEvent.setup();
+    seed("20261220-090000-aaaa", "Original\n");
+    renderJournal();
+    await screen.findByText("Original");
+
+    await user.click(screen.getByRole("button", { name: "Edit entry" }));
+    const editor = screen.getByRole("textbox", { name: "Edit journal entry" });
+    await user.clear(editor);
+    await user.type(editor, "Mine");
+    const path = journalEntryPath("20261220-090000-aaaa", false);
+    mocks.files.set(path, `${mocks.files.get(path)}Theirs\n`);
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "changed on disk",
+    );
+    expect(
+      (
+        screen.getByRole("textbox", {
+          name: "Edit journal entry",
+        }) as HTMLTextAreaElement
+      ).value,
+    ).toBe("Mine");
+    expect(mocks.files.get(path)).toContain("Theirs");
+  });
+
+  it("archives, restores, converts and deletes entries", async () => {
+    const user = userEvent.setup();
+    const onOpenIssue = vi.fn();
+    seed("20261220-090000-aaaa", "Call the bank\n");
+    seed("20261220-080000-bbbb", "Turn into issue\n");
+    renderJournal({ onOpenIssue });
+    await screen.findByText("Call the bank");
+
+    const card = (text: string) =>
+      screen.getByText(text).closest("article") as HTMLElement;
+    await user.click(
+      within(card("Call the bank")).getByRole("button", {
+        name: "More entry actions",
+      }),
+    );
+    await user.click(await screen.findByRole("menuitem", { name: "Archive" }));
+    expect(await screen.findByText("Entry archived.")).toBeTruthy();
+    expect(
+      mocks.files.has(journalEntryPath("20261220-090000-aaaa", true)),
+    ).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() =>
+      expect(
+        mocks.files.has(journalEntryPath("20261220-090000-aaaa", false)),
+      ).toBe(true),
+    );
+
+    await user.click(
+      within(card("Turn into issue")).getByRole("button", {
+        name: "More entry actions",
+      }),
+    );
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Convert to issue" }),
+    );
+    expect(await screen.findByText(/Converted to ISSUE-7/)).toBeTruthy();
+    expect(mocks.createIssue).toHaveBeenCalledWith("demo", {
+      title: "Turn into issue",
+      body: "Turn into issue\n",
+    });
+    await user.click(screen.getByRole("button", { name: "Open issue" }));
+    expect(onOpenIssue).toHaveBeenCalledWith("ISSUE-7");
+
+    await user.click(
+      within(card("Call the bank")).getByRole("button", {
+        name: "More entry actions",
+      }),
+    );
+    await user.click(await screen.findByRole("menuitem", { name: "Delete…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete entry" });
+    await user.click(
+      within(dialog).getByRole("button", { name: "Delete entry" }),
+    );
+    await waitFor(() => expect(screen.queryByText("Call the bank")).toBeNull());
+    expect(mocks.files.size).toBe(1);
+  });
+});
+
+describe("JournalMarkdown", () => {
+  it("renders Markdown safely with interactive tags, links and checklists", async () => {
+    const user = userEvent.setup();
+    const onToggleTask = vi.fn();
+    const onSelectTag = vi.fn();
+    const onOpenWikilink = vi.fn();
+    const { container } = render(
+      <JournalMarkdown
+        source={
+          "Read [[Copper|the app]] #Idea\n\n- [ ] first\n- [x] second\n\n<img src=x onerror=alert(1)> [bad](javascript:alert(1)) https://example.com"
+        }
+        onToggleTask={onToggleTask}
+        onSelectTag={onSelectTag}
+        onOpenWikilink={onOpenWikilink}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "the app" }));
+    expect(onOpenWikilink).toHaveBeenCalledWith("Copper");
+    await user.click(screen.getByRole("button", { name: "#Idea" }));
+    expect(onSelectTag).toHaveBeenCalledWith("idea");
+    await user.click(screen.getByRole("checkbox", { name: "second" }));
+    expect(onToggleTask).toHaveBeenCalledWith(3);
+    expect(container.querySelector("img")).toBeNull();
+    expect(screen.queryByRole("link", { name: "bad" })).toBeNull();
+    expect(
+      screen
+        .getByRole("link", { name: "https://example.com" })
+        .getAttribute("href"),
+    ).toBe("https://example.com/");
+  });
+});

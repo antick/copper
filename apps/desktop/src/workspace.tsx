@@ -20,6 +20,7 @@ import "@/styles/task-editor.css";
 import "@/styles/task-management.css";
 import "@/styles/issue-view.css";
 import "@/styles/tasks-responsive.css";
+import "@/styles/journal.css";
 import "@/styles/window-drag.css";
 import "@/styles/settings-task.css";
 import "@/styles/settings-responsive.css";

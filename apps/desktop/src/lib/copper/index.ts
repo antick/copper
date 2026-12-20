@@ -2,6 +2,7 @@ import * as backlinks from "@/lib/copper/backlinks";
 import * as events from "@/lib/copper/events";
 import * as files from "@/lib/copper/files";
 import * as git from "@/lib/copper/git";
+import * as journal from "@/lib/copper/journal";
 import * as properties from "@/lib/copper/properties";
 import * as search from "@/lib/copper/search";
 import * as settings from "@/lib/copper/settings";
@@ -21,5 +22,6 @@ export const copper = {
   backlinks,
   settings,
   tasks,
+  journal,
   updates,
 };

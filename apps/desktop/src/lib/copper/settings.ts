@@ -46,7 +46,33 @@ export type SessionTabInput =
       preview?: boolean;
     };
 
-export type WorkspaceMode = "notes" | "tasks";
+export type WorkspaceMode = "notes" | "tasks" | "journal";
+export type JournalView = "all" | "today" | "pinned" | "open" | "archived";
+export const JOURNAL_VIEWS: readonly JournalView[] = [
+  "all",
+  "today",
+  "pinned",
+  "open",
+  "archived",
+];
+
+export type JournalTabTarget =
+  | { kind: "view"; view: JournalView }
+  | { kind: "tag"; tag: string };
+
+export interface JournalSessionTab {
+  id: string;
+  target: JournalTabTarget;
+  back: JournalTabTarget[];
+  forward: JournalTabTarget[];
+  preview: boolean;
+}
+
+export type JournalSessionTabInput = Partial<JournalSessionTab> & {
+  target?: unknown;
+  back?: unknown;
+  forward?: unknown;
+};
 export type TasksView = "list" | "board";
 export type TasksDestination =
   | "all"
@@ -96,6 +122,8 @@ export interface VaultSession {
   tasksProjectOrder: string[];
   tasksPinnedProjects: string[];
   tasksListColumnWidths: Partial<Record<IssueColumnId, number>>;
+  journalTabs: JournalSessionTab[];
+  activeJournalTabId: string | null;
 }
 
 export interface UnnormalizedVaultSession {
@@ -114,6 +142,8 @@ export interface UnnormalizedVaultSession {
   tasksProjectOrder?: readonly string[] | null;
   tasksPinnedProjects?: readonly string[] | null;
   tasksListColumnWidths?: Partial<Record<IssueColumnId, number>> | null;
+  journalTabs?: readonly JournalSessionTabInput[] | null;
+  activeJournalTabId?: string | null;
 }
 
 export const defaultSettings: CopperSettings = {
@@ -258,6 +288,12 @@ export function normalizeVaultSession(
   )
     ? (session?.activeTasksTabId ?? null)
     : (tasksTabs[0]?.id ?? null);
+  const journalTabs = normalizeJournalSessionTabs(session?.journalTabs);
+  const activeJournalTabId = journalTabs.some(
+    (tab) => tab.id === session?.activeJournalTabId,
+  )
+    ? (session?.activeJournalTabId ?? null)
+    : (journalTabs[0]?.id ?? null);
 
   return {
     tabs,
@@ -265,7 +301,10 @@ export function normalizeVaultSession(
     leftCollapsed: session?.leftCollapsed ?? false,
     rightCollapsed: session?.rightCollapsed ?? false,
     favorites,
-    workspaceMode: session?.workspaceMode === "tasks" ? "tasks" : "notes",
+    workspaceMode:
+      session?.workspaceMode === "tasks" || session?.workspaceMode === "journal"
+        ? session.workspaceMode
+        : "notes",
     tasksView,
     tasksProject,
     tasksDestination,
@@ -277,7 +316,77 @@ export function normalizeVaultSession(
     tasksListColumnWidths: normalizeIssueColumnWidths(
       session?.tasksListColumnWidths,
     ),
+    journalTabs,
+    activeJournalTabId,
   };
+}
+
+export const JOURNAL_HOME_TAB_ID = "journal-home";
+const JOURNAL_TAG_PATTERN = /^[\p{L}\p{N}_][\p{L}\p{N}_/-]{0,199}$/u;
+
+export function normalizeJournalTabTarget(
+  value: unknown,
+): JournalTabTarget | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const target = value as Record<string, unknown>;
+  if (
+    target.kind === "view" &&
+    JOURNAL_VIEWS.includes(target.view as JournalView)
+  ) {
+    return { kind: "view", view: target.view as JournalView };
+  }
+  if (
+    target.kind === "tag" &&
+    typeof target.tag === "string" &&
+    JOURNAL_TAG_PATTERN.test(target.tag)
+  ) {
+    return { kind: "tag", tag: target.tag.toLowerCase() };
+  }
+  return undefined;
+}
+
+function normalizeJournalHistory(value: unknown): JournalTabTarget[] {
+  return Array.isArray(value)
+    ? value
+        .map(normalizeJournalTabTarget)
+        .filter((target): target is JournalTabTarget => Boolean(target))
+        .slice(-50)
+    : [];
+}
+
+export function normalizeJournalSessionTabs(
+  tabs: readonly JournalSessionTabInput[] | null | undefined,
+): JournalSessionTab[] {
+  const normalized: JournalSessionTab[] = [];
+  const ids = new Set<string>();
+  let previewSeen = false;
+  for (const raw of tabs ?? []) {
+    const target = normalizeJournalTabTarget(raw?.target);
+    if (!target || typeof raw?.id !== "string" || !raw.id || ids.has(raw.id)) {
+      continue;
+    }
+    ids.add(raw.id);
+    const preview = raw.preview === true && !previewSeen;
+    if (preview) previewSeen = true;
+    normalized.push({
+      id: raw.id,
+      target,
+      back: normalizeJournalHistory(raw.back),
+      forward: normalizeJournalHistory(raw.forward),
+      preview,
+    });
+  }
+  return normalized.length
+    ? normalized
+    : [
+        {
+          id: JOURNAL_HOME_TAB_ID,
+          target: { kind: "view", view: "all" },
+          back: [],
+          forward: [],
+          preview: false,
+        },
+      ];
 }
 
 function normalizeTasksTabTarget(value: unknown): TasksTabTarget | undefined {

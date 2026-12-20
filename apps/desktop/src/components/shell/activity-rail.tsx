@@ -1,4 +1,10 @@
-import { FolderOpen, NotebookPen, Settings, SquareKanban } from "lucide-react";
+import {
+  FolderOpen,
+  MessageSquareText,
+  NotebookPen,
+  Settings,
+  SquareKanban,
+} from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
 
@@ -6,18 +12,22 @@ export function ActivityRail({
   platform,
   notesActive = true,
   tasksActive = false,
+  journalActive = false,
   settingsActive = false,
   onOpenNotes,
   onOpenTasks,
+  onOpenJournal,
   onOpenVault,
   onOpenSettings,
 }: {
   platform?: string;
   notesActive?: boolean;
   tasksActive?: boolean;
+  journalActive?: boolean;
   settingsActive?: boolean;
   onOpenNotes?: () => void;
   onOpenTasks?: () => void;
+  onOpenJournal?: () => void;
   onOpenVault: () => void;
   onOpenSettings: () => void;
 }) {
@@ -45,6 +55,15 @@ export function ActivityRail({
             onClick={onOpenTasks}
           >
             <SquareKanban size={16} strokeWidth={1.75} />
+          </IconButton>
+        </Tooltip>
+        <Tooltip content="Journal" side="right">
+          <IconButton
+            label="Journal"
+            aria-pressed={journalActive}
+            onClick={onOpenJournal}
+          >
+            <MessageSquareText size={16} strokeWidth={1.75} />
           </IconButton>
         </Tooltip>
       </div>

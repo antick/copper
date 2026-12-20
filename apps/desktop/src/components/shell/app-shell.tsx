@@ -16,6 +16,15 @@ import {
   type SupportedFileKind,
 } from "@/features/file-tree/types";
 import {
+  journalNotePath,
+  resolveNoteLink,
+} from "@/features/journal/journal-notes";
+import {
+  initialJournalTabsState,
+  journalTabsReducer,
+} from "@/features/journal/journal-tabs";
+import { JournalWorkspace } from "@/features/journal/journal-workspace";
+import {
   favoriteHits,
   isArchivedPath,
 } from "@/features/search/notes-from-tree";
@@ -90,6 +99,10 @@ export function AppShell({
   const [taskTabs, dispatchTaskTabs] = useReducer(
     taskTabsReducer,
     initialTaskTabsState,
+  );
+  const [journalTabs, dispatchJournalTabs] = useReducer(
+    journalTabsReducer,
+    initialJournalTabsState,
   );
   const [taskProjectOrder, setTaskProjectOrder] = useState<string[]>([]);
   const [taskPinnedProjects, setTaskPinnedProjects] = useState<string[]>([]);
@@ -167,6 +180,11 @@ export function AppShell({
         tabs: saved.tasksTabs,
         activeTabId: saved.activeTasksTabId,
         fallback: legacyTaskTarget(saved),
+      });
+      dispatchJournalTabs({
+        type: "restore",
+        tabs: saved.journalTabs,
+        activeTabId: saved.activeJournalTabId,
       });
       setTaskProjectOrder(saved.tasksProjectOrder);
       setTaskPinnedProjects(saved.tasksPinnedProjects);
@@ -258,11 +276,14 @@ export function AppShell({
         tasksProjectOrder: taskProjectOrder,
         tasksPinnedProjects: taskPinnedProjects,
         tasksListColumnWidths: taskListColumnWidths,
+        journalTabs: journalTabs.tabs,
+        activeJournalTabId: journalTabs.activeTabId,
       });
     }, 250);
     return () => window.clearTimeout(timer);
   }, [
     session,
+    journalTabs,
     taskListColumnWidths,
     taskPinnedProjects,
     taskProjectOrder,
@@ -275,9 +296,11 @@ export function AppShell({
   useAppShellCommands({
     session,
     taskTabs,
+    journalTabs,
     workspaceMode,
     updateSession,
     dispatchTaskTabs,
+    dispatchJournalTabs,
     setWorkspaceMode,
     setSettingsOpen,
     setCommandOpen,
@@ -317,6 +340,7 @@ export function AppShell({
           platform={appInfo.data?.platform ?? guessPlatform()}
           notesActive={!settingsOpen && workspaceMode === "notes"}
           tasksActive={!settingsOpen && workspaceMode === "tasks"}
+          journalActive={!settingsOpen && workspaceMode === "journal"}
           settingsActive={settingsOpen}
           onOpenNotes={() => {
             setSettingsOpen(false);
@@ -326,11 +350,54 @@ export function AppShell({
             setSettingsOpen(false);
             setWorkspaceMode("tasks");
           }}
+          onOpenJournal={() => {
+            setSettingsOpen(false);
+            setWorkspaceMode("journal");
+          }}
           onOpenVault={() => void navigate({ to: "/welcome" })}
           onOpenSettings={() => setSettingsOpen(true)}
         />
         {settingsOpen ? (
           <SettingsOverlay open onClose={() => setSettingsOpen(false)} />
+        ) : workspaceMode === "journal" && vaultId ? (
+          <JournalWorkspace
+            vaultId={vaultId}
+            vaultName={vaultName}
+            platform={appInfo.data?.platform ?? guessPlatform()}
+            leftCollapsed={session.leftCollapsed}
+            onToggleLeft={() => updateSession({ type: "toggle-left" })}
+            tabsState={journalTabs}
+            onTabsAction={dispatchJournalTabs}
+            onOpenNote={(target) => {
+              const path = resolveNoteLink(allNotes.data ?? [], target);
+              if (!path) return false;
+              setWorkspaceMode("notes");
+              noteActions.openPinned(path);
+              return true;
+            }}
+            onPromoteToNote={async (title, body) => {
+              const path = journalNotePath(
+                title,
+                new Set((allNotes.data ?? []).map((note) => note.path)),
+              );
+              await copper.files.createFile(vaultId, path, body);
+              await copper.search.indexFile(vaultId, path);
+              await queryClient.invalidateQueries({
+                queryKey: ["vault", vaultId],
+              });
+              setWorkspaceMode("notes");
+              noteActions.openPinned(path);
+              return path;
+            }}
+            onOpenIssue={(id) => {
+              setWorkspaceMode("tasks");
+              dispatchTaskTabs({
+                type: "open-pinned",
+                id: taskTabId(),
+                target: { kind: "issue", issue: id },
+              });
+            }}
+          />
         ) : workspaceMode === "tasks" && vaultId ? (
           <TaskSourceProvider
             vaultId={vaultId}

@@ -1,0 +1,251 @@
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import {
+  Archive,
+  ArchiveRestore,
+  Clipboard,
+  FileText,
+  MoreHorizontal,
+  Pencil,
+  Pin,
+  PinOff,
+  SquareKanban,
+  Trash2,
+} from "lucide-react";
+import { useState } from "react";
+import { IconButton } from "@/components/ui/icon-button";
+import { Tooltip } from "@/components/ui/tooltip";
+import { JournalTextArea } from "@/features/journal/journal-composer";
+import { JournalMarkdown } from "@/features/journal/journal-markdown";
+import {
+  formatJournalTime,
+  formatJournalTimestamp,
+} from "@/features/journal/journal-model";
+import type { JournalEntry } from "@/lib/copper/journal";
+
+export type JournalEntryAction =
+  | "copy"
+  | "convert"
+  | "promote"
+  | "archive"
+  | "restore"
+  | "delete";
+
+export function JournalEntryCard({
+  entry,
+  busy,
+  saveShortcut,
+  onSave,
+  onTogglePin,
+  onToggleTask,
+  onAction,
+  onSelectTag,
+  onOpenWikilink,
+}: {
+  entry: JournalEntry;
+  busy: boolean;
+  saveShortcut: string;
+  onSave: (body: string) => Promise<boolean>;
+  onTogglePin: () => void;
+  onToggleTask: (line: number) => void;
+  onAction: (action: JournalEntryAction) => void;
+  onSelectTag: (tag: string) => void;
+  onOpenWikilink: (target: string) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const editing = draft !== null;
+  const edited = entry.updated && entry.updated !== entry.created;
+  const totalTasks = entry.openTasks + entry.doneTasks;
+
+  async function save() {
+    if (draft === null || !draft.trim()) return;
+    if (draft.trimEnd() === entry.body.trimEnd()) {
+      setDraft(null);
+      return;
+    }
+    if (await onSave(draft)) setDraft(null);
+  }
+
+  return (
+    <article
+      className="copper-journal-entry"
+      data-pinned={entry.pinned || undefined}
+      data-archived={entry.archived || undefined}
+      data-editing={editing || undefined}
+      aria-label={`Journal entry, ${formatJournalTimestamp(entry.created)}`}
+    >
+      <header className="copper-journal-entry-header">
+        {entry.pinned ? (
+          <span className="copper-journal-pinned">
+            <Pin size={12} strokeWidth={2} aria-hidden />
+            Pinned
+          </span>
+        ) : null}
+        <time
+          dateTime={entry.created}
+          title={formatJournalTimestamp(entry.created)}
+        >
+          {formatJournalTime(entry.created)}
+        </time>
+        {edited ? (
+          <span
+            className="copper-journal-edited"
+            title={`Edited ${formatJournalTimestamp(entry.updated)}`}
+          >
+            · edited
+          </span>
+        ) : null}
+        {totalTasks ? (
+          <span
+            className="copper-journal-progress"
+            data-complete={entry.openTasks === 0 || undefined}
+          >
+            {entry.doneTasks}/{totalTasks}
+          </span>
+        ) : null}
+        <span className="copper-header-spacer" />
+        {!editing ? (
+          <div className="copper-journal-entry-actions">
+            {!entry.archived ? (
+              <>
+                <Tooltip content="Edit">
+                  <IconButton
+                    label="Edit entry"
+                    disabled={busy}
+                    onClick={() => setDraft(entry.body.replace(/\n$/, ""))}
+                  >
+                    <Pencil size={14} strokeWidth={1.75} />
+                  </IconButton>
+                </Tooltip>
+                <Tooltip content={entry.pinned ? "Unpin" : "Pin"}>
+                  <IconButton
+                    label={entry.pinned ? "Unpin entry" : "Pin entry"}
+                    aria-pressed={entry.pinned}
+                    disabled={busy}
+                    onClick={onTogglePin}
+                  >
+                    {entry.pinned ? (
+                      <PinOff size={14} strokeWidth={1.75} />
+                    ) : (
+                      <Pin size={14} strokeWidth={1.75} />
+                    )}
+                  </IconButton>
+                </Tooltip>
+              </>
+            ) : null}
+            <DropdownMenu.Root>
+              <Tooltip content="More actions">
+                <DropdownMenu.Trigger asChild>
+                  <IconButton label="More entry actions" disabled={busy}>
+                    <MoreHorizontal size={15} strokeWidth={1.75} />
+                  </IconButton>
+                </DropdownMenu.Trigger>
+              </Tooltip>
+              <DropdownMenu.Portal>
+                <DropdownMenu.Content className="copper-menu" align="end">
+                  <MenuItem onSelect={() => onAction("copy")}>
+                    <Clipboard size={14} strokeWidth={1.75} />
+                    Copy text
+                  </MenuItem>
+                  {!entry.archived ? (
+                    <>
+                      <MenuItem onSelect={() => onAction("convert")}>
+                        <SquareKanban size={14} strokeWidth={1.75} />
+                        Convert to issue
+                      </MenuItem>
+                      <MenuItem onSelect={() => onAction("promote")}>
+                        <FileText size={14} strokeWidth={1.75} />
+                        Promote to note
+                      </MenuItem>
+                      <DropdownMenu.Separator className="copper-menu-separator" />
+                      <MenuItem onSelect={() => onAction("archive")}>
+                        <Archive size={14} strokeWidth={1.75} />
+                        Archive
+                      </MenuItem>
+                    </>
+                  ) : (
+                    <>
+                      <DropdownMenu.Separator className="copper-menu-separator" />
+                      <MenuItem onSelect={() => onAction("restore")}>
+                        <ArchiveRestore size={14} strokeWidth={1.75} />
+                        Restore
+                      </MenuItem>
+                    </>
+                  )}
+                  <MenuItem destructive onSelect={() => onAction("delete")}>
+                    <Trash2 size={14} strokeWidth={1.75} />
+                    Delete…
+                  </MenuItem>
+                </DropdownMenu.Content>
+              </DropdownMenu.Portal>
+            </DropdownMenu.Root>
+          </div>
+        ) : null}
+      </header>
+      {editing ? (
+        <form
+          className="copper-journal-editor"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void save();
+          }}
+        >
+          <JournalTextArea
+            label="Edit journal entry"
+            value={draft}
+            onChange={setDraft}
+            onSubmit={() => void save()}
+            onCancel={() => setDraft(null)}
+            disabled={busy}
+            autoFocus
+          >
+            <span className="copper-journal-hint" aria-hidden>
+              {saveShortcut} to save · Esc to cancel
+            </span>
+            <button
+              type="button"
+              className="copper-text-button"
+              onClick={() => setDraft(null)}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="copper-task-primary"
+              aria-label="Save changes"
+              disabled={busy || !draft.trim()}
+            >
+              {busy ? "Saving…" : "Save"}
+            </button>
+          </JournalTextArea>
+        </form>
+      ) : (
+        <JournalMarkdown
+          source={entry.body}
+          tasksDisabled={busy || entry.archived}
+          onToggleTask={onToggleTask}
+          onSelectTag={onSelectTag}
+          onOpenWikilink={onOpenWikilink}
+        />
+      )}
+    </article>
+  );
+}
+
+function MenuItem({
+  children,
+  destructive,
+  onSelect,
+}: {
+  children: React.ReactNode;
+  destructive?: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <DropdownMenu.Item
+      className={`copper-menu-item copper-menu-item-with-icon${destructive ? " copper-menu-item-danger" : ""}`}
+      onSelect={onSelect}
+    >
+      {children}
+    </DropdownMenu.Item>
+  );
+}

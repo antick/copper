@@ -1,5 +1,10 @@
 import { DEFAULT_ISSUE_ID_PREFIX } from "@/lib/copper/task-settings";
 import {
+  dispatchPreviewJournal,
+  PREVIEW_JOURNAL_UNHANDLED,
+  seedPreviewJournal,
+} from "@/preview/preview-journal-service";
+import {
   parsePreviewFrontmatter,
   serializePreviewFrontmatter,
 } from "@/preview/preview-markdown";
@@ -255,6 +260,8 @@ let NOTES = [
   },
 ];
 
+seedPreviewJournal(previewFiles);
+
 function notesFor(folder: unknown) {
   const scope = typeof folder === "string" ? folder : "all";
   if (!scope || scope === "all") {
@@ -301,6 +308,8 @@ function dispatch(cmd: string, args?: Record<string, unknown>) {
     previewSettings.issueIdPrefix,
   );
   if (taskResult !== PREVIEW_TASK_UNHANDLED) return taskResult;
+  const journalResult = dispatchPreviewJournal(cmd, payload, previewFiles);
+  if (journalResult !== PREVIEW_JOURNAL_UNHANDLED) return journalResult;
   switch (cmd) {
     case "app_info":
       return { name: "Copper", version: "0.1.0", platform: "macos" };
