@@ -725,6 +725,45 @@ describe("JournalWorkspace", () => {
 });
 
 describe("JournalMarkdown", () => {
+  it("uses the explicit destination when a link label contains a URL", () => {
+    render(
+      <JournalMarkdown
+        source={
+          "[https://label.example](https://actual.example) [**https://second.example**](javascript:alert(1))"
+        }
+      />,
+    );
+    expect(
+      screen
+        .getByRole("link", { name: "https://label.example" })
+        .getAttribute("href"),
+    ).toBe("https://actual.example/");
+    expect(screen.getByText("https://second.example")).toBeTruthy();
+    expect(screen.getAllByRole("link")).toHaveLength(1);
+  });
+
+  it("keeps autolinks and formatted URLs visible without duplicating link destinations", () => {
+    const { container } = render(
+      <JournalMarkdown
+        source={
+          "<https://example.com/a>\n\n- [ ] Read https://example.com/b\n\n**https://example.com/c**\n\n[Label](https://example.com/d) <me@example.com>"
+        }
+      />,
+    );
+    for (const suffix of ["a", "b", "c"]) {
+      const url = `https://example.com/${suffix}`;
+      expect(screen.getByRole("link", { name: url }).getAttribute("href")).toBe(
+        url,
+      );
+    }
+    expect(
+      screen.getByRole("link", { name: "Label" }).getAttribute("href"),
+    ).toBe("https://example.com/d");
+    expect(container.textContent).not.toContain("example.com/d");
+    expect(container.textContent).toContain("me@example.com");
+    expect(screen.getAllByRole("link")).toHaveLength(4);
+  });
+
   it("renders Markdown safely with interactive tags, links and checklists", async () => {
     const user = userEvent.setup();
     const onToggleTask = vi.fn();

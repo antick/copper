@@ -179,6 +179,11 @@ The system SHALL isolate entry drafts by Vault and path, preserve external chang
 - **WHEN** New Journal entry runs with Archived selected
 - **THEN** All entries opens and the composer receives focus
 
+#### Scenario: URLs inside Markdown
+- **WHEN** a URL appears in a checklist, formatted text or an autolink
+- **THEN** the address stays visible and only safe web URLs open as links
+- **AND** an explicit link uses its destination even when its label contains another URL
+
 #### Scenario: Note titles
 - **WHEN** a link names a note by title outside the recent 500
 - **THEN** Journal can open the note and matching Journal headings cannot divert Notes backlinks

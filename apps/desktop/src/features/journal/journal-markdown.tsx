@@ -19,7 +19,6 @@ const HIDDEN_MARKS = new Set([
   "QuoteMark",
   "StrikethroughMark",
   "TaskMarker",
-  "URL",
   "LinkTitle",
   "LinkLabel",
 ]);
@@ -117,6 +116,13 @@ function WikiLink({
   );
 }
 
+// A link label can itself contain a URL. Only the URL after "(" is the
+// destination, and label text must never generate a nested anchor.
+function isDestination(source: string, node: SyntaxNode) {
+  const mark = node.prevSibling;
+  return mark?.name === "LinkMark" && source[mark.from] === "(";
+}
+
 function renderNode(
   source: string,
   node: SyntaxNode,
@@ -125,8 +131,13 @@ function renderNode(
   inCode = false,
   inHeading = false,
 ): ReactNode {
-  if (node.name === "URL" && node.parent?.name === "Paragraph") {
+  if (node.name === "URL") {
+    if (isDestination(source, node) || node.parent?.name === "LinkReference")
+      return null;
     const text = source.slice(node.from, node.to);
+    for (let parent = node.parent; parent; parent = parent.parent) {
+      if (parent.name === "Link" || parent.name === "Image") return text;
+    }
     const href = safeExternalUrl(text);
     return href ? (
       <a key={key} href={href} target="_blank" rel="noreferrer">
@@ -244,9 +255,13 @@ function renderNode(
     case "HardBreak":
       return <br key={key} />;
     case "Link": {
-      const url = node.getChild("URL");
+      const url = node
+        .getChildren("URL")
+        .find((child) => isDestination(source, child));
       const href = url
-        ? safeExternalUrl(source.slice(url.from, url.to))
+        ? safeExternalUrl(
+            source.slice(url.from, url.to).replace(/^<(.+)>$/, "$1"),
+          )
         : undefined;
       return href ? (
         <a key={key} href={href} target="_blank" rel="noreferrer">
