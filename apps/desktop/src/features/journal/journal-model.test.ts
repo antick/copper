@@ -395,6 +395,24 @@ describe("Journal note helpers", () => {
     { path: "Projects/copper.md", title: "Copper app" },
   ];
 
+  it("resolves nested Markdown paths with exact paths before suffixes and .md before .markdown", () => {
+    const paths = [
+      "Work/Plan.markdown",
+      "Other/Work/Plan.md",
+      "Root/Tasks/Log.markdown",
+      "Home/Plan.md",
+    ];
+    const list = journalLinkableNotes(paths, []);
+    expect(resolveNoteLink(list, "work/plan#Intro")).toBe("Work/Plan.markdown");
+    expect(resolveNoteLink(list, "Tasks/Log")).toBe("Root/Tasks/Log.markdown");
+    const both = journalLinkableNotes([...paths, "Work/Plan.md"], []);
+    expect(resolveNoteLink(both, "Work/Plan")).toBe("Work/Plan.md");
+    expect(resolveNoteLink(both, "Work/Plan.markdown")).toBe(
+      "Work/Plan.markdown",
+    );
+    expect(resolveNoteLink(list, "Tasks/Log.md")).toBeUndefined();
+  });
+
   it("resolves wikilinks by path, file name and title", () => {
     expect(resolveNoteLink(notes, "reading NOTES")).toBe(
       "Inbox/Reading notes.md",

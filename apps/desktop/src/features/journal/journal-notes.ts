@@ -30,8 +30,8 @@ function stem(path: string) {
 }
 
 /**
- * Resolves `[[target]]` like the index does: exact path, path without the
- * extension, file name, then title, ignoring case and any `#heading` suffix.
+ * Prefer exact Vault paths over suffix matches, then file names and titles.
+ * For extensionless links, prefer .md over .markdown at the same priority.
  */
 export function resolveNoteLink(
   notes: ReadonlyArray<{ path: string; title: string }>,
@@ -40,13 +40,21 @@ export function resolveNoteLink(
   const target = rawTarget.split("#")[0].trim().replaceAll("\\", "/");
   if (!target) return undefined;
   const lower = target.toLowerCase();
-  const withExtension = /\.(md|markdown)$/i.test(lower) ? lower : `${lower}.md`;
+  const candidates = /\.(md|markdown)$/i.test(lower)
+    ? [lower]
+    : [`${lower}.md`, `${lower}.markdown`];
   const sorted = [...notes].sort((a, b) => a.path.localeCompare(b.path));
+  for (const candidate of candidates) {
+    const exact = sorted.find((note) => note.path.toLowerCase() === candidate);
+    if (exact) return exact.path;
+  }
+  for (const candidate of candidates) {
+    const suffix = sorted.find((note) =>
+      note.path.toLowerCase().endsWith(`/${candidate}`),
+    );
+    if (suffix) return suffix.path;
+  }
   return (
-    sorted.find((note) => note.path.toLowerCase() === withExtension) ??
-    sorted.find((note) =>
-      note.path.toLowerCase().endsWith(`/${withExtension}`),
-    ) ??
     sorted.find((note) => stem(note.path).toLowerCase() === lower) ??
     sorted.find((note) => note.title.toLowerCase() === lower)
   )?.path;

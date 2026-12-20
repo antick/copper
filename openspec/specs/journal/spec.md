@@ -204,6 +204,11 @@ The system SHALL list Markdown files in Journal storage that cannot be read as e
 ### Requirement: Separation from Notes
 The system SHALL keep Journal entries out of Notes surfaces, including search results, note lists, the file tree and backlinks.
 
+#### Scenario: Extensionless note path
+- **WHEN** a Journal entry links to `[[Work/Plan]]`
+- **THEN** Copper checks exact Vault paths before matching paths in deeper folders
+- **AND** at each step it prefers `.md` over `.markdown`
+
 #### Scenario: Entry links to a note
 - **WHEN** a Journal entry contains `[[Plan]]`
 - **THEN** the Plan note's backlinks do not list the Journal entry, and the link from Journal opens Plan even when the Vault has more than 500 notes
