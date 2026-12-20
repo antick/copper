@@ -29,7 +29,6 @@ import type { JournalNavigationAction } from "@/features/journal/journal-navigat
 import { JournalSearchField } from "@/features/journal/journal-search";
 import { JournalSidebar } from "@/features/journal/journal-sidebar";
 import {
-  journalKeys,
   useJournalEntries,
   useJournalMutations,
   useJournalProblems,
@@ -274,9 +273,6 @@ export function JournalWorkspace({
       );
       return "saved";
     } catch (error) {
-      void queryClient.invalidateQueries({
-        queryKey: journalKeys.all(vaultId),
-      });
       if ((error as { code?: string }).code === DOCUMENT_CONFLICT_CODE) {
         // The editor shows the latest version and asks what to keep.
         if (options.inlineConflict) return "conflict";

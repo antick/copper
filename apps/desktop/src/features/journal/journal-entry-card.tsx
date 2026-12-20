@@ -265,7 +265,12 @@ export const JournalEntryCard = memo(function JournalEntryCard({
             void save();
           }}
         >
-          {conflict ? (
+          {conflict && entry.hash === baseHash ? (
+            <p role="alert">
+              This entry changed on disk. Save again to retry loading the latest
+              version. Your draft is kept.
+            </p>
+          ) : conflict ? (
             <div className="copper-journal-conflict" role="alert">
               <p>
                 This entry changed on disk while you were editing. The latest

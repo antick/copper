@@ -74,7 +74,7 @@ export function useJournalMutations(vaultId: string) {
   const cache = useJournalCache(vaultId);
   // A successful save returns the authoritative entry, so the cache is
   // updated in place; only a failure triggers a full refresh.
-  const settle = { onError: () => void cache.refresh() };
+  const settle = { onError: () => cache.refresh() };
   const create = useMutation({
     mutationFn: (body: string) => copper.journal.createEntry(vaultId, body),
     onSuccess: (entry: JournalEntry) => cache.put(entry),

@@ -285,11 +285,17 @@ export function updateJournalEntry(
   const relative = requireEntryPath(root, entryPath);
   const id = path.posix.basename(relative, ".md");
   const [source, revision] = readFile(root, relative);
-  if (input.expectedHash !== undefined && input.expectedHash !== revision.hash)
+  if (
+    input.expectedHash !== undefined &&
+    input.expectedHash !== revision.hash
+  ) {
+    // The watcher may not have seen this revision yet.
+    reindex(root, dbPath, relative);
     throw new CopperError(
       DOCUMENT_CONFLICT_CODE,
       "This entry changed on disk. Your text is kept; review the latest version before saving again.",
     );
+  }
   const parsed = parseFrontmatter(source);
   const body =
     input.body === undefined ? parsed.body : normalizeBody(input.body);

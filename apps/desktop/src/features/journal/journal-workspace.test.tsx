@@ -419,7 +419,9 @@ describe("JournalWorkspace", () => {
     await user.type(editor, "Mine");
     const path = journalEntryPath("20261220-090000-aaaa", false);
     mocks.files.set(path, `${mocks.files.get(path)}Theirs\n`);
+    const calls = mocks.listCalls.count;
     await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(mocks.listCalls.count).toBe(calls + 1);
 
     expect((await screen.findByRole("alert")).textContent).toContain(
       "changed on disk",

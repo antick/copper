@@ -190,6 +190,9 @@ describe("journal service", () => {
     );
     expect(error.code).toBe(DOCUMENT_CONFLICT_CODE);
     expect(fs.readFileSync(file, "utf8")).toBe(external);
+    const [latest] = listJournalEntries(db);
+    expect(latest.body).toContain("Ship it today");
+    expect(latest.hash).not.toBe(entry.hash);
   });
 
   it("refuses to archive a newer revision during conversion", () => {
