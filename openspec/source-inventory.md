@@ -65,6 +65,8 @@ plans distinguishable from implementation evidence.
 
 ## Journal
 
+- [Markdown classification tests](../apps/desktop/src/features/journal/journal-model.test.ts)
+- [Tasks discovery isolation tests](../apps/desktop/electron/native/tasks/nested-identity.test.ts)
 - [Shared Journal paths, ids and parsing](../apps/desktop/shared/journal.ts)
 - [Journal service](../apps/desktop/electron/native/journal/service.ts)
 - [Journal workspace](../apps/desktop/src/features/journal/journal-workspace.tsx)
