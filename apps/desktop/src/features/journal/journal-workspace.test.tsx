@@ -146,6 +146,33 @@ describe("JournalWorkspace", () => {
     mocks.problems = [];
   });
 
+  it("orders UTC offsets by instant in preview and after a cache update", async () => {
+    for (const [suffix, created] of [
+      ["aaaa", "2026-12-20T10:00:00+05:30"],
+      ["bbbb", "2026-12-20T06:00:00Z"],
+      ["cccc", "2026-12-20T01:00:00-05:00"],
+    ]) {
+      const id = `20261220-090000-${suffix}`;
+      mocks.files.set(
+        journalEntryPath(id, false),
+        `---\ntype: journal\nid: ${id}\ncreated: ${created}\n---\n${suffix}\n`,
+      );
+    }
+    renderJournal();
+    const order = () =>
+      screen
+        .getAllByRole("article")
+        .map((card) => card.getAttribute("data-entry-path")?.slice(-7, -3));
+    await screen.findByText("aaaa");
+    expect(order()).toEqual(["cccc", "bbbb", "aaaa"]);
+    fireEvent.click(screen.getAllByRole("button", { name: "Edit entry" })[0]);
+    const box = screen.getByRole("textbox", { name: "Edit journal entry" });
+    fireEvent.change(box, { target: { value: "Edited" } });
+    fireEvent.keyDown(box, { key: "Enter", ctrlKey: true });
+    await screen.findByText("Edited");
+    expect(order()).toEqual(["cccc", "bbbb", "aaaa"]);
+  });
+
   it("leaves single-key shortcuts to an open menu or dialog", async () => {
     const user = userEvent.setup();
     seed("20261220-090000-aaaa", "Menu entry\n");

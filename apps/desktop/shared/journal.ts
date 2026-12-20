@@ -49,6 +49,18 @@ export function journalEntryPath(id: string, archived: boolean): string {
   return `${root}/${id.slice(0, 4)}/${id.slice(4, 6)}/${id}.md`;
 }
 
+/** Compare instants across offsets without changing the original frontmatter. */
+export function compareJournalEntries(
+  a: { created: string; id: string },
+  b: { created: string; id: string },
+) {
+  const left = Date.parse(a.created);
+  const right = Date.parse(b.created);
+  if (Number.isNaN(left) !== Number.isNaN(right))
+    return Number.isNaN(left) ? 1 : -1;
+  return right - left || b.id.localeCompare(a.id);
+}
+
 function pad(value: number, width = 2): string {
   return String(value).padStart(width, "0");
 }

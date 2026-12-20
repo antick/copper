@@ -4,6 +4,7 @@ import path from "node:path";
 import { DOCUMENT_CONFLICT_CODE } from "../../../shared/document-save";
 import {
   analyzeJournalBody,
+  compareJournalEntries,
   isArchivedJournalPath,
   isJournalSourcePath,
   isJournalTagPath,
@@ -145,8 +146,7 @@ export function listJournalEntries(
         `SELECT e.path, e.id, e.created, e.updated, e.pinned, e.archived, e.open_tasks, e.done_tasks, e.body, f.content_hash AS hash
          FROM journal_entries e
          LEFT JOIN files f ON f.path = e.path
-         ${options.includeArchived ? "" : "WHERE e.archived = 0"}
-         ORDER BY e.created DESC, e.id DESC`,
+         ${options.includeArchived ? "" : "WHERE e.archived = 0"}`,
       )
       .all() as Array<{
       path: string;
@@ -170,7 +170,7 @@ export function listJournalEntries(
       list.push(row.tag);
       tagsByPath.set(row.path, list);
     }
-    return rows.map((row) => {
+    return rows.sort(compareJournalEntries).map((row) => {
       return {
         id: row.id,
         path: row.path,

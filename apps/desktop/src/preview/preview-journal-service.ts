@@ -5,6 +5,7 @@ import {
 } from "@/preview/preview-markdown";
 import {
   analyzeJournalBody,
+  compareJournalEntries,
   isArchivedJournalPath,
   isJournalSourcePath,
   JOURNAL_TYPE,
@@ -168,10 +169,7 @@ export function dispatchPreviewJournal(
         .filter(isJournalSourcePath)
         .map((path) => entryAt(files, path))
         .filter((entry) => payload.includeArchived === true || !entry.archived)
-        .sort(
-          (a, b) =>
-            b.created.localeCompare(a.created) || b.id.localeCompare(a.id),
-        );
+        .sort(compareJournalEntries);
     case "list_journal_problems":
       return [];
     case "create_journal_entry":

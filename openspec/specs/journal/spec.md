@@ -62,6 +62,10 @@ The system SHALL store each Journal entry as one Markdown file under `.copper/jo
 ### Requirement: Timeline
 The system SHALL list entries newest first, grouped by local day, with pinned entries shown in a separate group above the rest.
 
+#### Scenario: Timestamps with different UTC offsets
+- **WHEN** entries use different UTC offsets
+- **THEN** the timeline sorts by the instant each entry was created, newest first, breaking ties by descending entry id
+
 #### Scenario: Pinned entry
 - **WHEN** the user pins an entry
 - **THEN** the entry appears in the Pinned group and keeps its pinned state after reload

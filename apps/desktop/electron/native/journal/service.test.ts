@@ -209,6 +209,29 @@ describe("journal service", () => {
     }
   });
 
+  it("orders UTC offsets by instant and breaks ties by descending id", () => {
+    const { root, db } = vault();
+    const dir = path.join(root, ".copper/journal/entries/2026/12");
+    fs.mkdirSync(dir, { recursive: true });
+    for (const [suffix, created] of [
+      ["aaaa", "2026-12-20T10:00:00+05:30"],
+      ["bbbb", "2026-12-20T06:00:00Z"],
+      ["cccc", "2026-12-20T01:00:00-05:00"],
+    ]) {
+      const id = `20261220-090000-${suffix}`;
+      fs.writeFileSync(
+        path.join(dir, `${id}.md`),
+        `---\ntype: journal\nid: ${id}\ncreated: ${created}\n---\n${suffix}\n`,
+      );
+    }
+    indexVault(db, root);
+    expect(listJournalEntries(db).map((entry) => entry.body.trim())).toEqual([
+      "cccc",
+      "bbbb",
+      "aaaa",
+    ]);
+  });
+
   it("lists newest first with checklist counts and nested tags", () => {
     const { root, db } = vault();
     const older = createJournalEntry(

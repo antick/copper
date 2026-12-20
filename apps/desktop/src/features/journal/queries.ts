@@ -11,6 +11,7 @@ import type {
   JournalEntry,
   UpdateJournalEntryInput,
 } from "@/lib/copper/journal";
+import { compareJournalEntries } from "../../../shared/journal";
 
 export const journalKeys = {
   all: (vaultId: string) => ["vault", vaultId, "journal"] as const,
@@ -19,10 +20,6 @@ export const journalKeys = {
   entries: (vaultId: string) =>
     ["vault", vaultId, "journal", "entries"] as const,
 };
-
-function byNewest(a: JournalEntry, b: JournalEntry) {
-  return b.created.localeCompare(a.created) || b.id.localeCompare(a.id);
-}
 
 /** Active and archived entries; views filter on the client. */
 function entriesQuery(vaultId: string) {
@@ -114,7 +111,7 @@ function useJournalCache(vaultId: string) {
             (row) => row.path !== previousPath && row.path !== entry.path,
           ),
           entry,
-        ].sort(byNewest),
+        ].sort(compareJournalEntries),
       );
     },
     remove(path: string, pending: boolean) {
