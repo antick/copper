@@ -2,6 +2,13 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import type Database from "better-sqlite3";
+import {
+  extractJournalTags,
+  isArchivedJournalPath,
+  isJournalId,
+  isJournalSourcePath,
+  JOURNAL_TYPE,
+} from "../../../shared/journal";
 import { CopperError } from "../errors";
 import { parseFrontmatter } from "../markdown/frontmatter";
 import { parseWikiLink } from "../markdown/links";
@@ -89,6 +96,8 @@ function deletePath(db: Database.Database, relative: string): void {
   db.prepare("DELETE FROM fts_notes WHERE path = ?").run(relative);
   db.prepare("DELETE FROM tasks WHERE path = ?").run(relative);
   db.prepare("DELETE FROM task_labels WHERE path = ?").run(relative);
+  db.prepare("DELETE FROM journal_entries WHERE path = ?").run(relative);
+  db.prepare("DELETE FROM journal_tags WHERE path = ?").run(relative);
 }
 
 function writeFileIndex(
@@ -169,6 +178,43 @@ function writeFileIndex(
     }
   }
   upsertTaskRow(db, relative, parsed, title);
+  upsertJournalRow(db, relative, parsed, meta.mtime);
+}
+
+function upsertJournalRow(
+  db: Database.Database,
+  relative: string,
+  parsed: ReturnType<typeof parseFrontmatter>,
+  modified: Date,
+): void {
+  if (!isJournalSourcePath(relative) || parsed.values.type !== JOURNAL_TYPE) {
+    return;
+  }
+  const id = path.posix.basename(relative, ".md");
+  if (!isJournalId(id)) return;
+  const created =
+    typeof parsed.values.created === "string"
+      ? parsed.values.created
+      : modified.toISOString();
+  const updated =
+    typeof parsed.values.updated === "string" ? parsed.values.updated : created;
+  db.prepare(
+    `INSERT INTO journal_entries (path, id, created, updated, pinned, archived, body)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    relative,
+    id,
+    created,
+    updated,
+    parsed.values.pinned === true ? 1 : 0,
+    isArchivedJournalPath(relative) ? 1 : 0,
+    parsed.body,
+  );
+  const insertTag = db.prepare(
+    "INSERT INTO journal_tags (path, tag) VALUES (?, ?)",
+  );
+  for (const tag of extractJournalTags(parsed.body))
+    insertTag.run(relative, tag);
 }
 
 function upsertTaskRow(

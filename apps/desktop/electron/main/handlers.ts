@@ -29,6 +29,14 @@ import {
   rebuildIndex,
   removeIndexedPath,
 } from "../native/index/indexer";
+import {
+  archiveJournalEntry,
+  createJournalEntry,
+  deleteJournalEntry,
+  listJournalEntries,
+  restoreJournalEntry,
+  updateJournalEntry,
+} from "../native/journal/service";
 import { parseFrontmatter } from "../native/markdown/frontmatter";
 import { resolveInVault } from "../native/path";
 import { notesInFolder, searchNotes } from "../native/search";
@@ -347,6 +355,61 @@ export async function handleCommand(
           } catch (error) {
             throw CopperError.io(
               `Could not move project to system Trash: ${error instanceof Error ? error.message : String(error)}`,
+            );
+          }
+        },
+      );
+      return null;
+    }
+    case "list_journal_entries":
+      vaultRoot(str("vaultId"));
+      return listJournalEntries(dbPath(str("vaultId")), {
+        includeArchived: args.includeArchived === true,
+      });
+    case "create_journal_entry":
+      return createJournalEntry(
+        vaultRoot(str("vaultId")),
+        dbPath(str("vaultId")),
+        args.body,
+      );
+    case "update_journal_entry":
+      return updateJournalEntry(
+        vaultRoot(str("vaultId")),
+        dbPath(str("vaultId")),
+        str("id"),
+        {
+          body: typeof args.body === "string" ? args.body : undefined,
+          pinned: typeof args.pinned === "boolean" ? args.pinned : undefined,
+          expectedHash:
+            typeof args.expectedHash === "string"
+              ? args.expectedHash
+              : undefined,
+        },
+      );
+    case "archive_journal_entry":
+      return archiveJournalEntry(
+        vaultRoot(str("vaultId")),
+        dbPath(str("vaultId")),
+        str("id"),
+      );
+    case "restore_journal_entry":
+      return restoreJournalEntry(
+        vaultRoot(str("vaultId")),
+        dbPath(str("vaultId")),
+        str("id"),
+      );
+    case "delete_journal_entry": {
+      const { default: trash } = await import("trash");
+      await deleteJournalEntry(
+        vaultRoot(str("vaultId")),
+        dbPath(str("vaultId")),
+        str("id"),
+        async (absolute) => {
+          try {
+            await trash([absolute]);
+          } catch (error) {
+            throw CopperError.io(
+              `Could not move entry to system Trash: ${error instanceof Error ? error.message : String(error)}`,
             );
           }
         },

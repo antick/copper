@@ -87,6 +87,8 @@ const session = object({
   tasksProjectOrder: strings,
   tasksPinnedProjects: strings,
   tasksListColumnWidths: record,
+  journalTabs: optional(list(record)),
+  activeJournalTabId: optional(nullable(text)),
 });
 
 const commands: Record<string, Record<string, Rule>> = {
@@ -161,6 +163,17 @@ const commands: Record<string, Record<string, Rule>> = {
   },
   archive_project: entity,
   delete_project: entity,
+  list_journal_entries: { ...vault, includeArchived: optional(boolean) },
+  create_journal_entry: { ...vault, body: text },
+  update_journal_entry: {
+    ...entity,
+    body: optional(text),
+    pinned: optional(boolean),
+    expectedHash: optional(text),
+  },
+  archive_journal_entry: entity,
+  restore_journal_entry: entity,
+  delete_journal_entry: entity,
   git_status: vault,
   git_diff: file,
   git_publish: { ...vault, commitMessage: optional(text) },

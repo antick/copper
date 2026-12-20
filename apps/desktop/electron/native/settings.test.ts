@@ -217,4 +217,26 @@ describe("settings", () => {
       tasksListColumnWidths: { id: 72, title: 560 },
     });
   });
+
+  it("persists Journal mode and tabs and defaults older sessions", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "copper-journal-set-"));
+    temps.push(dir);
+    const tab = { id: "journal-home", target: { kind: "view", view: "all" } };
+    saveSession(dir, "vault-journal", {
+      workspaceMode: "journal",
+      journalTabs: [tab],
+      activeJournalTabId: "journal-home",
+    });
+    expect(loadSession(dir, "vault-journal")).toMatchObject({
+      workspaceMode: "journal",
+      journalTabs: [tab],
+      activeJournalTabId: "journal-home",
+    });
+    saveSession(dir, "vault-old", { workspaceMode: "tasks" });
+    expect(loadSession(dir, "vault-old")).toMatchObject({
+      workspaceMode: "tasks",
+      journalTabs: [],
+      activeJournalTabId: null,
+    });
+  });
 });
