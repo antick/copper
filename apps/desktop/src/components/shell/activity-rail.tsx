@@ -1,6 +1,6 @@
 import {
+  BookOpenText,
   FolderOpen,
-  MessageSquareText,
   NotebookPen,
   Settings,
   SquareKanban,
@@ -63,7 +63,7 @@ export function ActivityRail({
             aria-pressed={journalActive}
             onClick={onOpenJournal}
           >
-            <MessageSquareText size={16} strokeWidth={1.75} />
+            <BookOpenText size={16} strokeWidth={1.75} />
           </IconButton>
         </Tooltip>
       </div>

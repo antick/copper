@@ -32,6 +32,7 @@ describe("ActivityRail", () => {
     );
     const journal = screen.getByRole("button", { name: "Journal" });
     expect(journal).toHaveAttribute("aria-pressed", "true");
+    expect(journal.querySelector("svg")).toHaveClass("lucide-book-open-text");
     expect(screen.getByRole("button", { name: "Tasks" })).toHaveAttribute(
       "aria-pressed",
       "false",
