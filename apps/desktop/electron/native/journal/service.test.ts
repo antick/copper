@@ -88,6 +88,48 @@ describe("journal service", () => {
     expect(fs.existsSync(path.join(root, ".copper"))).toBe(false);
   });
 
+  it("keeps the saved identity when the index is unavailable", () => {
+    const { root, db } = vault();
+    const blocked = path.join(root, "blocked");
+    fs.writeFileSync(blocked, "not a directory");
+    const saved = createJournalEntry(
+      root,
+      path.join(blocked, "index.db"),
+      "Captured once",
+    );
+    expect(saved.indexPending).toBe(true);
+    expect(fs.readFileSync(path.join(root, saved.path), "utf8")).toContain(
+      "Captured once",
+    );
+    indexFilePath(db, root, saved.path);
+    indexVault(db, root);
+    expect(listJournalEntries(db)).toEqual([
+      expect.objectContaining({
+        path: saved.path,
+        hash: saved.hash,
+        body: saved.body,
+      }),
+    ]);
+  });
+
+  it("refuses missing and empty revisions before overwriting an external edit", () => {
+    const { root, db } = vault();
+    const entry = createJournalEntry(root, db, "Initial");
+    const file = path.join(root, entry.path);
+    fs.appendFileSync(file, "External");
+    for (const expectedHash of [undefined, ""]) {
+      expect(() =>
+        Reflect.apply(updateJournalEntry, null, [
+          root,
+          db,
+          entry.path,
+          { body: "Stale", expectedHash },
+        ]),
+      ).toThrow();
+      expect(fs.readFileSync(file, "utf8")).toContain("External");
+    }
+  });
+
   it("rejects paths that are not Journal entry files", () => {
     const { root, db } = vault();
     fs.writeFileSync(path.join(root, "notes.md"), "# Notes\n");
@@ -98,9 +140,11 @@ describe("journal service", () => {
       ".copper/journal/entries/2026/12/../../../../notes.md",
       ".copper/journal/entries/2026/12/20261220-094201-zzzz.md",
     ]) {
-      expect(caught(() => updateJournalEntry(root, db, id, {})).code).toBe(
-        "invalid",
-      );
+      expect(
+        caught(() =>
+          updateJournalEntry(root, db, id, { expectedHash: "a".repeat(64) }),
+        ).code,
+      ).toBe("invalid");
     }
   });
 
@@ -458,7 +502,7 @@ describe("journal service", () => {
       root,
       db,
       relative,
-      { pinned: true },
+      { pinned: true, expectedHash: listJournalEntries(db)[0].hash },
       at("2026-12-20T10:00:00Z"),
     );
     expect(updated.created).toBe(expected);

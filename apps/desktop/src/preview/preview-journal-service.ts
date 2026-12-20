@@ -178,10 +178,9 @@ export function dispatchPreviewJournal(
       return create(files, normalizeBody(payload.body), new Date());
     case "update_journal_entry": {
       const path = locate(files, payload.path);
-      if (
-        typeof payload.expectedHash === "string" &&
-        payload.expectedHash !== hashOf(files.get(path) ?? "")
-      )
+      if (!payload.expectedHash)
+        throw previewError("invalid", "Journal revision is required");
+      if (payload.expectedHash !== hashOf(files.get(path) ?? ""))
         throw previewError(
           "conflict",
           "This entry changed on disk. Your text is kept; review the latest version before saving again.",

@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => ({
   files: new Map<string, string>(),
   indexFile: vi.fn(async () => undefined),
   notePathByTitle: vi.fn(async () => "meeting.md"),
+  indexPending: false,
   listCalls: { count: 0 },
   problems: [] as Array<{ path: string; reason: string }>,
   createIssue: vi.fn(async (_vaultId: string, input: { title: string }) => ({
@@ -54,13 +55,14 @@ vi.mock("@/lib/copper", async () => {
           return call("list_journal_entries")(...args);
         },
         createEntry: (_vaultId: string, body: string) =>
-          Promise.resolve().then(() =>
-            service.dispatchPreviewJournal(
+          Promise.resolve().then(() => ({
+            ...(service.dispatchPreviewJournal(
               "create_journal_entry",
               { body },
               mocks.files,
-            ),
-          ),
+            ) as object),
+            indexPending: mocks.indexPending,
+          })),
         listProblems: async () => mocks.problems,
         updateEntry: call("update_journal_entry"),
         archiveEntry: call("archive_journal_entry"),
@@ -128,6 +130,8 @@ function renderJournal(
 describe("JournalWorkspace", () => {
   beforeEach(() => {
     mocks.files.clear();
+    mocks.indexPending = false;
+    mocks.indexFile.mockClear();
     mocks.createIssue.mockClear();
     mocks.listCalls.count = 0;
     mocks.problems = [];
@@ -384,6 +388,43 @@ describe("JournalWorkspace", () => {
     await user.click(await screen.findByRole("button", { name: "Show" }));
     expect(await screen.findByText("Buy milk")).toBeTruthy();
     expect((screen.getByRole("searchbox") as HTMLInputElement).value).toBe("");
+  });
+
+  it("clears a committed capture and retries only its index", async () => {
+    mocks.indexPending = true;
+    mocks.indexFile.mockRejectedValueOnce(new Error("busy"));
+    const user = userEvent.setup();
+    renderJournal();
+    await screen.findByText("Your Journal is empty");
+    const box = screen.getByRole("textbox", { name: "Journal entry" });
+    await user.type(box, "Only once");
+    await user.keyboard("{Meta>}{Enter}{/Meta}");
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "saved to disk",
+    );
+    expect((box as HTMLTextAreaElement).value).toBe("");
+    const [path] = mocks.files.keys();
+    for (let i = 0; i < 2; i++)
+      await user.click(
+        await screen.findByRole("button", { name: "Retry indexing" }),
+      );
+    await screen.findByText("Entry indexed.");
+    expect([...mocks.files.keys()]).toEqual([path]);
+    expect(mocks.indexFile).toHaveBeenCalledTimes(2);
+    expect(mocks.indexFile).toHaveBeenLastCalledWith("demo", path);
+  });
+
+  it("preserves first-line Markdown code on capture", async () => {
+    renderJournal();
+    await screen.findByText("Your Journal is empty");
+    const body = "    - [ ] example #work";
+    const box = screen.getByRole("textbox", { name: "Journal entry" });
+    fireEvent.change(box, { target: { value: body } });
+    fireEvent.keyDown(box, { key: "Enter", ctrlKey: true });
+    const card = await screen.findByRole("article");
+    expect([...mocks.files.values()][0]).toContain(body);
+    expect(within(card).queryByRole("checkbox")).toBeNull();
+    expect(within(card).queryByRole("button", { name: "#work" })).toBeNull();
   });
 
   it("captures an entry with the keyboard and shows it in today's timeline", async () => {

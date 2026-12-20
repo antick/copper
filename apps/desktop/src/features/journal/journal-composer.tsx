@@ -249,9 +249,8 @@ export const JournalComposerPanel = forwardRef<
       value={draft}
       onChange={setDraft}
       onSubmit={() => {
-        const body = draft.trim();
-        if (!body || saving) return;
-        void onSubmit(body).then((saved) => {
+        if (!draft.trim() || saving) return;
+        void onSubmit(draft).then((saved) => {
           if (saved) setDraft("");
         });
       }}

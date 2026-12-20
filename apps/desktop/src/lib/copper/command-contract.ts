@@ -33,9 +33,9 @@ const list =
 const workflow = list(
   object({ id: text, label: text, category: text, hidden: optional(boolean) }),
 );
-const vaultId: Rule = (value) =>
+const sha256: Rule = (value) =>
   typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
-const vault = { vaultId };
+const vault = { vaultId: sha256 };
 const file = { ...vault, path: text };
 const entity = { ...vault, id: text };
 const issueFields = {
@@ -171,7 +171,7 @@ const commands: Record<string, Record<string, Rule>> = {
     ...file,
     body: optional(text),
     pinned: optional(boolean),
-    expectedHash: optional(text),
+    expectedHash: sha256,
   },
   archive_journal_entry: { ...file, expectedHash: optional(text) },
   restore_journal_entry: file,

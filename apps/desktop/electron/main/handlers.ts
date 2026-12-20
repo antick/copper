@@ -389,10 +389,7 @@ export async function handleCommand(
         {
           body: typeof args.body === "string" ? args.body : undefined,
           pinned: typeof args.pinned === "boolean" ? args.pinned : undefined,
-          expectedHash:
-            typeof args.expectedHash === "string"
-              ? args.expectedHash
-              : undefined,
+          expectedHash: str("expectedHash"),
         },
       );
     case "archive_journal_entry":

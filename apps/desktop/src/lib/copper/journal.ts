@@ -13,12 +13,14 @@ export interface JournalEntry {
   doneTasks: number;
   /** Disk hash of the entry file; pass back as `expectedHash` on update. */
   hash: string;
+  /** The file was saved but the derived index needs a retry. */
+  indexPending?: boolean;
 }
 
 export interface UpdateJournalEntryInput {
   body?: string;
   pinned?: boolean;
-  expectedHash?: string;
+  expectedHash: string;
 }
 
 export function listEntries(

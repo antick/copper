@@ -14,8 +14,10 @@ import {
   journalNotePath,
   resolveNoteLink,
 } from "@/features/journal/journal-notes";
+import { validateInvocation } from "@/lib/copper/command-contract";
 import type { JournalEntry } from "@/lib/copper/journal";
 import { normalizeVaultSession } from "@/lib/copper/settings";
+import { dispatchPreviewJournal } from "@/preview/preview-journal-service";
 import {
   extractJournalTags,
   isJournalSourcePath,
@@ -59,6 +61,26 @@ describe("shared Journal parsing", () => {
         "# Heading\nShip #Copper and #copper/UX, issue #42, (#idea)\n`#code`\n```\n#fenced\n```\nend#notatag",
       ),
     ).toEqual(["copper", "copper/ux", "idea"]);
+  });
+
+  it("requires the captured revision at the command and preview boundaries", () => {
+    const path = journalEntryPath("20261220-090000-aaaa", false);
+    const input = { vaultId: "a".repeat(64), path, body: "replacement" };
+    const files = new Map([[path, "original"]]);
+    for (const expectedHash of [undefined, "", "invalid"]) {
+      const args = { ...input, expectedHash };
+      expect(() => validateInvocation("update_journal_entry", args)).toThrow();
+      expect(() =>
+        dispatchPreviewJournal("update_journal_entry", args, files),
+      ).toThrow();
+      expect(files.get(path)).toBe("original");
+    }
+    expect(() =>
+      validateInvocation("update_journal_entry", {
+        ...input,
+        expectedHash: "b".repeat(64),
+      }),
+    ).not.toThrow();
   });
 
   it("ignores headings and code inside Markdown containers", () => {

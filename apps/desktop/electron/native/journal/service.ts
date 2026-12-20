@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { DOCUMENT_CONFLICT_CODE } from "../../../shared/document-save";
@@ -39,12 +39,14 @@ export interface JournalEntry {
   doneTasks: number;
   /** Content hash of the file, passed back as `expectedHash` on update. */
   hash: string;
+  /** The file was saved but the derived index needs a retry. */
+  indexPending?: boolean;
 }
 
 export interface UpdateJournalEntryInput {
   body?: string;
   pinned?: boolean;
-  expectedHash?: string;
+  expectedHash: string;
 }
 
 type TrashBackend = (absolute: string) => Promise<void>;
@@ -271,8 +273,15 @@ export function createJournalEntry(
       throw CopperError.invalid("Journal entry already exists");
     }
   });
-  reindex(root, dbPath, relative);
-  return readEntry(root, relative);
+  // The file is committed. A failed index or read-back must not invite
+  // a second create with a different ID.
+  try {
+    reindex(root, dbPath, relative);
+    return readEntry(root, relative);
+  } catch {
+    const hash = createHash("sha256").update(contents).digest("hex");
+    return { ...entryFrom(relative, contents, hash), indexPending: true };
+  }
 }
 
 export function updateJournalEntry(
@@ -284,11 +293,10 @@ export function updateJournalEntry(
 ): JournalEntry {
   const relative = requireEntryPath(root, entryPath);
   const id = path.posix.basename(relative, ".md");
+  if (!input.expectedHash)
+    throw CopperError.invalid("Journal revision is required");
   const [source, revision] = readFile(root, relative);
-  if (
-    input.expectedHash !== undefined &&
-    input.expectedHash !== revision.hash
-  ) {
+  if (input.expectedHash !== revision.hash) {
     // The watcher may not have seen this revision yet.
     reindex(root, dbPath, relative);
     throw new CopperError(

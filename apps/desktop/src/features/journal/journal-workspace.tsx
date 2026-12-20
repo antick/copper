@@ -232,13 +232,41 @@ export function JournalWorkspace({
     }
   }
 
+  function offerIndexRetry(path: string) {
+    setNotice({
+      kind: "error",
+      text: "Entry saved to disk, but indexing failed.",
+      action: {
+        label: "Retry indexing",
+        run: async () => {
+          try {
+            await copper.search.indexFile(vaultId, path);
+            const result = await entriesQuery.refetch({ throwOnError: true });
+            if (!result.data?.some((entry) => entry.path === path)) {
+              offerIndexRetry(path);
+              return;
+            }
+            setNotice({ kind: "info", text: "Entry indexed." });
+          } catch {
+            offerIndexRetry(path);
+          }
+        },
+      },
+    });
+  }
+
   async function submit(text: string): Promise<boolean> {
-    let body = text.trim();
+    let body = text.trimEnd();
     if (!body || mutations.create.isPending) return false;
     if (target.kind === "tag" && !extractJournalTags(body).includes(target.tag))
       body = `${body}\n\n#${target.tag}`;
     try {
       const created = await mutations.create.mutateAsync(body);
+      if (created.indexPending) {
+        offerIndexRetry(created.path);
+        composerRef.current?.focus();
+        return true;
+      }
       const shown =
         filterJournalEntries([created], target, query, now).length > 0;
       setNotice(
@@ -279,7 +307,7 @@ export function JournalWorkspace({
       await withBusy(entry.path, () =>
         mutations.update.mutateAsync({
           path: entry.path,
-          input: { ...input, expectedHash: expectedHash || undefined },
+          input: { ...input, expectedHash },
         }),
       );
       return "saved";
