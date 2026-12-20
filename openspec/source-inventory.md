@@ -71,6 +71,9 @@ plans distinguishable from implementation evidence.
 - [Journal model](../apps/desktop/src/features/journal/journal-model.ts)
 - [Journal service tests](../apps/desktop/electron/native/journal/service.test.ts)
 - [Journal workspace tests](../apps/desktop/src/features/journal/journal-workspace.test.tsx)
+- [Journal conversion retry tests](../apps/desktop/electron/native/tasks/service.test.ts)
+- [Watcher refresh tests](../apps/desktop/src/lib/copper/events.test.ts)
+- [Notes backlink separation tests](../apps/desktop/electron/native/backlinks.test.ts)
 
 ## Search and index
 

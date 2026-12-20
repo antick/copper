@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix Journal conversion retries after archive collisions, rapid external edits and deletions, draft recovery for duplicate IDs, title links to older notes, capture from Archived and missing Notes backlinks when a Journal heading matches.
+
 - Add Journal, a third workspace for quick, dated entries. Capture with one shortcut, organize with inline and nested `#tags`, tick checklists in place, pin, search, archive and restore, and see an activity heatmap and streak. Entries are Markdown files under `.copper/journal/`, and any entry can become a Tasks issue or a full note. The search index rebuilds once on upgrade.
 
 - Saving a note or Journal entry no longer re-checks every link against every file; in Vaults with thousands of linked notes a save took up to several seconds and now takes milliseconds.
