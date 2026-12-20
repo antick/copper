@@ -1,0 +1,88 @@
+## ADDED Requirements
+
+### Requirement: Entry storage
+The system SHALL store each Journal entry as one Markdown file under `.copper/journal/` in the Vault, with frontmatter recording type, id, creation and update times and the pinned state, and SHALL allocate entry ids and paths only in the main process.
+
+#### Scenario: Capture an entry
+- **WHEN** the user saves a non-empty entry from the composer
+- **THEN** a new Markdown file appears under `.copper/journal/entries/<year>/<month>/` and the entry is shown at the top of the timeline
+
+#### Scenario: Reject an empty entry
+- **WHEN** a create request has a body that is empty after trimming
+- **THEN** no file is written and the user sees that the entry is empty
+
+#### Scenario: Reject a foreign id
+- **WHEN** a request names an id that does not match the Journal id format
+- **THEN** the main process rejects it without reading or writing any file
+
+### Requirement: Timeline
+The system SHALL list entries newest first, grouped by local day, with pinned entries shown in a separate group above the rest.
+
+#### Scenario: Pinned entry
+- **WHEN** the user pins an entry
+- **THEN** the entry appears in the Pinned group and keeps its pinned state after reload
+
+### Requirement: Editing with stale-write protection
+The system SHALL save edits and checklist toggles only when the file on disk still matches the version the user edited.
+
+#### Scenario: Edit an entry
+- **WHEN** the user edits an entry and saves
+- **THEN** the file body and update time change and the timeline shows the new text
+
+#### Scenario: External change during edit
+- **WHEN** the entry file changed on disk after the user started editing and the user saves
+- **THEN** the save is refused, the draft is kept and the user is told the entry changed elsewhere
+
+#### Scenario: Toggle a checklist item
+- **WHEN** the user ticks a checklist item in an entry
+- **THEN** only that line changes from `- [ ]` to `- [x]` in the file
+
+### Requirement: Tags
+The system SHALL treat `#tag` and nested `#parent/child` words in entry text as tags, ignoring headings and code, and SHALL show a tag tree with entry counts.
+
+#### Scenario: Filter by tag
+- **WHEN** the user selects a parent tag
+- **THEN** the timeline shows entries tagged with that tag or any of its nested tags
+
+### Requirement: Views and search
+The system SHALL provide All entries, Today, Pinned, Open checklists and Archived views and SHALL filter the current view by text search.
+
+#### Scenario: Open checklists
+- **WHEN** the user opens the Open checklists view
+- **THEN** only entries with at least one unticked checklist item are shown
+
+### Requirement: Archive, restore and delete
+The system SHALL move archived entries to `.copper/journal/archive/`, restore them to active storage, and delete entries by moving the file to the system Trash after confirmation.
+
+#### Scenario: Archive and restore
+- **WHEN** the user archives an entry and later restores it from the Archived view
+- **THEN** the entry leaves the timeline, appears in Archived, and returns to the timeline with its id and text unchanged
+
+#### Scenario: Delete
+- **WHEN** the user confirms deletion of an entry
+- **THEN** the file moves to the system Trash and the entry disappears from every view
+
+### Requirement: Activity overview
+The system SHALL show entry counts, tag counts, the current daily capture streak and a heatmap of entries per local day for recent weeks.
+
+#### Scenario: Capture today
+- **WHEN** the user captures the first entry of the day
+- **THEN** today's heatmap cell and the streak update without a reload
+
+### Requirement: Conversion
+The system SHALL convert an entry into a Tasks issue and promote an entry into a note.
+
+#### Scenario: Convert to issue
+- **WHEN** the user converts an entry to an issue
+- **THEN** a new issue is created with the first line as its title and the entry text as its description, and the entry is archived
+
+#### Scenario: Promote to note
+- **WHEN** the user promotes an entry to a note
+- **THEN** a new note with the entry text is created at the Vault root and opens in Notes
+
+### Requirement: External changes
+The system SHALL reindex and refresh Journal views when entry files change outside Copper.
+
+#### Scenario: Edited in another app
+- **WHEN** an entry file is edited by another program
+- **THEN** the timeline shows the new text without restarting Copper

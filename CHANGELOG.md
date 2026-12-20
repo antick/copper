@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add Journal, a third workspace for quick, dated entries. Capture with one shortcut, organize with inline and nested `#tags`, tick checklists in place, pin, search, archive and restore, and see an activity heatmap and streak. Entries are Markdown files under `.copper/journal/`, and any entry can become a Tasks issue or a full note. The search index rebuilds once on upgrade.
+
 - Open Markdown files directly in Copper with tabs, explicit saves and external change detection. Reading mode in Notes and the viewer adds an outline, typography controls, diagrams, math, document statistics and export.
 
 - Install pinned, repository-local OpenSpec tooling and workflow skills. Add current-behavior baseline specs, a source inventory and a workflow for planning, implementation and ongoing spec maintenance, with coverage gaps recorded explicitly.

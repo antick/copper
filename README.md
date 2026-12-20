@@ -1,9 +1,9 @@
 # Copper
 
-A local-first workspace for notes, tasks, and projects.
+A local-first workspace for notes, tasks, projects, and a journal.
 
-Copper brings **Notes** and **Tasks** into one desktop workspace. A **Vault** is
-any folder you choose. Notes, projects, and issues are Markdown files in that
+Copper brings **Notes**, **Tasks**, and **Journal** into one desktop workspace. A **Vault** is
+any folder you choose. Notes, projects, issues, and journal entries are Markdown files in that
 folder. There is no account and no cloud. The SQLite search index lives in app data, not inside your notes.
 
 ![Copper editor showing demo notes and properties in the Linen theme](docs/images/editor.png)

@@ -63,6 +63,15 @@ plans distinguishable from implementation evidence.
 - [Tasks service tests](../apps/desktop/electron/native/tasks/service.test.ts)
 - [Tasks workspace tests](../apps/desktop/src/features/tasks/tasks-workspace.test.tsx)
 
+## Journal
+
+- [Shared Journal paths, ids and parsing](../apps/desktop/shared/journal.ts)
+- [Journal service](../apps/desktop/electron/native/journal/service.ts)
+- [Journal workspace](../apps/desktop/src/features/journal/journal-workspace.tsx)
+- [Journal model](../apps/desktop/src/features/journal/journal-model.ts)
+- [Journal service tests](../apps/desktop/electron/native/journal/service.test.ts)
+- [Journal workspace tests](../apps/desktop/src/features/journal/journal-workspace.test.tsx)
+
 ## Search and index
 
 - [Index schema](../apps/desktop/electron/native/index/schema.ts)
@@ -127,6 +136,7 @@ plans distinguishable from implementation evidence.
 - [notes-workspace](specs/notes-workspace/spec.md)
 - [markdown-editor](specs/markdown-editor/spec.md)
 - [tasks](specs/tasks/spec.md)
+- [journal](specs/journal/spec.md)
 - [search-index](specs/search-index/spec.md)
 - [properties-backlinks](specs/properties-backlinks/spec.md)
 - [application-shell](specs/application-shell/spec.md)
