@@ -92,6 +92,11 @@ The system SHALL treat `#tag` and nested `#parent/child` words in entry text as 
 - **THEN** it stays plain text and creates no sidebar or history destinations
 - **AND** accepted tag paths can be restored from session history
 
+#### Scenario: Filter-only parent
+- **WHEN** a selected parent such as 2026 in #2026/work cannot stand alone as a tag
+- **THEN** the composer explains that capture saves to All entries and does not append the parent
+- **AND** entering a matching child tag keeps the new entry visible in the parent view
+
 #### Scenario: Filter by tag
 - **WHEN** the user selects a parent tag
 - **THEN** the timeline shows entries tagged with that tag or any of its nested tags

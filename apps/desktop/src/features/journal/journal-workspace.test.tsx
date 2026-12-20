@@ -447,6 +447,27 @@ describe("JournalWorkspace", () => {
     expect(screen.getByText("Day streak").nextSibling?.textContent).toBe("1");
   });
 
+  it.each(["2026", "a-"])(
+    "treats #%s as a filter-only parent when capturing",
+    async (parent) => {
+      const user = userEvent.setup();
+      seed("20261220-090000-aaaa", `Plan #${parent}/work`);
+      renderJournal();
+      await user.click(await screen.findByTitle(`#${parent}`));
+      const box = screen.getByRole("textbox", { name: "Journal entry" });
+      expect(box.getAttribute("placeholder")).toContain("All entries");
+      await user.type(box, "Quick thought");
+      await user.keyboard("{Meta>}{Enter}{/Meta}");
+      await user.click(await screen.findByRole("button", { name: "Show" }));
+      expect(await screen.findByText("Quick thought")).toBeTruthy();
+      expect(
+        [...mocks.files.values()]
+          .find((text) => text.includes("Quick thought"))
+          ?.trimEnd(),
+      ).toMatch(/Quick thought$/);
+    },
+  );
+
   it("toggles a checklist item, filters by tag and pins an entry", async () => {
     const user = userEvent.setup();
     seed("20261220-090000-aaaa", "Plan #work\n- [ ] Draft\n- [x] Review\n");

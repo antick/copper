@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Journal can retry indexing edits, moves and deletions without repeating them. URLs stay visible in checklists, formatted text and autolinks. Capturing from a parent such as `#2026` in `#2026/work` no longer appends a numeric reference.
+
 - Journal now retries indexing a saved capture without creating another file, requires a revision for edits and preserves indentation in pasted Markdown. Tags over 200 characters or 16 levels stay as plain text so navigation stays responsive and restores consistently.
 
 - Show the current disk version on Journal edit conflicts, report permission changes during indexing, and reveal saved entries hidden by search. If note promotion creates a file but indexing fails, open the file or retry indexing in the same session without creating another copy.

@@ -172,7 +172,7 @@ export const JournalComposer = forwardRef<
     onSubmit: () => void;
     saving: boolean;
     shortcut: string;
-    defaultTag?: string;
+    defaultTag?: string | null;
   }
 >(function JournalComposer(
   { value, onChange, onSubmit, saving, shortcut, defaultTag },
@@ -192,9 +192,11 @@ export const JournalComposer = forwardRef<
         ref={ref}
         label="Journal entry"
         placeholder={
-          defaultTag
-            ? `Capture a thought in #${defaultTag}…`
-            : "Capture a thought… use #tags, - [ ] checklists and [[note links]]"
+          defaultTag === null
+            ? "Save to All entries or include a nested #tag…"
+            : defaultTag
+              ? `Capture a thought in #${defaultTag}…`
+              : "Capture a thought… use #tags, - [ ] checklists and [[note links]]"
         }
         value={value}
         onChange={onChange}
@@ -230,7 +232,7 @@ export const JournalComposerPanel = forwardRef<
     onSubmit: (body: string) => Promise<boolean>;
     saving: boolean;
     shortcut: string;
-    defaultTag?: string;
+    defaultTag?: string | null;
   }
 >(function JournalComposerPanel(
   { draftKey, onSubmit, saving, shortcut, defaultTag },

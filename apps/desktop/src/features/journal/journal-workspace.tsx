@@ -47,6 +47,8 @@ import { DOCUMENT_CONFLICT_CODE } from "../../../shared/document-save";
 import {
   extractJournalTags,
   journalEntryTitle,
+  journalTagMatches,
+  normalizeJournalTag,
   toggleJournalChecklistLine,
 } from "../../../shared/journal";
 
@@ -113,6 +115,12 @@ export function JournalWorkspace({
   const problems = problemsQuery.data ?? [];
   const mutations = useJournalMutations(vaultId);
   const target = navigation.target;
+  // A numeric parent such as 2026/work's "2026" is a filter, but #2026
+  // alone is an issue reference. Never append a tag that changes on parse.
+  const filterOnly =
+    target.kind === "tag" && normalizeJournalTag(target.tag) !== target.tag;
+  const defaultTag =
+    target.kind === "tag" && !filterOnly ? target.tag : undefined;
   const [searchVersion, setSearchVersion] = useState(0);
   const [query, setQuery] = useState("");
   // Bumped to remount the composer after text is added to its draft.
@@ -235,8 +243,8 @@ export function JournalWorkspace({
   async function submit(text: string): Promise<boolean> {
     let body = text.trimEnd();
     if (!body || mutations.create.isPending) return false;
-    if (target.kind === "tag" && !extractJournalTags(body).includes(target.tag))
-      body = `${body}\n\n#${target.tag}`;
+    if (defaultTag && !journalTagMatches(extractJournalTags(body), defaultTag))
+      body = `${body}\n\n#${defaultTag}`;
     try {
       const created = await mutations.create.mutateAsync(body);
       const shown =
@@ -582,7 +590,7 @@ export function JournalWorkspace({
                 onSubmit={submit}
                 saving={mutations.create.isPending}
                 shortcut={saveShortcut}
-                defaultTag={target.kind === "tag" ? target.tag : undefined}
+                defaultTag={filterOnly ? null : defaultTag}
               />
             ) : null}
             {problems.length ? (
