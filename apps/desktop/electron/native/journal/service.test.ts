@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { DOCUMENT_CONFLICT_CODE } from "../../../shared/document-save";
 import type { CopperError } from "../errors";
 import { indexFilePath, indexVault, rebuildIndex } from "../index/indexer";
@@ -336,6 +336,46 @@ describe("journal service", () => {
       ".copper/journal/archive/2026/11/20261220-100000-bbbb.md",
     );
     expect(restoreJournalEntry(root, db, archived.path).path).toBe(misfiled);
+  });
+
+  it("isolates a denied Journal read, retries it and clears removed warnings", () => {
+    const { root, db } = vault();
+    const entry = createJournalEntry(root, db, "Readable");
+    const absolute = path.join(root, entry.path);
+    fs.appendFileSync(absolute, " changed");
+    fs.writeFileSync(path.join(root, "other.md"), "searchable");
+    const read = fs.readFileSync;
+    const spy = vi
+      .spyOn(fs, "readFileSync")
+      .mockImplementation((...args: Parameters<typeof fs.readFileSync>) => {
+        if (String(args[0]) === absolute)
+          throw Object.assign(new Error("permission denied"), {
+            code: "EACCES",
+          });
+        return Reflect.apply(read, fs, args);
+      });
+    try {
+      indexVault(db, root);
+      expect(searchNotes(db, "searchable").map((note) => note.path)).toContain(
+        "other.md",
+      );
+      expect(listJournalEntries(db)).toEqual([]);
+      expect(listJournalProblems(root, db)).toEqual([
+        { path: entry.path, reason: expect.stringContaining("EACCES") },
+      ]);
+      fs.unlinkSync(absolute);
+      indexVault(db, root);
+      expect(listJournalProblems(root, db)).toEqual([]);
+      fs.writeFileSync(absolute, "---\ntype: journal\n---\nchanged");
+      indexFilePath(db, root, entry.path);
+      expect(listJournalProblems(root, db)).toHaveLength(1);
+      spy.mockRestore();
+      indexVault(db, root);
+      expect(listJournalEntries(db)[0].body).toContain("changed");
+      expect(listJournalProblems(root, db)).toEqual([]);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it("reports Journal files that are not readable entries", () => {

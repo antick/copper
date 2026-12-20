@@ -7,6 +7,7 @@ import {
   isArchivedJournalPath,
   isJournalId,
   isJournalSourcePath,
+  isJournalStorageFile,
   JOURNAL_DIR,
   JOURNAL_TYPE,
   journalIdDate,
@@ -91,6 +92,7 @@ function extractTags(line: string): string[] {
 }
 
 function deletePath(db: Database.Database, relative: string): void {
+  db.prepare("DELETE FROM journal_read_errors WHERE path = ?").run(relative);
   db.prepare("DELETE FROM files WHERE path = ?").run(relative);
   db.prepare("DELETE FROM headings WHERE file_path = ?").run(relative);
   db.prepare("DELETE FROM links WHERE source_path = ?").run(relative);
@@ -108,7 +110,24 @@ function writeFileIndex(
   relative: string,
 ): void {
   const meta = fs.statSync(absolute);
-  const source = fs.readFileSync(absolute, "utf8");
+  let source: string;
+  try {
+    source = fs.readFileSync(absolute, "utf8");
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (
+      !isJournalStorageFile(relative) ||
+      !code ||
+      !["EACCES", "EPERM", "EIO", "ENOENT"].includes(code)
+    )
+      throw error;
+    deletePath(db, relative);
+    if (code !== "ENOENT")
+      db.prepare(
+        "INSERT INTO journal_read_errors (path,reason) VALUES (?,?)",
+      ).run(relative, `Could not read the file (${code}).`);
+    return;
+  }
   const hash = crypto.createHash("sha256").update(source).digest("hex");
   let parsed: ReturnType<typeof parseFrontmatter>;
   try {
@@ -403,8 +422,14 @@ export function indexVault(dbPath: string, vaultRoot: string): number {
       }>) {
         existing.set(row.path, { mtime: row.mtime_ns, size: row.size_bytes });
       }
+      // Error rows have no file metadata, so retry them on every scan.
+      const failures = db
+        .prepare("SELECT path FROM journal_read_errors")
+        .all() as { path: string }[];
       const seen = new Set<string>();
       const indexed = indexDir(db, vaultRoot, vaultRoot, existing, seen);
+      for (const { path } of failures)
+        if (!seen.has(path)) deletePath(db, path);
       for (const filePath of existing.keys()) {
         if (!seen.has(filePath)) {
           deletePath(db, filePath);

@@ -200,7 +200,11 @@ export function listJournalProblems(
 ): JournalProblem[] {
   const db = openIndex(dbPath);
   let paths: string[];
+  let problems: JournalProblem[];
   try {
+    problems = db
+      .prepare("SELECT path,reason FROM journal_read_errors ORDER BY path")
+      .all() as JournalProblem[];
     paths = (
       db
         .prepare(
@@ -214,7 +218,7 @@ export function listJournalProblems(
   } finally {
     db.close();
   }
-  const problems: JournalProblem[] = [];
+
   for (const relative of paths) {
     let reason: string;
     try {
