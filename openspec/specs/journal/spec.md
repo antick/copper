@@ -118,6 +118,10 @@ The system SHALL convert an entry into a Tasks issue and promote an entry into a
 - **WHEN** the user promotes an entry to a note
 - **THEN** a new note with the entry text is created at the Vault root and opens in Notes
 
+#### Scenario: Indexing fails after promotion
+- **WHEN** the note is created but indexing fails
+- **THEN** the user can open it and repeating promotion for the same revision in this session retries indexing the same path
+
 ### Requirement: External changes
 The system SHALL reindex and refresh Journal views when entry files change outside Copper.
 

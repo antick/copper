@@ -24,6 +24,7 @@ import {
 
 const mocks = vi.hoisted(() => ({
   files: new Map<string, string>(),
+  indexFile: vi.fn(async () => undefined),
   notePathByTitle: vi.fn(async () => "meeting.md"),
   listCalls: { count: 0 },
   problems: [] as Array<{ path: string; reason: string }>,
@@ -66,7 +67,10 @@ vi.mock("@/lib/copper", async () => {
         restoreEntry: call("restore_journal_entry"),
         deleteEntry: call("delete_journal_entry"),
       },
-      search: { notePathByTitle: mocks.notePathByTitle },
+      search: {
+        indexFile: mocks.indexFile,
+        notePathByTitle: mocks.notePathByTitle,
+      },
       tasks: { createIssue: mocks.createIssue },
     },
   };
@@ -95,7 +99,8 @@ function Harness(props: Partial<ComponentProps<typeof JournalWorkspace>> = {}) {
       navigation={navigation}
       onNavigate={dispatch}
       onOpenNote={() => false}
-      onPromoteToNote={async () => "note.md"}
+      onOpenPromotedNote={() => undefined}
+      onCreateNote={async () => "note.md"}
       onOpenIssue={() => undefined}
       {...props}
     />
@@ -584,6 +589,39 @@ describe("JournalWorkspace", () => {
     await user.click(within(alert).getByRole("button", { name: "Open issue" }));
     expect(onOpenIssue).toHaveBeenCalledWith("ISSUE-9");
     expect(mocks.createIssue).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries indexing the created note without creating another copy", async () => {
+    const user = userEvent.setup();
+    seed("20261220-090000-aaaa", "Plan");
+    const onCreateNote = vi.fn(async () => "Plan.md");
+    const onOpenPromotedNote = vi.fn();
+    mocks.indexFile.mockRejectedValueOnce(new Error("Index busy"));
+    const first = renderJournal({ onCreateNote, onOpenPromotedNote });
+    await screen.findByText("Plan");
+    const promote = async () => {
+      await user.click(
+        screen.getByRole("button", { name: "More entry actions" }),
+      );
+      await user.click(
+        await screen.findByRole("menuitem", { name: "Promote to note" }),
+      );
+    };
+    await promote();
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Created Plan.md",
+    );
+    expect(screen.getByRole("button", { name: "Open note" })).toBeTruthy();
+    first.unmount();
+    renderJournal({ onCreateNote, onOpenPromotedNote });
+    await screen.findByText("Plan");
+    await promote();
+    await waitFor(() =>
+      expect(onOpenPromotedNote).toHaveBeenCalledWith("Plan.md"),
+    );
+    expect(onCreateNote).toHaveBeenCalledTimes(1);
+    expect(mocks.indexFile).toHaveBeenCalledTimes(2);
+    expect(mocks.indexFile).toHaveBeenLastCalledWith("demo", "Plan.md");
   });
 
   it("archives, restores, converts and deletes entries", async () => {

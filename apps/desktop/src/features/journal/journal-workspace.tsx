@@ -52,6 +52,10 @@ import {
 
 const PAGE_SIZE = 100;
 
+// Opening the created note unmounts Journal. Keep failed indexing retries
+// available when the user returns to the same Vault in this session.
+const pendingNotes = new Map<string, { hash: string; path: string }>();
+
 export type JournalNotice = {
   kind: "info" | "error";
   text: string;
@@ -86,7 +90,8 @@ export function JournalWorkspace({
   navigation,
   onNavigate,
   onOpenNote,
-  onPromoteToNote,
+  onCreateNote,
+  onOpenPromotedNote,
   onOpenIssue,
 }: {
   vaultId: string;
@@ -98,8 +103,8 @@ export function JournalWorkspace({
   onNavigate: Dispatch<JournalNavigationAction>;
   /** Resolves a wikilink to a note and opens it; false when nothing matches. */
   onOpenNote: (target: string) => boolean;
-  /** Creates a note from text and opens it in Notes; returns the note path. */
-  onPromoteToNote: (title: string, body: string) => Promise<string>;
+  onOpenPromotedNote: (path: string) => void;
+  onCreateNote: (title: string, body: string) => Promise<string>;
   onOpenIssue: (id: string) => void;
 }) {
   const queryClient = useQueryClient();
@@ -396,12 +401,35 @@ export function JournalWorkspace({
           });
         }
       } else if (action === "promote") {
-        await withBusy(entry.path, () =>
-          onPromoteToNote(
-            journalEntryTitle(entry.body, "Journal note"),
-            entry.body,
-          ),
-        );
+        await withBusy(entry.path, async () => {
+          const key = `${vaultId}\u0000${entry.path}`;
+          const pending = pendingNotes.get(key);
+          const path =
+            pending?.hash === entry.hash
+              ? pending.path
+              : await onCreateNote(
+                  journalEntryTitle(entry.body, "Journal note"),
+                  entry.body,
+                );
+          const openNote = () => onOpenPromotedNote(path);
+          try {
+            await copper.search.indexFile(vaultId, path);
+          } catch (error) {
+            pendingNotes.set(key, { hash: entry.hash, path });
+            setNotice({
+              kind: "error",
+              text: errorText(
+                error,
+                `Created ${path}, but indexing failed. Promote again to retry indexing`,
+              ),
+              action: { label: "Open note", run: openNote },
+            });
+            return;
+          }
+          pendingNotes.delete(key);
+          await queryClient.invalidateQueries({ queryKey: ["vault", vaultId] });
+          openNote();
+        });
       }
     } catch (error) {
       const labels: Record<JournalEntryAction, string> = {

@@ -376,7 +376,7 @@ export function AppShell({
               noteActions.openPinned(path);
               return true;
             }}
-            onPromoteToNote={async (title, body) => {
+            onCreateNote={async (title, body) => {
               const path = journalNotePath(
                 title,
                 new Set([
@@ -385,13 +385,11 @@ export function AppShell({
                 ]),
               );
               await copper.files.createFile(vaultId, path, body);
-              await copper.search.indexFile(vaultId, path);
-              await queryClient.invalidateQueries({
-                queryKey: ["vault", vaultId],
-              });
+              return path;
+            }}
+            onOpenPromotedNote={(path) => {
               setWorkspaceMode("notes");
               noteActions.openPinned(path);
-              return path;
             }}
             onOpenIssue={(id) => {
               setWorkspaceMode("tasks");

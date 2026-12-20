@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Show the current disk version on Journal edit conflicts, report permission changes during indexing, and reveal saved entries hidden by search. If note promotion creates a file but indexing fails, open the file or retry indexing in the same session without creating another copy.
+
 - Keep newer Journal edits active during issue conversion. Report unreadable Journal files without blocking other notes, ignore headings and code in tag counts, and exclude code examples from checklists. Tasks skips Journal storage and reuses a single discovery pass during conversion.
 
 - Fix Journal conversion retries after archive collisions, rapid external edits and deletions, draft recovery for duplicate IDs, title links to older notes, capture from Archived and missing Notes backlinks when a Journal heading matches.
