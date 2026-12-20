@@ -1,6 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useQueryClient } from "@tanstack/react-query";
-import { Search, X } from "lucide-react";
+import { AlertTriangle, Search, X } from "lucide-react";
 import { type Dispatch, useEffect, useMemo, useRef, useState } from "react";
 import { WorkspaceTopBar } from "@/components/shell/workspace-top-bar";
 import { IconButton } from "@/components/ui/icon-button";
@@ -29,7 +29,7 @@ import {
   useJournalEntries,
   useJournalMutations,
 } from "@/features/journal/queries";
-import { TaskMutationError, TaskState } from "@/features/tasks/task-ui";
+import { TaskState } from "@/features/tasks/task-ui";
 import { copper } from "@/lib/copper";
 import type { JournalEntry } from "@/lib/copper/journal";
 import type {
@@ -281,22 +281,41 @@ export function JournalWorkspace({
         await withBusy(entry.id, () => mutations.restore.mutateAsync(entry.id));
         setNotice({ kind: "info", text: "Entry restored." });
       } else if (action === "convert") {
-        const issue = await withBusy(entry.id, async () => {
-          const created = await copper.tasks.createIssue(vaultId, {
+        // Two steps: create the issue, then archive the entry. If the second
+        // step fails the issue still exists, so say so instead of inviting a
+        // retry that would create a duplicate issue.
+        const issue = await withBusy(entry.id, () =>
+          copper.tasks.createIssue(vaultId, {
             title: journalEntryTitle(entry.body),
             body: entry.body,
-          });
-          await mutations.archive.mutateAsync(entry.id);
-          return created;
-        });
+          }),
+        );
         void queryClient.invalidateQueries({
           queryKey: ["vault", vaultId, "tasks"],
         });
-        setNotice({
-          kind: "info",
-          text: `Converted to ${issue.id}. The entry was archived.`,
-          action: { label: "Open issue", run: () => onOpenIssue(issue.id) },
-        });
+        const openIssue = {
+          label: "Open issue",
+          run: () => onOpenIssue(issue.id),
+        };
+        try {
+          await withBusy(entry.id, () =>
+            mutations.archive.mutateAsync(entry.id),
+          );
+          setNotice({
+            kind: "info",
+            text: `Converted to ${issue.id}. The entry was archived.`,
+            action: openIssue,
+          });
+        } catch (error) {
+          setNotice({
+            kind: "error",
+            text: errorText(
+              error,
+              `Created ${issue.id}, but the entry was not archived`,
+            ),
+            action: openIssue,
+          });
+        }
       } else if (action === "promote") {
         await withBusy(entry.id, () =>
           onPromoteToNote(
@@ -419,10 +438,18 @@ export function JournalWorkspace({
               />
             ) : null}
             <div className="copper-journal-notice-slot" aria-live="polite">
-              {notice?.kind === "error" ? (
-                <TaskMutationError message={notice.text} />
-              ) : notice ? (
-                <div className="copper-journal-notice" role="status">
+              {notice ? (
+                <div
+                  className={
+                    notice.kind === "error"
+                      ? "copper-task-error copper-journal-notice"
+                      : "copper-journal-notice"
+                  }
+                  role={notice.kind === "error" ? "alert" : "status"}
+                >
+                  {notice.kind === "error" ? (
+                    <AlertTriangle size={14} aria-hidden />
+                  ) : null}
                   <span>{notice.text}</span>
                   {notice.action ? (
                     <button

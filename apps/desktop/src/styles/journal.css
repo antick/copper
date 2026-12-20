@@ -306,6 +306,12 @@
   flex: 1;
 }
 
+.copper-journal-notice.copper-task-error {
+  border-color: color-mix(in srgb, var(--pill-red-fg), transparent 70%);
+  background: var(--pill-red-bg);
+  color: var(--pill-red-fg);
+}
+
 /* Timeline */
 .copper-journal-day h2 {
   display: flex;

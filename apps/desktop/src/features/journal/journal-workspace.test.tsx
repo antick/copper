@@ -216,6 +216,31 @@ describe("JournalWorkspace", () => {
     expect(mocks.files.get(path)).not.toContain("mine");
   });
 
+  it("reports a created issue when archiving the converted entry fails", async () => {
+    const user = userEvent.setup();
+    seed("20261220-090000-aaaa", "Turn into issue\n");
+    const path = journalEntryPath("20261220-090000-aaaa", false);
+    mocks.createIssue.mockImplementationOnce(async (_vaultId, input) => {
+      // Something else removes the entry before it can be archived.
+      mocks.files.delete(path);
+      return { id: "ISSUE-9", title: input.title };
+    });
+    const onOpenIssue = vi.fn();
+    renderJournal({ onOpenIssue });
+    await user.click(
+      await screen.findByRole("button", { name: "More entry actions" }),
+    );
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Convert to issue" }),
+    );
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Created ISSUE-9");
+    expect(alert.textContent).toContain("not archived");
+    await user.click(within(alert).getByRole("button", { name: "Open issue" }));
+    expect(onOpenIssue).toHaveBeenCalledWith("ISSUE-9");
+    expect(mocks.createIssue).toHaveBeenCalledTimes(1);
+  });
+
   it("archives, restores, converts and deletes entries", async () => {
     const user = userEvent.setup();
     const onOpenIssue = vi.fn();
