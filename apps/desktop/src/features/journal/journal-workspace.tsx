@@ -12,6 +12,7 @@ import {
 import {
   type JournalEntryAction,
   JournalEntryCard,
+  type JournalSaveResult,
 } from "@/features/journal/journal-entry-card";
 import {
   filterJournalEntries,
@@ -37,6 +38,7 @@ import type {
   JournalView,
 } from "@/lib/copper/settings";
 import { isMacPlatform } from "@/lib/platform";
+import { DOCUMENT_CONFLICT_CODE } from "../../../shared/document-save";
 import {
   extractJournalTags,
   journalEntryTitle,
@@ -226,21 +228,32 @@ export function JournalWorkspace({
     entry: JournalEntry,
     input: { body?: string; pinned?: boolean },
     failure: string,
-  ) {
+    options: { expectedHash?: string; inlineConflict?: boolean } = {},
+  ): Promise<JournalSaveResult> {
+    const expectedHash = options.expectedHash ?? entry.hash;
     try {
       await withBusy(entry.id, () =>
         mutations.update.mutateAsync({
           id: entry.id,
-          input: { ...input, expectedHash: entry.hash || undefined },
+          input: { ...input, expectedHash: expectedHash || undefined },
         }),
       );
-      return true;
+      return "saved";
     } catch (error) {
-      setNotice({ kind: "error", text: errorText(error, failure) });
       void queryClient.invalidateQueries({
         queryKey: journalKeys.all(vaultId),
       });
-      return false;
+      if ((error as { code?: string }).code === DOCUMENT_CONFLICT_CODE) {
+        // The editor shows the latest version and asks what to keep.
+        if (options.inlineConflict) return "conflict";
+        setNotice({
+          kind: "error",
+          text: `${failure}: the entry changed on disk. Try again on the latest version.`,
+        });
+        return "conflict";
+      }
+      setNotice({ kind: "error", text: errorText(error, failure) });
+      return "failed";
     }
   }
 
@@ -481,8 +494,11 @@ export function JournalWorkspace({
                         entry={entry}
                         busy={busyIds.has(entry.id)}
                         saveShortcut={saveShortcut}
-                        onSave={(body) =>
-                          update(entry, { body }, "Couldn’t save the entry")
+                        onSave={(body, hash) =>
+                          update(entry, { body }, "Couldn’t save the entry", {
+                            expectedHash: hash,
+                            inlineConflict: true,
+                          })
                         }
                         onTogglePin={() =>
                           void update(

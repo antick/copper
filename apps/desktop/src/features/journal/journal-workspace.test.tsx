@@ -173,6 +173,47 @@ describe("JournalWorkspace", () => {
       ).value,
     ).toBe("Mine");
     expect(mocks.files.get(path)).toContain("Theirs");
+
+    // The latest disk version is shown next to the kept draft.
+    const conflict = await screen.findByRole("alert");
+    await within(conflict).findByText(/Theirs/);
+
+    // Saving again must not silently replace the change made elsewhere.
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await screen.findByRole("alert");
+    expect(mocks.files.get(path)).toContain("Theirs");
+    expect(mocks.files.get(path)).not.toContain("Mine");
+
+    // Replacing is an explicit choice.
+    await user.click(screen.getByRole("button", { name: "Replace with mine" }));
+    await waitFor(() => expect(mocks.files.get(path)).toContain("Mine"));
+    expect(mocks.files.get(path)).not.toContain("Theirs");
+    expect(
+      screen.queryByRole("textbox", { name: "Edit journal entry" }),
+    ).toBeNull();
+  });
+
+  it("can discard an edit after a conflict", async () => {
+    const user = userEvent.setup();
+    seed("20261220-090000-aaaa", "Original\n");
+    renderJournal();
+    await screen.findByText("Original");
+    await user.click(screen.getByRole("button", { name: "Edit entry" }));
+    await user.type(
+      screen.getByRole("textbox", { name: "Edit journal entry" }),
+      " mine",
+    );
+    const path = journalEntryPath("20261220-090000-aaaa", false);
+    mocks.files.set(path, `${mocks.files.get(path)}Theirs\n`);
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Discard my changes" }),
+    );
+    expect(
+      screen.queryByRole("textbox", { name: "Edit journal entry" }),
+    ).toBeNull();
+    expect(mocks.files.get(path)).toContain("Theirs");
+    expect(mocks.files.get(path)).not.toContain("mine");
   });
 
   it("archives, restores, converts and deletes entries", async () => {

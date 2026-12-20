@@ -565,3 +565,33 @@
     transition: none;
   }
 }
+
+.copper-journal-conflict {
+  margin: 8px 8px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--pill-red-fg);
+  border-radius: var(--radius-sm);
+  background: var(--pill-red-bg);
+  color: var(--text-primary);
+  font-size: 12.5px;
+}
+
+.copper-journal-conflict p {
+  margin: 0 0 6px;
+}
+
+.copper-journal-conflict .copper-journal-markdown {
+  max-height: 160px;
+  overflow: auto;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--elevated-bg);
+  font-size: 13px;
+}
+
+.copper-journal-conflict-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}

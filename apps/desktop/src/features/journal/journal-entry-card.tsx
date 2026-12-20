@@ -22,6 +22,8 @@ import {
 } from "@/features/journal/journal-model";
 import type { JournalEntry } from "@/lib/copper/journal";
 
+export type JournalSaveResult = "saved" | "conflict" | "failed";
+
 export type JournalEntryAction =
   | "copy"
   | "convert"
@@ -44,25 +46,40 @@ export function JournalEntryCard({
   entry: JournalEntry;
   busy: boolean;
   saveShortcut: string;
-  onSave: (body: string) => Promise<boolean>;
+  /** Saves only if the file still matches `expectedHash`. */
+  onSave: (body: string, expectedHash: string) => Promise<JournalSaveResult>;
   onTogglePin: () => void;
   onToggleTask: (line: number) => void;
   onAction: (action: JournalEntryAction) => void;
   onSelectTag: (tag: string) => void;
   onOpenWikilink: (target: string) => void;
 }) {
-  const [draft, setDraft] = useState<string | null>(null);
+  const [draft, setDraftState] = useState<string | null>(null);
+  // The disk version the draft is based on; saves are refused if it moved.
+  const [baseHash, setBaseHash] = useState("");
+  const [conflict, setConflict] = useState(false);
   const editing = draft !== null;
+  function setDraft(value: string | null) {
+    setDraftState(value);
+    if (value === null) setConflict(false);
+  }
+  function startEditing() {
+    setBaseHash(entry.hash);
+    setConflict(false);
+    setDraftState(entry.body.replace(/\n$/, ""));
+  }
   const edited = entry.updated && entry.updated !== entry.created;
   const totalTasks = entry.openTasks + entry.doneTasks;
 
-  async function save() {
+  async function save(hash = baseHash) {
     if (draft === null || !draft.trim()) return;
-    if (draft.trimEnd() === entry.body.trimEnd()) {
+    if (!conflict && draft.trimEnd() === entry.body.trimEnd()) {
       setDraft(null);
       return;
     }
-    if (await onSave(draft)) setDraft(null);
+    const result = await onSave(draft, hash);
+    if (result === "saved") setDraft(null);
+    else if (result === "conflict") setConflict(true);
   }
 
   return (
@@ -111,7 +128,7 @@ export function JournalEntryCard({
                   <IconButton
                     label="Edit entry"
                     disabled={busy}
-                    onClick={() => setDraft(entry.body.replace(/\n$/, ""))}
+                    onClick={startEditing}
                   >
                     <Pencil size={14} strokeWidth={1.75} />
                   </IconButton>
@@ -189,6 +206,35 @@ export function JournalEntryCard({
             void save();
           }}
         >
+          {conflict ? (
+            <div className="copper-journal-conflict" role="alert">
+              <p>
+                This entry changed on disk while you were editing. The latest
+                version is shown below; your text is kept in the editor.
+              </p>
+              <JournalMarkdown source={entry.body} tasksDisabled />
+              <div className="copper-journal-conflict-actions">
+                <button
+                  type="button"
+                  className="copper-text-button"
+                  onClick={() => setDraft(null)}
+                >
+                  Discard my changes
+                </button>
+                <button
+                  type="button"
+                  className="copper-task-danger"
+                  disabled={busy}
+                  onClick={() => {
+                    setBaseHash(entry.hash);
+                    void save(entry.hash);
+                  }}
+                >
+                  Replace with mine
+                </button>
+              </div>
+            </div>
+          ) : null}
           <JournalTextArea
             label="Edit journal entry"
             value={draft}
