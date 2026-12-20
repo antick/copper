@@ -37,6 +37,7 @@ vi.mock("@/lib/copper", async () => {
   return {
     copper: {
       journal: {
+        listProblems: async () => [],
         listEntries: async () =>
           service.dispatchPreviewJournal(
             "list_journal_entries",

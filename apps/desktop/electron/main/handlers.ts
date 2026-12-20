@@ -34,6 +34,7 @@ import {
   createJournalEntry,
   deleteJournalEntry,
   listJournalEntries,
+  listJournalProblems,
   restoreJournalEntry,
   updateJournalEntry,
 } from "../native/journal/service";
@@ -366,6 +367,11 @@ export async function handleCommand(
       return listJournalEntries(dbPath(str("vaultId")), {
         includeArchived: args.includeArchived === true,
       });
+    case "list_journal_problems":
+      return listJournalProblems(
+        vaultRoot(str("vaultId")),
+        dbPath(str("vaultId")),
+      );
     case "create_journal_entry":
       return createJournalEntry(
         vaultRoot(str("vaultId")),

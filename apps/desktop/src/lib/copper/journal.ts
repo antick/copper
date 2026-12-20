@@ -31,6 +31,16 @@ export function listEntries(
   });
 }
 
+export interface JournalProblem {
+  path: string;
+  reason: string;
+}
+
+/** Files in Journal storage that could not be read as entries. */
+export function listProblems(vaultId: string): Promise<JournalProblem[]> {
+  return copperInvoke<JournalProblem[]>("list_journal_problems", { vaultId });
+}
+
 export function createEntry(
   vaultId: string,
   body: string,

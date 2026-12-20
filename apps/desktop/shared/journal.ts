@@ -11,6 +11,9 @@ export const JOURNAL_ID_PATTERN = /^\d{8}-\d{6}-[0-9a-f]{4}$/;
 
 const SOURCE_PATTERN =
   /^\.copper\/journal\/(entries|archive)\/(\d{4})\/(\d{2})\/(\d{8}-\d{6}-[0-9a-f]{4})\.md$/;
+/** Any Markdown file in a Journal month folder, valid entry or not. */
+const STORAGE_FILE_PATTERN =
+  /^\.copper\/journal\/(entries|archive)\/\d{4}\/\d{2}\/[^/.][^/]*\.(md|markdown)$/i;
 const DIRECTORY_PATTERN =
   /^\.copper\/journal(?:\/(?:entries|archive)(?:\/\d{4}(?:\/\d{2})?)?)?$/;
 
@@ -20,6 +23,14 @@ export function isJournalId(value: unknown): value is string {
 
 export function isJournalSourcePath(value: string): boolean {
   return SOURCE_PATTERN.test(value);
+}
+
+/**
+ * Files Copper indexes and watches in Journal storage. Includes files that are
+ * not valid entries so they can be reported instead of silently ignored.
+ */
+export function isJournalStorageFile(value: string): boolean {
+  return STORAGE_FILE_PATTERN.test(value);
 }
 
 export function isJournalStorageDirectory(value: string): boolean {

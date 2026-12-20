@@ -32,6 +32,7 @@ import {
   journalKeys,
   useJournalEntries,
   useJournalMutations,
+  useJournalProblems,
 } from "@/features/journal/queries";
 import { useLocalDay } from "@/features/journal/use-local-day";
 import { TaskState } from "@/features/tasks/task-ui";
@@ -101,6 +102,8 @@ export function JournalWorkspace({
 }) {
   const queryClient = useQueryClient();
   const entriesQuery = useJournalEntries(vaultId);
+  const problemsQuery = useJournalProblems(vaultId);
+  const problems = problemsQuery.data ?? [];
   const mutations = useJournalMutations(vaultId);
   const target = navigation.target;
   const [query, setQuery] = useState("");
@@ -505,6 +508,28 @@ export function JournalWorkspace({
                 shortcut={saveShortcut}
                 defaultTag={target.kind === "tag" ? target.tag : undefined}
               />
+            ) : null}
+            {problems.length ? (
+              <details className="copper-journal-problems">
+                <summary>
+                  <AlertTriangle size={14} aria-hidden />
+                  {problems.length === 1
+                    ? "1 Journal file couldn’t be read"
+                    : `${problems.length} Journal files couldn’t be read`}
+                </summary>
+                <p>
+                  These files are in the Journal folder but are not shown. Fix
+                  or move them, and they will appear once readable.
+                </p>
+                <ul>
+                  {problems.map((problem) => (
+                    <li key={problem.path}>
+                      <code>{problem.path}</code>
+                      <span>{problem.reason}</span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
             ) : null}
             <div className="copper-journal-notice-slot" aria-live="polite">
               {notice ? (

@@ -182,6 +182,56 @@ export function listJournalEntries(
   }
 }
 
+export interface JournalProblem {
+  path: string;
+  reason: string;
+}
+
+/**
+ * Markdown files in Journal storage that are not readable entries, with the
+ * reason, so they are reported instead of silently missing from the timeline.
+ */
+export function listJournalProblems(
+  root: string,
+  dbPath: string,
+): JournalProblem[] {
+  const db = openIndex(dbPath);
+  let paths: string[];
+  try {
+    paths = (
+      db
+        .prepare(
+          `SELECT path FROM files
+           WHERE path GLOB '.copper/journal/*'
+             AND path NOT IN (SELECT path FROM journal_entries)
+           ORDER BY path`,
+        )
+        .all() as Array<{ path: string }>
+    ).map((row) => row.path);
+  } finally {
+    db.close();
+  }
+  const problems: JournalProblem[] = [];
+  for (const relative of paths) {
+    let reason: string;
+    try {
+      const [source] = readFile(root, relative);
+      const parsed = parseFrontmatter(source);
+      if (!isJournalSourcePath(relative))
+        reason =
+          "The file name is not an entry id like 20261220-094201-a1b2.md.";
+      else if (parsed.values.type !== JOURNAL_TYPE)
+        reason = "The frontmatter does not say type: journal.";
+      else continue;
+    } catch (error) {
+      if (error instanceof CopperError && error.code === "not_found") continue;
+      reason = `The file could not be read: ${error instanceof Error ? error.message : String(error)}`;
+    }
+    problems.push({ path: relative, reason });
+  }
+  return problems;
+}
+
 export function createJournalEntry(
   root: string,
   dbPath: string,

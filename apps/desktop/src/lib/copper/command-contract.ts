@@ -163,6 +163,7 @@ const commands: Record<string, Record<string, Rule>> = {
   archive_project: entity,
   delete_project: entity,
   list_journal_entries: { ...vault, includeArchived: optional(boolean) },
+  list_journal_problems: vault,
   create_journal_entry: { ...vault, body: text },
   update_journal_entry: {
     ...file,

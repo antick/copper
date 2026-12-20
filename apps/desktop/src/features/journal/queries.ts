@@ -8,6 +8,8 @@ import type {
 
 export const journalKeys = {
   all: (vaultId: string) => ["vault", vaultId, "journal"] as const,
+  problems: (vaultId: string) =>
+    ["vault", vaultId, "journal", "problems"] as const,
   entries: (vaultId: string) =>
     ["vault", vaultId, "journal", "entries"] as const,
 };
@@ -22,6 +24,14 @@ export function useJournalEntries(vaultId: string | undefined) {
     queryKey: journalKeys.entries(vaultId ?? ""),
     queryFn: () =>
       copper.journal.listEntries(vaultId ?? "", { includeArchived: true }),
+    enabled: Boolean(vaultId),
+  });
+}
+
+export function useJournalProblems(vaultId: string | undefined) {
+  return useQuery({
+    queryKey: journalKeys.problems(vaultId ?? ""),
+    queryFn: () => copper.journal.listProblems(vaultId ?? ""),
     enabled: Boolean(vaultId),
   });
 }

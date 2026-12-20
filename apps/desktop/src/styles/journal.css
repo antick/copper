@@ -606,3 +606,49 @@
   gap: 8px;
   margin-top: 8px;
 }
+
+.copper-journal-problems {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--pill-orange-bg);
+  color: var(--pill-orange-fg);
+  font-size: 12.5px;
+}
+
+.copper-journal-problems summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-weight: 560;
+}
+
+.copper-journal-problems p {
+  margin: 6px 0;
+  color: var(--text-secondary);
+}
+
+.copper-journal-problems ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.copper-journal-problems li {
+  display: grid;
+  gap: 1px;
+}
+
+.copper-journal-problems code {
+  color: var(--text-primary);
+  font: 11.5px var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.copper-journal-problems li span {
+  color: var(--text-secondary);
+}

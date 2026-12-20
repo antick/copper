@@ -19,6 +19,7 @@ import {
 const mocks = vi.hoisted(() => ({
   files: new Map<string, string>(),
   listCalls: { count: 0 },
+  problems: [] as Array<{ path: string; reason: string }>,
   createIssue: vi.fn(async (_vaultId: string, input: { title: string }) => ({
     id: "ISSUE-7",
     title: input.title,
@@ -52,6 +53,7 @@ vi.mock("@/lib/copper", async () => {
               mocks.files,
             ),
           ),
+        listProblems: async () => mocks.problems,
         updateEntry: call("update_journal_entry"),
         archiveEntry: call("archive_journal_entry"),
         restoreEntry: call("restore_journal_entry"),
@@ -115,6 +117,25 @@ describe("JournalWorkspace", () => {
     mocks.files.clear();
     mocks.createIssue.mockClear();
     mocks.listCalls.count = 0;
+    mocks.problems = [];
+  });
+
+  it("lists Journal files that could not be read", async () => {
+    const user = userEvent.setup();
+    mocks.problems = [
+      {
+        path: ".copper/journal/entries/2026/12/my notes.md",
+        reason:
+          "The file name is not an entry id like 20261220-094201-a1b2.md.",
+      },
+    ];
+    renderJournal();
+    const summary = await screen.findByText("1 Journal file couldn’t be read");
+    await user.click(summary);
+    expect(
+      screen.getByText(".copper/journal/entries/2026/12/my notes.md"),
+    ).toBeTruthy();
+    expect(screen.getByText(/not an entry id/)).toBeTruthy();
   });
 
   it("moves Today to Yesterday after local midnight", async () => {

@@ -11,6 +11,7 @@ import {
   createJournalEntry,
   deleteJournalEntry,
   listJournalEntries,
+  listJournalProblems,
   restoreJournalEntry,
   updateJournalEntry,
 } from "./service";
@@ -307,5 +308,34 @@ describe("journal service", () => {
       ".copper/journal/archive/2026/11/20261220-100000-bbbb.md",
     );
     expect(restoreJournalEntry(root, db, archived.path).path).toBe(misfiled);
+  });
+
+  it("reports Journal files that are not readable entries", () => {
+    const { root, db } = vault();
+    const dir = ".copper/journal/entries/2026/12";
+    fs.mkdirSync(path.join(root, dir), { recursive: true });
+    const write = (name: string, text: string) =>
+      fs.writeFileSync(path.join(root, dir, name), text);
+    write(
+      "20261220-090000-aaaa.md",
+      "---\ntype: journal\ncreated: [oops\n---\nbad yaml\n",
+    );
+    write("20261220-090000-bbbb.md", "---\ntitle: x\n---\nno type\n");
+    write("my notes.md", "---\ntype: journal\n---\nbad name\n");
+    write("20261220-090000-cccc.md", "---\ntype: journal\n---\nfine\n");
+    write(".20261220-090000-dddd.md.123.copper-tmp", "temp");
+    indexVault(db, root);
+    expect(listJournalEntries(db).map((entry) => entry.id)).toEqual([
+      "20261220-090000-cccc",
+    ]);
+    const problems = listJournalProblems(root, db);
+    expect(problems.map((problem) => problem.path)).toEqual([
+      `${dir}/20261220-090000-aaaa.md`,
+      `${dir}/20261220-090000-bbbb.md`,
+      `${dir}/my notes.md`,
+    ]);
+    expect(problems[0].reason).toContain("could not be read");
+    expect(problems[1].reason).toContain("type: journal");
+    expect(problems[2].reason).toContain("not an entry id");
   });
 });

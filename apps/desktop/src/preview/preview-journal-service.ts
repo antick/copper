@@ -173,6 +173,8 @@ export function dispatchPreviewJournal(
           (a, b) =>
             b.created.localeCompare(a.created) || b.id.localeCompare(a.id),
         );
+    case "list_journal_problems":
+      return [];
     case "create_journal_entry":
       return create(files, normalizeBody(payload.body), new Date());
     case "update_journal_entry": {

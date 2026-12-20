@@ -5,8 +5,8 @@ import { fileKeys } from "@/features/editor/file-keys";
 import { vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 import {
-  isJournalSourcePath,
   isJournalStorageDirectory,
+  isJournalStorageFile,
 } from "../../../shared/journal";
 
 const dirtyDocuments = new Set<string>();
@@ -151,7 +151,7 @@ function affectsJournal(vaultId: string, payload: FileSystemEvent) {
     payload.type === "renamed" ? [payload.from, payload.to] : [payload.path];
   return paths.some(
     (path) =>
-      (isJournalSourcePath(path) || isJournalStorageDirectory(path)) &&
+      (isJournalStorageFile(path) || isJournalStorageDirectory(path)) &&
       !isRecentCopperSave(vaultId, path),
   );
 }
