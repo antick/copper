@@ -98,7 +98,12 @@ export function journalTagMatches(tags: readonly string[], filter: string) {
   return tags.some((tag) => tag === filter || tag.startsWith(`${filter}/`));
 }
 
-const CHECKLIST_PATTERN = /^(\s*[-*+]\s+\[)([ xX])(\]\s)/;
+/**
+ * A checklist item, including ones in numbered lists (`1. [ ]`) and quotes
+ * (`> - [ ]`), matching what the Markdown renderer shows as a checkbox.
+ */
+const CHECKLIST_PATTERN =
+  /^(\s*(?:>\s?)*\s*(?:[-*+]|\d{1,9}[.)])\s+\[)([ xX])(\]\s)/;
 
 export function journalChecklistCounts(body: string): {
   open: number;

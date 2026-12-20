@@ -53,11 +53,14 @@ function renderInlineText(
   key: string,
   atLineStart: boolean,
   handlers: JournalMarkdownHandlers,
+  allowTags: boolean,
 ): ReactNode[] {
   const out: ReactNode[] = [];
   let cursor = 0;
   for (const match of text.matchAll(INLINE_TOKEN)) {
     const index = match.index ?? 0;
+    // Headings are not indexed for tags, so they show plain text.
+    if (match[2] && !allowTags) continue;
     if (match[2]) {
       const start = index + match[1].length;
       if (start === 0 && !atLineStart) continue;
@@ -117,6 +120,7 @@ function renderNode(
   key: string,
   handlers: JournalMarkdownHandlers,
   inCode = false,
+  inHeading = false,
 ): ReactNode {
   if (node.name === "URL" && node.parent?.name === "Paragraph") {
     const text = source.slice(node.from, node.to);
@@ -135,6 +139,10 @@ function renderNode(
     node.name === "InlineCode" ||
     node.name === "FencedCode" ||
     node.name === "CodeBlock";
+  const heading =
+    inHeading ||
+    node.name.startsWith("ATXHeading") ||
+    node.name.startsWith("SetextHeading");
   const children: ReactNode[] = [];
   let cursor = node.from;
   const pushText = (from: number, to: number) => {
@@ -148,6 +156,7 @@ function renderNode(
           `${key}-${from}`,
           from === 0 || /\s/.test(source[from - 1] ?? ""),
           handlers,
+          !heading,
         ),
       );
   };
@@ -167,7 +176,14 @@ function renderNode(
     }
     pushText(cursor, child.from);
     children.push(
-      renderNode(source, child, `${key}-${child.from}`, handlers, code),
+      renderNode(
+        source,
+        child,
+        `${key}-${child.from}`,
+        handlers,
+        code,
+        heading,
+      ),
     );
     cursor = child.to;
   }

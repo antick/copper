@@ -10,7 +10,11 @@ import {
   journalNavigationReducer,
 } from "@/features/journal/journal-navigation";
 import { JournalWorkspace } from "@/features/journal/journal-workspace";
-import { journalEntryPath } from "../../../shared/journal";
+import {
+  journalChecklistCounts,
+  journalEntryPath,
+  toggleJournalChecklistLine,
+} from "../../../shared/journal";
 
 const mocks = vi.hoisted(() => ({
   files: new Map<string, string>(),
@@ -469,5 +473,36 @@ describe("JournalMarkdown", () => {
         .getByRole("link", { name: "https://example.com" })
         .getAttribute("href"),
     ).toBe("https://example.com/");
+  });
+});
+
+describe("JournalMarkdown checklists and headings", () => {
+  it("toggles checklist items in numbered lists and quotes", async () => {
+    const user = userEvent.setup();
+    const body = "Plan\n1. [ ] numbered\n> - [ ] quoted\n- [ ] plain\n";
+    const lines: number[] = [];
+    render(
+      <JournalMarkdown
+        source={body}
+        onToggleTask={(line) => lines.push(line)}
+      />,
+    );
+    for (const name of ["numbered", "quoted", "plain"])
+      await user.click(screen.getByRole("checkbox", { name }));
+    expect(lines).toEqual([1, 2, 3]);
+    expect(toggleJournalChecklistLine(body, 1)).toContain("1. [x] numbered");
+    expect(toggleJournalChecklistLine(body, 2)).toContain("> - [x] quoted");
+    expect(journalChecklistCounts(body)).toEqual({ open: 3, done: 0 });
+  });
+
+  it("does not turn hashtags inside headings into tag links", () => {
+    render(
+      <JournalMarkdown
+        source={"# Plan #work\nBody #idea\n"}
+        onSelectTag={() => undefined}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "#work" })).toBeNull();
+    expect(screen.getByRole("button", { name: "#idea" })).toBeTruthy();
   });
 });
