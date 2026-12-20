@@ -31,6 +31,19 @@ describe("preview task workflow compatibility", () => {
     ]);
   });
 
+  it("ignores task frontmatter in Journal storage", () => {
+    const files = new Map([
+      [
+        ".copper/journal/archive/2026/12/20261220-090000-aaaa.md",
+        "---\ntype: issue\nid: ISSUE-88\n---\n# Misplaced",
+      ],
+    ]);
+    expect(dispatchPreviewTask("list_issues", {}, files, "ISSUE")).toEqual([]);
+    expect(
+      dispatchPreviewTask("create_issue", { title: "Next" }, files, "ISSUE"),
+    ).toMatchObject({ id: "ISSUE-1" });
+  });
+
   it("allocates independent issue prefix sequences", () => {
     const files = new Map([
       [

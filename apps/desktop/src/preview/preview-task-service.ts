@@ -8,6 +8,7 @@ import {
   parsePreviewFrontmatter,
   writePreviewMarkdown,
 } from "@/preview/preview-markdown";
+import { isJournalStorageFile } from "../../shared/journal";
 import {
   ARCHIVED_PROJECTS_DIR,
   ISSUES_DIR,
@@ -43,6 +44,7 @@ export function parsePreviewWorkflow(value: unknown) {
 }
 
 function issueFromPath(files: Map<string, string>, filePath: string) {
+  if (isJournalStorageFile(filePath)) return undefined;
   const parsed = parsePreviewFrontmatter(files, filePath);
   if (parsed.values.type !== "issue") return undefined;
   return {
@@ -64,6 +66,7 @@ function issueFromPath(files: Map<string, string>, filePath: string) {
 }
 
 function projectFromPath(files: Map<string, string>, filePath: string) {
+  if (isJournalStorageFile(filePath)) return undefined;
   const parsed = parsePreviewFrontmatter(files, filePath);
   if (parsed.values.type !== "project") return undefined;
   const id = String(parsed.values.id ?? "");

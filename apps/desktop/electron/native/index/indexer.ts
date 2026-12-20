@@ -198,8 +198,9 @@ function writeFileIndex(
       }
     }
   }
-  upsertTaskRow(db, relative, parsed, title);
-  upsertJournalRow(db, relative, parsed, meta.mtime);
+  if (isJournalStorageFile(relative))
+    upsertJournalRow(db, relative, parsed, meta.mtime);
+  else upsertTaskRow(db, relative, parsed, title);
 }
 
 function upsertJournalRow(

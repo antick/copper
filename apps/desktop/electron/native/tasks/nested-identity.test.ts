@@ -4,8 +4,11 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { restoreFile } from "../files/service";
 import { indexVault } from "../index/indexer";
+import { listJournalProblems } from "../journal/service";
 import { allocateIssueId, parseIssueId } from "./ids";
-import { createIssue } from "./service";
+import { listProjects } from "./project-service";
+import { createIssue, listIssues } from "./service";
+import { discoverTaskIdentities } from "./task-discovery";
 
 const vaults: string[] = [];
 
@@ -36,6 +39,24 @@ function writeTask(
 }
 
 describe("task identity discovery", () => {
+  it("keeps Journal files out of Tasks discovery, allocation and listing", () => {
+    const root = makeVault("journal-isolation");
+    const db = path.join(root, "index.db");
+    const misplaced = ".copper/journal/archive/2026/12/20261220-090000-aaaa.md";
+    const project = ".copper/journal/entries/2026/12/20261220-090000-bbbb.md";
+    writeTask(root, misplaced, "issue", "ISSUE-88");
+    writeTask(root, project, "project", "demo");
+    indexVault(db, root);
+    expect(listJournalProblems(root, db).map((item) => item.path)).toEqual([
+      misplaced,
+      project,
+    ]);
+    expect(discoverTaskIdentities(root)).toEqual([]);
+    expect(allocateIssueId(root)).toBe("ISSUE-1");
+    expect(listIssues(db, { includeArchived: true })).toEqual([]);
+    expect(listProjects(db)).toEqual([]);
+  });
+
   it("allocates around nested active and ordinary archived issues", () => {
     const root = makeVault("nested-allocation");
     writeTask(root, "Research/Issues/current.md", "issue", "ISSUE-50");
