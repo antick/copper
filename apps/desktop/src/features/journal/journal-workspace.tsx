@@ -1,6 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useQueryClient } from "@tanstack/react-query";
-import { Plus, RotateCcw, Search, X } from "lucide-react";
+import { RotateCcw, Search, X } from "lucide-react";
 import { type Dispatch, useEffect, useMemo, useRef, useState } from "react";
 import { WorkspaceTopBar } from "@/components/shell/workspace-top-bar";
 import { IconButton } from "@/components/ui/icon-button";
@@ -377,31 +377,15 @@ export function JournalWorkspace({
           onRestoreSidebar={leftCollapsed ? onToggleLeft : undefined}
           firstVisible={leftCollapsed}
           actions={
-            <>
-              <Tooltip content="New Journal tab">
-                <IconButton
-                  label="New Journal tab"
-                  onClick={() =>
-                    onTabsAction({
-                      type: "open-preview",
-                      id: journalTabId(),
-                      target: { kind: "view", view: "all" },
-                    })
-                  }
-                >
-                  <Plus size={16} strokeWidth={1.75} />
-                </IconButton>
-              </Tooltip>
-              <Tooltip content="Restore closed Journal tab">
-                <IconButton
-                  label="Restore closed Journal tab"
-                  disabled={tabsState.closed.length === 0}
-                  onClick={() => onTabsAction({ type: "reopen" })}
-                >
-                  <RotateCcw size={15} strokeWidth={1.75} />
-                </IconButton>
-              </Tooltip>
-            </>
+            <Tooltip content="Restore closed Journal tab">
+              <IconButton
+                label="Restore closed Journal tab"
+                disabled={tabsState.closed.length === 0}
+                onClick={() => onTabsAction({ type: "reopen" })}
+              >
+                <RotateCcw size={15} strokeWidth={1.75} />
+              </IconButton>
+            </Tooltip>
           }
         />
         <div className="copper-scroll copper-journal-scroll">

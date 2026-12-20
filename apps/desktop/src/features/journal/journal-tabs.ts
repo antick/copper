@@ -23,7 +23,6 @@ export type JournalTabsAction =
     }
   | { type: "navigate"; target: JournalTabTarget }
   | { type: "open-pinned"; id: string; target: JournalTabTarget }
-  | { type: "open-preview"; id: string; target: JournalTabTarget }
   | { type: "activate"; id: string }
   | { type: "pin"; id: string }
   | { type: "close"; id: string }
@@ -122,25 +121,6 @@ export function journalTabsReducer(
         ],
         activeTabId: action.id,
       };
-    case "open-preview": {
-      const preview = {
-        id: action.id,
-        target: action.target,
-        back: [],
-        forward: [],
-        preview: true,
-      };
-      const previewIndex = state.tabs.findIndex((tab) => tab.preview);
-      if (previewIndex < 0)
-        return {
-          ...state,
-          tabs: [...state.tabs, preview],
-          activeTabId: action.id,
-        };
-      const tabs = [...state.tabs];
-      tabs[previewIndex] = preview;
-      return { ...state, tabs, activeTabId: action.id };
-    }
     case "activate":
       return state.tabs.some((tab) => tab.id === action.id)
         ? { ...state, activeTabId: action.id }
