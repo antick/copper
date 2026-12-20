@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Journal now retries indexing a saved capture without creating another file, requires a revision for edits and preserves indentation in pasted Markdown. Tags over 200 characters or 16 levels stay as plain text so navigation stays responsive and restores consistently.
+
 - Show the current disk version on Journal edit conflicts, report permission changes during indexing, and reveal saved entries hidden by search. If note promotion creates a file but indexing fails, open the file or retry indexing in the same session without creating another copy.
 
 - Keep newer Journal edits active during issue conversion. Report unreadable Journal files without blocking other notes, ignore headings and code in tag counts, and exclude code examples from checklists. Tasks skips Journal storage and reuses a single discovery pass during conversion.

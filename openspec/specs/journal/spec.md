@@ -13,6 +13,14 @@ The system SHALL store each Journal entry as one Markdown file under `.copper/jo
 - **WHEN** the user saves a non-empty entry from the composer
 - **THEN** a new Markdown file appears under `.copper/journal/entries/<year>/<month>/` and the entry is shown at the top of the timeline
 
+#### Scenario: Indexing fails after capture
+- **WHEN** the file was saved but indexing failed
+- **THEN** the composer clears and offers to retry indexing the same path without creating a second entry
+
+#### Scenario: Leading indentation
+- **WHEN** an entry begins with an indented Markdown code example
+- **THEN** capture preserves the indentation and the example adds no tags or checklist items
+
 #### Scenario: Reject an empty entry
 - **WHEN** a create request has a body that is empty after trimming
 - **THEN** no file is written and the user sees that the entry is empty
@@ -47,6 +55,10 @@ The system SHALL list entries newest first, grouped by local day, with pinned en
 ### Requirement: Editing with stale-write protection
 The system SHALL save edits and checklist toggles only when the file on disk still matches the version the user edited.
 
+#### Scenario: Missing revision
+- **WHEN** an update arrives without a revision hash
+- **THEN** Copper rejects it and leaves the entry untouched
+
 #### Scenario: Edit an entry
 - **WHEN** the user edits an entry and saves
 - **THEN** the file body and update time change and the timeline shows the new text
@@ -69,6 +81,11 @@ The system SHALL save edits and checklist toggles only when the file on disk sti
 
 ### Requirement: Tags
 The system SHALL treat `#tag` and nested `#parent/child` words in entry text as tags, ignoring headings and code, and SHALL show a tag tree with entry counts.
+
+#### Scenario: Bounded tag paths
+- **WHEN** a tag exceeds 200 characters or 16 slash-separated levels
+- **THEN** it stays plain text and creates no sidebar or history destinations
+- **AND** accepted tag paths can be restored from session history
 
 #### Scenario: Filter by tag
 - **WHEN** the user selects a parent tag
