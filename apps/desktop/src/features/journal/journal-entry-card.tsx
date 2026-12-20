@@ -30,21 +30,21 @@ export type JournalSaveResult = "saved" | "conflict" | "failed";
  */
 const editDrafts = new Map<
   string,
-  { vaultId: string; id: string; draft: string; baseHash: string }
+  { vaultId: string; path: string; draft: string; baseHash: string }
 >();
 
-function editDraftKey(vaultId: string, id: string) {
-  return `${vaultId}\u0000${id}`;
+function editDraftKey(vaultId: string, path: string) {
+  return `${vaultId}\u0000${path}`;
 }
 
 /** Removes and returns edit drafts whose entry is no longer active. */
 export function takeOrphanedJournalEdits(
   vaultId: string,
-  activeIds: ReadonlySet<string>,
+  activePaths: ReadonlySet<string>,
 ): string[] {
   const orphaned: string[] = [];
   for (const [key, edit] of editDrafts) {
-    if (edit.vaultId !== vaultId || activeIds.has(edit.id)) continue;
+    if (edit.vaultId !== vaultId || activePaths.has(edit.path)) continue;
     editDrafts.delete(key);
     if (edit.draft.trim()) orphaned.push(edit.draft);
   }
@@ -92,7 +92,7 @@ export const JournalEntryCard = memo(function JournalEntryCard({
 }) {
   const onAction = (action: JournalEntryAction) =>
     handlers.onAction(entry, action);
-  const draftKey = editDraftKey(vaultId, entry.id);
+  const draftKey = editDraftKey(vaultId, entry.path);
   const stored = editDrafts.get(draftKey);
   const [draft, setDraftState] = useState<string | null>(stored?.draft ?? null);
   // The disk version the draft is based on; saves are refused if it moved.
@@ -104,7 +104,7 @@ export const JournalEntryCard = memo(function JournalEntryCard({
     else
       editDrafts.set(draftKey, {
         vaultId,
-        id: entry.id,
+        path: entry.path,
         draft: next,
         baseHash: hash,
       });

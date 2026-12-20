@@ -157,7 +157,7 @@ export function JournalWorkspace({
     const active = new Set(
       entriesQuery.data
         .filter((entry) => !entry.archived)
-        .map((entry) => entry.id),
+        .map((entry) => entry.path),
     );
     const orphaned = takeOrphanedJournalEdits(vaultId, active);
     if (!orphaned.length) return;

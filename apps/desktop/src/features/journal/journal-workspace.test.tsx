@@ -237,6 +237,34 @@ describe("JournalWorkspace", () => {
     );
   });
 
+  it("recovers only the removed path when active copies share an id", async () => {
+    const user = userEvent.setup();
+    const id = "20261220-090000-bbbb";
+    seed(id, "Original\n");
+    const path = journalEntryPath(id, false);
+    mocks.files.set(
+      path.replace("/12/", "/11/"),
+      (mocks.files.get(path) ?? "").replace("Original", "Copy"),
+    );
+    const { client } = renderJournal();
+    const original = (await screen.findByText("Original")).closest("article");
+    if (!original) throw new Error("Missing original");
+    await user.click(
+      within(original).getByRole("button", { name: "Edit entry" }),
+    );
+    await user.type(
+      screen.getByRole("textbox", { name: "Edit journal entry" }),
+      " draft",
+    );
+    mocks.files.delete(path);
+    await client.invalidateQueries();
+    await screen.findByText(/moved to the composer/);
+    const composer = screen.getByRole("textbox", { name: "Journal entry" });
+    expect(composer).toHaveValue("Original draft");
+    expect(screen.getByText("Copy")).toBeTruthy();
+    await user.clear(composer);
+  });
+
   it("keeps unsaved edit text when the entry is archived elsewhere", async () => {
     const user = userEvent.setup();
     seed("20261220-090000-aaaa", "Original\n");
