@@ -52,6 +52,17 @@ function pad(value: number, width = 2): string {
   return String(value).padStart(width, "0");
 }
 
+/** The local capture time encoded in an entry id, or undefined. */
+export function journalIdDate(id: string): Date | undefined {
+  const match = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/.exec(id);
+  if (!match) return undefined;
+  const [year, month, day, hour, minute, second] = match.slice(1).map(Number);
+  const date = new Date(year, month - 1, day, hour, minute, second);
+  return Number.isNaN(date.getTime()) || date.getMonth() !== month - 1
+    ? undefined
+    : date;
+}
+
 /** Local-time id stem, e.g. `20261220-094201`. */
 export function journalIdStem(date: Date): string {
   return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;

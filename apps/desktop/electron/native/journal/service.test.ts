@@ -338,4 +338,26 @@ describe("journal service", () => {
     expect(problems[1].reason).toContain("type: journal");
     expect(problems[2].reason).toContain("not an entry id");
   });
+
+  it("dates an entry without a created time from its id, also after edits", () => {
+    const { root, db } = vault();
+    const relative = ".copper/journal/entries/2026/10/20261005-073000-abcd.md";
+    fs.mkdirSync(path.join(root, path.dirname(relative)), { recursive: true });
+    fs.writeFileSync(
+      path.join(root, relative),
+      "---\ntype: journal\n---\n- [ ] task\n",
+    );
+    indexVault(db, root);
+    const expected = new Date(2026, 9, 5, 7, 30, 0).toISOString();
+    expect(listJournalEntries(db)[0].created).toBe(expected);
+    const updated = updateJournalEntry(
+      root,
+      db,
+      relative,
+      { pinned: true },
+      at("2026-12-20T10:00:00Z"),
+    );
+    expect(updated.created).toBe(expected);
+    expect(listJournalEntries(db)[0].created).toBe(expected);
+  });
 });

@@ -11,6 +11,7 @@ import {
   JOURNAL_TYPE,
   journalChecklistCounts,
   journalEntryPath,
+  journalIdDate,
   journalIdStem,
   MAX_JOURNAL_BODY_BYTES,
 } from "../../../shared/journal";
@@ -91,7 +92,9 @@ function entryFrom(
   const parsed = parseFrontmatter(source);
   const id = path.posix.basename(relative, ".md");
   const created =
-    typeof parsed.values.created === "string" ? parsed.values.created : "";
+    typeof parsed.values.created === "string"
+      ? parsed.values.created
+      : (journalIdDate(id)?.toISOString() ?? "");
   const counts = journalChecklistCounts(parsed.body);
   return {
     id,
@@ -293,7 +296,7 @@ export function updateJournalEntry(
     created:
       typeof parsed.values.created === "string"
         ? parsed.values.created
-        : now.toISOString(),
+        : (journalIdDate(id) ?? now).toISOString(),
     pinned: input.pinned ?? parsed.values.pinned === true,
   };
   if (input.body !== undefined && body !== parsed.body) {

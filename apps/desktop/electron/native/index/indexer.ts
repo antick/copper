@@ -8,6 +8,7 @@ import {
   isJournalId,
   isJournalSourcePath,
   JOURNAL_TYPE,
+  journalIdDate,
 } from "../../../shared/journal";
 import { CopperError } from "../errors";
 import { parseFrontmatter } from "../markdown/frontmatter";
@@ -195,7 +196,7 @@ function upsertJournalRow(
   const created =
     typeof parsed.values.created === "string"
       ? parsed.values.created
-      : modified.toISOString();
+      : (journalIdDate(id) ?? modified).toISOString();
   const updated =
     typeof parsed.values.updated === "string" ? parsed.values.updated : created;
   db.prepare(

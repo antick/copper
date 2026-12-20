@@ -23,6 +23,7 @@ import {
   journalChecklistCounts,
   journalEntryPath,
   journalEntryTitle,
+  journalIdDate,
   toggleJournalChecklistLine,
 } from "../../../shared/journal";
 
@@ -58,6 +59,14 @@ describe("shared Journal parsing", () => {
         "# Heading\nShip #Copper and #copper/UX, issue #42, (#idea)\n`#code`\n```\n#fenced\n```\nend#notatag",
       ),
     ).toEqual(["copper", "copper/ux", "idea"]);
+  });
+
+  it("reads the local capture time from an entry id", () => {
+    expect(journalIdDate("20261005-073000-abcd")).toEqual(
+      new Date(2026, 9, 5, 7, 30, 0),
+    );
+    expect(journalIdDate("20261340-073000-abcd")).toBeUndefined();
+    expect(journalIdDate("notes")).toBeUndefined();
   });
 
   it("counts and toggles only the requested checklist line", () => {
