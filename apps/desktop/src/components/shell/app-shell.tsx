@@ -1,7 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useReducer, useRef, useState } from "react";
-import { queryClient } from "@/app/query-client";
 import { ActivityRail } from "@/components/shell/activity-rail";
 import { NotesWorkspace } from "@/components/shell/notes-workspace";
 import { StatusBar } from "@/components/shell/status-bar";
@@ -45,6 +44,7 @@ import {
   taskTabsReducer,
 } from "@/features/tasks/task-tabs";
 import { TasksWorkspace } from "@/features/tasks/tasks-workspace";
+import { invalidateIndexedViews } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 import { guessPlatform } from "@/lib/copper/platform";
 import type { WorkspaceMode } from "@/lib/copper/settings";
@@ -63,6 +63,7 @@ export function AppShell({
   vaultId?: string;
 }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const settings = useSettings();
   const saveSettings = useSaveSettings();
   const appInfo = useQuery({
@@ -161,9 +162,7 @@ export function AppShell({
       .indexVault(vaultId)
       .then(async () => {
         setIndexState("idle");
-        await queryClient.invalidateQueries({
-          queryKey: ["vault", vaultId, "notes"],
-        });
+        await invalidateIndexedViews(queryClient, vaultId);
       })
       .catch(() => setIndexState("error"));
     void copper.settings.loadSession(vaultId).then((saved) => {
@@ -208,7 +207,7 @@ export function AppShell({
     return () => {
       void unlisten.then((stop) => stop());
     };
-  }, [noteActions.restoreHistory, vaultId]);
+  }, [noteActions.restoreHistory, vaultId, queryClient]);
   useEffect(() => {
     if (!vaultId || restoredVaultId !== vaultId) return;
     const key = `viewer-note:${vaultId}`;

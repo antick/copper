@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import {
@@ -6,6 +7,7 @@ import {
   SettingsSection,
   SettingsStatus,
 } from "@/features/settings/settings-controls";
+import { invalidateIndexedViews } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 
 export const Route = createFileRoute("/settings/search")({
@@ -13,6 +15,7 @@ export const Route = createFileRoute("/settings/search")({
 });
 
 export function SearchSettings() {
+  const queryClient = useQueryClient();
   const vaultId = sessionStorage.getItem("copper:active-vault-id");
   const [status, setStatus] = useState<string>();
   const rebuilding = status === "Rebuilding index…";
@@ -22,6 +25,7 @@ export function SearchSettings() {
     setStatus("Rebuilding index…");
     try {
       const count = await copper.search.rebuild(vaultId);
+      await invalidateIndexedViews(queryClient, vaultId);
       setStatus(`Indexed ${count} Markdown ${count === 1 ? "file" : "files"}.`);
     } catch (error) {
       setStatus(

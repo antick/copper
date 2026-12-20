@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { SupportedFileKind } from "@/features/file-tree/types";
-import { vaultKeys } from "@/features/vault/queries";
+import { invalidateIndexedViews, vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 
 export interface FileMutationTarget {
@@ -19,6 +19,14 @@ export function useFileMutations(vaultId: string | undefined) {
         queryKey: ["vault", vaultId, "notes"],
       });
     }
+  }
+
+  async function rescanFolderChanges(id: string) {
+    await copper.search.indexVault(id);
+    await Promise.all([
+      invalidateIndexedViews(queryClient, id),
+      queryClient.invalidateQueries({ queryKey: vaultKeys.tree(id) }),
+    ]);
   }
 
   async function updateIndexForMove(
@@ -58,7 +66,7 @@ export function useFileMutations(vaultId: string | undefined) {
       if (kind === "file") {
         await updateIndexForMove(from, to, fileKind === "markdown");
       } else if (vaultId) {
-        await copper.search.indexVault(vaultId);
+        return rescanFolderChanges(vaultId);
       }
       invalidateTree();
     },
@@ -70,7 +78,7 @@ export function useFileMutations(vaultId: string | undefined) {
       if (vaultId && kind === "file") {
         await copper.search.removeIndexed(vaultId, path);
       } else if (vaultId) {
-        await copper.search.indexVault(vaultId);
+        return rescanFolderChanges(vaultId);
       }
       invalidateTree();
     },

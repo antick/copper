@@ -1,3 +1,4 @@
+import { QueryClient } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -12,6 +13,54 @@ const mocks = getAppShellMocks();
 beforeEach(resetAppShellMocks);
 
 describe("AppShell workspace workflows", () => {
+  it.each(["reopen", "rebuild"])(
+    "refreshes recently cached Journal entries and warnings after %s",
+    async (mode) => {
+      const user = userEvent.setup();
+      const client = new QueryClient({
+        defaultOptions: { queries: { staleTime: 30000, retry: false } },
+      });
+      mocks.journalProblems = [{ path: "broken.md", reason: "Malformed" }];
+      const first = renderShell({ client });
+      await user.click(await screen.findByRole("button", { name: "Journal" }));
+      await screen.findByText("1 Journal file couldn’t be read");
+      await screen.findByText("Your Journal is empty");
+      mocks.journalEntries = [
+        {
+          id: "20261220-090000-aaaa",
+          path: ".copper/journal/entries/2026/12/20261220-090000-aaaa.md",
+          body: "Changed outside Copper",
+          created: "2026-12-20T09:00:00Z",
+          updated: "2026-12-20T09:00:00Z",
+          pinned: false,
+          archived: false,
+          tags: [],
+          openTasks: 0,
+          doneTasks: 0,
+          hash: "updated",
+        },
+      ];
+      mocks.journalProblems = [];
+      if (mode === "reopen") {
+        first.unmount();
+        renderShell({ client });
+        await user.click(
+          await screen.findByRole("button", { name: "Journal" }),
+        );
+      } else {
+        await user.click(screen.getByRole("button", { name: "Open settings" }));
+        await user.click(
+          await screen.findByRole("button", { name: "Search & Indexing" }),
+        );
+        await user.click(screen.getByRole("button", { name: "Rebuild index" }));
+        await screen.findByText("Indexed 2 Markdown files.");
+        await user.click(screen.getByRole("button", { name: "Back to notes" }));
+      }
+      expect(await screen.findByText("Changed outside Copper")).toBeVisible();
+      expect(screen.queryByText("1 Journal file couldn’t be read")).toBeNull();
+    },
+  );
+
   it("restores a hidden source tab without adding it to the Notes tree", async () => {
     const source = ".copper/tasks/issues/COPP-1-board.md";
     mocks.loadSession.mockResolvedValueOnce({

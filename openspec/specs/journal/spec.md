@@ -152,6 +152,10 @@ The system SHALL convert an entry into a Tasks issue and promote an entry into a
 ### Requirement: External changes
 The system SHALL reindex and refresh Journal views when entry files change outside Copper.
 
+#### Scenario: Refresh after indexing
+- **WHEN** a Vault scan or manual rebuild finishes while Journal data is cached
+- **THEN** the next Journal view reflects the indexed entries and current read warnings
+
 #### Scenario: Edited in another app
 - **WHEN** an entry file is edited by another program
 - **THEN** the timeline shows the new text without restarting Copper
