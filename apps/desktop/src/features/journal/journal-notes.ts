@@ -51,3 +51,21 @@ export function resolveNoteLink(
     sorted.find((note) => note.title.toLowerCase() === lower)
   )?.path;
 }
+
+/**
+ * Every Markdown note in the Vault for link lookups. The indexed note list is
+ * capped (most recent 500), so paths come from the complete file tree and
+ * titles from the index where it has them.
+ */
+export function journalLinkableNotes(
+  treePaths: readonly string[],
+  indexed: ReadonlyArray<{ path: string; title: string }>,
+): Array<{ path: string; title: string }> {
+  const titles = new Map(indexed.map((note) => [note.path, note.title]));
+  const notes = treePaths
+    .filter((path) => /\.(md|markdown)$/i.test(path))
+    .map((path) => ({ path, title: titles.get(path) ?? stem(path) }));
+  const known = new Set(notes.map((note) => note.path));
+  for (const note of indexed) if (!known.has(note.path)) notes.push(note);
+  return notes;
+}

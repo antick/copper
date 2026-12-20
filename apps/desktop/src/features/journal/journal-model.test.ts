@@ -10,6 +10,7 @@ import {
   journalNavigationReducer,
 } from "@/features/journal/journal-navigation";
 import {
+  journalLinkableNotes,
   journalNotePath,
   resolveNoteLink,
 } from "@/features/journal/journal-notes";
@@ -278,6 +279,19 @@ describe("Journal note helpers", () => {
     );
     expect(resolveNoteLink(notes, "Copper App")).toBe("Projects/copper.md");
     expect(resolveNoteLink(notes, "Missing")).toBeUndefined();
+  });
+
+  it("resolves links to notes beyond the capped index list", () => {
+    const tree = Array.from({ length: 600 }, (_, n) => `Notes/note-${n}.md`);
+    // The index list only carries the 500 most recently changed notes.
+    const indexed = tree
+      .slice(100)
+      .map((path, n) => ({ path, title: `Title ${n + 100}` }));
+    const notes = journalLinkableNotes([...tree, "assets/pic.png"], indexed);
+    expect(notes).toHaveLength(600);
+    expect(resolveNoteLink(indexed, "note-3")).toBeUndefined();
+    expect(resolveNoteLink(notes, "note-3")).toBe("Notes/note-3.md");
+    expect(resolveNoteLink(notes, "Title 250")).toBe("Notes/note-250.md");
   });
 
   it("creates safe, unique note names", () => {

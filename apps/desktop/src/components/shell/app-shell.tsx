@@ -20,6 +20,7 @@ import {
   journalNavigationReducer,
 } from "@/features/journal/journal-navigation";
 import {
+  journalLinkableNotes,
   journalNotePath,
   resolveNoteLink,
 } from "@/features/journal/journal-notes";
@@ -362,7 +363,13 @@ export function AppShell({
             navigation={journalView}
             onNavigate={dispatchJournalView}
             onOpenNote={(target) => {
-              const path = resolveNoteLink(allNotes.data ?? [], target);
+              const path = resolveNoteLink(
+                journalLinkableNotes(
+                  collectSupportedFilePaths(vaultTree.data),
+                  allNotes.data ?? [],
+                ),
+                target,
+              );
               if (!path) return false;
               setWorkspaceMode("notes");
               noteActions.openPinned(path);
@@ -371,7 +378,10 @@ export function AppShell({
             onPromoteToNote={async (title, body) => {
               const path = journalNotePath(
                 title,
-                new Set((allNotes.data ?? []).map((note) => note.path)),
+                new Set([
+                  ...collectSupportedFilePaths(vaultTree.data),
+                  ...(allNotes.data ?? []).map((note) => note.path),
+                ]),
               );
               await copper.files.createFile(vaultId, path, body);
               await copper.search.indexFile(vaultId, path);
