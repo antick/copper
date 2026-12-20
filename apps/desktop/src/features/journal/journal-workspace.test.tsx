@@ -94,13 +94,16 @@ function renderJournal(
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  return render(
-    <QueryClientProvider client={client}>
-      <TooltipProvider>
-        <Harness {...props} />
-      </TooltipProvider>
-    </QueryClientProvider>,
-  );
+  return {
+    client,
+    ...render(
+      <QueryClientProvider client={client}>
+        <TooltipProvider>
+          <Harness {...props} />
+        </TooltipProvider>
+      </QueryClientProvider>,
+    ),
+  };
 }
 
 describe("JournalWorkspace", () => {
@@ -108,6 +111,41 @@ describe("JournalWorkspace", () => {
     mocks.files.clear();
     mocks.createIssue.mockClear();
     mocks.listCalls.count = 0;
+  });
+
+  it("keeps unsaved edit text when the entry is archived elsewhere", async () => {
+    const user = userEvent.setup();
+    seed("20261220-090000-aaaa", "Original\n");
+    const { client } = renderJournal();
+    await screen.findByText("Original");
+    await user.click(screen.getByRole("button", { name: "Edit entry" }));
+    await user.type(
+      screen.getByRole("textbox", { name: "Edit journal entry" }),
+      " plus my unsaved words",
+    );
+    // Another program archives the entry, then the timeline refreshes.
+    const from = journalEntryPath("20261220-090000-aaaa", false);
+    mocks.files.set(
+      journalEntryPath("20261220-090000-aaaa", true),
+      mocks.files.get(from) ?? "",
+    );
+    mocks.files.delete(from);
+    await client.invalidateQueries();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("textbox", { name: "Edit journal entry" }),
+      ).toBeNull(),
+    );
+    expect(
+      (
+        screen.getByRole("textbox", {
+          name: "Journal entry",
+        }) as HTMLTextAreaElement
+      ).value,
+    ).toContain("plus my unsaved words");
+    expect(await screen.findByText(/moved to the composer/)).toBeTruthy();
+    // Drafts persist for the session; leave the composer empty for the next test.
+    await user.clear(screen.getByRole("textbox", { name: "Journal entry" }));
   });
 
   it("shows every pinned entry even when it is older than the first page", async () => {

@@ -6,6 +6,7 @@ import { WorkspaceTopBar } from "@/components/shell/workspace-top-bar";
 import { IconButton } from "@/components/ui/icon-button";
 import { PaneResizer } from "@/components/ui/pane-resizer";
 import {
+  appendJournalComposerDraft,
   JournalComposerPanel,
   type JournalTextAreaHandle,
 } from "@/features/journal/journal-composer";
@@ -14,6 +15,7 @@ import {
   JournalEntryCard,
   type JournalEntryHandlers,
   type JournalSaveResult,
+  takeOrphanedJournalEdits,
 } from "@/features/journal/journal-entry-card";
 import {
   filterJournalEntries,
@@ -101,6 +103,8 @@ export function JournalWorkspace({
   const mutations = useJournalMutations(vaultId);
   const target = navigation.target;
   const [query, setQuery] = useState("");
+  // Bumped to remount the composer after text is added to its draft.
+  const [composerKey, setComposerKey] = useState(0);
   const [notice, setNotice] = useState<JournalNotice | null>(null);
   const [busyPaths, setBusyPaths] = useState<ReadonlySet<string>>(new Set());
   const [pendingDelete, setPendingDelete] = useState<JournalEntry | null>(null);
@@ -133,6 +137,25 @@ export function JournalWorkspace({
     } satisfies Record<JournalView, number>;
   }, [entries]);
   const archivedView = target.kind === "view" && target.view === "archived";
+
+  // An entry being edited was archived, moved or deleted elsewhere: keep the
+  // unsaved text by moving it into the composer.
+  useEffect(() => {
+    if (!entriesQuery.data) return;
+    const active = new Set(
+      entriesQuery.data
+        .filter((entry) => !entry.archived)
+        .map((entry) => entry.id),
+    );
+    const orphaned = takeOrphanedJournalEdits(vaultId, active);
+    if (!orphaned.length) return;
+    for (const text of orphaned) appendJournalComposerDraft(vaultId, text);
+    setComposerKey((key) => key + 1);
+    setNotice({
+      kind: "info",
+      text: "An entry you were editing was archived or deleted elsewhere. Your unsaved text was moved to the composer.",
+    });
+  }, [entriesQuery.data, vaultId]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset paging when the view changes
   useEffect(() => setLimit(PAGE_SIZE), [target, query]);
@@ -431,6 +454,7 @@ export function JournalWorkspace({
             </div>
             {!archivedView ? (
               <JournalComposerPanel
+                key={composerKey}
                 ref={composerRef}
                 draftKey={vaultId}
                 onSubmit={submit}
@@ -524,6 +548,7 @@ export function JournalWorkspace({
                         busy={busyPaths.has(entry.path)}
                         saveShortcut={saveShortcut}
                         handlers={cardHandlers}
+                        vaultId={vaultId}
                       />
                     ))}
                   </section>

@@ -24,6 +24,33 @@ import type { JournalEntry } from "@/lib/copper/journal";
 
 export type JournalSaveResult = "saved" | "conflict" | "failed";
 
+/**
+ * Unsaved edits live outside the card, so they survive the card unmounting
+ * when the entry is archived, moved or deleted by another program.
+ */
+const editDrafts = new Map<
+  string,
+  { vaultId: string; id: string; draft: string; baseHash: string }
+>();
+
+function editDraftKey(vaultId: string, id: string) {
+  return `${vaultId}\u0000${id}`;
+}
+
+/** Removes and returns edit drafts whose entry is no longer active. */
+export function takeOrphanedJournalEdits(
+  vaultId: string,
+  activeIds: ReadonlySet<string>,
+): string[] {
+  const orphaned: string[] = [];
+  for (const [key, edit] of editDrafts) {
+    if (edit.vaultId !== vaultId || activeIds.has(edit.id)) continue;
+    editDrafts.delete(key);
+    if (edit.draft.trim()) orphaned.push(edit.draft);
+  }
+  return orphaned;
+}
+
 export type JournalEntryAction =
   | "copy"
   | "convert"
@@ -55,27 +82,48 @@ export const JournalEntryCard = memo(function JournalEntryCard({
   busy,
   saveShortcut,
   handlers,
+  vaultId,
 }: {
   entry: JournalEntry;
   busy: boolean;
   saveShortcut: string;
   handlers: JournalEntryHandlers;
+  vaultId: string;
 }) {
   const onAction = (action: JournalEntryAction) =>
     handlers.onAction(entry, action);
-  const [draft, setDraftState] = useState<string | null>(null);
+  const draftKey = editDraftKey(vaultId, entry.id);
+  const stored = editDrafts.get(draftKey);
+  const [draft, setDraftState] = useState<string | null>(stored?.draft ?? null);
   // The disk version the draft is based on; saves are refused if it moved.
-  const [baseHash, setBaseHash] = useState("");
+  const [baseHash, setBaseHashState] = useState(stored?.baseHash ?? "");
   const [conflict, setConflict] = useState(false);
   const editing = draft !== null;
+  function remember(next: string | null, hash: string) {
+    if (next === null) editDrafts.delete(draftKey);
+    else
+      editDrafts.set(draftKey, {
+        vaultId,
+        id: entry.id,
+        draft: next,
+        baseHash: hash,
+      });
+  }
   function setDraft(value: string | null) {
     setDraftState(value);
+    remember(value, baseHash);
     if (value === null) setConflict(false);
   }
+  function setBaseHash(hash: string) {
+    setBaseHashState(hash);
+    remember(draft, hash);
+  }
   function startEditing() {
-    setBaseHash(entry.hash);
+    const text = entry.body.replace(/\n$/, "");
+    setBaseHashState(entry.hash);
     setConflict(false);
-    setDraftState(entry.body.replace(/\n$/, ""));
+    setDraftState(text);
+    remember(text, entry.hash);
   }
   const edited = entry.updated && entry.updated !== entry.created;
   const totalTasks = entry.openTasks + entry.doneTasks;
