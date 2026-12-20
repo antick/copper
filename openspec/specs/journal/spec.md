@@ -137,6 +137,10 @@ The system SHALL convert an entry into a Tasks issue and promote an entry into a
 - **WHEN** the user converts an entry to an issue
 - **THEN** a new issue is created with the first line as its title and the entry text as its description, and the entry is archived
 
+#### Scenario: Convert an indented Markdown example
+- **WHEN** an entry begins with an indented code example
+- **THEN** the issue description retains the indentation so example checklists remain code
+
 #### Scenario: Archiving fails after the issue is created
 - **WHEN** the issue is created but the entry cannot be archived
 - **THEN** the user is told the issue was created and can open it, so a retry does not create a duplicate

@@ -157,6 +157,7 @@ export function dispatchPreviewTask(
         }
       }
       const title = String(payload.title ?? "Untitled");
+      const body = String(payload.body ?? "");
       const prefix = normalizeIssueIdPrefix(issueIdPrefix);
       const sequence = issues(files).reduce((max, issue) => {
         const parsed = parseIssueIdentifier(issue.id);
@@ -185,7 +186,7 @@ export function dispatchPreviewTask(
           updated: new Date().toISOString(),
         },
         payload.body
-          ? `# ${title}\n\n${String(payload.body).trim()}\n`
+          ? `# ${title}\n\n${source ? body.trimEnd() : body.trim()}\n`
           : `# ${title}\n`,
       );
       return issueFromPath(files, path);

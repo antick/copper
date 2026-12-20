@@ -36,6 +36,19 @@ function vault(): { root: string; db: string } {
 }
 
 describe("tasks service", () => {
+  it("preserves indented Journal examples when creating issues", () => {
+    const input = {
+      title: "Example",
+      body: "    - [ ] code\n",
+      journalSource:
+        ".copper/journal/entries/2026/12/20261220-090000-abcd.md@" +
+        "a".repeat(64),
+    };
+    const { root, db } = vault();
+    const issue = createIssue(root, db, input);
+    expect(issue).toMatchObject({ body: "# Example\n\n    - [ ] code\n" });
+  });
+
   it("scans unrelated notes only once during conversion and retry", () => {
     const { root, db } = vault();
     const note = path.join(root, "other.md");

@@ -5,6 +5,23 @@ import {
 } from "@/preview/preview-task-service";
 
 describe("preview task workflow compatibility", () => {
+  it("preserves indented Journal examples when creating issues", () => {
+    const input = {
+      title: "Example",
+      body: "    - [ ] code\n",
+      journalSource:
+        ".copper/journal/entries/2026/12/20261220-090000-abcd.md@" +
+        "a".repeat(64),
+    };
+    const issue = dispatchPreviewTask(
+      "create_issue",
+      input,
+      new Map(),
+      "ISSUE",
+    );
+    expect(issue).toMatchObject({ body: "# Example\n\n    - [ ] code\n" });
+  });
+
   it("falls back for empty metadata and upgrades a valid legacy workflow", () => {
     expect(parsePreviewWorkflow([]).map(({ id }) => id)).toEqual([
       "todo",

@@ -255,7 +255,7 @@ export function createIssue(
         ISSUES_DIR,
         `${id}-${slugifyTitle(title)}`,
       );
-      const extra = input.body?.trim();
+      const extra = source ? input.body?.trimEnd() : input.body?.trim();
       const body = extra ? `# ${title}\n\n${extra}\n` : `# ${title}\n`;
       const parsed: Frontmatter = {
         raw: "",
