@@ -61,6 +61,31 @@ describe("shared Journal parsing", () => {
     ).toEqual(["copper", "copper/ux", "idea"]);
   });
 
+  it("ignores headings and code inside Markdown containers", () => {
+    const body = [
+      "Topic #heading",
+      "===",
+      "",
+      "> # Title #quoted",
+      "",
+      "Intro",
+      "",
+      "    #example",
+      "    - [ ] sample",
+      "",
+      "> ```",
+      "> - [ ] example",
+      "> ```",
+      "",
+      "- [ ] real #work",
+    ].join("\n");
+    expect(extractJournalTags(body)).toEqual(["work"]);
+    expect(journalChecklistCounts(body)).toEqual({ open: 1, done: 0 });
+    expect(toggleJournalChecklistLine(body, 8)).toBe(body);
+    expect(toggleJournalChecklistLine(body, 11)).toBe(body);
+    expect(toggleJournalChecklistLine(body, 14)).toContain("- [x] real");
+  });
+
   it("reads the local capture time from an entry id", () => {
     expect(journalIdDate("20261005-073000-abcd")).toEqual(
       new Date(2026, 9, 5, 7, 30, 0),

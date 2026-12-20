@@ -80,6 +80,8 @@ CREATE TABLE IF NOT EXISTS journal_entries (
   updated TEXT NOT NULL,
   pinned INTEGER NOT NULL DEFAULT 0,
   archived INTEGER NOT NULL DEFAULT 0,
+  open_tasks INTEGER NOT NULL,
+  done_tasks INTEGER NOT NULL,
   body TEXT NOT NULL
 );
 

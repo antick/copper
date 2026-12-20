@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type Database from "better-sqlite3";
 import {
-  extractJournalTags,
+  analyzeJournalBody,
   isArchivedJournalPath,
   isJournalId,
   isJournalSourcePath,
@@ -219,9 +219,10 @@ function upsertJournalRow(
       : (journalIdDate(id) ?? modified).toISOString();
   const updated =
     typeof parsed.values.updated === "string" ? parsed.values.updated : created;
+  const analysis = analyzeJournalBody(parsed.body);
   db.prepare(
-    `INSERT INTO journal_entries (path, id, created, updated, pinned, archived, body)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO journal_entries (path, id, created, updated, pinned, archived, open_tasks, done_tasks, body)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     relative,
     id,
@@ -229,13 +230,14 @@ function upsertJournalRow(
     updated,
     parsed.values.pinned === true ? 1 : 0,
     isArchivedJournalPath(relative) ? 1 : 0,
+    analysis.open,
+    analysis.done,
     parsed.body,
   );
   const insertTag = db.prepare(
     "INSERT INTO journal_tags (path, tag) VALUES (?, ?)",
   );
-  for (const tag of extractJournalTags(parsed.body))
-    insertTag.run(relative, tag);
+  for (const tag of analysis.tags) insertTag.run(relative, tag);
 }
 
 function upsertTaskRow(

@@ -3,13 +3,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { DOCUMENT_CONFLICT_CODE } from "../../../shared/document-save";
 import {
-  extractJournalTags,
+  analyzeJournalBody,
   isArchivedJournalPath,
   isJournalSourcePath,
   JOURNAL_ARCHIVE_DIR,
   JOURNAL_ENTRIES_DIR,
   JOURNAL_TYPE,
-  journalChecklistCounts,
   journalEntryPath,
   journalIdDate,
   journalIdStem,
@@ -95,7 +94,7 @@ function entryFrom(
     typeof parsed.values.created === "string"
       ? parsed.values.created
       : (journalIdDate(id)?.toISOString() ?? "");
-  const counts = journalChecklistCounts(parsed.body);
+  const counts = analyzeJournalBody(parsed.body);
   return {
     id,
     path: relative,
@@ -107,7 +106,7 @@ function entryFrom(
         : created,
     pinned: parsed.values.pinned === true,
     archived: isArchivedJournalPath(relative),
-    tags: extractJournalTags(parsed.body),
+    tags: counts.tags,
     openTasks: counts.open,
     doneTasks: counts.done,
     hash,
@@ -140,7 +139,7 @@ export function listJournalEntries(
   try {
     const rows = db
       .prepare(
-        `SELECT e.path, e.id, e.created, e.updated, e.pinned, e.archived, e.body, f.content_hash AS hash
+        `SELECT e.path, e.id, e.created, e.updated, e.pinned, e.archived, e.open_tasks, e.done_tasks, e.body, f.content_hash AS hash
          FROM journal_entries e
          LEFT JOIN files f ON f.path = e.path
          ${options.includeArchived ? "" : "WHERE e.archived = 0"}
@@ -153,6 +152,8 @@ export function listJournalEntries(
       updated: string;
       pinned: number;
       archived: number;
+      open_tasks: number;
+      done_tasks: number;
       body: string;
       hash: string | null;
     }>;
@@ -165,7 +166,6 @@ export function listJournalEntries(
       tagsByPath.set(row.path, list);
     }
     return rows.map((row) => {
-      const counts = journalChecklistCounts(row.body);
       return {
         id: row.id,
         path: row.path,
@@ -175,8 +175,8 @@ export function listJournalEntries(
         pinned: row.pinned === 1,
         archived: row.archived === 1,
         tags: tagsByPath.get(row.path) ?? [],
-        openTasks: counts.open,
-        doneTasks: counts.done,
+        openTasks: row.open_tasks,
+        doneTasks: row.done_tasks,
         hash: row.hash ?? "",
       };
     });

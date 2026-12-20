@@ -1,9 +1,12 @@
-import { parser as baseParser, GFM } from "@lezer/markdown";
 import type { ReactNode } from "react";
 import { safeExternalUrl } from "@/lib/safe-url";
-import { normalizeJournalTag } from "../../../shared/journal";
+import {
+  isJournalCode,
+  isJournalHeading,
+  normalizeJournalTag,
+  journalParser as parser,
+} from "../../../shared/journal";
 
-const parser = baseParser.configure(GFM);
 type SyntaxNode = ReturnType<typeof parser.parse>["topNode"];
 
 const HIDDEN_MARKS = new Set([
@@ -134,15 +137,8 @@ function renderNode(
     );
   }
   if (HIDDEN_MARKS.has(node.name)) return null;
-  const code =
-    inCode ||
-    node.name === "InlineCode" ||
-    node.name === "FencedCode" ||
-    node.name === "CodeBlock";
-  const heading =
-    inHeading ||
-    node.name.startsWith("ATXHeading") ||
-    node.name.startsWith("SetextHeading");
+  const code = inCode || isJournalCode(node.name);
+  const heading = inHeading || isJournalHeading(node.name);
   const children: ReactNode[] = [];
   let cursor = node.from;
   const pushText = (from: number, to: number) => {
@@ -266,10 +262,7 @@ function renderNode(
     default:
       break;
   }
-  if (
-    node.name.startsWith("ATXHeading") ||
-    node.name.startsWith("SetextHeading")
-  )
+  if (isJournalHeading(node.name))
     return (
       <p key={key} className="copper-journal-heading">
         <strong>{children}</strong>

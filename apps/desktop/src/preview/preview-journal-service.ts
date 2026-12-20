@@ -4,11 +4,10 @@ import {
   writePreviewMarkdown,
 } from "@/preview/preview-markdown";
 import {
-  extractJournalTags,
+  analyzeJournalBody,
   isArchivedJournalPath,
   isJournalSourcePath,
   JOURNAL_TYPE,
-  journalChecklistCounts,
   journalEntryPath,
   journalIdStem,
   MAX_JOURNAL_BODY_BYTES,
@@ -33,7 +32,7 @@ function entryAt(files: Map<string, string>, path: string): JournalEntry {
   const parsed = parsePreviewFrontmatter(files, path);
   const id = path.split("/").at(-1)?.replace(/\.md$/, "") ?? "";
   const created = String(parsed.values.created ?? "");
-  const counts = journalChecklistCounts(parsed.body);
+  const counts = analyzeJournalBody(parsed.body);
   return {
     id,
     path,
@@ -42,7 +41,7 @@ function entryAt(files: Map<string, string>, path: string): JournalEntry {
     updated: String(parsed.values.updated ?? created),
     pinned: String(parsed.values.pinned) === "true",
     archived: isArchivedJournalPath(path),
-    tags: extractJournalTags(parsed.body),
+    tags: counts.tags,
     openTasks: counts.open,
     doneTasks: counts.done,
     hash: hashOf(files.get(path) ?? ""),
