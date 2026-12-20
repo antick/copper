@@ -4,6 +4,10 @@ import { flushDocumentSaves } from "@/features/editor/document-save-queue";
 import { fileKeys } from "@/features/editor/file-keys";
 import { vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
+import {
+  isJournalSourcePath,
+  isJournalStorageDirectory,
+} from "../../../shared/journal";
 
 const dirtyDocuments = new Set<string>();
 const recentCopperSaves = new Map<string, number>();
@@ -130,8 +134,26 @@ export async function handleVaultFileSystemEvent(
   await invalidateVaultNoteQueries(vaultId);
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: ["vault", vaultId, "tasks"] }),
-    queryClient.invalidateQueries({ queryKey: ["vault", vaultId, "journal"] }),
+    affectsJournal(vaultId, payload)
+      ? queryClient.invalidateQueries({
+          queryKey: ["vault", vaultId, "journal"],
+        })
+      : undefined,
   ]);
+}
+
+/**
+ * Journal lists only its own entry files, so other Vault changes and the
+ * echo of Copper's own Journal writes do not refetch it.
+ */
+function affectsJournal(vaultId: string, payload: FileSystemEvent) {
+  const paths =
+    payload.type === "renamed" ? [payload.from, payload.to] : [payload.path];
+  return paths.some(
+    (path) =>
+      (isJournalSourcePath(path) || isJournalStorageDirectory(path)) &&
+      !isRecentCopperSave(vaultId, path),
+  );
 }
 
 export function subscribeToVaultFs(

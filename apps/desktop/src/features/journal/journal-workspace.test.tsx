@@ -14,6 +14,7 @@ import { journalEntryPath } from "../../../shared/journal";
 
 const mocks = vi.hoisted(() => ({
   files: new Map<string, string>(),
+  listCalls: { count: 0 },
   createIssue: vi.fn(async (_vaultId: string, input: { title: string }) => ({
     id: "ISSUE-7",
     title: input.title,
@@ -35,7 +36,10 @@ vi.mock("@/lib/copper", async () => {
   return {
     copper: {
       journal: {
-        listEntries: call("list_journal_entries"),
+        listEntries: (...args: Parameters<ReturnType<typeof call>>) => {
+          mocks.listCalls.count += 1;
+          return call("list_journal_entries")(...args);
+        },
         createEntry: (_vaultId: string, body: string) =>
           Promise.resolve().then(() =>
             service.dispatchPreviewJournal(
@@ -103,6 +107,25 @@ describe("JournalWorkspace", () => {
   beforeEach(() => {
     mocks.files.clear();
     mocks.createIssue.mockClear();
+    mocks.listCalls.count = 0;
+  });
+
+  it("updates the timeline from the save result without refetching the journal", async () => {
+    const user = userEvent.setup();
+    seed("20261220-090000-aaaa", "Existing\n");
+    renderJournal();
+    await screen.findByText("Existing");
+    expect(mocks.listCalls.count).toBe(1);
+    await user.type(
+      screen.getByRole("textbox", { name: "Journal entry" }),
+      "Fresh entry",
+    );
+    await user.keyboard("{Control>}{Enter}{/Control}");
+    await screen.findByText("Fresh entry");
+    await user.click(screen.getAllByRole("button", { name: "Pin entry" })[0]);
+    await screen.findByRole("region", { name: "Pinned" });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(mocks.listCalls.count).toBe(1);
   });
 
   it("captures an entry with the keyboard and shows it in today's timeline", async () => {

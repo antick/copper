@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { copper } from "@/lib/copper";
+import { markCopperSave } from "@/lib/copper/events";
 import type {
   JournalEntry,
   UpdateJournalEntryInput,
@@ -35,6 +36,9 @@ function useJournalCache(vaultId: string) {
   return {
     /** Replaces the row at `previousPath` (or the entry's own path). */
     put(entry: JournalEntry, previousPath = entry.path) {
+      // The watcher reports this write too; skip refreshing for it.
+      markCopperSave(vaultId, entry.path);
+      if (previousPath !== entry.path) markCopperSave(vaultId, previousPath);
       setRows((rows) =>
         [
           ...rows.filter(
@@ -45,6 +49,7 @@ function useJournalCache(vaultId: string) {
       );
     },
     remove(path: string) {
+      markCopperSave(vaultId, path);
       setRows((rows) => rows.filter((row) => row.path !== path));
     },
     refresh() {
@@ -57,7 +62,9 @@ function useJournalCache(vaultId: string) {
 
 export function useJournalMutations(vaultId: string) {
   const cache = useJournalCache(vaultId);
-  const settle = { onSettled: () => void cache.refresh() };
+  // A successful save returns the authoritative entry, so the cache is
+  // updated in place; only a failure triggers a full refresh.
+  const settle = { onError: () => void cache.refresh() };
   const create = useMutation({
     mutationFn: (body: string) => copper.journal.createEntry(vaultId, body),
     onSuccess: (entry: JournalEntry) => cache.put(entry),
