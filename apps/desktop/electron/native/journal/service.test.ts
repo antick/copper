@@ -71,9 +71,16 @@ describe("journal service", () => {
     expect(fs.existsSync(path.join(root, ".copper"))).toBe(false);
   });
 
-  it("rejects ids that could address files outside Journal storage", () => {
+  it("rejects paths that are not Journal entry files", () => {
     const { root, db } = vault();
-    for (const id of ["../../notes", "ISSUE-1", "20261220-094201-zzzz"]) {
+    fs.writeFileSync(path.join(root, "notes.md"), "# Notes\n");
+    for (const id of [
+      "../../notes.md",
+      "notes.md",
+      ".copper/tasks/issues/ISSUE-1.md",
+      ".copper/journal/entries/2026/12/../../../../notes.md",
+      ".copper/journal/entries/2026/12/20261220-094201-zzzz.md",
+    ]) {
       expect(caught(() => updateJournalEntry(root, db, id, {})).code).toBe(
         "invalid",
       );
@@ -124,7 +131,7 @@ describe("journal service", () => {
     const pinned = updateJournalEntry(
       root,
       db,
-      entry.id,
+      entry.path,
       { pinned: true, expectedHash: current.hash },
       at("2026-12-20T09:05:00Z"),
     );
@@ -133,7 +140,7 @@ describe("journal service", () => {
     const edited = updateJournalEntry(
       root,
       db,
-      entry.id,
+      entry.path,
       { body: "Final text", expectedHash: pinned.hash },
       at("2026-12-20T10:00:00Z"),
     );
@@ -159,7 +166,7 @@ describe("journal service", () => {
     fs.writeFileSync(file, external);
 
     const error = caught(() =>
-      updateJournalEntry(root, db, entry.id, {
+      updateJournalEntry(root, db, entry.path, {
         body: "- [x] Ship",
         expectedHash: entry.hash,
       }),
@@ -176,7 +183,7 @@ describe("journal service", () => {
       "Keep me",
       at("2026-11-02T08:00:00Z"),
     );
-    const archived = archiveJournalEntry(root, db, entry.id);
+    const archived = archiveJournalEntry(root, db, entry.path);
     expect(archived.archived).toBe(true);
     expect(archived.path.startsWith(".copper/journal/archive/2026/11/")).toBe(
       true,
@@ -187,7 +194,7 @@ describe("journal service", () => {
       listJournalEntries(db, { includeArchived: true }).map((item) => item.id),
     ).toEqual([entry.id]);
 
-    const restored = restoreJournalEntry(root, db, entry.id);
+    const restored = restoreJournalEntry(root, db, archived.path);
     expect(restored).toMatchObject({
       id: entry.id,
       path: entry.path,
@@ -196,15 +203,15 @@ describe("journal service", () => {
     });
 
     const trashed: string[] = [];
-    await deleteJournalEntry(root, db, entry.id, async (absolute) => {
+    await deleteJournalEntry(root, db, restored.path, async (absolute) => {
       trashed.push(absolute);
       fs.rmSync(absolute);
     });
     expect(trashed).toEqual([path.join(fs.realpathSync(root), entry.path)]);
     expect(listJournalEntries(db, { includeArchived: true })).toEqual([]);
-    expect(caught(() => restoreJournalEntry(root, db, entry.id)).code).toBe(
-      "not_found",
-    );
+    expect(
+      caught(() => restoreJournalEntry(root, db, archived.path)).code,
+    ).toBe("not_found");
   });
 
   it("keeps both copies when an archive target already exists", () => {
@@ -217,7 +224,7 @@ describe("journal service", () => {
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, "---\ntype: journal\n---\nOther\n");
     expect(
-      caught(() => archiveJournalEntry(root, db, entry.id)).message,
+      caught(() => archiveJournalEntry(root, db, entry.path)).message,
     ).toContain("Both files have been kept");
     expect(fs.existsSync(path.join(root, entry.path))).toBe(true);
   });
@@ -249,5 +256,56 @@ describe("journal service", () => {
 
     rebuildIndex(db, root);
     expect(listJournalEntries(db)).toHaveLength(1);
+  });
+
+  it("acts on the chosen copy when an id exists in both active and archive storage", async () => {
+    const { root, db } = vault();
+    const id = "20261220-090000-aaaa";
+    const active = `.copper/journal/entries/2026/12/${id}.md`;
+    const archived = `.copper/journal/archive/2026/12/${id}.md`;
+    for (const [relative, text] of [
+      [active, "active copy"],
+      [archived, "archived copy"],
+    ]) {
+      fs.mkdirSync(path.join(root, path.dirname(relative)), {
+        recursive: true,
+      });
+      fs.writeFileSync(
+        path.join(root, relative),
+        `---\ntype: journal\nid: ${id}\ncreated: 2026-12-20T09:00:00.000Z\n---\n${text}\n`,
+      );
+    }
+    indexVault(db, root);
+    expect(
+      caught(() => restoreJournalEntry(root, db, archived)).message,
+    ).toContain("Both files have been kept");
+    const trashed: string[] = [];
+    await deleteJournalEntry(root, db, archived, async (absolute) => {
+      trashed.push(absolute);
+      fs.rmSync(absolute);
+    });
+    expect(trashed).toEqual([path.join(fs.realpathSync(root), archived)]);
+    expect(fs.readFileSync(path.join(root, active), "utf8")).toContain(
+      "active copy",
+    );
+    expect(listJournalEntries(db, { includeArchived: true })).toMatchObject([
+      { path: active, body: "active copy\n" },
+    ]);
+  });
+
+  it("acts on an entry filed under an unexpected month folder", () => {
+    const { root, db } = vault();
+    const misfiled = ".copper/journal/entries/2026/11/20261220-100000-bbbb.md";
+    fs.mkdirSync(path.join(root, path.dirname(misfiled)), { recursive: true });
+    fs.writeFileSync(
+      path.join(root, misfiled),
+      "---\ntype: journal\nid: 20261220-100000-bbbb\ncreated: 2026-12-20T10:00:00.000Z\n---\nmisfiled\n",
+    );
+    indexVault(db, root);
+    const archived = archiveJournalEntry(root, db, misfiled);
+    expect(archived.path).toBe(
+      ".copper/journal/archive/2026/11/20261220-100000-bbbb.md",
+    );
+    expect(restoreJournalEntry(root, db, archived.path).path).toBe(misfiled);
   });
 });

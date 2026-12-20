@@ -5,7 +5,9 @@ import { DOCUMENT_CONFLICT_CODE } from "../../../shared/document-save";
 import {
   extractJournalTags,
   isArchivedJournalPath,
-  isJournalId,
+  isJournalSourcePath,
+  JOURNAL_ARCHIVE_DIR,
+  JOURNAL_ENTRIES_DIR,
   JOURNAL_TYPE,
   journalChecklistCounts,
   journalEntryPath,
@@ -22,7 +24,7 @@ import {
   parseFrontmatter,
   writeFrontmatter,
 } from "../markdown/frontmatter";
-import { resolveInVault } from "../path";
+import { resolveInVault, toPosix } from "../path";
 
 export interface JournalEntry {
   id: string;
@@ -47,9 +49,24 @@ export interface UpdateJournalEntryInput {
 
 type TrashBackend = (absolute: string) => Promise<void>;
 
-function requireId(id: string): string {
-  if (!isJournalId(id)) throw CopperError.invalid("Invalid Journal entry id");
-  return id;
+/**
+ * Entries are addressed by their exact file path, so an id that exists in
+ * both active and archived storage, or a file in an unexpected month folder,
+ * still acts on the file the user chose. Only Journal entry files qualify.
+ */
+function requireEntryPath(root: string, input: string): string {
+  const relative = toPosix(input);
+  if (!isJournalSourcePath(relative))
+    throw CopperError.invalid("Not a Journal entry file");
+  if (!fs.existsSync(resolveInVault(root, relative)))
+    throw CopperError.notFound("Journal entry no longer exists");
+  return relative;
+}
+
+function counterpartPath(relative: string, archived: boolean): string {
+  return archived
+    ? relative.replace(`${JOURNAL_ENTRIES_DIR}/`, `${JOURNAL_ARCHIVE_DIR}/`)
+    : relative.replace(`${JOURNAL_ARCHIVE_DIR}/`, `${JOURNAL_ENTRIES_DIR}/`);
 }
 
 function normalizeBody(body: unknown): string {
@@ -64,15 +81,6 @@ function normalizeBody(body: unknown): string {
     throw CopperError.invalid("Journal entry exceeds the 64 KiB limit");
   }
   return `${normalized}\n`;
-}
-
-/** Current location of an entry: active storage first, then the archive. */
-function locate(root: string, id: string): string {
-  for (const archived of [false, true]) {
-    const relative = journalEntryPath(id, archived);
-    if (fs.existsSync(resolveInVault(root, relative))) return relative;
-  }
-  throw CopperError.notFound("Journal entry no longer exists");
 }
 
 function entryFrom(
@@ -213,12 +221,12 @@ export function createJournalEntry(
 export function updateJournalEntry(
   root: string,
   dbPath: string,
-  idInput: string,
+  entryPath: string,
   input: UpdateJournalEntryInput,
   now = new Date(),
 ): JournalEntry {
-  const id = requireId(idInput);
-  const relative = locate(root, id);
+  const relative = requireEntryPath(root, entryPath);
+  const id = path.posix.basename(relative, ".md");
   const [source, revision] = readFile(root, relative);
   if (input.expectedHash !== undefined && input.expectedHash !== revision.hash)
     throw new CopperError(
@@ -250,12 +258,11 @@ export function updateJournalEntry(
 function moveEntry(
   root: string,
   dbPath: string,
-  idInput: string,
+  entryPath: string,
   archived: boolean,
 ): JournalEntry {
-  const id = requireId(idInput);
-  const from = locate(root, id);
-  const to = journalEntryPath(id, archived);
+  const from = requireEntryPath(root, entryPath);
+  const to = counterpartPath(from, archived);
   if (from === to) return readEntry(root, from);
   const target = resolveInVault(root, to);
   if (fs.existsSync(target)) {
@@ -273,27 +280,26 @@ function moveEntry(
 export function archiveJournalEntry(
   root: string,
   dbPath: string,
-  id: string,
+  entryPath: string,
 ): JournalEntry {
-  return moveEntry(root, dbPath, id, true);
+  return moveEntry(root, dbPath, entryPath, true);
 }
 
 export function restoreJournalEntry(
   root: string,
   dbPath: string,
-  id: string,
+  entryPath: string,
 ): JournalEntry {
-  return moveEntry(root, dbPath, id, false);
+  return moveEntry(root, dbPath, entryPath, false);
 }
 
 export async function deleteJournalEntry(
   root: string,
   dbPath: string,
-  idInput: string,
+  entryPath: string,
   trash: TrashBackend,
 ): Promise<void> {
-  const id = requireId(idInput);
-  const relative = locate(root, id);
+  const relative = requireEntryPath(root, entryPath);
   await trash(resolveInVault(root, relative));
   removeIndexedPath(dbPath, relative);
 }

@@ -28,7 +28,7 @@ vi.mock("@/lib/copper", async () => {
       service.dispatchPreviewJournal(
         command,
         typeof id === "string"
-          ? { id, ...(input ?? {}) }
+          ? { path: id, ...(input ?? {}) }
           : { ...((id as object) ?? {}) },
         mocks.files,
       );

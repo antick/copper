@@ -27,21 +27,25 @@ export function useJournalEntries(vaultId: string | undefined) {
 
 function useJournalCache(vaultId: string) {
   const queryClient = useQueryClient();
+  const setRows = (change: (rows: JournalEntry[]) => JournalEntry[]) =>
+    queryClient.setQueryData<JournalEntry[]>(
+      journalKeys.entries(vaultId),
+      (rows) => (rows ? change(rows) : rows),
+    );
   return {
-    upsert(entry: JournalEntry) {
-      queryClient.setQueryData<JournalEntry[]>(
-        journalKeys.entries(vaultId),
-        (rows) =>
-          [...(rows ?? []).filter((row) => row.id !== entry.id), entry].sort(
-            byNewest,
+    /** Replaces the row at `previousPath` (or the entry's own path). */
+    put(entry: JournalEntry, previousPath = entry.path) {
+      setRows((rows) =>
+        [
+          ...rows.filter(
+            (row) => row.path !== previousPath && row.path !== entry.path,
           ),
+          entry,
+        ].sort(byNewest),
       );
     },
-    remove(id: string) {
-      queryClient.setQueryData<JournalEntry[]>(
-        journalKeys.entries(vaultId),
-        (rows) => rows?.filter((row) => row.id !== id),
-      );
+    remove(path: string) {
+      setRows((rows) => rows.filter((row) => row.path !== path));
     },
     refresh() {
       return queryClient.invalidateQueries({
@@ -56,36 +60,36 @@ export function useJournalMutations(vaultId: string) {
   const settle = { onSettled: () => void cache.refresh() };
   const create = useMutation({
     mutationFn: (body: string) => copper.journal.createEntry(vaultId, body),
-    onSuccess: cache.upsert,
+    onSuccess: (entry: JournalEntry) => cache.put(entry),
     ...settle,
   });
   const update = useMutation({
     mutationFn: ({
-      id,
+      path,
       input,
     }: {
-      id: string;
+      path: string;
       input: UpdateJournalEntryInput;
-    }) => copper.journal.updateEntry(vaultId, id, input),
-    onSuccess: cache.upsert,
+    }) => copper.journal.updateEntry(vaultId, path, input),
+    onSuccess: (entry: JournalEntry, { path }) => cache.put(entry, path),
     ...settle,
   });
   const archive = useMutation({
-    mutationFn: (id: string) => copper.journal.archiveEntry(vaultId, id),
-    onSuccess: cache.upsert,
+    mutationFn: (path: string) => copper.journal.archiveEntry(vaultId, path),
+    onSuccess: (entry: JournalEntry, path: string) => cache.put(entry, path),
     ...settle,
   });
   const restore = useMutation({
-    mutationFn: (id: string) => copper.journal.restoreEntry(vaultId, id),
-    onSuccess: cache.upsert,
+    mutationFn: (path: string) => copper.journal.restoreEntry(vaultId, path),
+    onSuccess: (entry: JournalEntry, path: string) => cache.put(entry, path),
     ...settle,
   });
   const remove = useMutation({
-    mutationFn: async (id: string) => {
-      await copper.journal.deleteEntry(vaultId, id);
-      return id;
+    mutationFn: async (path: string) => {
+      await copper.journal.deleteEntry(vaultId, path);
+      return path;
     },
-    onSuccess: cache.remove,
+    onSuccess: (path: string) => cache.remove(path),
     ...settle,
   });
   return { create, update, archive, restore, remove };

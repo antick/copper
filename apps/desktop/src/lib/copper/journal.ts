@@ -38,32 +38,33 @@ export function createEntry(
   return copperInvoke<JournalEntry>("create_journal_entry", { vaultId, body });
 }
 
+/** Entry actions name the exact entry file, as listed. */
 export function updateEntry(
   vaultId: string,
-  id: string,
+  path: string,
   input: UpdateJournalEntryInput,
 ): Promise<JournalEntry> {
   return copperInvoke<JournalEntry>("update_journal_entry", {
     vaultId,
-    id,
+    path,
     ...input,
   });
 }
 
 export function archiveEntry(
   vaultId: string,
-  id: string,
+  path: string,
 ): Promise<JournalEntry> {
-  return copperInvoke<JournalEntry>("archive_journal_entry", { vaultId, id });
+  return copperInvoke<JournalEntry>("archive_journal_entry", { vaultId, path });
 }
 
 export function restoreEntry(
   vaultId: string,
-  id: string,
+  path: string,
 ): Promise<JournalEntry> {
-  return copperInvoke<JournalEntry>("restore_journal_entry", { vaultId, id });
+  return copperInvoke<JournalEntry>("restore_journal_entry", { vaultId, path });
 }
 
-export function deleteEntry(vaultId: string, id: string): Promise<null> {
-  return copperInvoke<null>("delete_journal_entry", { vaultId, id });
+export function deleteEntry(vaultId: string, path: string): Promise<null> {
+  return copperInvoke<null>("delete_journal_entry", { vaultId, path });
 }

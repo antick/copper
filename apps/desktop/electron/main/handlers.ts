@@ -376,7 +376,7 @@ export async function handleCommand(
       return updateJournalEntry(
         vaultRoot(str("vaultId")),
         dbPath(str("vaultId")),
-        str("id"),
+        str("path"),
         {
           body: typeof args.body === "string" ? args.body : undefined,
           pinned: typeof args.pinned === "boolean" ? args.pinned : undefined,
@@ -390,20 +390,20 @@ export async function handleCommand(
       return archiveJournalEntry(
         vaultRoot(str("vaultId")),
         dbPath(str("vaultId")),
-        str("id"),
+        str("path"),
       );
     case "restore_journal_entry":
       return restoreJournalEntry(
         vaultRoot(str("vaultId")),
         dbPath(str("vaultId")),
-        str("id"),
+        str("path"),
       );
     case "delete_journal_entry": {
       const { default: trash } = await import("trash");
       await deleteJournalEntry(
         vaultRoot(str("vaultId")),
         dbPath(str("vaultId")),
-        str("id"),
+        str("path"),
         async (absolute) => {
           try {
             await trash([absolute]);

@@ -6,7 +6,6 @@ import {
 import {
   extractJournalTags,
   isArchivedJournalPath,
-  isJournalId,
   isJournalSourcePath,
   JOURNAL_TYPE,
   journalChecklistCounts,
@@ -50,14 +49,12 @@ function entryAt(files: Map<string, string>, path: string): JournalEntry {
   };
 }
 
-function locate(files: Map<string, string>, id: unknown) {
-  if (!isJournalId(id))
-    throw previewError("invalid", "Invalid Journal entry id");
-  for (const archived of [false, true]) {
-    const path = journalEntryPath(id, archived);
-    if (files.has(path)) return path;
-  }
-  throw previewError("not_found", "Journal entry no longer exists");
+function locate(files: Map<string, string>, path: unknown) {
+  if (typeof path !== "string" || !isJournalSourcePath(path))
+    throw previewError("invalid", "Not a Journal entry file");
+  if (!files.has(path))
+    throw previewError("not_found", "Journal entry no longer exists");
+  return path;
 }
 
 function normalizeBody(body: unknown) {
@@ -179,7 +176,7 @@ export function dispatchPreviewJournal(
     case "create_journal_entry":
       return create(files, normalizeBody(payload.body), new Date());
     case "update_journal_entry": {
-      const path = locate(files, payload.id);
+      const path = locate(files, payload.path);
       if (
         typeof payload.expectedHash === "string" &&
         payload.expectedHash !== hashOf(files.get(path) ?? "")
@@ -207,11 +204,16 @@ export function dispatchPreviewJournal(
     }
     case "archive_journal_entry":
     case "restore_journal_entry": {
-      const from = locate(files, payload.id);
-      const to = journalEntryPath(
-        String(payload.id),
-        command === "archive_journal_entry",
-      );
+      const from = locate(files, payload.path);
+      const to =
+        command === "archive_journal_entry"
+          ? from.replace("/entries/", "/archive/")
+          : from.replace("/archive/", "/entries/");
+      if (to !== from && files.has(to))
+        throw previewError(
+          "invalid",
+          "Another copy of this entry already exists. Both files have been kept.",
+        );
       if (from !== to) {
         files.set(to, files.get(from) ?? "");
         files.delete(from);
@@ -219,7 +221,7 @@ export function dispatchPreviewJournal(
       return entryAt(files, to);
     }
     case "delete_journal_entry":
-      files.delete(locate(files, payload.id));
+      files.delete(locate(files, payload.path));
       return null;
     default:
       return PREVIEW_JOURNAL_UNHANDLED;

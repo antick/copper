@@ -104,7 +104,7 @@ export function JournalWorkspace({
   const [query, setQuery] = useState("");
   const [draft, setDraftState] = useState(() => drafts.get(vaultId) ?? "");
   const [notice, setNotice] = useState<JournalNotice | null>(null);
-  const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(new Set());
+  const [busyPaths, setBusyPaths] = useState<ReadonlySet<string>>(new Set());
   const [pendingDelete, setPendingDelete] = useState<JournalEntry | null>(null);
   const [limit, setLimit] = useState(PAGE_SIZE);
   const composerRef = useRef<JournalTextAreaHandle>(null);
@@ -181,14 +181,14 @@ export function JournalWorkspace({
     onNavigate({ type: "navigate", target: next });
   }
 
-  async function withBusy<T>(id: string, run: () => Promise<T>) {
-    setBusyIds((ids) => new Set(ids).add(id));
+  async function withBusy<T>(path: string, run: () => Promise<T>) {
+    setBusyPaths((paths) => new Set(paths).add(path));
     try {
       return await run();
     } finally {
-      setBusyIds((ids) => {
-        const next = new Set(ids);
-        next.delete(id);
+      setBusyPaths((paths) => {
+        const next = new Set(paths);
+        next.delete(path);
         return next;
       });
     }
@@ -232,9 +232,9 @@ export function JournalWorkspace({
   ): Promise<JournalSaveResult> {
     const expectedHash = options.expectedHash ?? entry.hash;
     try {
-      await withBusy(entry.id, () =>
+      await withBusy(entry.path, () =>
         mutations.update.mutateAsync({
-          id: entry.id,
+          path: entry.path,
           input: { ...input, expectedHash: expectedHash || undefined },
         }),
       );
@@ -268,23 +268,27 @@ export function JournalWorkspace({
         await navigator.clipboard.writeText(entry.body.trimEnd());
         setNotice({ kind: "info", text: "Entry text copied." });
       } else if (action === "archive") {
-        await withBusy(entry.id, () => mutations.archive.mutateAsync(entry.id));
+        const archived = await withBusy(entry.path, () =>
+          mutations.archive.mutateAsync(entry.path),
+        );
         setNotice({
           kind: "info",
           text: "Entry archived.",
           action: {
             label: "Undo",
-            run: () => void runAction({ ...entry, archived: true }, "restore"),
+            run: () => void runAction(archived, "restore"),
           },
         });
       } else if (action === "restore") {
-        await withBusy(entry.id, () => mutations.restore.mutateAsync(entry.id));
+        await withBusy(entry.path, () =>
+          mutations.restore.mutateAsync(entry.path),
+        );
         setNotice({ kind: "info", text: "Entry restored." });
       } else if (action === "convert") {
         // Two steps: create the issue, then archive the entry. If the second
         // step fails the issue still exists, so say so instead of inviting a
         // retry that would create a duplicate issue.
-        const issue = await withBusy(entry.id, () =>
+        const issue = await withBusy(entry.path, () =>
           copper.tasks.createIssue(vaultId, {
             title: journalEntryTitle(entry.body),
             body: entry.body,
@@ -298,8 +302,8 @@ export function JournalWorkspace({
           run: () => onOpenIssue(issue.id),
         };
         try {
-          await withBusy(entry.id, () =>
-            mutations.archive.mutateAsync(entry.id),
+          await withBusy(entry.path, () =>
+            mutations.archive.mutateAsync(entry.path),
           );
           setNotice({
             kind: "info",
@@ -317,7 +321,7 @@ export function JournalWorkspace({
           });
         }
       } else if (action === "promote") {
-        await withBusy(entry.id, () =>
+        await withBusy(entry.path, () =>
           onPromoteToNote(
             journalEntryTitle(entry.body, "Journal note"),
             entry.body,
@@ -341,7 +345,9 @@ export function JournalWorkspace({
     const entry = pendingDelete;
     if (!entry) return;
     try {
-      await withBusy(entry.id, () => mutations.remove.mutateAsync(entry.id));
+      await withBusy(entry.path, () =>
+        mutations.remove.mutateAsync(entry.path),
+      );
       setPendingDelete(null);
       setNotice({ kind: "info", text: "Entry moved to Trash." });
     } catch (error) {
@@ -517,9 +523,9 @@ export function JournalWorkspace({
                     <h2 id={`journal-day-${group.key}`}>{group.label}</h2>
                     {group.entries.map((entry) => (
                       <JournalEntryCard
-                        key={entry.id}
+                        key={entry.path}
                         entry={entry}
-                        busy={busyIds.has(entry.id)}
+                        busy={busyPaths.has(entry.path)}
                         saveShortcut={saveShortcut}
                         onSave={(body, hash) =>
                           update(entry, { body }, "Couldn’t save the entry", {
@@ -604,7 +610,9 @@ export function JournalWorkspace({
               <button
                 type="button"
                 className="copper-task-danger"
-                disabled={pendingDelete ? busyIds.has(pendingDelete.id) : true}
+                disabled={
+                  pendingDelete ? busyPaths.has(pendingDelete.path) : true
+                }
                 onClick={() => void confirmDelete()}
               >
                 Delete entry
