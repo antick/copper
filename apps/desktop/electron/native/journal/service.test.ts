@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DOCUMENT_CONFLICT_CODE } from "../../../shared/document-save";
+import { MAX_SUPPORTED_FILE_SIZE } from "../constants";
 import type { CopperError } from "../errors";
 import { indexFilePath, indexVault, rebuildIndex } from "../index/indexer";
 import { notePathByTitle, notesInFolder, searchNotes } from "../search";
@@ -75,6 +76,64 @@ describe("journal service", () => {
     expect(source).not.toContain("pinned");
     expect(source.endsWith("---\nWeekly focus #Copper\n")).toBe(true);
     expect(listJournalEntries(db).map((item) => item.id)).toEqual([entry.id]);
+  });
+
+  it("rejects NUL before creating or overwriting an entry", () => {
+    const { root, db } = vault();
+    const body = "before\0after";
+    expect(() => createJournalEntry(root, db, body)).toThrow(/NUL/);
+    expect(fs.existsSync(path.join(root, ".copper"))).toBe(false);
+    const entry = createJournalEntry(root, db, "Original");
+    const file = path.join(root, entry.path);
+    const bytes = fs.readFileSync(file);
+    expect(() =>
+      updateJournalEntry(root, db, entry.path, {
+        body,
+        expectedHash: entry.hash,
+      }),
+    ).toThrow(/NUL/);
+    expect(fs.readFileSync(file)).toEqual(bytes);
+    expect(listJournalEntries(db)).toEqual([entry]);
+  });
+
+  it.each([
+    [0, "NUL"],
+    [255, "UTF-8"],
+  ] as const)(
+    "isolates invalid Journal bytes (%i) and recovers on correction",
+    (byte, reason) => {
+      const { root, db } = vault();
+      const good = createJournalEntry(root, db, "Readable");
+      const bad = createJournalEntry(root, db, "Original #old");
+      const file = path.join(root, bad.path);
+      const original = fs.readFileSync(file);
+      fs.appendFileSync(file, Buffer.from([byte]));
+      indexFilePath(db, root, bad.path);
+      const check = () => {
+        expect(listJournalEntries(db)).toEqual([good]);
+        expect(listJournalProblems(root, db)).toEqual([
+          { path: bad.path, reason: expect.stringContaining(reason) },
+        ]);
+      };
+      check();
+      indexVault(db, root);
+      check();
+      fs.writeFileSync(file, original);
+      indexVault(db, root);
+      expect(listJournalProblems(root, db)).toEqual([]);
+      expect(listJournalEntries(db)).toContainEqual(bad);
+    },
+  );
+
+  it("reports external Journal files exceeding the native reader limit", () => {
+    const { root, db } = vault();
+    const entry = createJournalEntry(root, db, "Original");
+    fs.truncateSync(path.join(root, entry.path), MAX_SUPPORTED_FILE_SIZE + 1);
+    indexVault(db, root);
+    expect(listJournalEntries(db)).toEqual([]);
+    expect(listJournalProblems(root, db)).toEqual([
+      { path: entry.path, reason: expect.stringContaining("25 MiB") },
+    ]);
   });
 
   it("rejects empty and oversized entries without writing files", () => {

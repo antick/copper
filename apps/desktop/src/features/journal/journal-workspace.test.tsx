@@ -467,6 +467,33 @@ describe("JournalWorkspace", () => {
     },
   );
 
+  it.each(["capture", "edit"])(
+    "keeps the %s draft after rejecting NUL in preview",
+    async (mode) => {
+      if (mode === "edit") seed("20261220-090000-aaaa", "Original");
+      const before = new Map(mocks.files);
+      renderJournal({ vaultId: `invalid-${mode}` });
+      if (mode === "edit")
+        fireEvent.click(
+          await screen.findByRole("button", { name: "Edit entry" }),
+        );
+      else await screen.findByText("Your Journal is empty");
+      const box = screen.getByRole("textbox", {
+        name: mode === "edit" ? "Edit journal entry" : "Journal entry",
+      });
+      const draft = "before\0after";
+      fireEvent.change(box, { target: { value: draft } });
+      fireEvent.keyDown(box, { key: "Enter", ctrlKey: true });
+      await screen.findByText(/NUL/);
+      expect(box).toHaveValue(draft);
+      expect(mocks.files).toEqual(before);
+      fireEvent.change(box, { target: { value: "Corrected" } });
+      fireEvent.keyDown(box, { key: "Enter", ctrlKey: true });
+      await screen.findByText("Corrected");
+      expect(mocks.files.size).toBe(1);
+    },
+  );
+
   it("allows retrying the same draft after a failed capture", async () => {
     vi.spyOn(copper.journal, "createEntry").mockRejectedValueOnce(
       new Error("busy"),

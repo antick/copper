@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Journal keeps drafts containing NUL characters for correction and warns about unreadable or oversized external entries. Links such as `[[Work/Plan]]` now open matching `.markdown` notes and prefer exact Vault paths.
+
 - Journal orders entries by capture time across UTC offsets. Markdown link destinations and definitions no longer add tags, and link labels keep a single click target.
 
 - Returning to Journal during a save or index repair prevents duplicate submissions. A completed retry leaves newer repairs queued, including edits to the same file.

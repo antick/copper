@@ -78,6 +78,8 @@ function normalizeBody(body: unknown): string {
     throw CopperError.invalid("Journal entry text is required");
   }
   const normalized = body.replace(/\r\n?/g, "\n").replace(/\s+$/u, "");
+  if (normalized.includes("\0"))
+    throw CopperError.invalid("Journal entries cannot contain NUL characters");
   if (!normalized.trim()) {
     throw CopperError.invalid("Journal entry is empty");
   }

@@ -61,6 +61,11 @@ function normalizeBody(body: unknown) {
   const text = String(body ?? "")
     .replace(/\r\n?/g, "\n")
     .replace(/\s+$/u, "");
+  if (text.includes("\0"))
+    throw previewError(
+      "invalid",
+      "Journal entries cannot contain NUL characters",
+    );
   if (!text.trim()) throw previewError("invalid", "Journal entry is empty");
   if (new TextEncoder().encode(text).length > MAX_JOURNAL_BODY_BYTES)
     throw previewError("invalid", "Journal entry exceeds the 64 KiB limit");

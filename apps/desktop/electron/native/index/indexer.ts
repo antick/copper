@@ -12,7 +12,9 @@ import {
   JOURNAL_TYPE,
   journalIdDate,
 } from "../../../shared/journal";
+import { MAX_SUPPORTED_FILE_SIZE } from "../constants";
 import { CopperError } from "../errors";
+import { validateTextBytes } from "../files/classification";
 import { parseFrontmatter } from "../markdown/frontmatter";
 import { parseWikiLink } from "../markdown/links";
 import { isInsideRoot, resolveInVault, toPosix } from "../path";
@@ -109,18 +111,21 @@ function handleFileError(
   relative: string,
   error: unknown,
 ) {
+  if (!isJournalStorageFile(relative)) throw error;
   const code = (error as NodeJS.ErrnoException).code;
-  if (
-    !isJournalStorageFile(relative) ||
-    !code ||
-    !["EACCES", "EPERM", "EIO", "ENOENT"].includes(code)
-  )
+  let reason: string;
+  if (error instanceof CopperError && error.code === "invalid") {
+    reason = error.message;
+  } else if (code && ["EACCES", "EPERM", "EIO", "ENOENT"].includes(code)) {
+    reason = `Could not read the file (${code}).`;
+  } else {
     throw error;
+  }
   deletePath(db, relative);
   if (code !== "ENOENT")
     db.prepare(
       "INSERT INTO journal_read_errors (path,reason) VALUES (?,?)",
-    ).run(relative, `Could not read the file (${code}).`);
+    ).run(relative, reason);
 }
 
 function writeFileIndex(
@@ -132,7 +137,17 @@ function writeFileIndex(
   let source: string;
   try {
     meta = fs.statSync(absolute);
-    source = fs.readFileSync(absolute, "utf8");
+    if (isJournalStorageFile(relative)) {
+      // Match readFile before indexing. Decoding as UTF-8 first would silently
+      // replace invalid bytes and expose an entry that cannot be edited.
+      if (meta.size > MAX_SUPPORTED_FILE_SIZE)
+        throw CopperError.invalid(
+          "File exceeds the 25 MiB supported-file limit",
+        );
+      source = validateTextBytes(fs.readFileSync(absolute));
+    } else {
+      source = fs.readFileSync(absolute, "utf8");
+    }
   } catch (error) {
     handleFileError(db, relative, error);
     return;

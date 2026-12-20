@@ -43,6 +43,10 @@ The system SHALL store each Journal entry as one Markdown file under `.copper/jo
 - **WHEN** an entry begins with an indented Markdown code example
 - **THEN** capture preserves the indentation and the example adds no tags or checklist items
 
+#### Scenario: Reject NUL characters
+- **WHEN** a capture or edit contains a NUL character
+- **THEN** Copper keeps the draft for correction without creating or overwriting a file
+
 #### Scenario: Reject an empty entry
 - **WHEN** a create request has a body that is empty after trimming
 - **THEN** no file is written and the user sees that the entry is empty
@@ -196,6 +200,11 @@ The system SHALL list Markdown files in Journal storage that cannot be read as e
 #### Scenario: Warning lookup fails
 - **WHEN** Copper can load entries but cannot check for unreadable files
 - **THEN** readable entries stay visible and the user can retry the warning lookup separately
+
+#### Scenario: External file fails text validation
+- **WHEN** a Journal file contains invalid UTF-8 or NUL bytes, or exceeds 25 MiB
+- **THEN** indexing removes any stale entry and reports the path and reason while keeping readable entries available
+- **AND** indexing the corrected entry restores it and clears the warning
 
 #### Scenario: Malformed entry file
 - **WHEN** a file in a Journal month folder has malformed frontmatter, no `type: journal`, or a name that is not an entry id
