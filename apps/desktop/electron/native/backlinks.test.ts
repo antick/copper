@@ -26,12 +26,16 @@ describe("backlinks", () => {
       fs.writeFileSync(path.join(root, relative), text);
     };
     write("Plan.md", "# Plan\n");
-    write("Notes/Linker.md", "See [[Plan]]\n");
+    write("roadmap.md", "# Product Roadmap\n");
+    write("Notes/Linker.md", "See [[Plan]] and [[Product Roadmap]]\n");
     write(
       ".copper/journal/entries/2026/12/20261220-090000-aaaa.md",
-      "---\ntype: journal\n---\nThinking about [[Plan]]\n",
+      "---\ntype: journal\n---\n# Product Roadmap\nThinking about [[Plan]]\n",
     );
     indexVault(db, root);
+    expect(backlinksFor(db, "roadmap.md")).toEqual([
+      { sourcePath: "Notes/Linker.md", targetRaw: "Product Roadmap" },
+    ]);
     expect(backlinksFor(db, "Plan.md").map((link) => link.sourcePath)).toEqual([
       "Notes/Linker.md",
     ]);

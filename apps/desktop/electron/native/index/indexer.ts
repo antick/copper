@@ -7,6 +7,7 @@ import {
   isArchivedJournalPath,
   isJournalId,
   isJournalSourcePath,
+  JOURNAL_DIR,
   JOURNAL_TYPE,
   journalIdDate,
 } from "../../../shared/journal";
@@ -322,7 +323,9 @@ export function createLinkResolver(
 
 function resolveLinks(db: Database.Database): void {
   const resolve = createLinkResolver(
-    db.prepare("SELECT path, title FROM files").all() as Array<{
+    db
+      .prepare("SELECT path, title FROM files WHERE path NOT GLOB ?")
+      .all(`${JOURNAL_DIR}/*`) as Array<{
       path: string;
       title: string;
     }>,
