@@ -197,6 +197,11 @@ The system SHALL convert an entry into a Tasks issue and promote an entry into a
 - **THEN** the generated name preserves complete Unicode code points and leaves room for the temporary filename within 255 UTF-8 bytes
 - **AND** the note retains the full entry text
 
+#### Scenario: Switch workspaces during promotion
+- **WHEN** the user leaves and returns during note creation, indexing or cache refresh
+- **THEN** the same Vault, entry path and revision cannot start a second promotion until the first settles
+- **AND** file work completes without opening Notes after the user leaves Journal, changes views or opens a newer link
+
 #### Scenario: Indexing fails after promotion
 - **WHEN** the note is created but indexing fails
 - **THEN** the user can open it and repeating promotion for the same revision in this session retries indexing the same path

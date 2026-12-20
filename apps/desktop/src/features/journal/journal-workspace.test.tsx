@@ -948,6 +948,170 @@ describe("JournalWorkspace", () => {
     expect(mocks.createIssue).toHaveBeenCalledTimes(1);
   });
 
+  describe("promotion lifecycle", () => {
+    function deferred() {
+      let resolve!: () => void;
+      const promise = new Promise<void>((finish) => {
+        resolve = finish;
+      });
+      return { promise, resolve };
+    }
+
+    async function promote(user: ReturnType<typeof userEvent.setup>) {
+      await user.click(
+        await screen.findByRole("button", { name: "More entry actions" }),
+      );
+      await user.click(
+        await screen.findByRole("menuitem", { name: "Promote to note" }),
+      );
+    }
+
+    it.each(["creation", "indexing", "refresh"])(
+      "blocks repeated promotion across remounts during %s",
+      async (stage) => {
+        const user = userEvent.setup();
+        seed("20261220-090000-aaaa", "Plan");
+        const gate = deferred();
+        const onCreateNote = vi.fn(async () => {
+          if (stage === "creation") await gate.promise;
+          return "Plan.md";
+        });
+        const onOpenNotePath = vi.fn();
+        const props = {
+          vaultId: `pending-${stage}`,
+          onCreateNote,
+          onOpenNotePath,
+        };
+        const first = renderJournal(props);
+        if (stage === "indexing")
+          mocks.indexFile.mockImplementationOnce(async () => {
+            await gate.promise;
+          });
+        const refresh = vi.spyOn(first.client, "invalidateQueries");
+        if (stage === "refresh") refresh.mockReturnValueOnce(gate.promise);
+        await promote(user);
+        expect(
+          stage === "creation"
+            ? onCreateNote
+            : stage === "indexing"
+              ? mocks.indexFile
+              : refresh,
+        ).toHaveBeenCalledOnce();
+        first.unmount();
+        renderJournal(props, first.client);
+        const button = await screen.findByRole("button", {
+          name: "More entry actions",
+        });
+        try {
+          if (!button.hasAttribute("disabled")) await promote(user);
+          expect(onCreateNote).toHaveBeenCalledOnce();
+          expect(button).toBeDisabled();
+        } finally {
+          await act(async () => {
+            gate.resolve();
+            await gate.promise;
+          });
+        }
+        await waitFor(() => expect(button).toBeEnabled());
+        expect(mocks.indexFile).toHaveBeenCalledOnce();
+        expect(refresh).toHaveBeenCalledOnce();
+        expect(onOpenNotePath).not.toHaveBeenCalled();
+      },
+    );
+
+    it("finishes indexing without late promotion navigation after leaving", async () => {
+      const user = userEvent.setup();
+      seed("20261220-090000-abcd", "Plan");
+      const gate = deferred();
+      const onOpenNotePath = vi.fn();
+      const first = renderJournal({ onOpenNotePath });
+      const refresh = vi
+        .spyOn(first.client, "invalidateQueries")
+        .mockReturnValueOnce(gate.promise);
+      await promote(user);
+      expect(refresh).toHaveBeenCalledOnce();
+      first.unmount();
+      await act(async () => {
+        gate.resolve();
+        await gate.promise;
+      });
+      expect(onOpenNotePath).not.toHaveBeenCalled();
+    });
+
+    it("ignores a delayed Open note read after leaving", async () => {
+      const user = userEvent.setup();
+      seed("20261220-090000-aaaa", "Plan");
+      const gate = deferred();
+      const onOpenNotePath = vi.fn();
+      const first = renderJournal({ vaultId: "late-open", onOpenNotePath });
+      mocks.indexFile.mockRejectedValueOnce(new Error("Busy"));
+      await promote(user);
+      mocks.read.mockImplementationOnce(async () => {
+        await gate.promise;
+        return ["Plan", { hash: "revision" }];
+      });
+      await user.click(
+        await screen.findByRole("button", { name: "Open note" }),
+      );
+      expect(mocks.read).toHaveBeenCalledOnce();
+      first.unmount();
+      await act(async () => {
+        gate.resolve();
+        await gate.promise;
+      });
+      expect(onOpenNotePath).not.toHaveBeenCalled();
+    });
+
+    it("leaves a newer Journal view active after a superseded promotion", async () => {
+      const user = userEvent.setup();
+      seed("20261220-090000-aaaa", "Plan");
+      const gate = deferred();
+      const onOpenNotePath = vi.fn();
+      renderJournal({ vaultId: "view-change", onOpenNotePath });
+      mocks.indexFile.mockImplementationOnce(async () => {
+        await gate.promise;
+      });
+      await promote(user);
+      await user.click(screen.getByRole("button", { name: /^Today/ }));
+      await act(async () => {
+        gate.resolve();
+        await gate.promise;
+      });
+      await waitFor(() =>
+        expect(
+          screen.getByRole("button", { name: "More entry actions" }),
+        ).toBeEnabled(),
+      );
+      expect(onOpenNotePath).not.toHaveBeenCalled();
+    });
+
+    it("ignores a superseded promotion when a newer link opens", async () => {
+      const user = userEvent.setup();
+      seed("20261220-090000-aaaa", "Plan [[Meeting]]");
+      const gate = deferred();
+      const onOpenNotePath = vi.fn();
+      renderJournal({ vaultId: "newer-link", onOpenNotePath });
+      mocks.indexFile.mockImplementationOnce(async () => {
+        await gate.promise;
+      });
+      await promote(user);
+      await user.click(screen.getByRole("button", { name: "Meeting" }));
+      await waitFor(() =>
+        expect(onOpenNotePath).toHaveBeenCalledWith("meeting.md"),
+      );
+      await act(async () => {
+        gate.resolve();
+        await gate.promise;
+      });
+      await waitFor(() =>
+        expect(
+          screen.getByRole("button", { name: "More entry actions" }),
+        ).toBeEnabled(),
+      );
+      expect(onOpenNotePath).toHaveBeenCalledOnce();
+    });
+  });
+
   it.each(["Promote to note", "Open note"])(
     "offers explicit recovery for a missing promoted note via %s",
     async (action) => {

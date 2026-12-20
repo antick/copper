@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Switching workspaces during Journal promotion no longer allows a duplicate note. Finishing a promotion or a delayed Open note request respects your latest navigation.
+
 - Journal opens the exact note returned by title lookup, including filenames containing `#`. If a promoted note goes missing after indexing fails, Journal offers to create a new note and keeps the original entry.
 
 - Journal now shortens long Unicode titles safely when promoting entries to notes. Large checklists render faster by looking up a line only when its checkbox is clicked.

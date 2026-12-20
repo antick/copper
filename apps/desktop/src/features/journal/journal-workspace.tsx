@@ -1,7 +1,15 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, X } from "lucide-react";
-import { type Dispatch, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type Dispatch,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { WorkspaceTopBar } from "@/components/shell/workspace-top-bar";
 import { IconButton } from "@/components/ui/icon-button";
 import { PaneResizer } from "@/components/ui/pane-resizer";
@@ -56,7 +64,31 @@ const PAGE_SIZE = 100;
 
 // Opening the created note unmounts Journal. Keep failed indexing retries
 // available when the user returns to the same Vault in this session.
-const pendingNotes = new Map<string, { hash: string; path: string }>();
+const pendingNotes = new Map<string, string>();
+
+// A promotion outlives the workspace that started it. Publish immutable
+// snapshots so a remounted card stays busy through the final cache refresh.
+let activePromotions: ReadonlySet<string> = new Set();
+const promotionListeners = new Set<() => void>();
+
+function promotionKey(vaultId: string, entry: JournalEntry) {
+  return `${vaultId}\u0000${entry.path}\u0000${entry.hash}`;
+}
+
+function subscribePromotions(listener: () => void) {
+  promotionListeners.add(listener);
+  return () => {
+    promotionListeners.delete(listener);
+  };
+}
+
+function setPromoting(key: string, active: boolean) {
+  const next = new Set(activePromotions);
+  if (active) next.add(key);
+  else next.delete(key);
+  activePromotions = next;
+  for (const listener of promotionListeners) listener();
+}
 
 export type JournalNotice = {
   kind: "info" | "error";
@@ -125,6 +157,10 @@ export function JournalWorkspace({
   const [searchVersion, setSearchVersion] = useState(0);
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState<JournalNotice | null>(null);
+  const promotions = useSyncExternalStore(
+    subscribePromotions,
+    () => activePromotions,
+  );
   const [busyPaths, setBusyPaths] = useState<ReadonlySet<string>>(new Set());
   const [pendingDelete, setPendingDelete] = useState<JournalEntry | null>(null);
   const [limit, setLimit] = useState(PAGE_SIZE);
@@ -357,7 +393,7 @@ export function JournalWorkspace({
               );
               if (
                 current?.hash !== entry.hash ||
-                pendingNotes.get(key)?.path !== path
+                pendingNotes.get(key) !== path
               ) {
                 setNotice({
                   kind: "info",
@@ -458,20 +494,22 @@ export function JournalWorkspace({
           });
         }
       } else if (action === "promote") {
-        await withBusy(entry.path, async () => {
-          const key = `${vaultId}\u0000${entry.path}`;
+        const key = promotionKey(vaultId, entry);
+        if (activePromotions.has(key)) return;
+        const request = ++navigationRequest.current;
+        setPromoting(key, true);
+        try {
           const pending = createNewNote ? undefined : pendingNotes.get(key);
           const path =
-            pending?.hash === entry.hash
-              ? pending.path
-              : await onCreateNote(
-                  journalEntryTitle(entry.body, "Journal note"),
-                  entry.body,
-                );
+            pending ??
+            (await onCreateNote(
+              journalEntryTitle(entry.body, "Journal note"),
+              entry.body,
+            ));
           try {
             await copper.search.indexFile(vaultId, path);
           } catch (error) {
-            pendingNotes.set(key, { hash: entry.hash, path });
+            pendingNotes.set(key, path);
             setNotice({
               kind: "error",
               text: errorText(
@@ -482,22 +520,24 @@ export function JournalWorkspace({
                 label: "Open note",
                 run: () =>
                   void withBusy(entry.path, async () => {
-                    if (await verifyPromotedNote(entry, key, path))
+                    const openRequest = ++navigationRequest.current;
+                    if (
+                      (await verifyPromotedNote(entry, key, path)) &&
+                      openRequest === navigationRequest.current
+                    )
                       onOpenNotePath(path);
                   }),
               },
             });
             return;
           }
-          if (
-            pending?.hash === entry.hash &&
-            !(await verifyPromotedNote(entry, key, path))
-          )
-            return;
+          if (pending && !(await verifyPromotedNote(entry, key, path))) return;
           pendingNotes.delete(key);
           await queryClient.invalidateQueries({ queryKey: ["vault", vaultId] });
-          onOpenNotePath(path);
-        });
+          if (request === navigationRequest.current) onOpenNotePath(path);
+        } finally {
+          setPromoting(key, false);
+        }
       }
     } catch (error) {
       const labels: Record<JournalEntryAction, string> = {
@@ -532,14 +572,18 @@ export function JournalWorkspace({
     }
   }
 
+  // Finish file work even if the user has moved on, but never navigate
+  // from an unmounted workspace or supersede a newer note request.
+  const navigationRequest = useRef(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: changing views also cancels pending navigation
+  useLayoutEffect(() => {
+    return () => {
+      navigationRequest.current += 1;
+    };
+  }, [target]);
+
   // One stable handler object for every card; it always calls the latest
   // closures, so memoised cards re-render only when their entry changes.
-  const lookup = useRef(0);
-  useEffect(() => {
-    return () => {
-      lookup.current += 1;
-    };
-  }, []);
   const latest = useRef({
     entries,
     update,
@@ -580,19 +624,19 @@ export function JournalWorkspace({
       onAction: (entry, action) => void latest.current.runAction(entry, action),
       onSelectTag: (tag) => latest.current.open({ kind: "tag", tag }),
       onOpenWikilink: async (name) => {
-        const request = ++lookup.current;
+        const request = ++navigationRequest.current;
         if (latest.current.onOpenNote(name)) return;
         const title = name.split("#")[0].trim();
         try {
           const path =
             title && (await copper.search.notePathByTitle(vaultId, title));
-          if (request !== lookup.current) return;
+          if (request !== navigationRequest.current) return;
           if (path) {
             latest.current.onOpenNotePath(path);
             return;
           }
         } catch (error) {
-          if (request === lookup.current)
+          if (request === navigationRequest.current)
             latest.current.setNotice({
               kind: "error",
               text: errorText(error, "Couldn’t look up the note"),
@@ -816,7 +860,10 @@ export function JournalWorkspace({
                       <JournalEntryCard
                         key={entry.path}
                         entry={entry}
-                        busy={busyPaths.has(entry.path)}
+                        busy={
+                          busyPaths.has(entry.path) ||
+                          promotions.has(promotionKey(vaultId, entry))
+                        }
                         saveShortcut={saveShortcut}
                         handlers={cardHandlers}
                         vaultId={vaultId}
