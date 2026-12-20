@@ -339,7 +339,9 @@ describe("journal service", () => {
   });
 
   it("isolates a denied Journal read, retries it and clears removed warnings", () => {
-    const { root, db } = vault();
+    const { root: folder, db } = vault();
+    // Incremental indexing canonicalizes paths, including macOS temporary directories.
+    const root = fs.realpathSync.native(folder);
     const entry = createJournalEntry(root, db, "Readable");
     const absolute = path.join(root, entry.path);
     fs.appendFileSync(absolute, " changed");
