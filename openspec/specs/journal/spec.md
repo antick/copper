@@ -17,9 +17,17 @@ The system SHALL store each Journal entry as one Markdown file under `.copper/jo
 - **WHEN** a create request has a body that is empty after trimming
 - **THEN** no file is written and the user sees that the entry is empty
 
-#### Scenario: Reject a foreign id
-- **WHEN** a request names an id that does not match the Journal id format
+#### Scenario: Act on the listed file
+- **WHEN** the user acts on an entry, including one whose id also exists in the other storage folder or one filed under an unexpected month folder
+- **THEN** the action applies to exactly that entry's file
+
+#### Scenario: Reject a path outside Journal storage
+- **WHEN** a request names a path that is not a Journal entry file
 - **THEN** the main process rejects it without reading or writing any file
+
+#### Scenario: Entry without a created time
+- **WHEN** an entry file has no created time
+- **THEN** the entry is dated by the capture time in its id, also after it is edited
 
 ### Requirement: Timeline
 The system SHALL list entries newest first, grouped by local day, with pinned entries shown in a separate group above the rest.
@@ -27,6 +35,14 @@ The system SHALL list entries newest first, grouped by local day, with pinned en
 #### Scenario: Pinned entry
 - **WHEN** the user pins an entry
 - **THEN** the entry appears in the Pinned group and keeps its pinned state after reload
+
+#### Scenario: Older pinned entry
+- **WHEN** a pinned entry is older than the first page of the timeline
+- **THEN** it still appears in the Pinned group and only the day groups are paged
+
+#### Scenario: Day changes while open
+- **WHEN** Copper stays open past local midnight
+- **THEN** Today, the day labels, the heatmap and the streak move to the new day
 
 ### Requirement: Editing with stale-write protection
 The system SHALL save edits and checklist toggles only when the file on disk still matches the version the user edited.
@@ -37,11 +53,19 @@ The system SHALL save edits and checklist toggles only when the file on disk sti
 
 #### Scenario: External change during edit
 - **WHEN** the entry file changed on disk after the user started editing and the user saves
-- **THEN** the save is refused, the draft is kept and the user is told the entry changed elsewhere
+- **THEN** the save is refused, the draft is kept, and the latest version is shown with a choice to discard the draft or replace the file with it
+
+#### Scenario: Save again after a conflict
+- **WHEN** the user presses Save again without choosing
+- **THEN** the save is still refused and the change made elsewhere is kept
+
+#### Scenario: Entry removed while editing
+- **WHEN** an entry being edited is archived, moved or deleted by another program
+- **THEN** the unsaved text is moved into the composer and the user is told
 
 #### Scenario: Toggle a checklist item
 - **WHEN** the user ticks a checklist item in an entry
-- **THEN** only that line changes from `- [ ]` to `- [x]` in the file
+- **THEN** only that line changes from `- [ ]` to `- [x]` in the file, including items in numbered lists and quotes
 
 ### Requirement: Tags
 The system SHALL treat `#tag` and nested `#parent/child` words in entry text as tags, ignoring headings and code, and SHALL show a tag tree with entry counts.
@@ -69,7 +93,7 @@ The system SHALL move archived entries to `.copper/journal/archive/`, restore th
 - **THEN** the file moves to the system Trash and the entry disappears from every view
 
 ### Requirement: Activity overview
-The system SHALL show entry counts, tag counts, the current daily capture streak and a heatmap of entries per local day for recent weeks.
+The system SHALL show entry counts, tag counts, the current daily capture streak and a heatmap of entries per local day for recent weeks, counting active entries only.
 
 #### Scenario: Capture today
 - **WHEN** the user captures the first entry of the day
@@ -82,6 +106,10 @@ The system SHALL convert an entry into a Tasks issue and promote an entry into a
 - **WHEN** the user converts an entry to an issue
 - **THEN** a new issue is created with the first line as its title and the entry text as its description, and the entry is archived
 
+#### Scenario: Archiving fails after the issue is created
+- **WHEN** the issue is created but the entry cannot be archived
+- **THEN** the user is told the issue was created and can open it, so a retry does not create a duplicate
+
 #### Scenario: Promote to note
 - **WHEN** the user promotes an entry to a note
 - **THEN** a new note with the entry text is created at the Vault root and opens in Notes
@@ -92,3 +120,17 @@ The system SHALL reindex and refresh Journal views when entry files change outsi
 #### Scenario: Edited in another app
 - **WHEN** an entry file is edited by another program
 - **THEN** the timeline shows the new text without restarting Copper
+
+### Requirement: Unreadable entry files
+The system SHALL list Markdown files in Journal storage that cannot be read as entries, with the reason, instead of omitting them silently.
+
+#### Scenario: Malformed entry file
+- **WHEN** a file in a Journal month folder has malformed frontmatter, no `type: journal`, or a name that is not an entry id
+- **THEN** Journal shows that the file could not be read, its path and why
+
+### Requirement: Separation from Notes
+The system SHALL keep Journal entries out of Notes surfaces, including search results, note lists, the file tree and backlinks.
+
+#### Scenario: Entry links to a note
+- **WHEN** a Journal entry contains `[[Plan]]`
+- **THEN** the Plan note's backlinks do not list the Journal entry, and the link from Journal opens Plan even when the Vault has more than 500 notes
