@@ -1,17 +1,18 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Search, X } from "lucide-react";
+import { AlertTriangle, X } from "lucide-react";
 import { type Dispatch, useEffect, useMemo, useRef, useState } from "react";
 import { WorkspaceTopBar } from "@/components/shell/workspace-top-bar";
 import { IconButton } from "@/components/ui/icon-button";
 import { PaneResizer } from "@/components/ui/pane-resizer";
 import {
-  JournalComposer,
+  JournalComposerPanel,
   type JournalTextAreaHandle,
 } from "@/features/journal/journal-composer";
 import {
   type JournalEntryAction,
   JournalEntryCard,
+  type JournalEntryHandlers,
   type JournalSaveResult,
 } from "@/features/journal/journal-entry-card";
 import {
@@ -23,6 +24,7 @@ import {
   localDayKey,
 } from "@/features/journal/journal-model";
 import type { JournalNavigationAction } from "@/features/journal/journal-navigation";
+import { JournalSearchField } from "@/features/journal/journal-search";
 import { JournalSidebar } from "@/features/journal/journal-sidebar";
 import {
   journalKeys,
@@ -46,8 +48,6 @@ import {
 } from "../../../shared/journal";
 
 const PAGE_SIZE = 100;
-/** Unsent composer text survives switching workspace modes in a session. */
-const drafts = new Map<string, string>();
 
 export type JournalNotice = {
   kind: "info" | "error";
@@ -100,9 +100,7 @@ export function JournalWorkspace({
   const entriesQuery = useJournalEntries(vaultId);
   const mutations = useJournalMutations(vaultId);
   const target = navigation.target;
-  const [searchInput, setSearchInput] = useState("");
   const [query, setQuery] = useState("");
-  const [draft, setDraftState] = useState(() => drafts.get(vaultId) ?? "");
   const [notice, setNotice] = useState<JournalNotice | null>(null);
   const [busyPaths, setBusyPaths] = useState<ReadonlySet<string>>(new Set());
   const [pendingDelete, setPendingDelete] = useState<JournalEntry | null>(null);
@@ -136,11 +134,6 @@ export function JournalWorkspace({
   }, [entries]);
   const archivedView = target.kind === "view" && target.view === "archived";
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => setQuery(searchInput), 120);
-    return () => window.clearTimeout(timer);
-  }, [searchInput]);
-
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset paging when the view changes
   useEffect(() => setLimit(PAGE_SIZE), [target, query]);
 
@@ -171,11 +164,6 @@ export function JournalWorkspace({
     };
   }, [archivedView]);
 
-  function setDraft(value: string) {
-    drafts.set(vaultId, value);
-    setDraftState(value);
-  }
-
   function open(next: JournalTarget) {
     setNotice(null);
     onNavigate({ type: "navigate", target: next });
@@ -194,14 +182,13 @@ export function JournalWorkspace({
     }
   }
 
-  async function submit() {
-    let body = draft.trim();
-    if (!body || mutations.create.isPending) return;
+  async function submit(text: string): Promise<boolean> {
+    let body = text.trim();
+    if (!body || mutations.create.isPending) return false;
     if (target.kind === "tag" && !extractJournalTags(body).includes(target.tag))
       body = `${body}\n\n#${target.tag}`;
     try {
       const created = await mutations.create.mutateAsync(body);
-      setDraft("");
       const shown = filterJournalEntries([created], target, "").length > 0;
       setNotice(
         shown
@@ -216,11 +203,13 @@ export function JournalWorkspace({
             },
       );
       composerRef.current?.focus();
+      return true;
     } catch (error) {
       setNotice({
         kind: "error",
         text: errorText(error, "Couldn’t save the entry"),
       });
+      return false;
     }
   }
 
@@ -359,6 +348,42 @@ export function JournalWorkspace({
     }
   }
 
+  // One stable handler object for every card; it always calls the latest
+  // closures, so memoised cards re-render only when their entry changes.
+  const latest = useRef({ update, runAction, open, onOpenNote, setNotice });
+  latest.current = { update, runAction, open, onOpenNote, setNotice };
+  const cardHandlers = useMemo<JournalEntryHandlers>(
+    () => ({
+      onSave: (entry, body, hash) =>
+        latest.current.update(entry, { body }, "Couldn’t save the entry", {
+          expectedHash: hash,
+          inlineConflict: true,
+        }),
+      onTogglePin: (entry) =>
+        void latest.current.update(
+          entry,
+          { pinned: !entry.pinned },
+          entry.pinned ? "Couldn’t unpin the entry" : "Couldn’t pin the entry",
+        ),
+      onToggleTask: (entry, line) =>
+        void latest.current.update(
+          entry,
+          { body: toggleJournalChecklistLine(entry.body, line) },
+          "Couldn’t update the checklist",
+        ),
+      onAction: (entry, action) => void latest.current.runAction(entry, action),
+      onSelectTag: (tag) => latest.current.open({ kind: "tag", tag }),
+      onOpenWikilink: (name) => {
+        if (!latest.current.onOpenNote(name))
+          latest.current.setNotice({
+            kind: "error",
+            text: `No note named “${name}” was found.`,
+          });
+      },
+    }),
+    [],
+  );
+
   const title = journalTargetLabel(target);
   const shownCount = visible.length;
 
@@ -402,42 +427,13 @@ export function JournalWorkspace({
                 {title}
                 <span className="copper-journal-count">{shownCount}</span>
               </h1>
-              <label className="copper-task-search copper-journal-search">
-                <Search size={14} aria-hidden />
-                <input
-                  ref={searchRef}
-                  type="search"
-                  aria-label="Search entries"
-                  placeholder="Search entries…"
-                  value={searchInput}
-                  onChange={(event) => setSearchInput(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Escape") {
-                      setSearchInput("");
-                      event.currentTarget.blur();
-                    }
-                  }}
-                />
-                {searchInput ? (
-                  <button
-                    type="button"
-                    className="copper-journal-search-clear"
-                    aria-label="Clear search"
-                    onClick={() => setSearchInput("")}
-                  >
-                    <X size={13} aria-hidden />
-                  </button>
-                ) : (
-                  <kbd aria-hidden>/</kbd>
-                )}
-              </label>
+              <JournalSearchField ref={searchRef} onQueryChange={setQuery} />
             </div>
             {!archivedView ? (
-              <JournalComposer
+              <JournalComposerPanel
                 ref={composerRef}
-                value={draft}
-                onChange={setDraft}
-                onSubmit={() => void submit()}
+                draftKey={vaultId}
+                onSubmit={submit}
                 saving={mutations.create.isPending}
                 shortcut={saveShortcut}
                 defaultTag={target.kind === "tag" ? target.tag : undefined}
@@ -527,42 +523,7 @@ export function JournalWorkspace({
                         entry={entry}
                         busy={busyPaths.has(entry.path)}
                         saveShortcut={saveShortcut}
-                        onSave={(body, hash) =>
-                          update(entry, { body }, "Couldn’t save the entry", {
-                            expectedHash: hash,
-                            inlineConflict: true,
-                          })
-                        }
-                        onTogglePin={() =>
-                          void update(
-                            entry,
-                            { pinned: !entry.pinned },
-                            entry.pinned
-                              ? "Couldn’t unpin the entry"
-                              : "Couldn’t pin the entry",
-                          )
-                        }
-                        onToggleTask={(line) =>
-                          void update(
-                            entry,
-                            {
-                              body: toggleJournalChecklistLine(
-                                entry.body,
-                                line,
-                              ),
-                            },
-                            "Couldn’t update the checklist",
-                          )
-                        }
-                        onAction={(action) => void runAction(entry, action)}
-                        onSelectTag={(tag) => open({ kind: "tag", tag })}
-                        onOpenWikilink={(name) => {
-                          if (!onOpenNote(name))
-                            setNotice({
-                              kind: "error",
-                              text: `No note named “${name}” was found.`,
-                            });
-                        }}
+                        handlers={cardHandlers}
                       />
                     ))}
                   </section>

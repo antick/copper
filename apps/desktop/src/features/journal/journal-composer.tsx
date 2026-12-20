@@ -6,6 +6,7 @@ import {
   useEffect,
   useImperativeHandle,
   useRef,
+  useState,
 } from "react";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -211,3 +212,55 @@ export const JournalComposer = forwardRef<
     </form>
   );
 });
+
+/** Unsent composer text survives switching workspace modes in a session. */
+const composerDrafts = new Map<string, string>();
+
+/**
+ * Owns the composer text so typing re-renders only the composer, not the
+ * timeline. `onSubmit` resolves true when the entry was saved.
+ */
+export const JournalComposerPanel = forwardRef<
+  JournalTextAreaHandle,
+  {
+    draftKey: string;
+    onSubmit: (body: string) => Promise<boolean>;
+    saving: boolean;
+    shortcut: string;
+    defaultTag?: string;
+  }
+>(function JournalComposerPanel(
+  { draftKey, onSubmit, saving, shortcut, defaultTag },
+  ref,
+) {
+  const [draft, setDraftState] = useState(
+    () => composerDrafts.get(draftKey) ?? "",
+  );
+  function setDraft(value: string) {
+    composerDrafts.set(draftKey, value);
+    setDraftState(value);
+  }
+  return (
+    <JournalComposer
+      ref={ref}
+      value={draft}
+      onChange={setDraft}
+      onSubmit={() => {
+        const body = draft.trim();
+        if (!body || saving) return;
+        void onSubmit(body).then((saved) => {
+          if (saved) setDraft("");
+        });
+      }}
+      saving={saving}
+      shortcut={shortcut}
+      defaultTag={defaultTag}
+    />
+  );
+});
+
+/** Adds text to a Vault's unsent composer draft, e.g. a recovered edit. */
+export function appendJournalComposerDraft(draftKey: string, text: string) {
+  const current = composerDrafts.get(draftKey) ?? "";
+  composerDrafts.set(draftKey, current.trim() ? `${current}\n\n${text}` : text);
+}

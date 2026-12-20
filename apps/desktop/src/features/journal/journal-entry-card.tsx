@@ -11,7 +11,7 @@ import {
   SquareKanban,
   Trash2,
 } from "lucide-react";
-import { useState } from "react";
+import { memo, useState } from "react";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
 import { JournalTextArea } from "@/features/journal/journal-composer";
@@ -32,28 +32,37 @@ export type JournalEntryAction =
   | "restore"
   | "delete";
 
-export function JournalEntryCard({
+/**
+ * Handlers shared by every card. They receive the entry, so the timeline can
+ * pass one stable object and unchanged cards skip re-rendering.
+ */
+export interface JournalEntryHandlers {
+  /** Saves only if the file still matches `expectedHash`. */
+  onSave: (
+    entry: JournalEntry,
+    body: string,
+    expectedHash: string,
+  ) => Promise<JournalSaveResult>;
+  onTogglePin: (entry: JournalEntry) => void;
+  onToggleTask: (entry: JournalEntry, line: number) => void;
+  onAction: (entry: JournalEntry, action: JournalEntryAction) => void;
+  onSelectTag: (tag: string) => void;
+  onOpenWikilink: (target: string) => void;
+}
+
+export const JournalEntryCard = memo(function JournalEntryCard({
   entry,
   busy,
   saveShortcut,
-  onSave,
-  onTogglePin,
-  onToggleTask,
-  onAction,
-  onSelectTag,
-  onOpenWikilink,
+  handlers,
 }: {
   entry: JournalEntry;
   busy: boolean;
   saveShortcut: string;
-  /** Saves only if the file still matches `expectedHash`. */
-  onSave: (body: string, expectedHash: string) => Promise<JournalSaveResult>;
-  onTogglePin: () => void;
-  onToggleTask: (line: number) => void;
-  onAction: (action: JournalEntryAction) => void;
-  onSelectTag: (tag: string) => void;
-  onOpenWikilink: (target: string) => void;
+  handlers: JournalEntryHandlers;
 }) {
+  const onAction = (action: JournalEntryAction) =>
+    handlers.onAction(entry, action);
   const [draft, setDraftState] = useState<string | null>(null);
   // The disk version the draft is based on; saves are refused if it moved.
   const [baseHash, setBaseHash] = useState("");
@@ -77,7 +86,7 @@ export function JournalEntryCard({
       setDraft(null);
       return;
     }
-    const result = await onSave(draft, hash);
+    const result = await handlers.onSave(entry, draft, hash);
     if (result === "saved") setDraft(null);
     else if (result === "conflict") setConflict(true);
   }
@@ -138,7 +147,7 @@ export function JournalEntryCard({
                     label={entry.pinned ? "Unpin entry" : "Pin entry"}
                     aria-pressed={entry.pinned}
                     disabled={busy}
-                    onClick={onTogglePin}
+                    onClick={() => handlers.onTogglePin(entry)}
                   >
                     {entry.pinned ? (
                       <PinOff size={14} strokeWidth={1.75} />
@@ -268,14 +277,14 @@ export function JournalEntryCard({
         <JournalMarkdown
           source={entry.body}
           tasksDisabled={busy || entry.archived}
-          onToggleTask={onToggleTask}
-          onSelectTag={onSelectTag}
-          onOpenWikilink={onOpenWikilink}
+          onToggleTask={(line) => handlers.onToggleTask(entry, line)}
+          onSelectTag={handlers.onSelectTag}
+          onOpenWikilink={handlers.onOpenWikilink}
         />
       )}
     </article>
   );
-}
+});
 
 function MenuItem({
   children,
