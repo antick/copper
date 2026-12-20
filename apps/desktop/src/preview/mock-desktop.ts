@@ -451,7 +451,10 @@ function dispatch(cmd: string, args?: Record<string, unknown>) {
     case "read_file": {
       const path = String(payload.path ?? "");
       const contents = previewFiles.get(path);
-      if (contents == null) throw new Error("The file no longer exists");
+      if (contents == null)
+        throw Object.assign(new Error("The file no longer exists"), {
+          code: "not_found",
+        });
       return [
         contents,
         {

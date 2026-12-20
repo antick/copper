@@ -28,6 +28,7 @@ import {
 
 const mocks = vi.hoisted(() => ({
   files: new Map<string, string>(),
+  read: vi.fn(async () => ["Plan", { hash: "revision" }]),
   indexFile: vi.fn(async () => undefined),
   notePathByTitle: vi.fn(async () => "meeting.md"),
   indexPending: false,
@@ -57,6 +58,7 @@ vi.mock("@/lib/copper", async () => {
     };
   return {
     copper: {
+      files: { read: mocks.read },
       journal: {
         listEntries: (...args: Parameters<ReturnType<typeof call>>) => {
           mocks.listCalls.count += 1;
@@ -109,7 +111,7 @@ function Harness(props: Partial<ComponentProps<typeof JournalWorkspace>> = {}) {
       navigation={navigation}
       onNavigate={dispatch}
       onOpenNote={() => false}
-      onOpenPromotedNote={() => undefined}
+      onOpenNotePath={() => undefined}
       onCreateNote={async () => "note.md"}
       onOpenIssue={() => undefined}
       {...props}
@@ -140,6 +142,7 @@ describe("JournalWorkspace", () => {
     vi.restoreAllMocks();
     mocks.files.clear();
     mocks.indexPending = false;
+    mocks.read.mockReset();
     mocks.indexFile.mockClear();
     mocks.createIssue.mockClear();
     mocks.listCalls.count = 0;
@@ -206,8 +209,8 @@ describe("JournalWorkspace", () => {
   it("opens an older note by title when the recent list misses", async () => {
     const user = userEvent.setup();
     seed("20261220-090000-cccc", "[[Résumé Plan#Agenda]]\n");
-    const open = vi.fn((target: string) => target === "meeting.md");
-    renderJournal({ onOpenNote: open });
+    const open = vi.fn();
+    renderJournal({ onOpenNotePath: open });
     await user.click(
       await screen.findByRole("button", { name: "Résumé Plan#Agenda" }),
     );
@@ -945,13 +948,58 @@ describe("JournalWorkspace", () => {
     expect(mocks.createIssue).toHaveBeenCalledTimes(1);
   });
 
+  it.each(["Promote to note", "Open note"])(
+    "offers explicit recovery for a missing promoted note via %s",
+    async (action) => {
+      const user = userEvent.setup();
+      seed("20261220-090000-abcd", "Plan");
+      const onCreateNote = vi
+        .fn()
+        .mockResolvedValueOnce("Plan.md")
+        .mockResolvedValueOnce("Plan 2.md");
+      const onOpenNotePath = vi.fn();
+      mocks.indexFile.mockRejectedValueOnce(new Error("Index busy"));
+      renderJournal({
+        vaultId: `lost-${action}`,
+        onCreateNote,
+        onOpenNotePath,
+      });
+      async function promote() {
+        await user.click(
+          await screen.findByRole("button", { name: "More entry actions" }),
+        );
+        await user.click(
+          await screen.findByRole("menuitem", { name: "Promote to note" }),
+        );
+      }
+      await promote();
+      const open = await screen.findByRole("button", { name: "Open note" });
+      mocks.read.mockRejectedValueOnce(
+        Object.assign(new Error("Missing"), { code: "not_found" }),
+      );
+      if (action === "Open note") await user.click(open);
+      else await promote();
+      expect(onOpenNotePath).not.toHaveBeenCalled();
+      expect(onCreateNote).toHaveBeenCalledTimes(1);
+      const create = await screen.findByRole("button", {
+        name: "Create new note",
+      });
+      expect(screen.getByRole("alert")).toHaveTextContent("Plan.md");
+      await user.click(create);
+      await waitFor(() =>
+        expect(onOpenNotePath).toHaveBeenCalledWith("Plan 2.md"),
+      );
+      expect(onCreateNote).toHaveBeenCalledTimes(2);
+    },
+  );
+
   it("retries indexing the created note without creating another copy", async () => {
     const user = userEvent.setup();
     seed("20261220-090000-aaaa", "Plan");
     const onCreateNote = vi.fn(async () => "Plan.md");
-    const onOpenPromotedNote = vi.fn();
+    const onOpenNotePath = vi.fn();
     mocks.indexFile.mockRejectedValueOnce(new Error("Index busy"));
-    const first = renderJournal({ onCreateNote, onOpenPromotedNote });
+    const first = renderJournal({ onCreateNote, onOpenNotePath });
     await screen.findByText("Plan");
     const promote = async () => {
       await user.click(
@@ -965,14 +1013,20 @@ describe("JournalWorkspace", () => {
     expect((await screen.findByRole("alert")).textContent).toContain(
       "Created Plan.md",
     );
-    expect(screen.getByRole("button", { name: "Open note" })).toBeTruthy();
+    const open = screen.getByRole("button", { name: "Open note" });
+    expect(open).toBeTruthy();
+    mocks.read.mockRejectedValueOnce(new Error("Access denied"));
+    await user.click(open);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Access denied");
+    expect(
+      screen.queryByRole("button", { name: "Create new note" }),
+    ).toBeNull();
+    expect(onOpenNotePath).not.toHaveBeenCalled();
     first.unmount();
-    renderJournal({ onCreateNote, onOpenPromotedNote });
+    renderJournal({ onCreateNote, onOpenNotePath });
     await screen.findByText("Plan");
     await promote();
-    await waitFor(() =>
-      expect(onOpenPromotedNote).toHaveBeenCalledWith("Plan.md"),
-    );
+    await waitFor(() => expect(onOpenNotePath).toHaveBeenCalledWith("Plan.md"));
     expect(onCreateNote).toHaveBeenCalledTimes(1);
     expect(mocks.indexFile).toHaveBeenCalledTimes(2);
     expect(mocks.indexFile).toHaveBeenLastCalledWith("demo", "Plan.md");

@@ -13,6 +13,39 @@ const mocks = getAppShellMocks();
 beforeEach(resetAppShellMocks);
 
 describe("AppShell workspace workflows", () => {
+  it("opens the indexed path literally even when a shorter note matches before #", async () => {
+    const user = userEvent.setup();
+    mocks.journalEntries = [
+      {
+        id: "20261220-090000-aaaa",
+        path: ".copper/journal/entries/2026/12/20261220-090000-aaaa.md",
+        body: "[[Quarterly review#Agenda]]",
+        created: "2026-12-20T09:00:00Z",
+        updated: "2026-12-20T09:00:00Z",
+        pinned: false,
+        archived: false,
+        tags: [],
+        openTasks: 0,
+        doneTasks: 0,
+        hash: "original",
+      },
+    ];
+    mocks.notePathByTitle.mockResolvedValueOnce("Projects/architecture#2.md");
+    renderShell();
+    await screen.findByText("Architecture");
+    await user.click(screen.getByRole("button", { name: "Journal" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Quarterly review#Agenda" }),
+    );
+    expect(mocks.notePathByTitle).toHaveBeenCalledWith(
+      "demo",
+      "Quarterly review",
+    );
+    expect(await screen.findByRole("tab")).toHaveTextContent(
+      "architecture#2.md",
+    );
+  });
+
   it.each(["reopen", "rebuild"])(
     "refreshes recently cached Journal entries and warnings after %s",
     async (mode) => {

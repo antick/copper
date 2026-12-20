@@ -93,7 +93,7 @@ export function JournalWorkspace({
   onNavigate,
   onOpenNote,
   onCreateNote,
-  onOpenPromotedNote,
+  onOpenNotePath,
   onOpenIssue,
 }: {
   vaultId: string;
@@ -105,7 +105,8 @@ export function JournalWorkspace({
   onNavigate: Dispatch<JournalNavigationAction>;
   /** Resolves a wikilink to a note and opens it; false when nothing matches. */
   onOpenNote: (target: string) => boolean;
-  onOpenPromotedNote: (path: string) => void;
+  /** Opens an exact Vault path without interpreting wikilink syntax. */
+  onOpenNotePath: (path: string) => void;
   onCreateNote: (title: string, body: string) => Promise<string>;
   onOpenIssue: (id: string) => void;
 }) {
@@ -333,7 +334,59 @@ export function JournalWorkspace({
     });
   }
 
-  async function runAction(entry: JournalEntry, action: JournalEntryAction) {
+  // Indexing a missing path successfully removes its stale row. Check the
+  // file itself before navigating to a previously created note.
+  async function verifyPromotedNote(
+    entry: JournalEntry,
+    key: string,
+    path: string,
+  ) {
+    try {
+      await copper.files.read(vaultId, path);
+      return true;
+    } catch (error) {
+      if ((error as { code?: string })?.code === "not_found") {
+        setNotice({
+          kind: "error",
+          text: `Couldn’t find ${path}. It may have been moved, renamed or deleted. Restore it and retry, or create a new note.`,
+          action: {
+            label: "Create new note",
+            run: () => {
+              const current = latest.current.entries.find(
+                (row) => row.path === entry.path,
+              );
+              if (
+                current?.hash !== entry.hash ||
+                pendingNotes.get(key)?.path !== path
+              ) {
+                setNotice({
+                  kind: "info",
+                  text: "The entry changed. Promote it again from the timeline.",
+                });
+                return;
+              }
+              void latest.current.runAction(current, "promote", true);
+            },
+          },
+        });
+      } else {
+        setNotice({
+          kind: "error",
+          text: errorText(
+            error,
+            `Couldn’t read ${path}. Promote again to retry`,
+          ),
+        });
+      }
+      return false;
+    }
+  }
+
+  async function runAction(
+    entry: JournalEntry,
+    action: JournalEntryAction,
+    createNewNote = false,
+  ) {
     setNotice(null);
     if (action === "delete") {
       setPendingDelete(entry);
@@ -407,7 +460,7 @@ export function JournalWorkspace({
       } else if (action === "promote") {
         await withBusy(entry.path, async () => {
           const key = `${vaultId}\u0000${entry.path}`;
-          const pending = pendingNotes.get(key);
+          const pending = createNewNote ? undefined : pendingNotes.get(key);
           const path =
             pending?.hash === entry.hash
               ? pending.path
@@ -415,7 +468,6 @@ export function JournalWorkspace({
                   journalEntryTitle(entry.body, "Journal note"),
                   entry.body,
                 );
-          const openNote = () => onOpenPromotedNote(path);
           try {
             await copper.search.indexFile(vaultId, path);
           } catch (error) {
@@ -426,13 +478,25 @@ export function JournalWorkspace({
                 error,
                 `Created ${path}, but indexing failed. Promote again to retry indexing`,
               ),
-              action: { label: "Open note", run: openNote },
+              action: {
+                label: "Open note",
+                run: () =>
+                  void withBusy(entry.path, async () => {
+                    if (await verifyPromotedNote(entry, key, path))
+                      onOpenNotePath(path);
+                  }),
+              },
             });
             return;
           }
+          if (
+            pending?.hash === entry.hash &&
+            !(await verifyPromotedNote(entry, key, path))
+          )
+            return;
           pendingNotes.delete(key);
           await queryClient.invalidateQueries({ queryKey: ["vault", vaultId] });
-          openNote();
+          onOpenNotePath(path);
         });
       }
     } catch (error) {
@@ -476,8 +540,24 @@ export function JournalWorkspace({
       lookup.current += 1;
     };
   }, []);
-  const latest = useRef({ update, runAction, open, onOpenNote, setNotice });
-  latest.current = { update, runAction, open, onOpenNote, setNotice };
+  const latest = useRef({
+    entries,
+    update,
+    runAction,
+    open,
+    onOpenNote,
+    onOpenNotePath,
+    setNotice,
+  });
+  latest.current = {
+    entries,
+    update,
+    runAction,
+    open,
+    onOpenNote,
+    onOpenNotePath,
+    setNotice,
+  };
   const cardHandlers = useMemo<JournalEntryHandlers>(
     () => ({
       onSave: (entry, body, hash) =>
@@ -506,11 +586,11 @@ export function JournalWorkspace({
         try {
           const path =
             title && (await copper.search.notePathByTitle(vaultId, title));
-          if (
-            request !== lookup.current ||
-            (path && latest.current.onOpenNote(path))
-          )
+          if (request !== lookup.current) return;
+          if (path) {
+            latest.current.onOpenNotePath(path);
             return;
+          }
         } catch (error) {
           if (request === lookup.current)
             latest.current.setNotice({

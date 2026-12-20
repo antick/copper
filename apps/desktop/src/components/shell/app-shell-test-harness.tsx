@@ -17,6 +17,7 @@ export function uniqueNotePathForTest(
 const mocks = vi.hoisted(() => ({
   navigationLayout: "note-list" as "note-list" | "tree",
   emptyTree: false,
+  notePathByTitle: vi.fn(async (): Promise<string | null> => null),
   journalProblems: [] as { path: string; reason: string }[],
   journalEntries: [] as JournalEntry[],
   gitStatus: { kind: "not_git" } as GitStatus,
@@ -150,6 +151,7 @@ vi.mock("@/lib/copper", () => ({
       listProblems: async () => mocks.journalProblems,
     },
     search: {
+      notePathByTitle: mocks.notePathByTitle,
       rebuild: async () => 2,
       indexVault: async () => 0,
       notes: async (_vaultId: string, scope: string) => {
@@ -325,6 +327,7 @@ export function renderShell({
 export function resetAppShellMocks() {
   mocks.navigationLayout = "note-list";
   mocks.emptyTree = false;
+  mocks.notePathByTitle.mockReset();
   mocks.journalProblems = [];
   mocks.journalEntries = [];
   mocks.gitStatus = { kind: "not_git" };

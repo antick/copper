@@ -63,7 +63,7 @@ function Harness() {
       navigation={navigation}
       onNavigate={dispatch}
       onOpenNote={() => false}
-      onOpenPromotedNote={() => undefined}
+      onOpenNotePath={() => undefined}
       onCreateNote={async () => ""}
       onOpenIssue={() => undefined}
     />

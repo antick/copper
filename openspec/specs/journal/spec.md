@@ -201,6 +201,11 @@ The system SHALL convert an entry into a Tasks issue and promote an entry into a
 - **WHEN** the note is created but indexing fails
 - **THEN** the user can open it and repeating promotion for the same revision in this session retries indexing the same path
 
+#### Scenario: Previously promoted note is missing
+- **WHEN** indexing failed after promotion and the user opens or retries the note after it was moved or deleted
+- **THEN** Journal identifies the missing path and offers to create a new note only by explicit choice
+- **AND** other read failures keep the existing retry without offering a duplicate
+
 ### Requirement: External changes
 The system SHALL reindex and refresh Journal views when entry files change outside Copper.
 
@@ -268,6 +273,10 @@ The system SHALL isolate entry drafts by Vault and path, preserve external chang
 - **WHEN** a URL appears in a checklist, formatted text or an autolink
 - **THEN** the address stays visible and only safe web URLs open as links
 - **AND** an explicit link uses its destination even when its label contains another URL
+
+#### Scenario: Indexed path contains a hash
+- **WHEN** a Journal link resolves by title to a path containing `#`
+- **THEN** Notes opens the full indexed path even if a shorter filename also exists
 
 #### Scenario: Note titles
 - **WHEN** a link names a note by title outside the recent 500

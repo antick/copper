@@ -389,7 +389,7 @@ export function AppShell({
               await copper.files.createFile(vaultId, path, body);
               return path;
             }}
-            onOpenPromotedNote={noteActions.openPinned}
+            onOpenNotePath={noteActions.openPinned}
             onOpenIssue={(id) => {
               setWorkspaceMode("tasks");
               dispatchTaskTabs({

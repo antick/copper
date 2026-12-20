@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Journal opens the exact note returned by title lookup, including filenames containing `#`. If a promoted note goes missing after indexing fails, Journal offers to create a new note and keeps the original entry.
+
 - Journal now shortens long Unicode titles safely when promoting entries to notes. Large checklists render faster by looking up a line only when its checkbox is clicked.
 
 - Journal preserves newer edits when a save finishes after switching workspaces. Circular YAML aliases in an entry no longer interrupt Vault indexing, and editing a Windows-formatted entry no longer adds a blank line.
