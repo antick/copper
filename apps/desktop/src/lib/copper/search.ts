@@ -20,6 +20,10 @@ export function query(
   });
 }
 
+export function notePathByTitle(vaultId: string, title: string) {
+  return copperInvoke<string | null>("note_path_by_title", { vaultId, title });
+}
+
 export function notes(vaultId: string, folder: string): Promise<SearchHit[]> {
   return copperInvoke<SearchHit[]>("list_notes", { vaultId, folder });
 }

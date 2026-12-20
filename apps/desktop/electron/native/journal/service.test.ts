@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { DOCUMENT_CONFLICT_CODE } from "../../../shared/document-save";
 import type { CopperError } from "../errors";
 import { indexFilePath, indexVault, rebuildIndex } from "../index/indexer";
-import { searchNotes } from "../search";
+import { notePathByTitle, notesInFolder, searchNotes } from "../search";
 import {
   archiveJournalEntry,
   createJournalEntry,
@@ -44,6 +44,22 @@ function caught(run: () => unknown): CopperError {
 }
 
 describe("journal service", () => {
+  it("resolves older note titles beyond the recent 500 without exposing Journal", () => {
+    const { root, db } = vault();
+    const old = path.join(root, "meeting.md");
+    fs.writeFileSync(old, "# Résumé Plan\n");
+    fs.utimesSync(old, 1, 1);
+    for (let i = 0; i < 500; i++)
+      fs.writeFileSync(path.join(root, `recent-${i}.md`), "recent");
+    createJournalEntry(root, db, "# Private");
+    indexVault(db, root);
+    expect(
+      notesInFolder(db, "all").some((note) => note.path === "meeting.md"),
+    ).toBe(false);
+    expect(notePathByTitle(db, "résumé plan")).toBe("meeting.md");
+    expect(notePathByTitle(db, "Private")).toBeNull();
+  });
+
   it("stores an entry as one Markdown file under dated Journal storage", () => {
     const { root, db } = vault();
     const now = new Date(2026, 11, 20, 9, 42, 1);

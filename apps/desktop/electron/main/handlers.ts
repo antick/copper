@@ -40,7 +40,7 @@ import {
 } from "../native/journal/service";
 import { parseFrontmatter } from "../native/markdown/frontmatter";
 import { resolveInVault } from "../native/path";
-import { notesInFolder, searchNotes } from "../native/search";
+import { notePathByTitle, notesInFolder, searchNotes } from "../native/search";
 import {
   type CopperSettings,
   loadSession,
@@ -228,6 +228,9 @@ export async function handleCommand(
         str("query"),
         str("folder") === "Archive",
       );
+    case "note_path_by_title":
+      vaultRoot(str("vaultId"));
+      return notePathByTitle(dbPath(str("vaultId")), str("title"));
     case "list_notes":
       vaultRoot(str("vaultId"));
       return notesInFolder(dbPath(str("vaultId")), str("folder"));

@@ -350,6 +350,13 @@ function dispatch(cmd: string, args?: Record<string, unknown>) {
       return null;
     case "vault_tree":
       return PREVIEW_VAULT_TREE;
+    case "note_path_by_title":
+      return (
+        notesFor("all").find(
+          (note) =>
+            note.title.toLowerCase() === String(payload.title).toLowerCase(),
+        )?.path ?? null
+      );
     case "list_notes":
       return notesFor(payload.folder);
     case "search_vault": {

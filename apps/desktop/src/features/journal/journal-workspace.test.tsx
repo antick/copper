@@ -18,6 +18,7 @@ import {
 
 const mocks = vi.hoisted(() => ({
   files: new Map<string, string>(),
+  notePathByTitle: vi.fn(async () => "meeting.md"),
   listCalls: { count: 0 },
   problems: [] as Array<{ path: string; reason: string }>,
   createIssue: vi.fn(async (_vaultId: string, input: { title: string }) => ({
@@ -59,6 +60,7 @@ vi.mock("@/lib/copper", async () => {
         restoreEntry: call("restore_journal_entry"),
         deleteEntry: call("delete_journal_entry"),
       },
+      search: { notePathByTitle: mocks.notePathByTitle },
       tasks: { createIssue: mocks.createIssue },
     },
   };
@@ -148,6 +150,18 @@ describe("JournalWorkspace", () => {
     expect(document.activeElement).not.toBe(
       screen.getByRole("textbox", { name: "Journal entry", hidden: true }),
     );
+  });
+
+  it("opens an older note by title when the recent list misses", async () => {
+    const user = userEvent.setup();
+    seed("20261220-090000-cccc", "[[Résumé Plan#Agenda]]\n");
+    const open = vi.fn((target: string) => target === "meeting.md");
+    renderJournal({ onOpenNote: open });
+    await user.click(
+      await screen.findByRole("button", { name: "Résumé Plan#Agenda" }),
+    );
+    await waitFor(() => expect(open).toHaveBeenCalledWith("meeting.md"));
+    expect(mocks.notePathByTitle).toHaveBeenCalledWith("demo", "Résumé Plan");
   });
 
   it("lists Journal files that could not be read", async () => {

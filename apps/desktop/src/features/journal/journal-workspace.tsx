@@ -423,6 +423,12 @@ export function JournalWorkspace({
 
   // One stable handler object for every card; it always calls the latest
   // closures, so memoised cards re-render only when their entry changes.
+  const lookup = useRef(0);
+  useEffect(() => {
+    return () => {
+      lookup.current += 1;
+    };
+  }, []);
   const latest = useRef({ update, runAction, open, onOpenNote, setNotice });
   latest.current = { update, runAction, open, onOpenNote, setNotice };
   const cardHandlers = useMemo<JournalEntryHandlers>(
@@ -446,15 +452,34 @@ export function JournalWorkspace({
         ),
       onAction: (entry, action) => void latest.current.runAction(entry, action),
       onSelectTag: (tag) => latest.current.open({ kind: "tag", tag }),
-      onOpenWikilink: (name) => {
-        if (!latest.current.onOpenNote(name))
-          latest.current.setNotice({
-            kind: "error",
-            text: `No note named “${name}” was found.`,
-          });
+      onOpenWikilink: async (name) => {
+        const request = ++lookup.current;
+        if (latest.current.onOpenNote(name)) return;
+        const title = name.split("#")[0].trim();
+        try {
+          const path =
+            title && (await copper.search.notePathByTitle(vaultId, title));
+          if (
+            request !== lookup.current ||
+            (path && latest.current.onOpenNote(path))
+          )
+            return;
+        } catch (error) {
+          if (request === lookup.current)
+            latest.current.setNotice({
+              kind: "error",
+              text: errorText(error, "Couldn’t look up the note"),
+            });
+          return;
+        }
+
+        latest.current.setNotice({
+          kind: "error",
+          text: `No note named “${name}” was found.`,
+        });
       },
     }),
-    [],
+    [vaultId],
   );
 
   const title = journalTargetLabel(target);

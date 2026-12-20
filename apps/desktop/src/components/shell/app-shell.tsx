@@ -355,6 +355,7 @@ export function AppShell({
           <SettingsOverlay open onClose={() => setSettingsOpen(false)} />
         ) : workspaceMode === "journal" && vaultId ? (
           <JournalWorkspace
+            key={vaultId}
             vaultId={vaultId}
             vaultName={vaultName}
             platform={appInfo.data?.platform ?? guessPlatform()}

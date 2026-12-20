@@ -121,6 +121,7 @@ const commands: Record<string, Record<string, Rule>> = {
   index_file_path: file,
   remove_indexed_file: file,
   search_vault: { ...vault, query: text, folder: optional(text) },
+  note_path_by_title: { ...vault, title: text },
   list_notes: { ...vault, folder: optional(text) },
   read_properties: file,
   update_properties: {
