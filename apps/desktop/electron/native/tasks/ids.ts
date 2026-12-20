@@ -4,7 +4,11 @@ import {
   normalizeIssueIdPrefix,
   parseIssueIdentifier,
 } from "../../../src/lib/copper/task-settings";
-import { discoverTaskIdentities, parseIssueId } from "./task-discovery";
+import {
+  type DiscoveredTaskIdentity,
+  discoverTaskIdentities,
+  parseIssueId,
+} from "./task-discovery";
 
 export { parseIssueId, slugifyTitle } from "./task-discovery";
 
@@ -20,9 +24,12 @@ export function nextIssueId(prefix: string, ids: Iterable<string>): string {
 }
 
 /** Scan indexable Vault files directly. A stale SQLite index is not consulted. */
-export function scanIssueIds(vaultRoot: string): string[] {
+export function scanIssueIds(
+  vaultRoot: string,
+  tasks: readonly DiscoveredTaskIdentity[] = discoverTaskIdentities(vaultRoot),
+): string[] {
   const ids = new Set<string>();
-  for (const task of discoverTaskIdentities(vaultRoot)) {
+  for (const task of tasks) {
     if (task.kind !== "issue") continue;
     const fromName = parseIssueId(task.relative.split("/").at(-1) ?? "");
     if (fromName) ids.add(fromName);
@@ -35,6 +42,7 @@ export function scanIssueIds(vaultRoot: string): string[] {
 export function allocateIssueId(
   vaultRoot: string,
   prefix = DEFAULT_ISSUE_ID_PREFIX,
+  tasks?: readonly DiscoveredTaskIdentity[],
 ): string {
-  return nextIssueId(prefix, scanIssueIds(vaultRoot));
+  return nextIssueId(prefix, scanIssueIds(vaultRoot, tasks));
 }

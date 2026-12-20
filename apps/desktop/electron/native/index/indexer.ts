@@ -2,7 +2,19 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import type Database from "better-sqlite3";
+import {
+  analyzeJournalBody,
+  isArchivedJournalPath,
+  isJournalId,
+  isJournalSourcePath,
+  isJournalStorageFile,
+  JOURNAL_DIR,
+  JOURNAL_TYPE,
+  journalIdDate,
+} from "../../../shared/journal";
+import { MAX_SUPPORTED_FILE_SIZE } from "../constants";
 import { CopperError } from "../errors";
+import { validateTextBytes } from "../files/classification";
 import { parseFrontmatter } from "../markdown/frontmatter";
 import { parseWikiLink } from "../markdown/links";
 import { isInsideRoot, resolveInVault, toPosix } from "../path";
@@ -43,8 +55,8 @@ function actualVaultPath(
   };
 }
 
-function mtimeNs(filePath: string): number {
-  return Math.trunc(fs.statSync(filePath).mtimeMs * 1_000_000);
+function mtimeNs(meta: fs.Stats): number {
+  return Math.trunc(meta.mtimeMs * 1_000_000);
 }
 
 function slug(text: string): string {
@@ -82,6 +94,7 @@ function extractTags(line: string): string[] {
 }
 
 function deletePath(db: Database.Database, relative: string): void {
+  db.prepare("DELETE FROM journal_read_errors WHERE path = ?").run(relative);
   db.prepare("DELETE FROM files WHERE path = ?").run(relative);
   db.prepare("DELETE FROM headings WHERE file_path = ?").run(relative);
   db.prepare("DELETE FROM links WHERE source_path = ?").run(relative);
@@ -89,6 +102,30 @@ function deletePath(db: Database.Database, relative: string): void {
   db.prepare("DELETE FROM fts_notes WHERE path = ?").run(relative);
   db.prepare("DELETE FROM tasks WHERE path = ?").run(relative);
   db.prepare("DELETE FROM task_labels WHERE path = ?").run(relative);
+  db.prepare("DELETE FROM journal_entries WHERE path = ?").run(relative);
+  db.prepare("DELETE FROM journal_tags WHERE path = ?").run(relative);
+}
+
+function handleFileError(
+  db: Database.Database,
+  relative: string,
+  error: unknown,
+) {
+  if (!isJournalStorageFile(relative)) throw error;
+  const code = (error as NodeJS.ErrnoException).code;
+  let reason: string;
+  if (error instanceof CopperError && error.code === "invalid") {
+    reason = error.message;
+  } else if (code && ["EACCES", "EPERM", "EIO", "ENOENT"].includes(code)) {
+    reason = `Could not read the file (${code}).`;
+  } else {
+    throw error;
+  }
+  deletePath(db, relative);
+  if (code !== "ENOENT")
+    db.prepare(
+      "INSERT INTO journal_read_errors (path,reason) VALUES (?,?)",
+    ).run(relative, reason);
 }
 
 function writeFileIndex(
@@ -96,14 +133,47 @@ function writeFileIndex(
   absolute: string,
   relative: string,
 ): void {
-  const meta = fs.statSync(absolute);
-  const source = fs.readFileSync(absolute, "utf8");
+  let meta: fs.Stats;
+  let source: string;
+  try {
+    meta = fs.statSync(absolute);
+    if (isJournalStorageFile(relative)) {
+      // Match readFile before indexing. Decoding as UTF-8 first would silently
+      // replace invalid bytes and expose an entry that cannot be edited.
+      if (meta.size > MAX_SUPPORTED_FILE_SIZE)
+        throw CopperError.invalid(
+          "File exceeds the 25 MiB supported-file limit",
+        );
+      source = validateTextBytes(fs.readFileSync(absolute));
+    } else {
+      source = fs.readFileSync(absolute, "utf8");
+    }
+  } catch (error) {
+    handleFileError(db, relative, error);
+    return;
+  }
   const hash = crypto.createHash("sha256").update(source).digest("hex");
   let parsed: ReturnType<typeof parseFrontmatter>;
   try {
     parsed = parseFrontmatter(source);
   } catch {
     parsed = { raw: "", body: source, values: {} };
+  }
+  // YAML aliases can form cycles that JSON cannot represent. Isolate
+  // that entry before replacing its index rows in the Vault transaction.
+  let frontmatterJson: string;
+  try {
+    frontmatterJson = JSON.stringify(parsed.values);
+  } catch (error) {
+    if (!isJournalStorageFile(relative)) throw error;
+    handleFileError(
+      db,
+      relative,
+      CopperError.invalid(
+        "Journal frontmatter cannot be indexed. Check for circular YAML aliases.",
+      ),
+    );
+    return;
   }
   const titleFromFm = parsed.values.title;
   const heading = parsed.body.split("\n").find((line) => line.startsWith("# "));
@@ -123,10 +193,10 @@ function writeFileIndex(
     path.basename(relative),
     path.extname(relative).slice(1) || null,
     meta.size,
-    mtimeNs(absolute),
+    mtimeNs(meta),
     hash,
     title,
-    JSON.stringify(parsed.values),
+    frontmatterJson,
     now,
   );
   db.prepare("INSERT INTO fts_notes (path, title, body) VALUES (?, ?, ?)").run(
@@ -168,7 +238,47 @@ function writeFileIndex(
       }
     }
   }
-  upsertTaskRow(db, relative, parsed, title);
+  if (isJournalStorageFile(relative))
+    upsertJournalRow(db, relative, parsed, meta.mtime);
+  else upsertTaskRow(db, relative, parsed, title);
+}
+
+function upsertJournalRow(
+  db: Database.Database,
+  relative: string,
+  parsed: ReturnType<typeof parseFrontmatter>,
+  modified: Date,
+): void {
+  if (!isJournalSourcePath(relative) || parsed.values.type !== JOURNAL_TYPE) {
+    return;
+  }
+  const id = path.posix.basename(relative, ".md");
+  if (!isJournalId(id)) return;
+  const created =
+    typeof parsed.values.created === "string"
+      ? parsed.values.created
+      : (journalIdDate(id) ?? modified).toISOString();
+  const updated =
+    typeof parsed.values.updated === "string" ? parsed.values.updated : created;
+  const analysis = analyzeJournalBody(parsed.body);
+  db.prepare(
+    `INSERT INTO journal_entries (path, id, created, updated, pinned, archived, open_tasks, done_tasks, body)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    relative,
+    id,
+    created,
+    updated,
+    parsed.values.pinned === true ? 1 : 0,
+    isArchivedJournalPath(relative) ? 1 : 0,
+    analysis.open,
+    analysis.done,
+    parsed.body,
+  );
+  const insertTag = db.prepare(
+    "INSERT INTO journal_tags (path, tag) VALUES (?, ?)",
+  );
+  for (const tag of analysis.tags) insertTag.run(relative, tag);
 }
 
 function upsertTaskRow(
@@ -227,42 +337,76 @@ function upsertTaskRow(
   }
 }
 
-function resolveTarget(
-  files: Array<{ path: string; title: string }>,
-  raw: string,
-): string | undefined {
-  const [note] = parseWikiLink(raw);
-  const cleaned = note.trim().replaceAll("\\", "/");
-  if (!cleaned) return undefined;
-  const withMd =
-    cleaned.endsWith(".md") || cleaned.endsWith(".markdown")
-      ? cleaned
-      : `${cleaned}.md`;
-  return files.find(
-    (file) =>
-      file.path === cleaned ||
-      file.path === withMd ||
-      file.path.endsWith(`/${withMd}`) ||
-      path.parse(file.path).name.toLowerCase() === cleaned.toLowerCase() ||
-      file.title.toLowerCase() === cleaned.toLowerCase(),
-  )?.path;
+/**
+ * Resolves wiki-link targets with the same rules and precedence as a linear
+ * scan of the files sorted by path (first matching file wins), but through
+ * lookup tables built once, so a pass costs O(files + links) instead of
+ * O(files x links).
+ */
+export function createLinkResolver(
+  files: ReadonlyArray<{ path: string; title: string }>,
+): (raw: string) => string | undefined {
+  const sorted = [...files].sort((a, b) => a.path.localeCompare(b.path));
+  const exact = new Map<string, number>();
+  const suffix = new Map<string, number>();
+  const stem = new Map<string, number>();
+  const title = new Map<string, number>();
+  const first = (map: Map<string, number>, key: string, index: number) => {
+    if (!map.has(key)) map.set(key, index);
+  };
+  sorted.forEach((file, index) => {
+    first(exact, file.path, index);
+    for (let slash = file.path.indexOf("/"); slash >= 0; ) {
+      first(suffix, file.path.slice(slash + 1), index);
+      slash = file.path.indexOf("/", slash + 1);
+    }
+    first(stem, path.parse(file.path).name.toLowerCase(), index);
+    first(title, file.title.toLowerCase(), index);
+  });
+  return (raw) => {
+    const [note] = parseWikiLink(raw);
+    const cleaned = note.trim().replaceAll("\\", "/");
+    if (!cleaned) return undefined;
+    const withMd =
+      cleaned.endsWith(".md") || cleaned.endsWith(".markdown")
+        ? cleaned
+        : `${cleaned}.md`;
+    const lower = cleaned.toLowerCase();
+    const matches = [
+      exact.get(cleaned),
+      exact.get(withMd),
+      suffix.get(withMd),
+      stem.get(lower),
+      title.get(lower),
+    ].filter((index): index is number => index !== undefined);
+    return matches.length ? sorted[Math.min(...matches)].path : undefined;
+  };
 }
 
 function resolveLinks(db: Database.Database): void {
-  const files = db.prepare("SELECT path, title FROM files").all() as Array<{
-    path: string;
-    title: string;
-  }>;
-  files.sort((a, b) => a.path.localeCompare(b.path));
+  const resolve = createLinkResolver(
+    db
+      .prepare("SELECT path, title FROM files WHERE path NOT GLOB ?")
+      .all(`${JOURNAL_DIR}/*`) as Array<{
+      path: string;
+      title: string;
+    }>,
+  );
   const links = db
-    .prepare("SELECT rowid as id, target_raw as targetRaw FROM links")
-    .all() as Array<{ id: number; targetRaw: string }>;
+    .prepare(
+      "SELECT rowid as id, target_raw as targetRaw, target_resolved_path as resolvedPath FROM links",
+    )
+    .all() as Array<{
+    id: number;
+    targetRaw: string;
+    resolvedPath: string | null;
+  }>;
   const update = db.prepare(
     "UPDATE links SET target_resolved_path = ? WHERE rowid = ?",
   );
   for (const link of links) {
-    const resolved = resolveTarget(files, link.targetRaw);
-    if (resolved) {
+    const resolved = resolve(link.targetRaw);
+    if (resolved && resolved !== link.resolvedPath) {
       update.run(resolved, link.id);
     }
   }
@@ -291,14 +435,20 @@ function indexDir(
       continue;
     }
     seen.add(relative);
-    const meta = fs.statSync(absolute);
     const prior = existing.get(relative);
-    if (
-      prior &&
-      prior.mtime === mtimeNs(absolute) &&
-      prior.size === meta.size
-    ) {
-      continue;
+    if (prior) {
+      try {
+        const meta = fs.statSync(absolute);
+        if (prior.mtime === mtimeNs(meta) && prior.size === meta.size) {
+          // Permission changes do not update the modification time.
+          if (isJournalStorageFile(relative))
+            fs.accessSync(absolute, fs.constants.R_OK);
+          continue;
+        }
+      } catch (error) {
+        handleFileError(db, relative, error);
+        continue;
+      }
     }
     writeFileIndex(db, absolute, relative);
     indexed += 1;
@@ -321,8 +471,14 @@ export function indexVault(dbPath: string, vaultRoot: string): number {
       }>) {
         existing.set(row.path, { mtime: row.mtime_ns, size: row.size_bytes });
       }
+      // Error rows have no file metadata, so retry them on every scan.
+      const failures = db
+        .prepare("SELECT path FROM journal_read_errors")
+        .all() as { path: string }[];
       const seen = new Set<string>();
       const indexed = indexDir(db, vaultRoot, vaultRoot, existing, seen);
+      for (const { path } of failures)
+        if (!seen.has(path)) deletePath(db, path);
       for (const filePath of existing.keys()) {
         if (!seen.has(filePath)) {
           deletePath(db, filePath);
@@ -352,9 +508,17 @@ export function indexFilePath(
   const db = openRecovering(dbPath);
   try {
     db.transaction(() => {
-      const absolute = resolveInVault(vaultRoot, relative);
-      if (fs.existsSync(absolute) && fs.statSync(absolute).isFile()) {
-        const actual = actualVaultPath(vaultRoot, absolute);
+      let actual: ReturnType<typeof actualVaultPath> | undefined;
+      try {
+        const absolute = resolveInVault(vaultRoot, relative);
+        if (fs.statSync(absolute, { throwIfNoEntry: false })?.isFile())
+          actual = actualVaultPath(vaultRoot, absolute);
+      } catch (error) {
+        handleFileError(db, relative, error);
+        resolveLinks(db);
+        return;
+      }
+      if (actual) {
         const requested = toPosix(relative);
         if (actual.relative !== requested) {
           deletePath(db, requested);

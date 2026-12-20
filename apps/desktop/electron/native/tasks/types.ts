@@ -62,6 +62,7 @@ export interface TaskProject {
 }
 
 export interface CreateIssueInput {
+  journalSource?: string;
   title: string;
   project?: string | null;
   status?: IssueStatus;

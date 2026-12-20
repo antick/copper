@@ -10,21 +10,25 @@ export function CommandMenu({
   open,
   onClose,
   platform,
+  canRenameFile,
   extraItems = [],
 }: {
   open: boolean;
   onClose: () => void;
   platform?: string;
+  canRenameFile: boolean;
   extraItems?: { id: string; label: string; run: () => void }[];
 }) {
   const [query, setQuery] = useState("");
   const items = useMemo(() => {
-    const commands = commandDefinitions.map((command) => ({
-      id: command.id,
-      label: command.label,
-      hint: shortcutLabel(command, platform),
-      run: () => runCommand(command.id as CommandId),
-    }));
+    const commands = commandDefinitions
+      .filter((command) => command.id !== "rename-file" || canRenameFile)
+      .map((command) => ({
+        id: command.id,
+        label: command.label,
+        hint: shortcutLabel(command, platform),
+        run: () => runCommand(command.id as CommandId),
+      }));
     const all = [
       ...extraItems.map((item) => ({ ...item, hint: "" })),
       ...commands,
@@ -37,7 +41,7 @@ export function CommandMenu({
             item.id.includes(needle),
         )
       : all;
-  }, [extraItems, platform, query]);
+  }, [canRenameFile, extraItems, platform, query]);
 
   useEffect(() => {
     if (!open) {

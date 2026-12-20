@@ -1,10 +1,30 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 — Unreleased
 
-- Open Markdown files directly in Copper with tabs, explicit saves and external change detection. Reading mode in Notes and the viewer adds an outline, typography controls, diagrams, math, document statistics and export.
+### Added
 
-- Install pinned, repository-local OpenSpec tooling and workflow skills. Add current-behavior baseline specs, a source inventory and a workflow for planning, implementation and ongoing spec maintenance, with coverage gaps recorded explicitly.
+- Capture dated Markdown entries in Journal. Organize them with nested tags, search, pins and archives, tick checklists, and track activity and streaks. Turn an entry into a note or a Tasks issue.
+- Open standalone Markdown files in tabs without creating a Vault. The viewer supports explicit saves and detects changes on disk.
+- Use reading mode in Notes and the viewer for an outline, typography controls, diagrams, math, document statistics, printing and export.
+- Customize editor typography and add an optional message when committing Vault changes.
+
+### Changed
+
+- Copper moves recognized legacy task files into `.copper/tasks/` on Vault open. Use **Edit source** in Tasks to edit the Markdown. Other notes stay in place.
+- Journal stores entries in `.copper/journal/`. The search index rebuilds once on upgrade.
+- Saving a note or Journal entry in a large Vault is faster because Copper avoids rechecking every link against every file.
+
+### Fixed
+
+- Recover note drafts after external moves and guard against overwriting newer changes on disk.
+- Improve board ordering and cross-column dragging, correct project counts, and protect unsaved edits when restoring archived tasks.
+- Preserve task links during migration and improve search after files move or change names.
+- Update Electron and other dependencies to address security advisories.
+
+### Development
+
+- Add pinned mise tasks and repository-local OpenSpec tooling, baseline specifications and a source inventory.
 
 ## 0.2.2 — 2026-10-18
 

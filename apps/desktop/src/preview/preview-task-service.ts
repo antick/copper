@@ -8,6 +8,7 @@ import {
   parsePreviewFrontmatter,
   writePreviewMarkdown,
 } from "@/preview/preview-markdown";
+import { isJournalStorageFile } from "../../shared/journal";
 import {
   ARCHIVED_PROJECTS_DIR,
   ISSUES_DIR,
@@ -43,6 +44,7 @@ export function parsePreviewWorkflow(value: unknown) {
 }
 
 function issueFromPath(files: Map<string, string>, filePath: string) {
+  if (isJournalStorageFile(filePath)) return undefined;
   const parsed = parsePreviewFrontmatter(files, filePath);
   if (parsed.values.type !== "issue") return undefined;
   return {
@@ -64,6 +66,7 @@ function issueFromPath(files: Map<string, string>, filePath: string) {
 }
 
 function projectFromPath(files: Map<string, string>, filePath: string) {
+  if (isJournalStorageFile(filePath)) return undefined;
   const parsed = parsePreviewFrontmatter(files, filePath);
   if (parsed.values.type !== "project") return undefined;
   const id = String(parsed.values.id ?? "");
@@ -138,7 +141,23 @@ export function dispatchPreviewTask(
       return issue;
     }
     case "create_issue": {
+      const source = payload.journalSource;
+      if (source) {
+        const prior = issues(files).find(
+          (issue) =>
+            parsePreviewFrontmatter(files, issue.path).values.journalSource ===
+            source,
+        );
+        if (prior) {
+          if (isArchivedPath(prior.path))
+            throw new Error(
+              "The converted issue is archived. Restore it before retrying.",
+            );
+          return prior;
+        }
+      }
       const title = String(payload.title ?? "Untitled");
+      const body = String(payload.body ?? "");
       const prefix = normalizeIssueIdPrefix(issueIdPrefix);
       const sequence = issues(files).reduce((max, issue) => {
         const parsed = parseIssueIdentifier(issue.id);
@@ -155,6 +174,7 @@ export function dispatchPreviewTask(
         path,
         {
           type: "issue",
+          ...(source ? { journalSource: source } : {}),
           id,
           status: payload.status ?? "todo",
           priority: payload.priority ?? "none",
@@ -166,7 +186,7 @@ export function dispatchPreviewTask(
           updated: new Date().toISOString(),
         },
         payload.body
-          ? `# ${title}\n\n${String(payload.body).trim()}\n`
+          ? `# ${title}\n\n${source ? body.trimEnd() : body.trim()}\n`
           : `# ${title}\n`,
       );
       return issueFromPath(files, path);

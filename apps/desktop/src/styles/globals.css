@@ -1100,6 +1100,18 @@ textarea,
   scrollbar-width: none;
 }
 
+.copper-workspace-title {
+  min-width: 0;
+  flex: 1;
+  margin: 0 0 0 4px;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 560;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .copper-tab-strip::-webkit-scrollbar {
   width: 0;
   height: 0;

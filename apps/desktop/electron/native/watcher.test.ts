@@ -20,4 +20,36 @@ describe("watcher", () => {
       ),
     ).toBeUndefined();
   });
+
+  it("watches Journal entries but not Journal temp files", () => {
+    const root = path.join("/tmp", "vault");
+    const entry = ".copper/journal/entries/2026/12/20261220-094201-a1b2.md";
+    expect(
+      normalizeWatchPath(root, path.join(root, entry), "modified"),
+    ).toEqual({ type: "modified", path: entry });
+    expect(
+      normalizeWatchPath(
+        root,
+        path.join(root, ".copper/journal/entries/2026/12"),
+        "created",
+      ),
+    ).toEqual({ type: "created", path: ".copper/journal/entries/2026/12" });
+    expect(
+      normalizeWatchPath(
+        root,
+        path.join(
+          root,
+          ".copper/journal/entries/2026/12/.20261220-094201-a1b2.md.x.copper-tmp",
+        ),
+        "created",
+      ),
+    ).toBeUndefined();
+    expect(
+      normalizeWatchPath(
+        root,
+        path.join(root, ".copper/other/a.md"),
+        "created",
+      ),
+    ).toBeUndefined();
+  });
 });

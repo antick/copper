@@ -14,6 +14,7 @@ import {
   handleVaultFileSystemEvent,
   invalidateVaultNoteQueries,
   isRecentVaultGitOperation,
+  markCopperSave,
   markVaultGitOperation,
 } from "@/lib/copper/events";
 
@@ -24,6 +25,54 @@ afterEach(() => {
 });
 
 describe("Vault filesystem invalidation", () => {
+  it("refreshes Journal only for Journal files changed outside Copper", async () => {
+    vi.spyOn(copper.search, "indexFile").mockResolvedValue(undefined);
+    const invalidate = vi
+      .spyOn(queryClient, "invalidateQueries")
+      .mockResolvedValue(undefined);
+    const journalKey = { queryKey: ["vault", "journal-vault", "journal"] };
+    const entry = ".copper/journal/entries/2026/12/20261220-090000-aaaa.md";
+
+    await handleVaultFileSystemEvent("journal-vault", {
+      type: "modified",
+      path: "Notes/plan.md",
+    });
+    expect(invalidate).not.toHaveBeenCalledWith(journalKey);
+
+    await handleVaultFileSystemEvent("journal-vault", {
+      type: "modified",
+      path: entry,
+    });
+    expect(invalidate).toHaveBeenCalledWith(journalKey);
+
+    invalidate.mockClear();
+    const key = [...journalKey.queryKey, "entries"];
+    queryClient.setQueryData(key, [{ path: entry, hash: "saved" }]);
+    const read = vi.spyOn(copper.files, "read");
+    const revision = { path: entry, mtimeNs: 1, size: 1, hash: "saved" };
+    read.mockResolvedValue(["a", revision]);
+    markCopperSave("journal-vault", entry);
+    await handleVaultFileSystemEvent("journal-vault", {
+      type: "modified",
+      path: entry,
+    });
+    expect(invalidate).not.toHaveBeenCalledWith(journalKey);
+    read.mockResolvedValue(["b", { ...revision, hash: "external" }]);
+    await handleVaultFileSystemEvent("journal-vault", {
+      type: "modified",
+      path: entry,
+    });
+    expect(invalidate).toHaveBeenCalledWith(journalKey);
+    invalidate.mockClear();
+    vi.spyOn(copper.search, "removeIndexed").mockResolvedValue(undefined);
+    await handleVaultFileSystemEvent("journal-vault", {
+      type: "removed",
+      path: entry,
+    });
+    expect(invalidate).toHaveBeenCalledWith(journalKey);
+    queryClient.removeQueries({ queryKey: key });
+  });
+
   it("keeps failed recovery in Vault A from blocking a Vault B operation", async () => {
     const vaultA = "barrier-vault-a";
     const vaultB = "barrier-vault-b";

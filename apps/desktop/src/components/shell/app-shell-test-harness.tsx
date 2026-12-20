@@ -5,6 +5,7 @@ import { AppShell, uniqueNotePath } from "@/components/shell/app-shell";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SettingsProvider } from "@/features/settings/settings-provider";
 import type { GitStatus } from "@/lib/copper/git";
+import type { JournalEntry } from "@/lib/copper/journal";
 
 export function uniqueNotePathForTest(
   existing: ReadonlySet<string>,
@@ -16,6 +17,9 @@ export function uniqueNotePathForTest(
 const mocks = vi.hoisted(() => ({
   navigationLayout: "note-list" as "note-list" | "tree",
   emptyTree: false,
+  notePathByTitle: vi.fn(async (): Promise<string | null> => null),
+  journalProblems: [] as { path: string; reason: string }[],
+  journalEntries: [] as JournalEntry[],
   gitStatus: { kind: "not_git" } as GitStatus,
   createFile: vi.fn(async () => undefined),
   createFolder: vi.fn(async (path: string) => path),
@@ -142,7 +146,13 @@ vi.mock("@/lib/copper", () => ({
       ],
       save: mocks.saveFile,
     },
+    journal: {
+      listEntries: async () => mocks.journalEntries,
+      listProblems: async () => mocks.journalProblems,
+    },
     search: {
+      notePathByTitle: mocks.notePathByTitle,
+      rebuild: async () => 2,
       indexVault: async () => 0,
       notes: async (_vaultId: string, scope: string) => {
         const rows = [
@@ -291,13 +301,15 @@ export function getAppShellMocks() {
   return mocks;
 }
 
-export function renderShell({ realEditor = false } = {}) {
+export function renderShell({
+  realEditor = false,
+  client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  }),
+} = {}) {
   Object.defineProperty(window, "innerWidth", {
     configurable: true,
     value: 1280,
-  });
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={client}>
@@ -315,6 +327,9 @@ export function renderShell({ realEditor = false } = {}) {
 export function resetAppShellMocks() {
   mocks.navigationLayout = "note-list";
   mocks.emptyTree = false;
+  mocks.notePathByTitle.mockReset();
+  mocks.journalProblems = [];
+  mocks.journalEntries = [];
   mocks.gitStatus = { kind: "not_git" };
   mocks.createFile.mockClear();
   mocks.createFolder.mockClear();

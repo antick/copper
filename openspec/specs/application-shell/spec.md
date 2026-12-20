@@ -17,12 +17,25 @@ The system SHALL render a shared workspace top bar with tab strip, navigation co
 
 ### Requirement: Activity rail
 
-The system SHALL expose Notes and Tasks entry points from the activity rail without showing Notes-only controls such as the note-list toggle in Tasks mode.
+The system SHALL expose Notes, Tasks and Journal entry points from the activity rail without showing Notes-only controls such as the note-list toggle in Tasks or Journal mode.
 
 #### Scenario: Tasks mode chrome
 
 - **WHEN** workspace mode is Tasks
 - **THEN** the shell does not surface Notes-only note-list toggle controls in shared chrome
+
+#### Scenario: Journal mode chrome
+
+- **WHEN** workspace mode is Journal
+- **THEN** the shell shows the shared top bar with back and forward controls and the current Journal view as a single title instead of tabs, and does not surface Notes-only or Tasks-only controls
+
+#### Scenario: Open a note from Journal
+- **WHEN** the user opens a note through Quick Open or Vault search or creates a note from Journal
+- **THEN** Notes becomes visible with the requested preview or pinned tab
+
+#### Scenario: Rename a visible file
+- **WHEN** Journal is visible or no eligible Notes file is active
+- **THEN** the palette omits Rename file and F2 cannot queue a rename dialog for a hidden tab
 
 ### Requirement: Hash routing in packaged app
 

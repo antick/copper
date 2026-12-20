@@ -99,6 +99,25 @@ export function searchNotes(
   }
 }
 
+/** Title fallback for wiki links outside the paged Notes list. */
+export function notePathByTitle(dbPath: string, title: string): string | null {
+  const db = openIndex(dbPath);
+  try {
+    // SQLite NOCASE folds ASCII only. Match the renderer for Unicode titles.
+    const lower = title.toLowerCase();
+    const rows = db
+      .prepare(
+        `SELECT path,title FROM files WHERE ${visibleNotes()} AND path NOT LIKE 'Archive/%' ORDER BY path`,
+      )
+      .iterate() as Iterable<{ path: string; title: string }>;
+    for (const row of rows)
+      if (row.title.toLowerCase() === lower) return row.path;
+    return null;
+  } finally {
+    db.close();
+  }
+}
+
 export function notesInFolder(dbPath: string, folder: string): SearchHit[] {
   const db = openIndex(dbPath);
   try {

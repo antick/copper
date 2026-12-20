@@ -217,4 +217,30 @@ describe("settings", () => {
       tasksListColumnWidths: { id: 72, title: 560 },
     });
   });
+
+  it("persists the Journal mode and view and defaults older sessions", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "copper-journal-set-"));
+    temps.push(dir);
+    const view = {
+      target: { kind: "tag", tag: "work" },
+      back: [{ kind: "view", view: "all" }],
+      forward: [],
+    };
+    saveSession(dir, "vault-journal", {
+      workspaceMode: "journal",
+      journalView: view,
+    });
+    expect(loadSession(dir, "vault-journal")).toMatchObject({
+      workspaceMode: "journal",
+      journalView: view,
+    });
+    saveSession(dir, "vault-old", {
+      workspaceMode: "tasks",
+      journalView: ["not", "a", "view"] as never,
+    });
+    expect(loadSession(dir, "vault-old")).toMatchObject({
+      workspaceMode: "tasks",
+      journalView: null,
+    });
+  });
 });

@@ -41,3 +41,17 @@ The system SHALL store the SQLite index in application data keyed by vault id, n
 
 - **WHEN** the user copies only their vault folder to another machine
 - **THEN** note files remain intact and the index is recreated in local app data on that machine
+
+### Requirement: Journal entries in the index
+
+The system SHALL index Journal entry files with their tags, pinned and archived state, and SHALL keep them out of Notes search results, note lists and the file tree.
+
+#### Scenario: Search notes
+
+- **WHEN** the user searches notes for a word that appears only in a Journal entry
+- **THEN** Notes search returns no result for that entry
+
+#### Scenario: Schema upgrade
+
+- **WHEN** a Vault indexed by an older Copper version is opened
+- **THEN** the index is rebuilt automatically and Journal entries already on disk appear in the timeline

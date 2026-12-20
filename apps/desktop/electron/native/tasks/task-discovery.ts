@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { isJournalStorageFile, JOURNAL_DIR } from "../../../shared/journal";
 import {
   ARCHIVE_DIR,
   ARCHIVED_ISSUES_DIR,
@@ -28,6 +29,7 @@ export interface DiscoveredTaskIdentity {
   kind: TaskKind;
   id: string;
   archived: boolean;
+  journalSource?: string;
 }
 
 const TASK_SOURCE_DIRECTORIES: Array<[TaskKind, string]> = [
@@ -91,7 +93,12 @@ export function taskIdentityFromSource(
   relative: string,
   source: string,
 ): DiscoveredTaskIdentity | undefined {
-  if (!isMarkdownPath(relative) || !shouldIndexFile(relative)) return undefined;
+  if (
+    isJournalStorageFile(relative) ||
+    !isMarkdownPath(relative) ||
+    !shouldIndexFile(relative)
+  )
+    return undefined;
 
   let values: Record<string, unknown> = {};
   try {
@@ -110,7 +117,15 @@ export function taskIdentityFromSource(
       ? storedId
       : fallbackTaskId(relative, kind);
   if (!id) return undefined;
-  return { relative, kind, id, archived: isArchivedPath(relative) };
+  return {
+    relative,
+    kind,
+    id,
+    ...(typeof values.journalSource === "string"
+      ? { journalSource: values.journalSource }
+      : {}),
+    archived: isArchivedPath(relative),
+  };
 }
 
 export function discoverTaskIdentities(
@@ -132,6 +147,7 @@ export function discoverTaskIdentities(
       const absolute = path.join(directory, entry.name);
       const relative = toPosix(path.relative(vaultRoot, absolute));
       const isDirectory = entry.isDirectory();
+      if (relative === JOURNAL_DIR) continue;
       if (!shouldIndexEntry(relative, entry.name, isDirectory)) continue;
       if (isDirectory) {
         visit(absolute);

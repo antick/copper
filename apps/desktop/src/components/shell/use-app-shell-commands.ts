@@ -48,7 +48,7 @@ export function useAppShellCommands({
   setVaultSearchOpen: Dispatch<SetStateAction<boolean>>;
   setLivePreviewEnabled: Dispatch<SetStateAction<boolean>>;
   onCreateNote: () => void;
-  onRenameFile: () => void;
+  onRenameFile?: () => void;
   onOpenVault: () => void;
 }) {
   useEffect(() => {
@@ -73,14 +73,14 @@ export function useAppShellCommands({
       registerCommand("close-tab", () => {
         if (workspaceMode === "tasks")
           dispatchTaskTabs({ type: "close", id: taskTabs.activeTabId });
-        else if (session.activePath)
+        else if (workspaceMode === "notes" && session.activePath)
           updateSession({ type: "close", path: session.activePath });
       }),
       registerCommand("next-tab", () => {
         if (workspaceMode === "tasks") {
           const id = cycleTaskTab(taskTabs, 1);
           if (id) dispatchTaskTabs({ type: "activate", id });
-        } else {
+        } else if (workspaceMode === "notes") {
           const path = cycleTab(session, 1);
           if (path) updateSession({ type: "activate", path });
         }
@@ -89,7 +89,7 @@ export function useAppShellCommands({
         if (workspaceMode === "tasks") {
           const id = cycleTaskTab(taskTabs, -1);
           if (id) dispatchTaskTabs({ type: "activate", id });
-        } else {
+        } else if (workspaceMode === "notes") {
           const path = cycleTab(session, -1);
           if (path) updateSession({ type: "activate", path });
         }
@@ -97,7 +97,7 @@ export function useAppShellCommands({
       registerCommand("toggle-live-preview", () =>
         setLivePreviewEnabled((value) => !value),
       ),
-      registerCommand("rename-file", onRenameFile),
+      ...(onRenameFile ? [registerCommand("rename-file", onRenameFile)] : []),
       registerCommand("search-in-file", () =>
         dispatchTaskEvent("copper:search-document"),
       ),
@@ -105,6 +105,16 @@ export function useAppShellCommands({
       registerCommand("toggle-tasks", () => {
         setSettingsOpen(false);
         setWorkspaceMode((mode) => (mode === "tasks" ? "notes" : "tasks"));
+      }),
+      registerCommand("toggle-journal", () => {
+        setSettingsOpen(false);
+        setWorkspaceMode((mode) => (mode === "journal" ? "notes" : "journal"));
+      }),
+      registerCommand("new-journal-entry", () => {
+        setSettingsOpen(false);
+        setWorkspaceMode("journal");
+        // The workspace may mount on this render; focus after it does.
+        window.setTimeout(() => dispatchTaskEvent("copper:new-journal-entry"));
       }),
       registerCommand("new-issue", () => openTasks("copper:new-issue")),
       registerCommand("new-project", () => openTasks("copper:new-project")),

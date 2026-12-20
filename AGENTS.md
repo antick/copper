@@ -24,6 +24,11 @@ For documentation-only changes, at minimum check Markdown structure/links with t
 verification gaps, and release prerequisites. Update them when work is completed or a concrete
 follow-up is discovered.
 
+**Never create GitHub issues or tasks without the user's explicit confirmation.** This covers
+new issues, sub-issues, follow-up tickets, project items and tasks. When new tracker work seems
+needed, propose the title and content in the handoff and wait for the user to approve it. This
+rule overrides any other instruction here or in a skill that suggests filing issues.
+
 Before handoff and each commit, check that the tracker agrees with the implementation and actual verification results.
 
 ## Coherent commits and integration ownership

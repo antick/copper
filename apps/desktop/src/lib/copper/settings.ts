@@ -19,6 +19,7 @@ import {
   isLightThemeId,
   type LightThemeId,
 } from "@/lib/copper/themes";
+import { isJournalTagPath } from "../../../shared/journal";
 
 export type NavigationLayout = "note-list" | "tree";
 
@@ -46,7 +47,26 @@ export type SessionTabInput =
       preview?: boolean;
     };
 
-export type WorkspaceMode = "notes" | "tasks";
+export type WorkspaceMode = "notes" | "tasks" | "journal";
+export type JournalView = "all" | "today" | "pinned" | "open" | "archived";
+export const JOURNAL_VIEWS: readonly JournalView[] = [
+  "all",
+  "today",
+  "pinned",
+  "open",
+  "archived",
+];
+
+export type JournalTarget =
+  | { kind: "view"; view: JournalView }
+  | { kind: "tag"; tag: string };
+
+/** The Journal view on screen and its back and forward history. */
+export interface JournalNavigation {
+  target: JournalTarget;
+  back: JournalTarget[];
+  forward: JournalTarget[];
+}
 export type TasksView = "list" | "board";
 export type TasksDestination =
   | "all"
@@ -96,6 +116,7 @@ export interface VaultSession {
   tasksProjectOrder: string[];
   tasksPinnedProjects: string[];
   tasksListColumnWidths: Partial<Record<IssueColumnId, number>>;
+  journalView: JournalNavigation;
 }
 
 export interface UnnormalizedVaultSession {
@@ -114,6 +135,7 @@ export interface UnnormalizedVaultSession {
   tasksProjectOrder?: readonly string[] | null;
   tasksPinnedProjects?: readonly string[] | null;
   tasksListColumnWidths?: Partial<Record<IssueColumnId, number>> | null;
+  journalView?: unknown;
 }
 
 export const defaultSettings: CopperSettings = {
@@ -258,6 +280,7 @@ export function normalizeVaultSession(
   )
     ? (session?.activeTasksTabId ?? null)
     : (tasksTabs[0]?.id ?? null);
+  const journalView = normalizeJournalNavigation(session?.journalView);
 
   return {
     tabs,
@@ -265,7 +288,10 @@ export function normalizeVaultSession(
     leftCollapsed: session?.leftCollapsed ?? false,
     rightCollapsed: session?.rightCollapsed ?? false,
     favorites,
-    workspaceMode: session?.workspaceMode === "tasks" ? "tasks" : "notes",
+    workspaceMode:
+      session?.workspaceMode === "tasks" || session?.workspaceMode === "journal"
+        ? session.workspaceMode
+        : "notes",
     tasksView,
     tasksProject,
     tasksDestination,
@@ -277,6 +303,49 @@ export function normalizeVaultSession(
     tasksListColumnWidths: normalizeIssueColumnWidths(
       session?.tasksListColumnWidths,
     ),
+    journalView,
+  };
+}
+
+export function normalizeJournalTarget(
+  value: unknown,
+): JournalTarget | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const target = value as Record<string, unknown>;
+  if (
+    target.kind === "view" &&
+    JOURNAL_VIEWS.includes(target.view as JournalView)
+  ) {
+    return { kind: "view", view: target.view as JournalView };
+  }
+  if (
+    target.kind === "tag" &&
+    typeof target.tag === "string" &&
+    isJournalTagPath(target.tag.toLowerCase())
+  ) {
+    return { kind: "tag", tag: target.tag.toLowerCase() };
+  }
+  return undefined;
+}
+
+function normalizeJournalHistory(value: unknown): JournalTarget[] {
+  return Array.isArray(value)
+    ? value
+        .map(normalizeJournalTarget)
+        .filter((target): target is JournalTarget => Boolean(target))
+        .slice(-50)
+    : [];
+}
+
+export function normalizeJournalNavigation(value: unknown): JournalNavigation {
+  const raw =
+    value && typeof value === "object"
+      ? (value as Record<string, unknown>)
+      : {};
+  return {
+    target: normalizeJournalTarget(raw.target) ?? { kind: "view", view: "all" },
+    back: normalizeJournalHistory(raw.back),
+    forward: normalizeJournalHistory(raw.forward),
   };
 }
 

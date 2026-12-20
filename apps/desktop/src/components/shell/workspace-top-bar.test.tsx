@@ -40,4 +40,29 @@ describe("WorkspaceTopBar", () => {
       expect(onActivateTab).toHaveBeenCalledWith("one");
     },
   );
+
+  it("shows a single draggable title with history controls instead of tabs", async () => {
+    const user = userEvent.setup();
+    const onBack = vi.fn();
+    const onForward = vi.fn();
+    render(
+      <TooltipProvider>
+        <WorkspaceTopBar
+          title="#work"
+          canGoBack
+          canGoForward
+          onBack={onBack}
+          onForward={onForward}
+        />
+      </TooltipProvider>,
+    );
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(screen.getByRole("heading", { name: "#work" })).toHaveAttribute(
+      "data-copper-drag-region",
+    );
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    await user.click(screen.getByRole("button", { name: "Forward" }));
+    expect(onBack).toHaveBeenCalledOnce();
+    expect(onForward).toHaveBeenCalledOnce();
+  });
 });

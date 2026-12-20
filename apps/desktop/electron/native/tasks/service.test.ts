@@ -36,6 +36,52 @@ function vault(): { root: string; db: string } {
 }
 
 describe("tasks service", () => {
+  it("preserves indented Journal examples when creating issues", () => {
+    const input = {
+      title: "Example",
+      body: "    - [ ] code\n",
+      journalSource:
+        ".copper/journal/entries/2026/12/20261220-090000-abcd.md@" +
+        "a".repeat(64),
+    };
+    const { root, db } = vault();
+    const issue = createIssue(root, db, input);
+    expect(issue).toMatchObject({ body: "# Example\n\n    - [ ] code\n" });
+  });
+
+  it("scans unrelated notes only once during conversion and retry", () => {
+    const { root, db } = vault();
+    const note = path.join(root, "other.md");
+    fs.writeFileSync(note, "ordinary note");
+    const reads = vi.spyOn(fs, "readFileSync");
+    const input = {
+      title: "Capture",
+      journalSource:
+        ".copper/journal/entries/2026/12/20261220-090000-abcd.md@" +
+        "a".repeat(64),
+    };
+    const issue = createIssue(root, db, input);
+    expect(reads.mock.calls.filter(([file]) => file === note)).toHaveLength(1);
+    reads.mockClear();
+    expect(createIssue(root, db, input)).toEqual(issue);
+    expect(reads.mock.calls.filter(([file]) => file === note)).toHaveLength(1);
+  });
+
+  it("reuses a Journal conversion from disk after an issue update", () => {
+    const { root, db } = vault();
+    const input = {
+      title: "Capture",
+      journalSource:
+        ".copper/journal/entries/2026/12/20261220-090000-abcd.md@" +
+        "a".repeat(64),
+    };
+    const issue = createIssue(root, db, input);
+    updateIssue(root, db, issue.id, { title: "Edited" });
+    expect(createIssue(root, db, input).id).toBe(issue.id);
+    expect(listIssues(db)).toHaveLength(1);
+    expect(createIssue(root, db, { title: "Capture" }).id).not.toBe(issue.id);
+  });
+
   it("creates an issue in lowercase hidden task storage", () => {
     const { root, db } = vault();
     const issue = createIssue(root, db, { title: "Fast board" });

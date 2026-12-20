@@ -1,0 +1,654 @@
+:root {
+  --journal-nav-width: 248px;
+  --journal-column-width: 720px;
+  --journal-heat-gap: 3px;
+  --journal-heat-0: color-mix(in srgb, var(--text-tertiary), transparent 86%);
+  --journal-heat-1: color-mix(in srgb, var(--accent), transparent 72%);
+  --journal-heat-2: color-mix(in srgb, var(--accent), transparent 48%);
+  --journal-heat-3: color-mix(in srgb, var(--accent), transparent 22%);
+  --journal-heat-4: var(--accent);
+}
+
+.copper-panes-journal {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  grid-template-columns: var(--journal-nav-width) 1px minmax(0, 1fr);
+  background: var(--editor-bg);
+}
+
+.copper-workspace > .copper-panes-journal {
+  height: 100%;
+}
+
+.copper-shell[data-left-collapsed="true"] .copper-panes-journal {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.copper-pane-journal-nav {
+  background: var(--list-bg);
+}
+
+.copper-journal-navigation-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px;
+}
+
+.copper-journal-navigation-body nav {
+  margin: 8px 0 4px;
+}
+
+/* Overview: stats and heatmap */
+.copper-journal-overview {
+  padding: 6px var(--left-row-inset) 4px;
+}
+
+.copper-journal-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0 0 12px;
+}
+
+.copper-journal-stats div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column-reverse;
+}
+
+.copper-journal-stats dt {
+  overflow: hidden;
+  color: var(--text-tertiary);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.copper-journal-stats dd {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 17px;
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.copper-journal-heatmap {
+  margin: 0;
+}
+
+.copper-journal-heatmap-grid {
+  display: grid;
+  grid-template-columns: 18px repeat(var(--journal-weeks, 17), minmax(0, 1fr));
+  gap: var(--journal-heat-gap);
+  align-items: center;
+}
+
+.copper-journal-heatmap-month,
+.copper-journal-heatmap-weekday {
+  overflow: hidden;
+  color: var(--text-tertiary);
+  font-size: 9.5px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.copper-journal-heatmap-month {
+  padding-bottom: 3px;
+}
+
+.copper-journal-heat-cell {
+  width: 100%;
+  max-width: 12px;
+  aspect-ratio: 1;
+  border-radius: 2px;
+  background: var(--journal-heat-0);
+}
+
+.copper-journal-heat-cell[data-empty] {
+  background: transparent;
+}
+
+.copper-journal-heat-cell[data-level="1"] {
+  background: var(--journal-heat-1);
+}
+
+.copper-journal-heat-cell[data-level="2"] {
+  background: var(--journal-heat-2);
+}
+
+.copper-journal-heat-cell[data-level="3"] {
+  background: var(--journal-heat-3);
+}
+
+.copper-journal-heat-cell[data-level="4"] {
+  background: var(--journal-heat-4);
+}
+
+.copper-journal-hash {
+  display: inline-flex;
+  width: 14px;
+  flex-shrink: 0;
+  justify-content: center;
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+}
+
+.copper-journal-tag-list .copper-nav-item {
+  min-height: 30px;
+  padding-block: 4px;
+}
+
+.copper-journal-sidebar-empty {
+  margin: 4px 0;
+  padding: 0 var(--left-row-inset);
+  color: var(--text-tertiary);
+  font-size: 12px;
+}
+
+/* Main column */
+.copper-journal-main {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  background: var(--editor-bg);
+}
+
+.copper-journal-main > .copper-workspace-top-bar {
+  background: var(--editor-bg);
+}
+
+.copper-journal-scroll {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.copper-journal-column {
+  width: 100%;
+  max-width: var(--journal-column-width);
+  margin: 0 auto;
+  padding: 20px 24px 72px;
+}
+
+.copper-journal-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.copper-journal-toolbar h1 {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 620;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.copper-journal-count {
+  color: var(--text-tertiary);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.copper-journal-search {
+  max-width: 260px;
+}
+
+.copper-journal-search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.copper-journal-search-clear {
+  display: inline-grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+}
+
+.copper-journal-search-clear:hover {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+/* Composer and editor */
+.copper-journal-composer,
+.copper-journal-editor {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--elevated-bg);
+  box-shadow: var(--shadow-card);
+}
+
+.copper-journal-composer:focus-within,
+.copper-journal-editor:focus-within {
+  border-color: var(--accent);
+}
+
+.copper-journal-editor {
+  margin-top: 6px;
+  box-shadow: none;
+}
+
+.copper-journal-textarea {
+  display: block;
+  width: 100%;
+  min-height: 72px;
+  max-height: 50vh;
+  padding: 12px 14px 4px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.55;
+  resize: none;
+}
+
+.copper-journal-textarea::placeholder {
+  color: var(--text-tertiary);
+}
+
+.copper-journal-format-actions {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px 8px;
+}
+
+.copper-journal-hint {
+  margin-right: 6px;
+  color: var(--text-tertiary);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.copper-journal-notice-slot {
+  min-height: 12px;
+  margin: 8px 0 4px;
+}
+
+.copper-journal-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--pane-bg);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+}
+
+.copper-journal-notice span {
+  flex: 1;
+}
+
+.copper-journal-notice.copper-task-error {
+  border-color: color-mix(in srgb, var(--pill-red-fg), transparent 70%);
+  background: var(--pill-red-bg);
+  color: var(--pill-red-fg);
+}
+
+/* Timeline */
+.copper-journal-day h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 18px 0 8px;
+  color: var(--text-tertiary);
+  font-size: 11.5px;
+  font-weight: 620;
+  letter-spacing: 0.02em;
+}
+
+.copper-journal-day h2::after {
+  height: 1px;
+  flex: 1;
+  background: var(--border-subtle);
+  content: "";
+}
+
+.copper-journal-entry {
+  margin-bottom: 8px;
+  padding: 8px 14px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius);
+  background: var(--elevated-bg);
+  transition: border-color 120ms ease;
+}
+
+.copper-journal-entry:hover,
+.copper-journal-entry:focus-within {
+  border-color: var(--border-strong);
+}
+
+.copper-journal-entry:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.copper-journal-entry[data-pinned] {
+  border-color: color-mix(in srgb, var(--accent), var(--border-subtle) 55%);
+}
+
+.copper-journal-entry[data-archived] .copper-journal-markdown {
+  color: var(--text-secondary);
+}
+
+.copper-journal-entry-header {
+  display: flex;
+  min-height: 26px;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-tertiary);
+  font-size: 11.5px;
+}
+
+.copper-journal-pinned {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--accent);
+  font-weight: 560;
+}
+
+.copper-journal-progress {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--pill-orange-bg);
+  color: var(--pill-orange-fg);
+  font-variant-numeric: tabular-nums;
+}
+
+.copper-journal-progress[data-complete] {
+  background: var(--pill-green-bg);
+  color: var(--pill-green-fg);
+}
+
+.copper-journal-entry-actions {
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.copper-journal-entry:hover .copper-journal-entry-actions,
+.copper-journal-entry:focus-within .copper-journal-entry-actions,
+.copper-journal-entry-actions:has([data-state="open"]) {
+  opacity: 1;
+}
+
+.copper-journal-entry-actions .copper-icon-button {
+  width: 26px;
+  height: 26px;
+}
+
+@media (hover: none) {
+  .copper-journal-entry-actions {
+    opacity: 1;
+  }
+}
+
+/* Rendered Markdown */
+.copper-journal-markdown {
+  color: var(--text-primary);
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.copper-journal-markdown > :first-child {
+  margin-top: 0;
+}
+
+.copper-journal-markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.copper-journal-markdown p,
+.copper-journal-markdown ul,
+.copper-journal-markdown ol,
+.copper-journal-markdown blockquote,
+.copper-journal-markdown pre {
+  margin: 0 0 8px;
+}
+
+.copper-journal-markdown ul,
+.copper-journal-markdown ol {
+  padding-left: 22px;
+}
+
+.copper-journal-markdown li.copper-journal-task-item {
+  margin-left: -22px;
+  list-style: none;
+}
+
+.copper-journal-task {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.copper-journal-task input {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  margin: 4px 0 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.copper-journal-task input:disabled {
+  cursor: default;
+}
+
+.copper-journal-task[data-checked="true"] > span {
+  color: var(--text-tertiary);
+  text-decoration: line-through;
+}
+
+.copper-journal-markdown blockquote {
+  padding-left: 12px;
+  border-left: 3px solid var(--border-strong);
+  color: var(--text-secondary);
+}
+
+.copper-journal-markdown code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--active-bg);
+  font: 12.5px var(--font-mono);
+}
+
+.copper-journal-markdown pre {
+  overflow-x: auto;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--active-bg);
+}
+
+.copper-journal-markdown pre code {
+  padding: 0;
+  background: transparent;
+}
+
+.copper-journal-markdown a {
+  color: var(--syntax-link);
+}
+
+.copper-journal-markdown hr {
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.copper-journal-tag,
+.copper-journal-wikilink {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.copper-journal-tag {
+  font-weight: 560;
+}
+
+.copper-journal-wikilink {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent), transparent 60%);
+  text-underline-offset: 2px;
+}
+
+.copper-journal-tag:hover {
+  text-decoration: underline;
+}
+
+.copper-journal-tag:focus-visible,
+.copper-journal-wikilink:focus-visible {
+  border-radius: 3px;
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.copper-journal-more {
+  display: block;
+  margin: 12px auto 0;
+}
+
+@media (max-width: 900px) {
+  :root {
+    --journal-nav-width: 216px;
+  }
+
+  .copper-journal-column {
+    padding-inline: 16px;
+  }
+}
+
+@media (max-width: 680px) {
+  :root {
+    --journal-nav-width: 188px;
+  }
+
+  .copper-journal-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .copper-journal-search {
+    max-width: none;
+  }
+
+  .copper-journal-hint {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .copper-journal-entry,
+  .copper-journal-entry-actions {
+    transition: none;
+  }
+}
+
+.copper-journal-conflict {
+  margin: 8px 8px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--pill-red-fg);
+  border-radius: var(--radius-sm);
+  background: var(--pill-red-bg);
+  color: var(--text-primary);
+  font-size: 12.5px;
+}
+
+.copper-journal-conflict p {
+  margin: 0 0 6px;
+}
+
+.copper-journal-conflict .copper-journal-markdown {
+  max-height: 160px;
+  overflow: auto;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--elevated-bg);
+  font-size: 13px;
+}
+
+.copper-journal-conflict-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.copper-journal-problems {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--pill-orange-bg);
+  color: var(--pill-orange-fg);
+  font-size: 12.5px;
+}
+
+.copper-journal-problems summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-weight: 560;
+}
+
+.copper-journal-problems p {
+  margin: 6px 0;
+  color: var(--text-secondary);
+}
+
+.copper-journal-problems ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.copper-journal-problems li {
+  display: grid;
+  gap: 1px;
+}
+
+.copper-journal-problems code {
+  color: var(--text-primary);
+  font: 11.5px var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.copper-journal-problems li span {
+  color: var(--text-secondary);
+}

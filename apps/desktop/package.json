@@ -2,7 +2,7 @@
   "name": "@copper/desktop",
   "productName": "Copper",
   "private": true,
-  "version": "0.2.2",
+  "version": "0.3.0",
   "license": "MIT",
   "type": "module",
   "main": "./out/main/index.js",
@@ -98,7 +98,7 @@
   },
   "build": {
     "appId": "app.copper.desktop",
-    "buildVersion": "0.2.2",
+    "buildVersion": "0.3.0",
     "productName": "Copper",
     "directories": {
       "output": "release"

@@ -29,9 +29,18 @@ import {
   rebuildIndex,
   removeIndexedPath,
 } from "../native/index/indexer";
+import {
+  archiveJournalEntry,
+  createJournalEntry,
+  deleteJournalEntry,
+  listJournalEntries,
+  listJournalProblems,
+  restoreJournalEntry,
+  updateJournalEntry,
+} from "../native/journal/service";
 import { parseFrontmatter } from "../native/markdown/frontmatter";
 import { resolveInVault } from "../native/path";
-import { notesInFolder, searchNotes } from "../native/search";
+import { notePathByTitle, notesInFolder, searchNotes } from "../native/search";
 import {
   type CopperSettings,
   loadSession,
@@ -219,6 +228,9 @@ export async function handleCommand(
         str("query"),
         str("folder") === "Archive",
       );
+    case "note_path_by_title":
+      vaultRoot(str("vaultId"));
+      return notePathByTitle(dbPath(str("vaultId")), str("title"));
     case "list_notes":
       vaultRoot(str("vaultId"));
       return notesInFolder(dbPath(str("vaultId")), str("folder"));
@@ -352,6 +364,63 @@ export async function handleCommand(
         },
       );
       return null;
+    }
+    case "list_journal_entries":
+      vaultRoot(str("vaultId"));
+      return listJournalEntries(dbPath(str("vaultId")), {
+        includeArchived: args.includeArchived === true,
+      });
+    case "list_journal_problems":
+      return listJournalProblems(
+        vaultRoot(str("vaultId")),
+        dbPath(str("vaultId")),
+      );
+    case "create_journal_entry":
+      return createJournalEntry(
+        vaultRoot(str("vaultId")),
+        dbPath(str("vaultId")),
+        args.body,
+      );
+    case "update_journal_entry":
+      return updateJournalEntry(
+        vaultRoot(str("vaultId")),
+        dbPath(str("vaultId")),
+        str("path"),
+        {
+          body: typeof args.body === "string" ? args.body : undefined,
+          pinned: typeof args.pinned === "boolean" ? args.pinned : undefined,
+          expectedHash: str("expectedHash"),
+        },
+      );
+    case "archive_journal_entry":
+      return archiveJournalEntry(
+        vaultRoot(str("vaultId")),
+        dbPath(str("vaultId")),
+        str("path"),
+        typeof args.expectedHash === "string" ? args.expectedHash : undefined,
+      );
+    case "restore_journal_entry":
+      return restoreJournalEntry(
+        vaultRoot(str("vaultId")),
+        dbPath(str("vaultId")),
+        str("path"),
+      );
+    case "delete_journal_entry": {
+      const { default: trash } = await import("trash");
+      return deleteJournalEntry(
+        vaultRoot(str("vaultId")),
+        dbPath(str("vaultId")),
+        str("path"),
+        async (absolute) => {
+          try {
+            await trash([absolute]);
+          } catch (error) {
+            throw CopperError.io(
+              `Could not move entry to system Trash: ${error instanceof Error ? error.message : String(error)}`,
+            );
+          }
+        },
+      );
     }
     case "git_enable": {
       const root = vaultRoot(str("vaultId"));

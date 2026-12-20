@@ -1,5 +1,10 @@
 import { DEFAULT_ISSUE_ID_PREFIX } from "@/lib/copper/task-settings";
 import {
+  dispatchPreviewJournal,
+  PREVIEW_JOURNAL_UNHANDLED,
+  seedPreviewJournal,
+} from "@/preview/preview-journal-service";
+import {
   parsePreviewFrontmatter,
   serializePreviewFrontmatter,
 } from "@/preview/preview-markdown";
@@ -255,6 +260,8 @@ let NOTES = [
   },
 ];
 
+seedPreviewJournal(previewFiles);
+
 function notesFor(folder: unknown) {
   const scope = typeof folder === "string" ? folder : "all";
   if (!scope || scope === "all") {
@@ -301,6 +308,8 @@ function dispatch(cmd: string, args?: Record<string, unknown>) {
     previewSettings.issueIdPrefix,
   );
   if (taskResult !== PREVIEW_TASK_UNHANDLED) return taskResult;
+  const journalResult = dispatchPreviewJournal(cmd, payload, previewFiles);
+  if (journalResult !== PREVIEW_JOURNAL_UNHANDLED) return journalResult;
   switch (cmd) {
     case "app_info":
       return { name: "Copper", version: "0.1.0", platform: "macos" };
@@ -341,6 +350,13 @@ function dispatch(cmd: string, args?: Record<string, unknown>) {
       return null;
     case "vault_tree":
       return PREVIEW_VAULT_TREE;
+    case "note_path_by_title":
+      return (
+        notesFor("all").find(
+          (note) =>
+            note.title.toLowerCase() === String(payload.title).toLowerCase(),
+        )?.path ?? null
+      );
     case "list_notes":
       return notesFor(payload.folder);
     case "search_vault": {
@@ -435,7 +451,10 @@ function dispatch(cmd: string, args?: Record<string, unknown>) {
     case "read_file": {
       const path = String(payload.path ?? "");
       const contents = previewFiles.get(path);
-      if (contents == null) throw new Error("The file no longer exists");
+      if (contents == null)
+        throw Object.assign(new Error("The file no longer exists"), {
+          code: "not_found",
+        });
       return [
         contents,
         {

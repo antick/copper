@@ -1,5 +1,9 @@
 import path from "node:path";
 import {
+  isJournalStorageDirectory,
+  isJournalStorageFile,
+} from "../../../shared/journal";
+import {
   isHiddenTaskContent,
   isTaskSourcePath,
   isTaskStorageDirectory,
@@ -17,8 +21,8 @@ export function shouldIndexEntry(
   isDirectory: boolean,
 ): boolean {
   const managed = isDirectory
-    ? isTaskStorageDirectory(relative)
-    : isTaskSourcePath(relative);
+    ? isTaskStorageDirectory(relative) || isJournalStorageDirectory(relative)
+    : isTaskSourcePath(relative) || isJournalStorageFile(relative);
   return !(
     ((isHiddenTaskContent(relative) || name.startsWith(".")) && !managed) ||
     name === "node_modules" ||

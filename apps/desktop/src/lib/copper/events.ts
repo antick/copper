@@ -4,6 +4,10 @@ import { flushDocumentSaves } from "@/features/editor/document-save-queue";
 import { fileKeys } from "@/features/editor/file-keys";
 import { vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
+import {
+  isJournalStorageDirectory,
+  isJournalStorageFile,
+} from "../../../shared/journal";
 
 const dirtyDocuments = new Set<string>();
 const recentCopperSaves = new Map<string, number>();
@@ -128,9 +132,44 @@ export async function handleVaultFileSystemEvent(
   }
 
   await invalidateVaultNoteQueries(vaultId);
-  await queryClient.invalidateQueries({
-    queryKey: ["vault", vaultId, "tasks"],
-  });
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: ["vault", vaultId, "tasks"] }),
+    (await affectsJournal(vaultId, payload))
+      ? queryClient.invalidateQueries({
+          queryKey: ["vault", vaultId, "journal"],
+        })
+      : undefined,
+  ]);
+}
+
+/**
+ * Journal lists only its own entry files, so other Vault changes and the
+ * echo of Copper's own Journal writes do not refetch it.
+ */
+async function affectsJournal(vaultId: string, payload: FileSystemEvent) {
+  const managed = (path: string) =>
+    isJournalStorageFile(path) || isJournalStorageDirectory(path);
+  if (payload.type === "renamed")
+    return managed(payload.from) || managed(payload.to);
+  const { path } = payload;
+  if (!managed(path)) return false;
+  if (!isRecentCopperSave(vaultId, path) || !isJournalStorageFile(path))
+    return true;
+  // A sync tool may have changed the same file immediately after our write.
+  const entries = queryClient.getQueryData<
+    Array<{ path: string; hash: string }>
+  >(["vault", vaultId, "journal", "entries"]);
+  if (!entries) return true;
+  const cached = entries.find((entry) => entry.path === path);
+  if (payload.type === "removed") return Boolean(cached);
+  if (!cached) return true;
+  try {
+    const [, revision] = await copper.files.read(vaultId, path);
+    return revision.hash !== cached.hash;
+  } catch {
+    // A failed read cannot establish that this was our own write.
+    return true;
+  }
 }
 
 export function subscribeToVaultFs(

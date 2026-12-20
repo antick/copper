@@ -5,6 +5,23 @@ import {
 } from "@/preview/preview-task-service";
 
 describe("preview task workflow compatibility", () => {
+  it("preserves indented Journal examples when creating issues", () => {
+    const input = {
+      title: "Example",
+      body: "    - [ ] code\n",
+      journalSource:
+        ".copper/journal/entries/2026/12/20261220-090000-abcd.md@" +
+        "a".repeat(64),
+    };
+    const issue = dispatchPreviewTask(
+      "create_issue",
+      input,
+      new Map(),
+      "ISSUE",
+    );
+    expect(issue).toMatchObject({ body: "# Example\n\n    - [ ] code\n" });
+  });
+
   it("falls back for empty metadata and upgrades a valid legacy workflow", () => {
     expect(parsePreviewWorkflow([]).map(({ id }) => id)).toEqual([
       "todo",
@@ -29,6 +46,19 @@ describe("preview task workflow compatibility", () => {
       { id: "done", label: "Done", category: "completed" },
       { id: "canceled", label: "Canceled", category: "canceled" },
     ]);
+  });
+
+  it("ignores task frontmatter in Journal storage", () => {
+    const files = new Map([
+      [
+        ".copper/journal/archive/2026/12/20261220-090000-aaaa.md",
+        "---\ntype: issue\nid: ISSUE-88\n---\n# Misplaced",
+      ],
+    ]);
+    expect(dispatchPreviewTask("list_issues", {}, files, "ISSUE")).toEqual([]);
+    expect(
+      dispatchPreviewTask("create_issue", { title: "Next" }, files, "ISSUE"),
+    ).toMatchObject({ id: "ISSUE-1" });
   });
 
   it("allocates independent issue prefix sequences", () => {

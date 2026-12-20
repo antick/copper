@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { isJournalSourcePath } from "../../../shared/journal";
 import {
   compareTaskOrder,
   firstRank,
@@ -42,6 +43,7 @@ import {
 } from "./fields";
 import { allocateIssueId, slugifyTitle } from "./ids";
 import { migrateTaskStorage } from "./storage";
+import { discoverTaskIdentities } from "./task-discovery";
 import { fallbackTaskId } from "./task-identity";
 import { findTaskPath, sameTaskIdentity } from "./task-lookup";
 import type {
@@ -189,7 +191,10 @@ export function listIssues(
 }
 
 export function getIssue(root: string, id: string): TaskIssue {
-  const relative = findIssuePath(root, id);
+  return readIssueAt(root, findIssuePath(root, id));
+}
+
+function readIssueAt(root: string, relative: string): TaskIssue {
   const [source] = readFile(root, relative);
   return issueFromParsed(relative, parseFrontmatter(source));
 }
@@ -204,8 +209,32 @@ export function createIssue(
   input: CreateIssueInput,
   issueIdPrefix?: string,
 ): TaskIssue {
+  const source = input.journalSource;
+  if (source !== undefined) {
+    const [path, hash, extra] = source.split("@");
+    if (
+      !isJournalSourcePath(path) ||
+      !/^[a-f0-9]{64}$/.test(hash) ||
+      extra !== undefined
+    )
+      throw CopperError.invalid("Invalid Journal conversion source");
+  }
   ensureTaskFolders(root);
-  const id = allocateIssueId(root, issueIdPrefix);
+  const tasks = discoverTaskIdentities(root);
+  if (source !== undefined) {
+    // The marker is written atomically with the issue and survives index rebuilds.
+    const prior = tasks.find(
+      (task) => task.kind === "issue" && task.journalSource === source,
+    );
+    if (prior) {
+      if (prior.archived)
+        throw CopperError.invalid(
+          "The converted issue is archived. Restore it before retrying.",
+        );
+      return readIssueAt(root, prior.relative);
+    }
+  }
+  const id = allocateIssueId(root, issueIdPrefix, tasks);
   const title = input.title.trim() || "Untitled";
   const created = nowIso();
   const status = input.status ?? DEFAULT_ISSUE_STATUS;
@@ -226,31 +255,28 @@ export function createIssue(
         ISSUES_DIR,
         `${id}-${slugifyTitle(title)}`,
       );
-      const extra = input.body?.trim();
+      const extra = source ? input.body?.trimEnd() : input.body?.trim();
       const body = extra ? `# ${title}\n\n${extra}\n` : `# ${title}\n`;
       const parsed: Frontmatter = {
         raw: "",
         body,
-        values: writeIssueValues(
-          {},
-          {
-            id,
-            status,
-            priority: input.priority ?? DEFAULT_ISSUE_PRIORITY,
-            project: input.project ?? null,
-            labels: input.labels ?? [],
-            due: input.due ?? null,
-            rank,
-            created,
-            updated: created,
-          },
-        ),
+        values: writeIssueValues(source ? { journalSource: source } : {}, {
+          id,
+          status,
+          priority: input.priority ?? DEFAULT_ISSUE_PRIORITY,
+          project: input.project ?? null,
+          labels: input.labels ?? [],
+          due: input.due ?? null,
+          rank,
+          created,
+          updated: created,
+        }),
       };
       const contents = writeFrontmatter(parsed, "");
       const createdPath = createFile(root, relative, contents);
       creations.push(snapshotTaskCreation(createdPath, contents));
       indexFilePath(dbPath, root, createdPath);
-      return getIssue(root, id);
+      return readIssueAt(root, createdPath);
     },
     creations,
   );

@@ -19,6 +19,7 @@ in this adoption. See the PR validation report for commands actually run.
 | Notes shell, tabs, file tree | notes-workspace | Every tree mutation, archive view and pinned workflow |
 | Markdown editor and saves | markdown-editor | Every extension, performance mode and conflict branch |
 | Tasks issues, projects, board | tasks | Full recurrence, comments, attachments and signed macOS board acceptance |
+| Journal entries, tags, views | journal | Interactive desktop acceptance on each platform and very large journals |
 | Search and SQLite index | search-index | Reindex failure recovery and large vault performance gates |
 | Properties and backlinks | properties-backlinks | Every property type and link variant in live preview |
 | Shared shell and routing | application-shell | Full keyboard map, transparency and responsive overflow |

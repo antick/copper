@@ -1,3 +1,4 @@
+import { QueryClient } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -12,6 +13,149 @@ const mocks = getAppShellMocks();
 beforeEach(resetAppShellMocks);
 
 describe("AppShell workspace workflows", () => {
+  it("opens the indexed path literally even when a shorter note matches before #", async () => {
+    const user = userEvent.setup();
+    mocks.journalEntries = [
+      {
+        id: "20261220-090000-aaaa",
+        path: ".copper/journal/entries/2026/12/20261220-090000-aaaa.md",
+        body: "[[Quarterly review#Agenda]]",
+        created: "2026-12-20T09:00:00Z",
+        updated: "2026-12-20T09:00:00Z",
+        pinned: false,
+        archived: false,
+        tags: [],
+        openTasks: 0,
+        doneTasks: 0,
+        hash: "original",
+      },
+    ];
+    mocks.notePathByTitle.mockResolvedValueOnce("Projects/architecture#2.md");
+    renderShell();
+    await screen.findByText("Architecture");
+    await user.click(screen.getByRole("button", { name: "Journal" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Quarterly review#Agenda" }),
+    );
+    expect(mocks.notePathByTitle).toHaveBeenCalledWith(
+      "demo",
+      "Quarterly review",
+    );
+    expect(await screen.findByRole("tab")).toHaveTextContent(
+      "architecture#2.md",
+    );
+  });
+
+  it.each(["reopen", "rebuild"])(
+    "refreshes recently cached Journal entries and warnings after %s",
+    async (mode) => {
+      const user = userEvent.setup();
+      const client = new QueryClient({
+        defaultOptions: { queries: { staleTime: 30000, retry: false } },
+      });
+      mocks.journalProblems = [{ path: "broken.md", reason: "Malformed" }];
+      const first = renderShell({ client });
+      await user.click(await screen.findByRole("button", { name: "Journal" }));
+      await screen.findByText("1 Journal file couldn’t be read");
+      await screen.findByText("Your Journal is empty");
+      mocks.journalEntries = [
+        {
+          id: "20261220-090000-aaaa",
+          path: ".copper/journal/entries/2026/12/20261220-090000-aaaa.md",
+          body: "Changed outside Copper",
+          created: "2026-12-20T09:00:00Z",
+          updated: "2026-12-20T09:00:00Z",
+          pinned: false,
+          archived: false,
+          tags: [],
+          openTasks: 0,
+          doneTasks: 0,
+          hash: "updated",
+        },
+      ];
+      mocks.journalProblems = [];
+      if (mode === "reopen") {
+        first.unmount();
+        renderShell({ client });
+        await user.click(
+          await screen.findByRole("button", { name: "Journal" }),
+        );
+      } else {
+        await user.click(screen.getByRole("button", { name: "Open settings" }));
+        await user.click(
+          await screen.findByRole("button", { name: "Search & Indexing" }),
+        );
+        await user.click(screen.getByRole("button", { name: "Rebuild index" }));
+        await screen.findByText("Indexed 2 Markdown files.");
+        await user.click(screen.getByRole("button", { name: "Back to notes" }));
+      }
+      expect(await screen.findByText("Changed outside Copper")).toBeVisible();
+      expect(screen.queryByText("1 Journal file couldn’t be read")).toBeNull();
+    },
+  );
+
+  it.each(["quick", "search", "pin", "create"])(
+    "shows Notes when using %s from Journal",
+    async (action) => {
+      const user = userEvent.setup();
+      renderShell();
+      await screen.findByText("Architecture");
+      await user.click(screen.getByRole("button", { name: "Journal" }));
+      await screen.findByText("Your Journal is empty");
+      if (action === "create") {
+        await user.keyboard("{Control>}n{/Control}");
+        await waitFor(() =>
+          expect(mocks.createFile).toHaveBeenCalledWith(
+            "demo",
+            "Untitled.md",
+            "",
+          ),
+        );
+      } else if (action === "quick") {
+        await user.keyboard("{Control>}p{/Control}");
+        await user.click(await screen.findByText("Architecture"));
+      } else {
+        await user.keyboard("{Control>}{Shift>}f{/Shift}{/Control}");
+        const dialog = await screen.findByRole("dialog", {
+          name: "Search Vault",
+        });
+        const result = await within(dialog).findByText("Architecture");
+        if (action === "pin") await user.dblClick(result);
+        else {
+          await user.click(result);
+          await user.keyboard("{Escape}");
+        }
+      }
+      const tab = await screen.findByRole("tab");
+      expect(tab).toHaveTextContent(
+        action === "create" ? "Untitled.md" : "architecture.md",
+      );
+      expect(tab).toHaveAttribute("data-preview", String(action === "search"));
+    },
+  );
+
+  it("does not queue a rename from Journal and still allows F2 in Notes", async () => {
+    const user = userEvent.setup();
+    renderShell();
+    await user.click(await screen.findByText("Architecture"));
+    await user.click(screen.getByRole("button", { name: "Journal" }));
+    await screen.findByText("Your Journal is empty");
+    await user.keyboard("{Control>}k{/Control}");
+    const palette = await screen.findByRole("dialog", {
+      name: "Command palette",
+    });
+    expect(within(palette).queryByText("Rename file")).toBeNull();
+    await user.keyboard("{Escape}");
+    await user.keyboard("{F2}");
+    await user.click(screen.getByRole("button", { name: "Notes" }));
+    await screen.findByLabelText("Editor");
+    expect(screen.queryByRole("dialog", { name: "Rename file" })).toBeNull();
+    await user.keyboard("{F2}");
+    expect(
+      await screen.findByRole("dialog", { name: "Rename file" }),
+    ).toBeVisible();
+  });
+
   it("restores a hidden source tab without adding it to the Notes tree", async () => {
     const source = ".copper/tasks/issues/COPP-1-board.md";
     mocks.loadSession.mockResolvedValueOnce({

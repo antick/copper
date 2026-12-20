@@ -3,7 +3,13 @@ import os from "node:os";
 import path from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, describe, expect, it } from "vitest";
-import { indexFilePath, indexVault, rebuildIndex } from "./indexer";
+import { parseWikiLink } from "../markdown/links";
+import {
+  createLinkResolver,
+  indexFilePath,
+  indexVault,
+  rebuildIndex,
+} from "./indexer";
 
 const temps: string[] = [];
 
@@ -221,5 +227,76 @@ describe("indexer", () => {
     ]);
     expect(files.n).toBe(3);
     expect(fts.n).toBe(3);
+  });
+});
+
+describe("createLinkResolver", () => {
+  // The original linear scan, kept as the reference behavior.
+  function reference(
+    files: Array<{ path: string; title: string }>,
+    raw: string,
+  ): string | undefined {
+    const [note] = parseWikiLink(raw);
+    const cleaned = note.trim().replaceAll("\\", "/");
+    if (!cleaned) return undefined;
+    const withMd =
+      cleaned.endsWith(".md") || cleaned.endsWith(".markdown")
+        ? cleaned
+        : `${cleaned}.md`;
+    return [...files]
+      .sort((a, b) => a.path.localeCompare(b.path))
+      .find(
+        (file) =>
+          file.path === cleaned ||
+          file.path === withMd ||
+          file.path.endsWith(`/${withMd}`) ||
+          path.parse(file.path).name.toLowerCase() === cleaned.toLowerCase() ||
+          file.title.toLowerCase() === cleaned.toLowerCase(),
+      )?.path;
+  }
+
+  it("matches the linear scan for every precedence rule", () => {
+    const files = [
+      { path: "Zeta/Plan.md", title: "Roadmap" },
+      { path: "alpha/plan.md", title: "Alpha plan" },
+      { path: "Projects/Copper/plan.md", title: "Copper Plan" },
+      { path: "Copper/plan.md", title: "Plan" },
+      { path: "notes/Read Me.markdown", title: "Readme" },
+      { path: "a/b/c.md", title: "Deep" },
+      { path: "b/c.md", title: "Shallow" },
+      { path: "Inbox.md", title: "roadmap" },
+      {
+        path: ".copper/journal/entries/2026/12/20261220-094201-a1b2.md",
+        title: "x",
+      },
+    ];
+    const targets = [
+      "plan",
+      "Plan",
+      "PLAN.md",
+      "Copper/plan",
+      "Projects/Copper/plan.md",
+      "copper/plan",
+      "c",
+      "b/c",
+      "a/b/c",
+      "Read Me",
+      "notes/Read Me.markdown",
+      "roadmap",
+      "Roadmap",
+      "Copper Plan",
+      "Deep",
+      "missing",
+      "  ",
+      "Plan#Heading",
+      "Plan|alias",
+      "Projects\\Copper\\plan",
+      "20261220-094201-a1b2",
+      "",
+    ];
+    const resolve = createLinkResolver(files);
+    for (const target of targets) {
+      expect(resolve(target), target).toBe(reference(files, target));
+    }
   });
 });

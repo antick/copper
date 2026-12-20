@@ -21,10 +21,10 @@ describe("schema", () => {
     applySchema(db);
     const count = db
       .prepare(
-        "SELECT count(*) as n FROM sqlite_master WHERE name IN ('files', 'headings', 'links', 'tags', 'fts_notes', 'tasks', 'task_labels', 'task_links')",
+        "SELECT count(*) as n FROM sqlite_master WHERE name IN ('files', 'headings', 'links', 'tags', 'fts_notes', 'tasks', 'task_labels', 'task_links', 'journal_entries', 'journal_tags')",
       )
       .get() as { n: number };
-    expect(count.n).toBe(8);
+    expect(count.n).toBe(10);
     expect(schemaVersion(db)).toBe(INDEX_SCHEMA_VERSION);
     const mode = db.pragma("journal_mode", { simple: true });
     expect(String(mode).toLowerCase()).toBe("wal");

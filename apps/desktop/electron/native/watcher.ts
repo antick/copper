@@ -1,5 +1,9 @@
 import path from "node:path";
 import {
+  isJournalStorageDirectory,
+  isJournalStorageFile,
+} from "../../shared/journal";
+import {
   isTaskSourcePath,
   isTaskStorageDirectory,
 } from "../../shared/task-paths";
@@ -19,7 +23,9 @@ function relativize(root: string, filePath: string): string | undefined {
   if (
     relative.split("/").some((part) => part.startsWith(".")) &&
     !isTaskSourcePath(relative) &&
-    !isTaskStorageDirectory(relative)
+    !isTaskStorageDirectory(relative) &&
+    !isJournalStorageFile(relative) &&
+    !isJournalStorageDirectory(relative)
   ) {
     return undefined;
   }

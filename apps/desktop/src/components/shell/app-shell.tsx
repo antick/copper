@@ -1,7 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useReducer, useRef, useState } from "react";
-import { queryClient } from "@/app/query-client";
 import { ActivityRail } from "@/components/shell/activity-rail";
 import { NotesWorkspace } from "@/components/shell/notes-workspace";
 import { StatusBar } from "@/components/shell/status-bar";
@@ -15,6 +14,16 @@ import {
   findFileNode,
   type SupportedFileKind,
 } from "@/features/file-tree/types";
+import {
+  initialJournalNavigation,
+  journalNavigationReducer,
+} from "@/features/journal/journal-navigation";
+import {
+  journalLinkableNotes,
+  journalNotePath,
+  resolveNoteLink,
+} from "@/features/journal/journal-notes";
+import { JournalWorkspace } from "@/features/journal/journal-workspace";
 import {
   favoriteHits,
   isArchivedPath,
@@ -35,6 +44,7 @@ import {
   taskTabsReducer,
 } from "@/features/tasks/task-tabs";
 import { TasksWorkspace } from "@/features/tasks/tasks-workspace";
+import { invalidateIndexedViews } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 import { guessPlatform } from "@/lib/copper/platform";
 import type { WorkspaceMode } from "@/lib/copper/settings";
@@ -53,6 +63,7 @@ export function AppShell({
   vaultId?: string;
 }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const settings = useSettings();
   const saveSettings = useSaveSettings();
   const appInfo = useQuery({
@@ -91,6 +102,10 @@ export function AppShell({
     taskTabsReducer,
     initialTaskTabsState,
   );
+  const [journalView, dispatchJournalView] = useReducer(
+    journalNavigationReducer,
+    initialJournalNavigation,
+  );
   const [taskProjectOrder, setTaskProjectOrder] = useState<string[]>([]);
   const [taskPinnedProjects, setTaskPinnedProjects] = useState<string[]>([]);
   const [taskListColumnWidths, setTaskListColumnWidths] = useState<
@@ -114,7 +129,12 @@ export function AppShell({
     selectedPath && isArchivedPath(selectedPath),
   );
   const activeIsMarkdown = activeFileKind === "markdown";
+  function activateNotes() {
+    setSettingsOpen(false);
+    setWorkspaceMode("notes");
+  }
   const noteActions = useNoteWorkspaceActions({
+    activateNotes,
     vaultId,
     session,
     nav,
@@ -147,9 +167,7 @@ export function AppShell({
       .indexVault(vaultId)
       .then(async () => {
         setIndexState("idle");
-        await queryClient.invalidateQueries({
-          queryKey: ["vault", vaultId, "notes"],
-        });
+        await invalidateIndexedViews(queryClient, vaultId);
       })
       .catch(() => setIndexState("error"));
     void copper.settings.loadSession(vaultId).then((saved) => {
@@ -168,6 +186,7 @@ export function AppShell({
         activeTabId: saved.activeTasksTabId,
         fallback: legacyTaskTarget(saved),
       });
+      dispatchJournalView({ type: "restore", value: saved.journalView });
       setTaskProjectOrder(saved.tasksProjectOrder);
       setTaskPinnedProjects(saved.tasksPinnedProjects);
       setTaskListColumnWidths(saved.tasksListColumnWidths);
@@ -193,7 +212,7 @@ export function AppShell({
     return () => {
       void unlisten.then((stop) => stop());
     };
-  }, [noteActions.restoreHistory, vaultId]);
+  }, [noteActions.restoreHistory, vaultId, queryClient]);
   useEffect(() => {
     if (!vaultId || restoredVaultId !== vaultId) return;
     const key = `viewer-note:${vaultId}`;
@@ -201,8 +220,6 @@ export function AppShell({
       const path = sessionStorage.getItem(key);
       if (!path) return;
       sessionStorage.removeItem(key);
-      setSettingsOpen(false);
-      setWorkspaceMode("notes");
       noteActions.openPinned(path);
     }
     open();
@@ -258,11 +275,13 @@ export function AppShell({
         tasksProjectOrder: taskProjectOrder,
         tasksPinnedProjects: taskPinnedProjects,
         tasksListColumnWidths: taskListColumnWidths,
+        journalView,
       });
     }, 250);
     return () => window.clearTimeout(timer);
   }, [
     session,
+    journalView,
     taskListColumnWidths,
     taskPinnedProjects,
     taskProjectOrder,
@@ -272,6 +291,10 @@ export function AppShell({
     restoredVaultId,
   ]);
 
+  const canRenameFile =
+    workspaceMode === "notes" &&
+    !settingsOpen &&
+    Boolean(vaultId && selectedPath && !isTaskSourcePath(selectedPath));
   useAppShellCommands({
     session,
     taskTabs,
@@ -285,7 +308,7 @@ export function AppShell({
     setVaultSearchOpen,
     setLivePreviewEnabled,
     onCreateNote: () => void noteActions.createNote(),
-    onRenameFile: () => void noteActions.renameActiveFile(),
+    onRenameFile: canRenameFile ? noteActions.renameActiveFile : undefined,
     onOpenVault: () => void navigate({ to: "/welcome" }),
   });
 
@@ -317,27 +340,71 @@ export function AppShell({
           platform={appInfo.data?.platform ?? guessPlatform()}
           notesActive={!settingsOpen && workspaceMode === "notes"}
           tasksActive={!settingsOpen && workspaceMode === "tasks"}
+          journalActive={!settingsOpen && workspaceMode === "journal"}
           settingsActive={settingsOpen}
-          onOpenNotes={() => {
-            setSettingsOpen(false);
-            setWorkspaceMode("notes");
-          }}
+          onOpenNotes={activateNotes}
           onOpenTasks={() => {
             setSettingsOpen(false);
             setWorkspaceMode("tasks");
+          }}
+          onOpenJournal={() => {
+            setSettingsOpen(false);
+            setWorkspaceMode("journal");
           }}
           onOpenVault={() => void navigate({ to: "/welcome" })}
           onOpenSettings={() => setSettingsOpen(true)}
         />
         {settingsOpen ? (
           <SettingsOverlay open onClose={() => setSettingsOpen(false)} />
+        ) : workspaceMode === "journal" && vaultId ? (
+          <JournalWorkspace
+            key={vaultId}
+            vaultId={vaultId}
+            vaultName={vaultName}
+            platform={appInfo.data?.platform ?? guessPlatform()}
+            leftCollapsed={session.leftCollapsed}
+            onToggleLeft={() => updateSession({ type: "toggle-left" })}
+            navigation={journalView}
+            onNavigate={dispatchJournalView}
+            onOpenNote={(target) => {
+              const path = resolveNoteLink(
+                journalLinkableNotes(
+                  collectSupportedFilePaths(vaultTree.data),
+                  allNotes.data ?? [],
+                ),
+                target,
+              );
+              if (!path) return false;
+              noteActions.openPinned(path);
+              return true;
+            }}
+            onCreateNote={async (title, body) => {
+              const path = journalNotePath(
+                title,
+                new Set([
+                  ...collectSupportedFilePaths(vaultTree.data),
+                  ...(allNotes.data ?? []).map((note) => note.path),
+                ]),
+              );
+              await copper.files.createFile(vaultId, path, body);
+              return path;
+            }}
+            onOpenNotePath={noteActions.openPinned}
+            onOpenIssue={(id) => {
+              setWorkspaceMode("tasks");
+              dispatchTaskTabs({
+                type: "open-pinned",
+                id: taskTabId(),
+                target: { kind: "issue", issue: id },
+              });
+            }}
+          />
         ) : workspaceMode === "tasks" && vaultId ? (
           <TaskSourceProvider
             vaultId={vaultId}
             onOpen={(path) => {
               setLivePreviewEnabled(false);
               noteActions.openPinned(path);
-              setWorkspaceMode("notes");
             }}
           >
             <TasksWorkspace
@@ -441,6 +508,7 @@ export function AppShell({
       </div>
       <StatusBar vaultId={vaultId} />
       <CommandMenu
+        canRenameFile={canRenameFile}
         open={commandOpen || quickOpen}
         onClose={() => {
           setCommandOpen(false);

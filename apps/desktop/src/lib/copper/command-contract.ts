@@ -33,9 +33,9 @@ const list =
 const workflow = list(
   object({ id: text, label: text, category: text, hidden: optional(boolean) }),
 );
-const vaultId: Rule = (value) =>
+const sha256: Rule = (value) =>
   typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
-const vault = { vaultId };
+const vault = { vaultId: sha256 };
 const file = { ...vault, path: text };
 const entity = { ...vault, id: text };
 const issueFields = {
@@ -87,6 +87,7 @@ const session = object({
   tasksProjectOrder: strings,
   tasksPinnedProjects: strings,
   tasksListColumnWidths: record,
+  journalView: optional(record),
 });
 
 const commands: Record<string, Record<string, Rule>> = {
@@ -120,6 +121,7 @@ const commands: Record<string, Record<string, Rule>> = {
   index_file_path: file,
   remove_indexed_file: file,
   search_vault: { ...vault, query: text, folder: optional(text) },
+  note_path_by_title: { ...vault, title: text },
   list_notes: { ...vault, folder: optional(text) },
   read_properties: file,
   update_properties: {
@@ -134,6 +136,7 @@ const commands: Record<string, Record<string, Rule>> = {
   list_issues: { ...vault, includeArchived: optional(boolean) },
   get_issue: entity,
   create_issue: {
+    journalSource: optional(text),
     ...vault,
     ...issueFields,
     title: text,
@@ -161,6 +164,18 @@ const commands: Record<string, Record<string, Rule>> = {
   },
   archive_project: entity,
   delete_project: entity,
+  list_journal_entries: { ...vault, includeArchived: optional(boolean) },
+  list_journal_problems: vault,
+  create_journal_entry: { ...vault, body: text },
+  update_journal_entry: {
+    ...file,
+    body: optional(text),
+    pinned: optional(boolean),
+    expectedHash: sha256,
+  },
+  archive_journal_entry: { ...file, expectedHash: optional(text) },
+  restore_journal_entry: file,
+  delete_journal_entry: file,
   git_status: vault,
   git_diff: file,
   git_publish: { ...vault, commitMessage: optional(text) },

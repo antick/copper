@@ -31,6 +31,15 @@ describe("command registry", () => {
       ),
     ).toBe("toggle-tasks");
     expect(
+      commandFromKeyboard(
+        new KeyboardEvent("keydown", {
+          key: "J",
+          ctrlKey: true,
+          shiftKey: true,
+        }),
+      ),
+    ).toBe("toggle-journal");
+    expect(
       commandFromKeyboard(new KeyboardEvent("keydown", { key: "c" })),
     ).toBeUndefined();
     expect(

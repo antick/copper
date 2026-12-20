@@ -1,9 +1,9 @@
 # Copper
 
-A local-first workspace for notes, tasks, and projects.
+A local-first workspace for notes, tasks, projects, and a journal.
 
-Copper brings **Notes** and **Tasks** into one desktop workspace. A **Vault** is
-any folder you choose. Notes, projects, and issues are Markdown files in that
+Copper brings **Notes**, **Tasks**, and **Journal** into one desktop workspace. A **Vault** is
+any folder you choose. Notes, projects, issues, and journal entries are Markdown files in that
 folder. There is no account and no cloud. The SQLite search index lives in app data, not inside your notes.
 
 ![Copper editor showing demo notes and properties in the Linen theme](docs/images/editor.png)
@@ -251,7 +251,7 @@ mise run check
 
 Download installers from [GitHub Releases](https://github.com/antick/copper/releases/latest).
 See [the installation guide](docs/INSTALL.md) for macOS, Windows, and Linux.
-The app version is **0.2.2**. Public macOS installers support Apple Silicon only and are Developer ID signed
+The app version is **0.3.0**. Public macOS installers support Apple Silicon only and are Developer ID signed
 and Apple-notarized, with in-app updates. Windows installers remain unsigned;
 Windows and Linux updates use the latest installer. The maintainer process is in [docs/release/github.md](docs/release/github.md).
 

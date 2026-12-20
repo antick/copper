@@ -39,7 +39,7 @@ export interface SessionTab {
   preview: boolean;
 }
 
-export type WorkspaceMode = "notes" | "tasks";
+export type WorkspaceMode = "notes" | "tasks" | "journal";
 export type TasksView = "list" | "board";
 export type TasksDestination =
   | "all"
@@ -66,6 +66,7 @@ export interface VaultSession {
   tasksProjectOrder: string[];
   tasksPinnedProjects: string[];
   tasksListColumnWidths: Partial<Record<IssueColumnId, number>>;
+  journalView: Record<string, unknown> | null;
 }
 
 export const defaultSettings: CopperSettings = {
@@ -169,7 +170,10 @@ export function normalizeSession(
     leftCollapsed: raw?.leftCollapsed ?? false,
     rightCollapsed: raw?.rightCollapsed ?? false,
     favorites,
-    workspaceMode: raw?.workspaceMode === "tasks" ? "tasks" : "notes",
+    workspaceMode:
+      raw?.workspaceMode === "tasks" || raw?.workspaceMode === "journal"
+        ? raw.workspaceMode
+        : "notes",
     tasksView: raw?.tasksView === "list" ? "list" : "board",
     tasksProject,
     tasksDestination:
@@ -192,6 +196,12 @@ export function normalizeSession(
     tasksListColumnWidths: normalizeIssueColumnWidths(
       raw?.tasksListColumnWidths,
     ),
+    journalView:
+      raw?.journalView &&
+      typeof raw.journalView === "object" &&
+      !Array.isArray(raw.journalView)
+        ? raw.journalView
+        : null,
   };
 }
 

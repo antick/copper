@@ -17,7 +17,7 @@ export function parseFrontmatter(source: string): Frontmatter {
     throw CopperError.invalid("Malformed YAML frontmatter");
   }
   const raw = rest.slice(0, end).replace(/^\n+|\n+$/g, "");
-  const body = rest.slice(end + 4).replace(/^\n/, "");
+  const body = rest.slice(end + 4).replace(/^\r?\n/, "");
   try {
     const parsed = parseYaml(raw);
     const values =
