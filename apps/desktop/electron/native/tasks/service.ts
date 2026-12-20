@@ -191,7 +191,10 @@ export function listIssues(
 }
 
 export function getIssue(root: string, id: string): TaskIssue {
-  const relative = findIssuePath(root, id);
+  return readIssueAt(root, findIssuePath(root, id));
+}
+
+function readIssueAt(root: string, relative: string): TaskIssue {
   const [source] = readFile(root, relative);
   return issueFromParsed(relative, parseFrontmatter(source));
 }
@@ -206,7 +209,6 @@ export function createIssue(
   input: CreateIssueInput,
   issueIdPrefix?: string,
 ): TaskIssue {
-  ensureTaskFolders(root);
   const source = input.journalSource;
   if (source !== undefined) {
     const [path, hash, extra] = source.split("@");
@@ -216,8 +218,12 @@ export function createIssue(
       extra !== undefined
     )
       throw CopperError.invalid("Invalid Journal conversion source");
+  }
+  ensureTaskFolders(root);
+  const tasks = discoverTaskIdentities(root);
+  if (source !== undefined) {
     // The marker is written atomically with the issue and survives index rebuilds.
-    const prior = discoverTaskIdentities(root).find(
+    const prior = tasks.find(
       (task) => task.kind === "issue" && task.journalSource === source,
     );
     if (prior) {
@@ -225,10 +231,10 @@ export function createIssue(
         throw CopperError.invalid(
           "The converted issue is archived. Restore it before retrying.",
         );
-      return getIssue(root, prior.id);
+      return readIssueAt(root, prior.relative);
     }
   }
-  const id = allocateIssueId(root, issueIdPrefix);
+  const id = allocateIssueId(root, issueIdPrefix, tasks);
   const title = input.title.trim() || "Untitled";
   const created = nowIso();
   const status = input.status ?? DEFAULT_ISSUE_STATUS;
@@ -270,7 +276,7 @@ export function createIssue(
       const createdPath = createFile(root, relative, contents);
       creations.push(snapshotTaskCreation(createdPath, contents));
       indexFilePath(dbPath, root, createdPath);
-      return getIssue(root, id);
+      return readIssueAt(root, createdPath);
     },
     creations,
   );
