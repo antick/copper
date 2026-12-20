@@ -29,6 +29,14 @@ The system SHALL expose Notes, Tasks and Journal entry points from the activity 
 - **WHEN** workspace mode is Journal
 - **THEN** the shell shows the shared top bar with back and forward controls and the current Journal view as a single title instead of tabs, and does not surface Notes-only or Tasks-only controls
 
+#### Scenario: Open a note from Journal
+- **WHEN** the user opens a note through Quick Open or Vault search or creates a note from Journal
+- **THEN** Notes becomes visible with the requested preview or pinned tab
+
+#### Scenario: Rename a visible file
+- **WHEN** Journal is visible or no eligible Notes file is active
+- **THEN** the palette omits Rename file and F2 cannot queue a rename dialog for a hidden tab
+
 ### Requirement: Hash routing in packaged app
 
 The system SHALL use hash-based router history when the renderer loads from a `file://` origin so in-app routes work inside Electron.

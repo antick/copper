@@ -48,7 +48,7 @@ export function useAppShellCommands({
   setVaultSearchOpen: Dispatch<SetStateAction<boolean>>;
   setLivePreviewEnabled: Dispatch<SetStateAction<boolean>>;
   onCreateNote: () => void;
-  onRenameFile: () => void;
+  onRenameFile?: () => void;
   onOpenVault: () => void;
 }) {
   useEffect(() => {
@@ -97,7 +97,7 @@ export function useAppShellCommands({
       registerCommand("toggle-live-preview", () =>
         setLivePreviewEnabled((value) => !value),
       ),
-      registerCommand("rename-file", onRenameFile),
+      ...(onRenameFile ? [registerCommand("rename-file", onRenameFile)] : []),
       registerCommand("search-in-file", () =>
         dispatchTaskEvent("copper:search-document"),
       ),

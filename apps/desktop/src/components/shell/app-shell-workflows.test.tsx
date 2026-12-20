@@ -61,6 +61,68 @@ describe("AppShell workspace workflows", () => {
     },
   );
 
+  it.each(["quick", "search", "pin", "create"])(
+    "shows Notes when using %s from Journal",
+    async (action) => {
+      const user = userEvent.setup();
+      renderShell();
+      await screen.findByText("Architecture");
+      await user.click(screen.getByRole("button", { name: "Journal" }));
+      await screen.findByText("Your Journal is empty");
+      if (action === "create") {
+        await user.keyboard("{Control>}n{/Control}");
+        await waitFor(() =>
+          expect(mocks.createFile).toHaveBeenCalledWith(
+            "demo",
+            "Untitled.md",
+            "",
+          ),
+        );
+      } else if (action === "quick") {
+        await user.keyboard("{Control>}p{/Control}");
+        await user.click(await screen.findByText("Architecture"));
+      } else {
+        await user.keyboard("{Control>}{Shift>}f{/Shift}{/Control}");
+        const dialog = await screen.findByRole("dialog", {
+          name: "Search Vault",
+        });
+        const result = await within(dialog).findByText("Architecture");
+        if (action === "pin") await user.dblClick(result);
+        else {
+          await user.click(result);
+          await user.keyboard("{Escape}");
+        }
+      }
+      const tab = await screen.findByRole("tab");
+      expect(tab).toHaveTextContent(
+        action === "create" ? "Untitled.md" : "architecture.md",
+      );
+      expect(tab).toHaveAttribute("data-preview", String(action === "search"));
+    },
+  );
+
+  it("does not queue a rename from Journal and still allows F2 in Notes", async () => {
+    const user = userEvent.setup();
+    renderShell();
+    await user.click(await screen.findByText("Architecture"));
+    await user.click(screen.getByRole("button", { name: "Journal" }));
+    await screen.findByText("Your Journal is empty");
+    await user.keyboard("{Control>}k{/Control}");
+    const palette = await screen.findByRole("dialog", {
+      name: "Command palette",
+    });
+    expect(within(palette).queryByText("Rename file")).toBeNull();
+    await user.keyboard("{Escape}");
+    await user.keyboard("{F2}");
+    await user.click(screen.getByRole("button", { name: "Notes" }));
+    await screen.findByLabelText("Editor");
+    expect(screen.queryByRole("dialog", { name: "Rename file" })).toBeNull();
+    await user.keyboard("{F2}");
+    expect(
+      await screen.findByRole("dialog", { name: "Rename file" }),
+    ).toBeVisible();
+  });
+
   it("restores a hidden source tab without adding it to the Notes tree", async () => {
     const source = ".copper/tasks/issues/COPP-1-board.md";
     mocks.loadSession.mockResolvedValueOnce({

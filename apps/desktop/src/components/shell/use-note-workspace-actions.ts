@@ -22,6 +22,7 @@ export function useNoteWorkspaceActions({
   folder,
   notes,
   activeIsMarkdown,
+  activateNotes,
   updateSession,
 }: {
   vaultId?: string;
@@ -30,6 +31,7 @@ export function useNoteWorkspaceActions({
   folder: string;
   notes: SearchHit[];
   activeIsMarkdown: boolean;
+  activateNotes: () => void;
   updateSession: Dispatch<SessionAction>;
 }) {
   const queryClient = useQueryClient();
@@ -49,11 +51,13 @@ export function useNoteWorkspaceActions({
   }
 
   function openPreview(path: string, fromHistory = false) {
+    activateNotes();
     updateSession({ type: "open-preview", path });
     recordHistory(path, fromHistory);
   }
 
   function openPinned(path: string, fromHistory = false) {
+    activateNotes();
     updateSession({ type: "open-pinned", path });
     recordHistory(path, fromHistory);
   }

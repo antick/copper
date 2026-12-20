@@ -129,7 +129,12 @@ export function AppShell({
     selectedPath && isArchivedPath(selectedPath),
   );
   const activeIsMarkdown = activeFileKind === "markdown";
+  function activateNotes() {
+    setSettingsOpen(false);
+    setWorkspaceMode("notes");
+  }
   const noteActions = useNoteWorkspaceActions({
+    activateNotes,
     vaultId,
     session,
     nav,
@@ -215,8 +220,6 @@ export function AppShell({
       const path = sessionStorage.getItem(key);
       if (!path) return;
       sessionStorage.removeItem(key);
-      setSettingsOpen(false);
-      setWorkspaceMode("notes");
       noteActions.openPinned(path);
     }
     open();
@@ -288,6 +291,10 @@ export function AppShell({
     restoredVaultId,
   ]);
 
+  const canRenameFile =
+    workspaceMode === "notes" &&
+    !settingsOpen &&
+    Boolean(vaultId && selectedPath && !isTaskSourcePath(selectedPath));
   useAppShellCommands({
     session,
     taskTabs,
@@ -301,7 +308,7 @@ export function AppShell({
     setVaultSearchOpen,
     setLivePreviewEnabled,
     onCreateNote: () => void noteActions.createNote(),
-    onRenameFile: () => void noteActions.renameActiveFile(),
+    onRenameFile: canRenameFile ? noteActions.renameActiveFile : undefined,
     onOpenVault: () => void navigate({ to: "/welcome" }),
   });
 
@@ -335,10 +342,7 @@ export function AppShell({
           tasksActive={!settingsOpen && workspaceMode === "tasks"}
           journalActive={!settingsOpen && workspaceMode === "journal"}
           settingsActive={settingsOpen}
-          onOpenNotes={() => {
-            setSettingsOpen(false);
-            setWorkspaceMode("notes");
-          }}
+          onOpenNotes={activateNotes}
           onOpenTasks={() => {
             setSettingsOpen(false);
             setWorkspaceMode("tasks");
@@ -371,7 +375,6 @@ export function AppShell({
                 target,
               );
               if (!path) return false;
-              setWorkspaceMode("notes");
               noteActions.openPinned(path);
               return true;
             }}
@@ -386,10 +389,7 @@ export function AppShell({
               await copper.files.createFile(vaultId, path, body);
               return path;
             }}
-            onOpenPromotedNote={(path) => {
-              setWorkspaceMode("notes");
-              noteActions.openPinned(path);
-            }}
+            onOpenPromotedNote={noteActions.openPinned}
             onOpenIssue={(id) => {
               setWorkspaceMode("tasks");
               dispatchTaskTabs({
@@ -405,7 +405,6 @@ export function AppShell({
             onOpen={(path) => {
               setLivePreviewEnabled(false);
               noteActions.openPinned(path);
-              setWorkspaceMode("notes");
             }}
           >
             <TasksWorkspace
@@ -509,6 +508,7 @@ export function AppShell({
       </div>
       <StatusBar vaultId={vaultId} />
       <CommandMenu
+        canRenameFile={canRenameFile}
         open={commandOpen || quickOpen}
         onClose={() => {
           setCommandOpen(false);

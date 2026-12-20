@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Refresh Journal entries and file warnings after reopening or reindexing a Vault. Quick Open, Vault search and New note now reveal the note from Journal. Rename file is available only for a visible, eligible file in Notes.
+
 - Journal can retry indexing edits, moves and deletions without repeating them. URLs stay visible in checklists, formatted text and autolinks. Capturing from a parent such as `#2026` in `#2026/work` no longer appends a numeric reference.
 
 - Journal now retries indexing a saved capture without creating another file, requires a revision for edits and preserves indentation in pasted Markdown. Tags over 200 characters or 16 levels stay as plain text so navigation stays responsive and restores consistently.
