@@ -81,6 +81,10 @@ The system SHALL provide All entries, Today, Pinned, Open checklists and Archive
 - **WHEN** the user opens the Open checklists view
 - **THEN** only entries with at least one unticked checklist item are shown
 
+#### Scenario: Saved entry hidden by search
+- **WHEN** a search hides a newly captured entry
+- **THEN** Show clears the search and opens All entries
+
 ### Requirement: Archive, restore and delete
 The system SHALL move archived entries to `.copper/journal/archive/`, restore them to active storage, and delete entries by moving the file to the system Trash after confirmation.
 

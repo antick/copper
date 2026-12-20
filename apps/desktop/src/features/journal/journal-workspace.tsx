@@ -108,6 +108,7 @@ export function JournalWorkspace({
   const problems = problemsQuery.data ?? [];
   const mutations = useJournalMutations(vaultId);
   const target = navigation.target;
+  const [searchVersion, setSearchVersion] = useState(0);
   const [query, setQuery] = useState("");
   // Bumped to remount the composer after text is added to its draft.
   const [composerKey, setComposerKey] = useState(0);
@@ -233,7 +234,8 @@ export function JournalWorkspace({
       body = `${body}\n\n#${target.tag}`;
     try {
       const created = await mutations.create.mutateAsync(body);
-      const shown = filterJournalEntries([created], target, "").length > 0;
+      const shown =
+        filterJournalEntries([created], target, query, now).length > 0;
       setNotice(
         shown
           ? null
@@ -242,7 +244,11 @@ export function JournalWorkspace({
               text: "Entry saved to All entries.",
               action: {
                 label: "Show",
-                run: () => open({ kind: "view", view: "all" }),
+                run: () => {
+                  setQuery("");
+                  setSearchVersion((version) => version + 1);
+                  open({ kind: "view", view: "all" });
+                },
               },
             },
       );
@@ -534,7 +540,11 @@ export function JournalWorkspace({
                 {title}
                 <span className="copper-journal-count">{shownCount}</span>
               </h1>
-              <JournalSearchField ref={searchRef} onQueryChange={setQuery} />
+              <JournalSearchField
+                key={searchVersion}
+                ref={searchRef}
+                onQueryChange={setQuery}
+              />
             </div>
             {!archivedView ? (
               <JournalComposerPanel

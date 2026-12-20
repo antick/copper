@@ -364,6 +364,23 @@ describe("JournalWorkspace", () => {
     expect(mocks.listCalls.count).toBe(1);
   });
 
+  it("reveals a saved entry hidden by search", async () => {
+    const user = userEvent.setup();
+    renderJournal();
+    await screen.findByText("Your Journal is empty");
+    const search = screen.getByRole("searchbox");
+    await user.type(search, "meeting");
+    await screen.findByText("No entries match your search");
+    await user.type(
+      screen.getByRole("textbox", { name: "Journal entry" }),
+      "Buy milk",
+    );
+    await user.keyboard("{Meta>}{Enter}{/Meta}");
+    await user.click(await screen.findByRole("button", { name: "Show" }));
+    expect(await screen.findByText("Buy milk")).toBeTruthy();
+    expect((screen.getByRole("searchbox") as HTMLInputElement).value).toBe("");
+  });
+
   it("captures an entry with the keyboard and shows it in today's timeline", async () => {
     const user = userEvent.setup();
     renderJournal();
