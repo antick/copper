@@ -134,7 +134,7 @@ export async function handleVaultFileSystemEvent(
   await invalidateVaultNoteQueries(vaultId);
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: ["vault", vaultId, "tasks"] }),
-    affectsJournal(vaultId, payload)
+    (await affectsJournal(vaultId, payload))
       ? queryClient.invalidateQueries({
           queryKey: ["vault", vaultId, "journal"],
         })
@@ -146,14 +146,30 @@ export async function handleVaultFileSystemEvent(
  * Journal lists only its own entry files, so other Vault changes and the
  * echo of Copper's own Journal writes do not refetch it.
  */
-function affectsJournal(vaultId: string, payload: FileSystemEvent) {
-  const paths =
-    payload.type === "renamed" ? [payload.from, payload.to] : [payload.path];
-  return paths.some(
-    (path) =>
-      (isJournalStorageFile(path) || isJournalStorageDirectory(path)) &&
-      !isRecentCopperSave(vaultId, path),
-  );
+async function affectsJournal(vaultId: string, payload: FileSystemEvent) {
+  const managed = (path: string) =>
+    isJournalStorageFile(path) || isJournalStorageDirectory(path);
+  if (payload.type === "renamed")
+    return managed(payload.from) || managed(payload.to);
+  const { path } = payload;
+  if (!managed(path)) return false;
+  if (!isRecentCopperSave(vaultId, path) || !isJournalStorageFile(path))
+    return true;
+  // A sync tool may have changed the same file immediately after our write.
+  const entries = queryClient.getQueryData<
+    Array<{ path: string; hash: string }>
+  >(["vault", vaultId, "journal", "entries"]);
+  if (!entries) return true;
+  const cached = entries.find((entry) => entry.path === path);
+  if (payload.type === "removed") return Boolean(cached);
+  if (!cached) return true;
+  try {
+    const [, revision] = await copper.files.read(vaultId, path);
+    return revision.hash !== cached.hash;
+  } catch {
+    // A failed read cannot establish that this was our own write.
+    return true;
+  }
 }
 
 export function subscribeToVaultFs(

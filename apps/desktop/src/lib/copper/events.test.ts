@@ -46,12 +46,31 @@ describe("Vault filesystem invalidation", () => {
     expect(invalidate).toHaveBeenCalledWith(journalKey);
 
     invalidate.mockClear();
+    const key = [...journalKey.queryKey, "entries"];
+    queryClient.setQueryData(key, [{ path: entry, hash: "saved" }]);
+    const read = vi.spyOn(copper.files, "read");
+    const revision = { path: entry, mtimeNs: 1, size: 1, hash: "saved" };
+    read.mockResolvedValue(["a", revision]);
     markCopperSave("journal-vault", entry);
     await handleVaultFileSystemEvent("journal-vault", {
       type: "modified",
       path: entry,
     });
     expect(invalidate).not.toHaveBeenCalledWith(journalKey);
+    read.mockResolvedValue(["b", { ...revision, hash: "external" }]);
+    await handleVaultFileSystemEvent("journal-vault", {
+      type: "modified",
+      path: entry,
+    });
+    expect(invalidate).toHaveBeenCalledWith(journalKey);
+    invalidate.mockClear();
+    vi.spyOn(copper.search, "removeIndexed").mockResolvedValue(undefined);
+    await handleVaultFileSystemEvent("journal-vault", {
+      type: "removed",
+      path: entry,
+    });
+    expect(invalidate).toHaveBeenCalledWith(journalKey);
+    queryClient.removeQueries({ queryKey: key });
   });
 
   it("keeps failed recovery in Vault A from blocking a Vault B operation", async () => {
