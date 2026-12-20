@@ -192,6 +192,11 @@ The system SHALL convert an entry into a Tasks issue and promote an entry into a
 - **WHEN** the user promotes an entry to a note
 - **THEN** a new note with the entry text is created at the Vault root and opens in Notes
 
+#### Scenario: Promote a long Unicode title
+- **WHEN** a title contains multibyte characters or needs a numbered suffix to avoid a collision
+- **THEN** the generated name preserves complete Unicode code points and leaves room for the temporary filename within 255 UTF-8 bytes
+- **AND** the note retains the full entry text
+
 #### Scenario: Indexing fails after promotion
 - **WHEN** the note is created but indexing fails
 - **THEN** the user can open it and repeating promotion for the same revision in this session retries indexing the same path

@@ -437,6 +437,28 @@ describe("Journal note helpers", () => {
     expect(resolveNoteLink(notes, "Title 250")).toBe("Notes/note-250.md");
   });
 
+  it("truncates titles and promoted filenames at Unicode boundaries", () => {
+    const prefix = "a".repeat(76);
+    const title = journalEntryTitle(`${prefix}🙂abcd`);
+    expect(title).toBe(`${prefix}🙂...`);
+    const name = journalNotePath(`${"a".repeat(79)}🙂more`, new Set());
+    expect(name).toBe(`${"a".repeat(79)}🙂.md`);
+  });
+
+  it("budgets multibyte names for atomic writes and numbered collisions", () => {
+    const names = new Set<string>();
+    for (let i = 1; i <= 12; i++) {
+      const name = journalNotePath("計".repeat(70), names);
+      expect(name.endsWith(i === 1 ? ".md" : ` ${i}.md`)).toBe(true);
+      expect(name).toMatch(/^計+(?: \d+)?\.md$/);
+      expect(
+        new TextEncoder().encode(`.${name}.${"0".repeat(36)}.copper-tmp`)
+          .length,
+      ).toBeLessThanOrEqual(255);
+      names.add(name);
+    }
+  });
+
   it("creates safe, unique note names", () => {
     expect(journalNotePath('Plan: "v2"/next?', new Set())).toBe(
       "Plan v2 next.md",

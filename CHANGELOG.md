@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Journal now shortens long Unicode titles safely when promoting entries to notes. Large checklists render faster by looking up a line only when its checkbox is clicked.
+
 - Journal preserves newer edits when a save finishes after switching workspaces. Circular YAML aliases in an entry no longer interrupt Vault indexing, and editing a Windows-formatted entry no longer adds a blank line.
 
 - Journal keeps drafts containing NUL characters for correction and warns about unreadable or oversized external entries. Links such as `[[Work/Plan]]` now open matching `.markdown` notes and prefer exact Vault paths.

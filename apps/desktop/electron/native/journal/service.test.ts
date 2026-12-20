@@ -3,9 +3,14 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DOCUMENT_CONFLICT_CODE } from "../../../shared/document-save";
-import { toggleJournalChecklistLine } from "../../../shared/journal";
+import {
+  journalEntryTitle,
+  toggleJournalChecklistLine,
+} from "../../../shared/journal";
+import { journalNotePath } from "../../../src/features/journal/journal-notes";
 import { MAX_SUPPORTED_FILE_SIZE } from "../constants";
 import type { CopperError } from "../errors";
+import { createFile } from "../files/service";
 import { indexFilePath, indexVault, rebuildIndex } from "../index/indexer";
 import { notePathByTitle, notesInFolder, searchNotes } from "../search";
 import {
@@ -77,6 +82,18 @@ describe("journal service", () => {
     expect(source).not.toContain("pinned");
     expect(source.endsWith("---\nWeekly focus #Copper\n")).toBe(true);
     expect(listJournalEntries(db).map((item) => item.id)).toEqual([entry.id]);
+  });
+
+  it("writes promoted multibyte notes without losing text or overwriting a collision", () => {
+    const { root, db } = vault();
+    const entry = createJournalEntry(root, db, "計".repeat(70));
+    const title = journalEntryTitle(entry.body);
+    const first = journalNotePath(title, new Set());
+    createFile(root, first, "Existing");
+    const second = journalNotePath(title, new Set([first]));
+    createFile(root, second, entry.body);
+    expect(fs.readFileSync(path.join(root, first), "utf8")).toBe("Existing");
+    expect(fs.readFileSync(path.join(root, second), "utf8")).toBe(entry.body);
   });
 
   it("isolates circular YAML during scans and incremental indexing until corrected", () => {

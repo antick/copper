@@ -256,5 +256,8 @@ export function journalEntryTitle(body: string, fallback = "Journal entry") {
     )
     .find((value) => value.length > 0);
   if (!line) return fallback;
-  return line.length > 80 ? `${line.slice(0, 77).trimEnd()}...` : line;
+  const characters = Array.from(line);
+  return characters.length > 80
+    ? `${characters.slice(0, 77).join("").trimEnd()}...`
+    : line;
 }

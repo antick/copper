@@ -8,21 +8,31 @@ function withoutControlCharacters(value: string) {
 
 /** A unique note path at the Vault root named after the entry's first line. */
 export function journalNotePath(title: string, existing: ReadonlySet<string>) {
-  const base =
+  const cleaned =
     withoutControlCharacters(title)
       .replace(UNSAFE_NAME, " ")
       .replace(/\s+/g, " ")
       .replace(/^[.\s]+|[.\s]+$/g, "")
-      .slice(0, 80)
       .trim() || "Journal note";
+  const base = Array.from(cleaned).slice(0, 80).join("").trimEnd();
   const taken = new Set([...existing].map((path) => path.toLowerCase()));
-  let candidate = `${base}.md`;
-  let suffix = 2;
-  while (taken.has(candidate.toLowerCase())) {
-    candidate = `${base} ${suffix}.md`;
-    suffix += 1;
+  // Native atomicWrite uses .<filename>.<36-character UUID>.copper-tmp.
+  // Keep that component within 255 UTF-8 bytes, including any numeric suffix.
+  const tempOverhead = 2 + 36 + ".copper-tmp".length;
+  const budget = 255 - tempOverhead;
+  const encoder = new TextEncoder();
+  const buffer = new Uint8Array(budget);
+  for (let number = 1; ; number++) {
+    const suffix = number === 1 ? ".md" : ` ${number}.md`;
+    // encodeInto stops before a partial code point and reports UTF-16 units.
+    const { read } = encoder.encodeInto(
+      base,
+      buffer.subarray(0, budget - suffix.length),
+    );
+    const stem = base.slice(0, read).replace(/[.\s]+$/g, "") || "Journal note";
+    const candidate = stem + suffix;
+    if (!taken.has(candidate.toLowerCase())) return candidate;
   }
-  return candidate;
 }
 
 function stem(path: string) {
