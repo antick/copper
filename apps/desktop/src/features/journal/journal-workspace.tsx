@@ -33,6 +33,7 @@ import {
   useJournalEntries,
   useJournalMutations,
 } from "@/features/journal/queries";
+import { useLocalDay } from "@/features/journal/use-local-day";
 import { TaskState } from "@/features/tasks/task-ui";
 import { copper } from "@/lib/copper";
 import type { JournalEntry } from "@/lib/copper/journal";
@@ -117,18 +118,20 @@ export function JournalWorkspace({
   const saveShortcut = isMacPlatform(platform) ? "⌘↵" : "Ctrl+Enter";
 
   const entries = entriesQuery.data ?? [];
+  // Date-based views (Today, day labels, heatmap, streak) follow the clock.
+  const now = useLocalDay();
   const visible = useMemo(
-    () => filterJournalEntries(entries, target, query),
-    [entries, target, query],
+    () => filterJournalEntries(entries, target, query, now),
+    [entries, target, query, now],
   );
   const { groups, hidden } = useMemo(
-    () => groupJournalEntries(visible, target, new Date(), limit),
-    [visible, limit, target],
+    () => groupJournalEntries(visible, target, now, limit),
+    [visible, limit, target, now],
   );
-  const activity = useMemo(() => journalActivity(entries), [entries]);
+  const activity = useMemo(() => journalActivity(entries, now), [entries, now]);
   const tags = useMemo(() => journalTagTree(entries), [entries]);
   const counts = useMemo(() => {
-    const today = localDayKey(new Date());
+    const today = localDayKey(now);
     const active = entries.filter((entry) => !entry.archived);
     return {
       all: active.length,
@@ -138,7 +141,7 @@ export function JournalWorkspace({
       open: active.filter((entry) => entry.openTasks > 0).length,
       archived: entries.length - active.length,
     } satisfies Record<JournalView, number>;
-  }, [entries]);
+  }, [entries, now]);
   const archivedView = target.kind === "view" && target.view === "archived";
 
   // An entry being edited was archived, moved or deleted elsewhere: keep the

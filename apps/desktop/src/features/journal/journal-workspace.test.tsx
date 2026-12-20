@@ -113,6 +113,31 @@ describe("JournalWorkspace", () => {
     mocks.listCalls.count = 0;
   });
 
+  it("moves Today to Yesterday after local midnight", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date(2026, 11, 20, 23, 58));
+      seed("20261220-235000-aaaa", "Late entry\n");
+      const path = journalEntryPath("20261220-235000-aaaa", false);
+      mocks.files.set(
+        path,
+        (mocks.files.get(path) ?? "").replace(
+          /created: .*\n/,
+          `created: ${new Date(2026, 11, 20, 23, 50).toISOString()}\n`,
+        ),
+      );
+      renderJournal();
+      expect(await screen.findByRole("region", { name: "Today" })).toBeTruthy();
+      vi.setSystemTime(new Date(2026, 11, 21, 0, 5));
+      window.dispatchEvent(new Event("focus"));
+      expect(
+        await screen.findByRole("region", { name: "Yesterday" }),
+      ).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("keeps keyboard focus in place after saving and archiving", async () => {
     const user = userEvent.setup();
     seed("20261220-090000-aaaa", "Older entry\n");
