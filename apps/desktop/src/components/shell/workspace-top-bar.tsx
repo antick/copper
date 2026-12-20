@@ -5,27 +5,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
 import { TabStrip, type WorkspaceTab } from "@/features/tabs/tab-strip";
 
-export function WorkspaceTopBar({
-  tabs,
-  activeId,
-  tabListLabel,
-  onActivateTab,
-  onPinTab,
-  onCloseTab,
-  onReorderTab,
-  firstVisible = false,
-  onRestoreSidebar,
-  canGoBack,
-  canGoForward,
-  onBack,
-  onForward,
-  onSearch,
-  searchLabel,
-  navigationVisible,
-  navigationName,
-  onToggleNavigation,
-  actions,
-}: {
+type WorkspaceTabProps = {
   tabs: WorkspaceTab[];
   activeId?: string;
   tabListLabel: string;
@@ -33,19 +13,51 @@ export function WorkspaceTopBar({
   onPinTab: (id: string) => void;
   onCloseTab: (id: string) => void;
   onReorderTab?: (from: number, to: number) => void;
-  firstVisible?: boolean;
-  onRestoreSidebar?: () => void;
-  canGoBack?: boolean;
-  canGoForward?: boolean;
-  onBack?: () => void;
-  onForward?: () => void;
-  onSearch?: () => void;
-  searchLabel?: string;
-  navigationVisible?: boolean;
-  navigationName?: string;
-  onToggleNavigation?: () => void;
-  actions?: ReactNode;
-}) {
+  title?: never;
+};
+
+/** A module without tabs shows its current view as a single title. */
+type WorkspaceTitleProps = {
+  title: string;
+  tabs?: never;
+  activeId?: never;
+  tabListLabel?: never;
+  onActivateTab?: never;
+  onPinTab?: never;
+  onCloseTab?: never;
+  onReorderTab?: never;
+};
+
+export function WorkspaceTopBar(
+  props: (WorkspaceTabProps | WorkspaceTitleProps) & {
+    firstVisible?: boolean;
+    onRestoreSidebar?: () => void;
+    canGoBack?: boolean;
+    canGoForward?: boolean;
+    onBack?: () => void;
+    onForward?: () => void;
+    onSearch?: () => void;
+    searchLabel?: string;
+    navigationVisible?: boolean;
+    navigationName?: string;
+    onToggleNavigation?: () => void;
+    actions?: ReactNode;
+  },
+) {
+  const {
+    firstVisible = false,
+    onRestoreSidebar,
+    canGoBack,
+    canGoForward,
+    onBack,
+    onForward,
+    onSearch,
+    searchLabel,
+    navigationVisible,
+    navigationName,
+    onToggleNavigation,
+    actions,
+  } = props;
   return (
     <div
       className="copper-header-row copper-workspace-top-bar"
@@ -70,15 +82,21 @@ export function WorkspaceTopBar({
         navigationName={navigationName}
         onToggleNavigation={onToggleNavigation}
       />
-      <TabStrip
-        tabs={tabs}
-        activeId={activeId}
-        ariaLabel={tabListLabel}
-        onActivate={onActivateTab}
-        onPin={onPinTab}
-        onClose={onCloseTab}
-        onReorder={onReorderTab}
-      />
+      {props.title !== undefined ? (
+        <h2 className="copper-workspace-title" data-copper-drag-region>
+          {props.title}
+        </h2>
+      ) : (
+        <TabStrip
+          tabs={props.tabs}
+          activeId={props.activeId}
+          ariaLabel={props.tabListLabel}
+          onActivate={props.onActivateTab}
+          onPin={props.onPinTab}
+          onClose={props.onCloseTab}
+          onReorder={props.onReorderTab}
+        />
+      )}
       {actions ? <div className="copper-header-actions">{actions}</div> : null}
     </div>
   );

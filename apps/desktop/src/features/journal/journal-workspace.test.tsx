@@ -6,9 +6,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { JournalMarkdown } from "@/features/journal/journal-markdown";
 import {
-  initialJournalTabsState,
-  journalTabsReducer,
-} from "@/features/journal/journal-tabs";
+  initialJournalNavigation,
+  journalNavigationReducer,
+} from "@/features/journal/journal-navigation";
 import { JournalWorkspace } from "@/features/journal/journal-workspace";
 import { journalEntryPath } from "../../../shared/journal";
 
@@ -63,9 +63,9 @@ function seed(id: string, body: string, extra = "") {
 }
 
 function Harness(props: Partial<ComponentProps<typeof JournalWorkspace>> = {}) {
-  const [tabs, dispatch] = useReducer(
-    journalTabsReducer,
-    initialJournalTabsState,
+  const [navigation, dispatch] = useReducer(
+    journalNavigationReducer,
+    initialJournalNavigation,
   );
   return (
     <JournalWorkspace
@@ -74,8 +74,8 @@ function Harness(props: Partial<ComponentProps<typeof JournalWorkspace>> = {}) {
       platform="macos"
       leftCollapsed={false}
       onToggleLeft={() => undefined}
-      tabsState={tabs}
-      onTabsAction={dispatch}
+      navigation={navigation}
+      onNavigate={dispatch}
       onOpenNote={() => false}
       onPromoteToNote={async () => "note.md"}
       onOpenIssue={() => undefined}

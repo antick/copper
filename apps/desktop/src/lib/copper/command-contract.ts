@@ -87,8 +87,7 @@ const session = object({
   tasksProjectOrder: strings,
   tasksPinnedProjects: strings,
   tasksListColumnWidths: record,
-  journalTabs: optional(list(record)),
-  activeJournalTabId: optional(nullable(text)),
+  journalView: optional(record),
 });
 
 const commands: Record<string, Record<string, Rule>> = {

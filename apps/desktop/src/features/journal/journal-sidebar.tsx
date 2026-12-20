@@ -6,14 +6,14 @@ import {
   ListTodo,
   Pin,
 } from "lucide-react";
-import type { CSSProperties, MouseEvent } from "react";
+import type { CSSProperties } from "react";
 import { TitleRegion } from "@/components/shell/title-region";
 import type {
   JournalActivity,
   JournalTagNode,
 } from "@/features/journal/journal-model";
 import { JOURNAL_VIEW_LABELS } from "@/features/journal/journal-model";
-import type { JournalTabTarget, JournalView } from "@/lib/copper/settings";
+import type { JournalTarget, JournalView } from "@/lib/copper/settings";
 
 const VIEW_ICONS = {
   all: Inbox,
@@ -24,12 +24,6 @@ const VIEW_ICONS = {
 } satisfies Record<JournalView, unknown>;
 
 const WEEKDAY_LABELS = ["Sun", "", "Tue", "", "Thu", "", "Sat"];
-
-export type JournalOpenMode = "current" | "tab";
-
-function openMode(event: MouseEvent): JournalOpenMode {
-  return event.metaKey || event.ctrlKey ? "tab" : "current";
-}
 
 export function JournalHeatmap({ activity }: { activity: JournalActivity }) {
   return (
@@ -102,8 +96,8 @@ export function JournalSidebar({
   activity: JournalActivity;
   counts: Record<JournalView, number>;
   tags: JournalTagNode[];
-  target: JournalTabTarget;
-  onOpen: (target: JournalTabTarget, mode: JournalOpenMode) => void;
+  target: JournalTarget;
+  onOpen: (target: JournalTarget) => void;
 }) {
   return (
     <aside
@@ -152,9 +146,7 @@ export function JournalSidebar({
                         ? "page"
                         : undefined
                     }
-                    onClick={(event) =>
-                      onOpen({ kind: "view", view }, openMode(event))
-                    }
+                    onClick={() => onOpen({ kind: "view", view })}
                   >
                     <Icon size={14} strokeWidth={1.75} aria-hidden />
                     <span className="copper-nav-item-label">
@@ -191,9 +183,7 @@ export function JournalSidebar({
                     paddingInlineStart: `calc(var(--left-row-inset) + ${node.depth * 14}px)`,
                   }}
                   title={`#${node.tag}`}
-                  onClick={(event) =>
-                    onOpen({ kind: "tag", tag: node.tag }, openMode(event))
-                  }
+                  onClick={() => onOpen({ kind: "tag", tag: node.tag })}
                 >
                   <span className="copper-journal-hash" aria-hidden>
                     #

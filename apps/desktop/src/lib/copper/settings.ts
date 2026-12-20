@@ -56,23 +56,16 @@ export const JOURNAL_VIEWS: readonly JournalView[] = [
   "archived",
 ];
 
-export type JournalTabTarget =
+export type JournalTarget =
   | { kind: "view"; view: JournalView }
   | { kind: "tag"; tag: string };
 
-export interface JournalSessionTab {
-  id: string;
-  target: JournalTabTarget;
-  back: JournalTabTarget[];
-  forward: JournalTabTarget[];
-  preview: boolean;
+/** The Journal view on screen and its back and forward history. */
+export interface JournalNavigation {
+  target: JournalTarget;
+  back: JournalTarget[];
+  forward: JournalTarget[];
 }
-
-export type JournalSessionTabInput = Partial<JournalSessionTab> & {
-  target?: unknown;
-  back?: unknown;
-  forward?: unknown;
-};
 export type TasksView = "list" | "board";
 export type TasksDestination =
   | "all"
@@ -122,8 +115,7 @@ export interface VaultSession {
   tasksProjectOrder: string[];
   tasksPinnedProjects: string[];
   tasksListColumnWidths: Partial<Record<IssueColumnId, number>>;
-  journalTabs: JournalSessionTab[];
-  activeJournalTabId: string | null;
+  journalView: JournalNavigation;
 }
 
 export interface UnnormalizedVaultSession {
@@ -142,8 +134,7 @@ export interface UnnormalizedVaultSession {
   tasksProjectOrder?: readonly string[] | null;
   tasksPinnedProjects?: readonly string[] | null;
   tasksListColumnWidths?: Partial<Record<IssueColumnId, number>> | null;
-  journalTabs?: readonly JournalSessionTabInput[] | null;
-  activeJournalTabId?: string | null;
+  journalView?: unknown;
 }
 
 export const defaultSettings: CopperSettings = {
@@ -288,12 +279,7 @@ export function normalizeVaultSession(
   )
     ? (session?.activeTasksTabId ?? null)
     : (tasksTabs[0]?.id ?? null);
-  const journalTabs = normalizeJournalSessionTabs(session?.journalTabs);
-  const activeJournalTabId = journalTabs.some(
-    (tab) => tab.id === session?.activeJournalTabId,
-  )
-    ? (session?.activeJournalTabId ?? null)
-    : (journalTabs[0]?.id ?? null);
+  const journalView = normalizeJournalNavigation(session?.journalView);
 
   return {
     tabs,
@@ -316,17 +302,15 @@ export function normalizeVaultSession(
     tasksListColumnWidths: normalizeIssueColumnWidths(
       session?.tasksListColumnWidths,
     ),
-    journalTabs,
-    activeJournalTabId,
+    journalView,
   };
 }
 
-export const JOURNAL_HOME_TAB_ID = "journal-home";
 const JOURNAL_TAG_PATTERN = /^[\p{L}\p{N}_][\p{L}\p{N}_/-]{0,199}$/u;
 
-export function normalizeJournalTabTarget(
+export function normalizeJournalTarget(
   value: unknown,
-): JournalTabTarget | undefined {
+): JournalTarget | undefined {
   if (!value || typeof value !== "object") return undefined;
   const target = value as Record<string, unknown>;
   if (
@@ -345,48 +329,25 @@ export function normalizeJournalTabTarget(
   return undefined;
 }
 
-function normalizeJournalHistory(value: unknown): JournalTabTarget[] {
+function normalizeJournalHistory(value: unknown): JournalTarget[] {
   return Array.isArray(value)
     ? value
-        .map(normalizeJournalTabTarget)
-        .filter((target): target is JournalTabTarget => Boolean(target))
+        .map(normalizeJournalTarget)
+        .filter((target): target is JournalTarget => Boolean(target))
         .slice(-50)
     : [];
 }
 
-export function normalizeJournalSessionTabs(
-  tabs: readonly JournalSessionTabInput[] | null | undefined,
-): JournalSessionTab[] {
-  const normalized: JournalSessionTab[] = [];
-  const ids = new Set<string>();
-  let previewSeen = false;
-  for (const raw of tabs ?? []) {
-    const target = normalizeJournalTabTarget(raw?.target);
-    if (!target || typeof raw?.id !== "string" || !raw.id || ids.has(raw.id)) {
-      continue;
-    }
-    ids.add(raw.id);
-    const preview = raw.preview === true && !previewSeen;
-    if (preview) previewSeen = true;
-    normalized.push({
-      id: raw.id,
-      target,
-      back: normalizeJournalHistory(raw.back),
-      forward: normalizeJournalHistory(raw.forward),
-      preview,
-    });
-  }
-  return normalized.length
-    ? normalized
-    : [
-        {
-          id: JOURNAL_HOME_TAB_ID,
-          target: { kind: "view", view: "all" },
-          back: [],
-          forward: [],
-          preview: false,
-        },
-      ];
+export function normalizeJournalNavigation(value: unknown): JournalNavigation {
+  const raw =
+    value && typeof value === "object"
+      ? (value as Record<string, unknown>)
+      : {};
+  return {
+    target: normalizeJournalTarget(raw.target) ?? { kind: "view", view: "all" },
+    back: normalizeJournalHistory(raw.back),
+    forward: normalizeJournalHistory(raw.forward),
+  };
 }
 
 function normalizeTasksTabTarget(value: unknown): TasksTabTarget | undefined {

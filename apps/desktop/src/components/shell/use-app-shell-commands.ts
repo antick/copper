@@ -5,11 +5,6 @@ import {
   runCommand,
 } from "@/app/commands/registry";
 import {
-  cycleJournalTab,
-  type JournalTabsAction,
-  type JournalTabsState,
-} from "@/features/journal/journal-tabs";
-import {
   cycleTab,
   type SessionAction,
   type SessionState,
@@ -28,11 +23,9 @@ function dispatchTaskEvent(name: string) {
 export function useAppShellCommands({
   session,
   taskTabs,
-  journalTabs,
   workspaceMode,
   updateSession,
   dispatchTaskTabs,
-  dispatchJournalTabs,
   setWorkspaceMode,
   setSettingsOpen,
   setCommandOpen,
@@ -45,11 +38,9 @@ export function useAppShellCommands({
 }: {
   session: SessionState;
   taskTabs: TaskTabsState;
-  journalTabs: JournalTabsState;
   workspaceMode: WorkspaceMode;
   updateSession: Dispatch<SessionAction>;
   dispatchTaskTabs: Dispatch<TaskTabsAction>;
-  dispatchJournalTabs: Dispatch<JournalTabsAction>;
   setWorkspaceMode: Dispatch<SetStateAction<WorkspaceMode>>;
   setSettingsOpen: Dispatch<SetStateAction<boolean>>;
   setCommandOpen: Dispatch<SetStateAction<boolean>>;
@@ -82,19 +73,14 @@ export function useAppShellCommands({
       registerCommand("close-tab", () => {
         if (workspaceMode === "tasks")
           dispatchTaskTabs({ type: "close", id: taskTabs.activeTabId });
-        else if (workspaceMode === "journal")
-          dispatchJournalTabs({ type: "close", id: journalTabs.activeTabId });
-        else if (session.activePath)
+        else if (workspaceMode === "notes" && session.activePath)
           updateSession({ type: "close", path: session.activePath });
       }),
       registerCommand("next-tab", () => {
         if (workspaceMode === "tasks") {
           const id = cycleTaskTab(taskTabs, 1);
           if (id) dispatchTaskTabs({ type: "activate", id });
-        } else if (workspaceMode === "journal") {
-          const id = cycleJournalTab(journalTabs, 1);
-          if (id) dispatchJournalTabs({ type: "activate", id });
-        } else {
+        } else if (workspaceMode === "notes") {
           const path = cycleTab(session, 1);
           if (path) updateSession({ type: "activate", path });
         }
@@ -103,10 +89,7 @@ export function useAppShellCommands({
         if (workspaceMode === "tasks") {
           const id = cycleTaskTab(taskTabs, -1);
           if (id) dispatchTaskTabs({ type: "activate", id });
-        } else if (workspaceMode === "journal") {
-          const id = cycleJournalTab(journalTabs, -1);
-          if (id) dispatchJournalTabs({ type: "activate", id });
-        } else {
+        } else if (workspaceMode === "notes") {
           const path = cycleTab(session, -1);
           if (path) updateSession({ type: "activate", path });
         }

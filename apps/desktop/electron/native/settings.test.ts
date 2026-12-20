@@ -218,25 +218,29 @@ describe("settings", () => {
     });
   });
 
-  it("persists Journal mode and tabs and defaults older sessions", () => {
+  it("persists the Journal mode and view and defaults older sessions", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "copper-journal-set-"));
     temps.push(dir);
-    const tab = { id: "journal-home", target: { kind: "view", view: "all" } };
+    const view = {
+      target: { kind: "tag", tag: "work" },
+      back: [{ kind: "view", view: "all" }],
+      forward: [],
+    };
     saveSession(dir, "vault-journal", {
       workspaceMode: "journal",
-      journalTabs: [tab],
-      activeJournalTabId: "journal-home",
+      journalView: view,
     });
     expect(loadSession(dir, "vault-journal")).toMatchObject({
       workspaceMode: "journal",
-      journalTabs: [tab],
-      activeJournalTabId: "journal-home",
+      journalView: view,
     });
-    saveSession(dir, "vault-old", { workspaceMode: "tasks" });
+    saveSession(dir, "vault-old", {
+      workspaceMode: "tasks",
+      journalView: ["not", "a", "view"] as never,
+    });
     expect(loadSession(dir, "vault-old")).toMatchObject({
       workspaceMode: "tasks",
-      journalTabs: [],
-      activeJournalTabId: null,
+      journalView: null,
     });
   });
 });

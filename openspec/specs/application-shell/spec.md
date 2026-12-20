@@ -27,7 +27,7 @@ The system SHALL expose Notes, Tasks and Journal entry points from the activity 
 #### Scenario: Journal mode chrome
 
 - **WHEN** workspace mode is Journal
-- **THEN** the shell shows the shared top bar and tab strip with Journal tabs and does not surface Notes-only or Tasks-only controls
+- **THEN** the shell shows the shared top bar with back and forward controls and the current Journal view as a single title instead of tabs, and does not surface Notes-only or Tasks-only controls
 
 ### Requirement: Hash routing in packaged app
 

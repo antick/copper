@@ -1,11 +1,10 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useQueryClient } from "@tanstack/react-query";
-import { RotateCcw, Search, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { type Dispatch, useEffect, useMemo, useRef, useState } from "react";
 import { WorkspaceTopBar } from "@/components/shell/workspace-top-bar";
 import { IconButton } from "@/components/ui/icon-button";
 import { PaneResizer } from "@/components/ui/pane-resizer";
-import { Tooltip } from "@/components/ui/tooltip";
 import {
   JournalComposer,
   type JournalTextAreaHandle,
@@ -22,16 +21,8 @@ import {
   journalTargetLabel,
   localDayKey,
 } from "@/features/journal/journal-model";
-import {
-  type JournalOpenMode,
-  JournalSidebar,
-} from "@/features/journal/journal-sidebar";
-import {
-  activeJournalTab,
-  type JournalTabsAction,
-  type JournalTabsState,
-  journalTabId,
-} from "@/features/journal/journal-tabs";
+import type { JournalNavigationAction } from "@/features/journal/journal-navigation";
+import { JournalSidebar } from "@/features/journal/journal-sidebar";
 import {
   journalKeys,
   useJournalEntries,
@@ -40,7 +31,11 @@ import {
 import { TaskMutationError, TaskState } from "@/features/tasks/task-ui";
 import { copper } from "@/lib/copper";
 import type { JournalEntry } from "@/lib/copper/journal";
-import type { JournalTabTarget, JournalView } from "@/lib/copper/settings";
+import type {
+  JournalNavigation,
+  JournalTarget,
+  JournalView,
+} from "@/lib/copper/settings";
 import { isMacPlatform } from "@/lib/platform";
 import {
   extractJournalTags,
@@ -80,8 +75,8 @@ export function JournalWorkspace({
   platform,
   leftCollapsed,
   onToggleLeft,
-  tabsState,
-  onTabsAction,
+  navigation,
+  onNavigate,
   onOpenNote,
   onPromoteToNote,
   onOpenIssue,
@@ -91,8 +86,8 @@ export function JournalWorkspace({
   platform?: string;
   leftCollapsed: boolean;
   onToggleLeft: () => void;
-  tabsState: JournalTabsState;
-  onTabsAction: Dispatch<JournalTabsAction>;
+  navigation: JournalNavigation;
+  onNavigate: Dispatch<JournalNavigationAction>;
   /** Resolves a wikilink to a note and opens it; false when nothing matches. */
   onOpenNote: (target: string) => boolean;
   /** Creates a note from text and opens it in Notes; returns the note path. */
@@ -102,8 +97,7 @@ export function JournalWorkspace({
   const queryClient = useQueryClient();
   const entriesQuery = useJournalEntries(vaultId);
   const mutations = useJournalMutations(vaultId);
-  const activeTab = activeJournalTab(tabsState);
-  const target = activeTab.target;
+  const target = navigation.target;
   const [searchInput, setSearchInput] = useState("");
   const [query, setQuery] = useState("");
   const [draft, setDraftState] = useState(() => drafts.get(vaultId) ?? "");
@@ -180,11 +174,9 @@ export function JournalWorkspace({
     setDraftState(value);
   }
 
-  function open(next: JournalTabTarget, mode: JournalOpenMode = "current") {
+  function open(next: JournalTarget) {
     setNotice(null);
-    if (mode === "tab")
-      onTabsAction({ type: "open-pinned", id: journalTabId(), target: next });
-    else onTabsAction({ type: "navigate", target: next });
+    onNavigate({ type: "navigate", target: next });
   }
 
   async function withBusy<T>(id: string, run: () => Promise<T>) {
@@ -357,36 +349,13 @@ export function JournalWorkspace({
       ) : null}
       <div className="copper-journal-main">
         <WorkspaceTopBar
-          tabs={tabsState.tabs.map((tab) => ({
-            id: tab.id,
-            label: journalTargetLabel(tab.target),
-            preview: tab.preview,
-          }))}
-          activeId={tabsState.activeTabId}
-          tabListLabel="Open Journal tabs"
-          onActivateTab={(id) => onTabsAction({ type: "activate", id })}
-          onPinTab={(id) => onTabsAction({ type: "pin", id })}
-          onCloseTab={(id) => onTabsAction({ type: "close", id })}
-          onReorderTab={(from, to) =>
-            onTabsAction({ type: "reorder", from, to })
-          }
-          canGoBack={activeTab.back.length > 0}
-          canGoForward={activeTab.forward.length > 0}
-          onBack={() => onTabsAction({ type: "back" })}
-          onForward={() => onTabsAction({ type: "forward" })}
+          title={title}
+          canGoBack={navigation.back.length > 0}
+          canGoForward={navigation.forward.length > 0}
+          onBack={() => onNavigate({ type: "back" })}
+          onForward={() => onNavigate({ type: "forward" })}
           onRestoreSidebar={leftCollapsed ? onToggleLeft : undefined}
           firstVisible={leftCollapsed}
-          actions={
-            <Tooltip content="Restore closed Journal tab">
-              <IconButton
-                label="Restore closed Journal tab"
-                disabled={tabsState.closed.length === 0}
-                onClick={() => onTabsAction({ type: "reopen" })}
-              >
-                <RotateCcw size={15} strokeWidth={1.75} />
-              </IconButton>
-            </Tooltip>
-          }
         />
         <div className="copper-scroll copper-journal-scroll">
           <div className="copper-journal-column">

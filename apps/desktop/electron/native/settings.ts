@@ -66,8 +66,7 @@ export interface VaultSession {
   tasksProjectOrder: string[];
   tasksPinnedProjects: string[];
   tasksListColumnWidths: Partial<Record<IssueColumnId, number>>;
-  journalTabs: unknown[];
-  activeJournalTabId: string | null;
+  journalView: Record<string, unknown> | null;
 }
 
 export const defaultSettings: CopperSettings = {
@@ -197,10 +196,11 @@ export function normalizeSession(
     tasksListColumnWidths: normalizeIssueColumnWidths(
       raw?.tasksListColumnWidths,
     ),
-    journalTabs: Array.isArray(raw?.journalTabs) ? raw.journalTabs : [],
-    activeJournalTabId:
-      typeof raw?.activeJournalTabId === "string"
-        ? raw.activeJournalTabId
+    journalView:
+      raw?.journalView &&
+      typeof raw.journalView === "object" &&
+      !Array.isArray(raw.journalView)
+        ? raw.journalView
         : null,
   };
 }

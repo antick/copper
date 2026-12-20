@@ -1,5 +1,5 @@
 import type { JournalEntry } from "@/lib/copper/journal";
-import type { JournalTabTarget, JournalView } from "@/lib/copper/settings";
+import type { JournalTarget, JournalView } from "@/lib/copper/settings";
 import { expandJournalTag, journalTagMatches } from "../../../shared/journal";
 
 export const JOURNAL_VIEW_LABELS: Record<JournalView, string> = {
@@ -12,7 +12,7 @@ export const JOURNAL_VIEW_LABELS: Record<JournalView, string> = {
 
 export const HEATMAP_WEEKS = 17;
 
-export function journalTargetLabel(target: JournalTabTarget) {
+export function journalTargetLabel(target: JournalTarget) {
   return target.kind === "tag"
     ? `#${target.tag}`
     : JOURNAL_VIEW_LABELS[target.view];
@@ -39,7 +39,7 @@ function startOfDay(date: Date) {
 
 export function filterJournalEntries(
   entries: readonly JournalEntry[],
-  target: JournalTabTarget,
+  target: JournalTarget,
   query: string,
   now = new Date(),
 ): JournalEntry[] {
@@ -116,7 +116,7 @@ export function journalDayLabel(dayKey: string, now = new Date()) {
  */
 export function groupJournalEntries(
   entries: readonly JournalEntry[],
-  target: JournalTabTarget,
+  target: JournalTarget,
   now = new Date(),
 ): JournalGroup[] {
   const separatePinned = !(target.kind === "view" && target.view === "pinned");

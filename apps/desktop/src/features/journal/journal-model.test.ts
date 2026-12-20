@@ -6,18 +6,15 @@ import {
   journalTagTree,
 } from "@/features/journal/journal-model";
 import {
+  initialJournalNavigation,
+  journalNavigationReducer,
+} from "@/features/journal/journal-navigation";
+import {
   journalNotePath,
   resolveNoteLink,
 } from "@/features/journal/journal-notes";
-import {
-  initialJournalTabsState,
-  journalTabsReducer,
-} from "@/features/journal/journal-tabs";
 import type { JournalEntry } from "@/lib/copper/journal";
-import {
-  type JournalSessionTabInput,
-  normalizeVaultSession,
-} from "@/lib/copper/settings";
+import { normalizeVaultSession } from "@/lib/copper/settings";
 import {
   extractJournalTags,
   isJournalSourcePath,
@@ -214,65 +211,55 @@ describe("Journal model", () => {
   });
 });
 
-describe("Journal tabs and session", () => {
-  it("navigates with history and keeps one tab open", () => {
-    let state = journalTabsReducer(initialJournalTabsState, {
+describe("Journal navigation and session", () => {
+  it("shows one view with back and forward history", () => {
+    const all = { kind: "view", view: "all" } as const;
+    const tag = { kind: "tag", tag: "copper" } as const;
+    const today = { kind: "view", view: "today" } as const;
+    let state = journalNavigationReducer(initialJournalNavigation, {
       type: "navigate",
-      target: { kind: "tag", tag: "copper" },
+      target: tag,
     });
-    expect(state.tabs[0].target).toEqual({ kind: "tag", tag: "copper" });
-    state = journalTabsReducer(state, { type: "back" });
-    expect(state.tabs[0].target).toEqual({ kind: "view", view: "all" });
-    state = journalTabsReducer(state, { type: "forward" });
-    expect(state.tabs[0].target).toEqual({ kind: "tag", tag: "copper" });
+    expect(state).toEqual({ target: tag, back: [all], forward: [] });
     expect(
-      journalTabsReducer(state, { type: "close", id: state.activeTabId }),
+      journalNavigationReducer(state, { type: "navigate", target: tag }),
     ).toBe(state);
-    state = journalTabsReducer(state, {
-      type: "open-pinned",
-      id: "second",
-      target: { kind: "view", view: "pinned" },
+    state = journalNavigationReducer(state, { type: "back" });
+    expect(state).toEqual({ target: all, back: [], forward: [tag] });
+    expect(journalNavigationReducer(state, { type: "back" })).toBe(state);
+    state = journalNavigationReducer(state, { type: "forward" });
+    expect(state.target).toEqual(tag);
+    state = journalNavigationReducer(state, { type: "back" });
+    state = journalNavigationReducer(state, {
+      type: "navigate",
+      target: today,
     });
-    state = journalTabsReducer(state, { type: "close", id: "second" });
-    expect(state.tabs).toHaveLength(1);
-    state = journalTabsReducer(state, { type: "reopen" });
-    expect(state.activeTabId).toBe("second");
+    expect(state).toEqual({ target: today, back: [all], forward: [] });
   });
 
-  it("normalizes persisted Journal tabs and defaults older sessions", () => {
+  it("normalizes the persisted Journal view and defaults older sessions", () => {
     const restored = normalizeVaultSession({
       workspaceMode: "journal",
-      journalTabs: [
-        { id: "a", target: { kind: "tag", tag: "Copper/UX" } },
-        { id: "a", target: { kind: "view", view: "pinned" } },
-        { id: "b", target: { kind: "view", view: "bogus" } },
-        {
-          id: "c",
-          target: { kind: "view", view: "open" },
-          back: [{ kind: "nope" }],
-        },
-      ] as unknown as JournalSessionTabInput[],
-      activeJournalTabId: "missing",
+      journalView: {
+        target: { kind: "tag", tag: "Copper/UX" },
+        back: [{ kind: "view", view: "pinned" }, { kind: "nope" }],
+        forward: "bad",
+      },
     });
     expect(restored.workspaceMode).toBe("journal");
-    expect(restored.journalTabs.map((tab) => [tab.id, tab.target])).toEqual([
-      ["a", { kind: "tag", tag: "copper/ux" }],
-      ["c", { kind: "view", view: "open" }],
-    ]);
-    expect(restored.journalTabs[1].back).toEqual([]);
-    expect(restored.activeJournalTabId).toBe("a");
-
-    const old = normalizeVaultSession({ workspaceMode: "tasks" });
-    expect(old.journalTabs).toEqual([
-      {
-        id: "journal-home",
-        target: { kind: "view", view: "all" },
-        back: [],
-        forward: [],
-        preview: false,
-      },
-    ]);
-    expect(old.activeJournalTabId).toBe("journal-home");
+    expect(restored.journalView).toEqual({
+      target: { kind: "tag", tag: "copper/ux" },
+      back: [{ kind: "view", view: "pinned" }],
+      forward: [],
+    });
+    expect(
+      normalizeVaultSession({
+        journalView: { target: { kind: "view", view: "bogus" } },
+      }).journalView.target,
+    ).toEqual({ kind: "view", view: "all" });
+    expect(
+      normalizeVaultSession({ workspaceMode: "tasks" }).journalView,
+    ).toEqual({ target: { kind: "view", view: "all" }, back: [], forward: [] });
   });
 });
 
