@@ -1,42 +1,30 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 — Unreleased
 
-- Switching workspaces during Journal promotion no longer allows a duplicate note. Finishing a promotion or a delayed Open note request respects your latest navigation.
+### Added
 
-- Journal opens the exact note returned by title lookup, including filenames containing `#`. If a promoted note goes missing after indexing fails, Journal offers to create a new note and keeps the original entry.
+- Capture dated Markdown entries in Journal. Organize them with nested tags, search, pins and archives, tick checklists, and track activity and streaks. Turn an entry into a note or a Tasks issue.
+- Open standalone Markdown files in tabs without creating a Vault. The viewer supports explicit saves and detects changes on disk.
+- Use reading mode in Notes and the viewer for an outline, typography controls, diagrams, math, document statistics, printing and export.
+- Customize editor typography and add an optional message when committing Vault changes.
 
-- Journal now shortens long Unicode titles safely when promoting entries to notes. Large checklists render faster by looking up a line only when its checkbox is clicked.
+### Changed
 
-- Journal preserves newer edits when a save finishes after switching workspaces. Circular YAML aliases in an entry no longer interrupt Vault indexing, and editing a Windows-formatted entry no longer adds a blank line.
+- Copper moves recognized legacy task files into `.copper/tasks/` on Vault open. Use **Edit source** in Tasks to edit the Markdown. Other notes stay in place.
+- Journal stores entries in `.copper/journal/`. The search index rebuilds once on upgrade.
+- Saving a note or Journal entry in a large Vault is faster because Copper avoids rechecking every link against every file.
 
-- Journal keeps drafts containing NUL characters for correction and warns about unreadable or oversized external entries. Links such as `[[Work/Plan]]` now open matching `.markdown` notes and prefer exact Vault paths.
+### Fixed
 
-- Journal orders entries by capture time across UTC offsets. Markdown link destinations and definitions no longer add tags, and link labels keep a single click target.
+- Recover note drafts after external moves and guard against overwriting newer changes on disk.
+- Improve board ordering and cross-column dragging, correct project counts, and protect unsaved edits when restoring archived tasks.
+- Preserve task links during migration and improve search after files move or change names.
+- Update Electron and other dependencies to address security advisories.
 
-- Returning to Journal during a save or index repair prevents duplicate submissions. A completed retry leaves newer repairs queued, including edits to the same file.
+### Development
 
-- Journal preserves newer drafts when a save finishes after switching workspaces. Index repair checks for unreadable files even after leaving Journal, and failed warning checks can be retried. Converting an entry to an issue keeps Markdown indentation.
-
-- Refresh Journal entries and file warnings after reopening or reindexing a Vault. Quick Open, Vault search and New note now reveal the note from Journal. Rename file is available only for a visible, eligible file in Notes.
-
-- Journal can retry indexing edits, moves and deletions without repeating them. URLs stay visible in checklists, formatted text and autolinks. Capturing from a parent such as `#2026` in `#2026/work` no longer appends a numeric reference.
-
-- Journal now retries indexing a saved capture without creating another file, requires a revision for edits and preserves indentation in pasted Markdown. Tags over 200 characters or 16 levels stay as plain text so navigation stays responsive and restores consistently.
-
-- Show the current disk version on Journal edit conflicts, report permission changes during indexing, and reveal saved entries hidden by search. If note promotion creates a file but indexing fails, open the file or retry indexing in the same session without creating another copy.
-
-- Keep newer Journal edits active during issue conversion. Report unreadable Journal files without blocking other notes, ignore headings and code in tag counts, and exclude code examples from checklists. Tasks skips Journal storage and reuses a single discovery pass during conversion.
-
-- Fix Journal conversion retries after archive collisions, rapid external edits and deletions, draft recovery for duplicate IDs, title links to older notes, capture from Archived and missing Notes backlinks when a Journal heading matches.
-
-- Add Journal, a third workspace for quick, dated entries. Capture with one shortcut, organize with inline and nested `#tags`, tick checklists in place, pin, search, archive and restore, and see an activity heatmap and streak. Entries are Markdown files under `.copper/journal/`, and any entry can become a Tasks issue or a full note. The search index rebuilds once on upgrade.
-
-- Saving a note or Journal entry no longer re-checks every link against every file; in Vaults with thousands of linked notes a save took up to several seconds and now takes milliseconds.
-
-- Open Markdown files directly in Copper with tabs, explicit saves and external change detection. Reading mode in Notes and the viewer adds an outline, typography controls, diagrams, math, document statistics and export.
-
-- Install pinned, repository-local OpenSpec tooling and workflow skills. Add current-behavior baseline specs, a source inventory and a workflow for planning, implementation and ongoing spec maintenance, with coverage gaps recorded explicitly.
+- Add pinned mise tasks and repository-local OpenSpec tooling, baseline specifications and a source inventory.
 
 ## 0.2.2 — 2026-10-18
 
