@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Journal preserves newer drafts when a save finishes after switching workspaces. Index repair checks for unreadable files even after leaving Journal, and failed warning checks can be retried. Converting an entry to an issue keeps Markdown indentation.
+
 - Refresh Journal entries and file warnings after reopening or reindexing a Vault. Quick Open, Vault search and New note now reveal the note from Journal. Rename file is available only for a visible, eligible file in Notes.
 
 - Journal can retry indexing edits, moves and deletions without repeating them. URLs stay visible in checklists, formatted text and autolinks. Capturing from a parent such as `#2026` in `#2026/work` no longer appends a numeric reference.

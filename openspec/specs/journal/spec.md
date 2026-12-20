@@ -13,6 +13,10 @@ The system SHALL store each Journal entry as one Markdown file under `.copper/jo
 - **WHEN** the user saves a non-empty entry from the composer
 - **THEN** a new Markdown file appears under `.copper/journal/entries/<year>/<month>/` and the entry is shown at the top of the timeline
 
+#### Scenario: Capture completes after switching workspaces
+- **WHEN** the user returns to Journal while an earlier capture is still saving
+- **THEN** completion clears only the submitted draft and preserves any subsequent edits, even if the same text was retyped
+
 #### Scenario: Indexing fails after capture
 - **WHEN** the file was saved but indexing failed
 - **THEN** the composer clears and offers to retry indexing the same path without creating a second entry
@@ -21,6 +25,10 @@ The system SHALL store each Journal entry as one Markdown file under `.copper/jo
 - **WHEN** an edit, archive, restore or move to Trash succeeds but indexing fails
 - **THEN** Journal shows the committed change and offers to repair the affected index paths without repeating the file operation
 - **AND** a converted issue remains accessible while indexing is pending
+
+#### Scenario: Leave during index repair
+- **WHEN** the user leaves Journal during a repair
+- **THEN** Copper refreshes entries and warnings before clearing the repair and retains the retry option if verification fails or a repaired file is unreadable
 
 #### Scenario: Leading indentation
 - **WHEN** an entry begins with an indented Markdown code example
@@ -166,6 +174,10 @@ The system SHALL reindex and refresh Journal views when entry files change outsi
 
 ### Requirement: Unreadable entry files
 The system SHALL list Markdown files in Journal storage that cannot be read as entries, with the reason, instead of omitting them silently.
+
+#### Scenario: Warning lookup fails
+- **WHEN** Copper can load entries but cannot check for unreadable files
+- **THEN** readable entries stay visible and the user can retry the warning lookup separately
 
 #### Scenario: Malformed entry file
 - **WHEN** a file in a Journal month folder has malformed frontmatter, no `type: journal`, or a name that is not an entry id

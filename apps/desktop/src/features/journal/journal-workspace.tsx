@@ -123,8 +123,6 @@ export function JournalWorkspace({
     target.kind === "tag" && !filterOnly ? target.tag : undefined;
   const [searchVersion, setSearchVersion] = useState(0);
   const [query, setQuery] = useState("");
-  // Bumped to remount the composer after text is added to its draft.
-  const [composerKey, setComposerKey] = useState(0);
   const [notice, setNotice] = useState<JournalNotice | null>(null);
   const [busyPaths, setBusyPaths] = useState<ReadonlySet<string>>(new Set());
   const [pendingDelete, setPendingDelete] = useState<JournalEntry | null>(null);
@@ -175,7 +173,6 @@ export function JournalWorkspace({
     const orphaned = takeOrphanedJournalEdits(vaultId, active);
     if (!orphaned.length) return;
     for (const text of orphaned) appendJournalComposerDraft(vaultId, text);
-    setComposerKey((key) => key + 1);
     setNotice({
       kind: "info",
       text: "An entry you were editing was archived or deleted elsewhere. Your unsaved text was moved to the composer.",
@@ -584,7 +581,6 @@ export function JournalWorkspace({
             </div>
             {!archivedView ? (
               <JournalComposerPanel
-                key={composerKey}
                 ref={composerRef}
                 draftKey={vaultId}
                 onSubmit={submit}
@@ -592,6 +588,22 @@ export function JournalWorkspace({
                 shortcut={saveShortcut}
                 defaultTag={filterOnly ? null : defaultTag}
               />
+            ) : null}
+            {problemsQuery.isError ? (
+              <div
+                role="alert"
+                className="copper-task-error copper-journal-notice"
+              >
+                <span>Couldn’t check for unreadable Journal files.</span>
+                <button
+                  type="button"
+                  className="copper-text-button"
+                  disabled={problemsQuery.isFetching}
+                  onClick={() => void problemsQuery.refetch()}
+                >
+                  Retry loading warnings
+                </button>
+              </div>
             ) : null}
             {problems.length ? (
               <details className="copper-journal-problems">

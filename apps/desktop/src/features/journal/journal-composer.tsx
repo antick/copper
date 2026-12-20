@@ -6,7 +6,7 @@ import {
   useEffect,
   useImperativeHandle,
   useRef,
-  useState,
+  useSyncExternalStore,
 } from "react";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -219,7 +219,22 @@ export const JournalComposer = forwardRef<
 });
 
 /** Unsent composer text survives switching workspace modes in a session. */
-const composerDrafts = new Map<string, string>();
+const composerDrafts = new Map<string, { text: string }>();
+const draftListeners = new Set<() => void>();
+
+function subscribeDraft(listener: () => void) {
+  draftListeners.add(listener);
+  return () => {
+    draftListeners.delete(listener);
+  };
+}
+
+function writeDraft(key: string, text: string) {
+  // Each edit gets a distinct revision, even if the same text is retyped.
+  if (text) composerDrafts.set(key, { text });
+  else composerDrafts.delete(key);
+  for (const listener of draftListeners) listener();
+}
 
 /**
  * Owns the composer text so typing re-renders only the composer, not the
@@ -238,22 +253,20 @@ export const JournalComposerPanel = forwardRef<
   { draftKey, onSubmit, saving, shortcut, defaultTag },
   ref,
 ) {
-  const [draft, setDraftState] = useState(
-    () => composerDrafts.get(draftKey) ?? "",
+  const revision = useSyncExternalStore(subscribeDraft, () =>
+    composerDrafts.get(draftKey),
   );
-  function setDraft(value: string) {
-    composerDrafts.set(draftKey, value);
-    setDraftState(value);
-  }
+  const draft = revision?.text ?? "";
   return (
     <JournalComposer
       ref={ref}
       value={draft}
-      onChange={setDraft}
+      onChange={(text) => writeDraft(draftKey, text)}
       onSubmit={() => {
         if (!draft.trim() || saving) return;
         void onSubmit(draft).then((saved) => {
-          if (saved) setDraft("");
+          if (saved && composerDrafts.get(draftKey) === revision)
+            writeDraft(draftKey, "");
         });
       }}
       saving={saving}
@@ -265,6 +278,6 @@ export const JournalComposerPanel = forwardRef<
 
 /** Adds text to a Vault's unsent composer draft, e.g. a recovered edit. */
 export function appendJournalComposerDraft(draftKey: string, text: string) {
-  const current = composerDrafts.get(draftKey) ?? "";
-  composerDrafts.set(draftKey, current.trim() ? `${current}\n\n${text}` : text);
+  const current = composerDrafts.get(draftKey)?.text ?? "";
+  writeDraft(draftKey, current.trim() ? `${current}\n\n${text}` : text);
 }

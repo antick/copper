@@ -24,19 +24,31 @@ function byNewest(a: JournalEntry, b: JournalEntry) {
 }
 
 /** Active and archived entries; views filter on the client. */
+function entriesQuery(vaultId: string) {
+  return {
+    queryKey: journalKeys.entries(vaultId),
+    queryFn: () =>
+      copper.journal.listEntries(vaultId, { includeArchived: true }),
+  };
+}
+
+function problemsQuery(vaultId: string) {
+  return {
+    queryKey: journalKeys.problems(vaultId),
+    queryFn: () => copper.journal.listProblems(vaultId),
+  };
+}
+
 export function useJournalEntries(vaultId: string | undefined) {
   return useQuery({
-    queryKey: journalKeys.entries(vaultId ?? ""),
-    queryFn: () =>
-      copper.journal.listEntries(vaultId ?? "", { includeArchived: true }),
+    ...entriesQuery(vaultId ?? ""),
     enabled: Boolean(vaultId),
   });
 }
 
 export function useJournalProblems(vaultId: string | undefined) {
   return useQuery({
-    queryKey: journalKeys.problems(vaultId ?? ""),
-    queryFn: () => copper.journal.listProblems(vaultId ?? ""),
+    ...problemsQuery(vaultId ?? ""),
     enabled: Boolean(vaultId),
   });
 }
@@ -67,14 +79,14 @@ function useJournalCache(vaultId: string) {
       // source row and a missing destination. Never replay the file action.
       const paths = new Set(repairs);
       for (const path of paths) await copper.search.indexFile(vaultId, path);
-      await queryClient.refetchQueries(
-        { queryKey: journalKeys.all(vaultId), type: "active" },
-        { throwOnError: true },
-      );
-      const problems = queryClient.getQueryData<{ path: string }[]>(
-        journalKeys.problems(vaultId),
-      );
-      if (problems?.some((problem) => paths.has(problem.path)))
+      // Journal may have unmounted during the repair. Verify against fresh
+      // disk results even if both queries are inactive or already collected.
+      await queryClient.cancelQueries({ queryKey: journalKeys.all(vaultId) });
+      const [problems] = await Promise.all([
+        queryClient.fetchQuery({ ...problemsQuery(vaultId), staleTime: 0 }),
+        queryClient.fetchQuery({ ...entriesQuery(vaultId), staleTime: 0 }),
+      ]);
+      if (problems.some((problem) => paths.has(problem.path)))
         throw new Error("A Journal file is still unreadable.");
       setRepairs((current) => current.slice(repairs.length));
     },

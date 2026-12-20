@@ -16,6 +16,7 @@ import {
   journalNavigationReducer,
 } from "@/features/journal/journal-navigation";
 import { JournalWorkspace } from "@/features/journal/journal-workspace";
+import { copper } from "@/lib/copper";
 import {
   journalChecklistCounts,
   journalEntryPath,
@@ -133,6 +134,7 @@ function renderJournal(
 
 describe("JournalWorkspace", () => {
   beforeEach(() => {
+    vi.restoreAllMocks();
     mocks.files.clear();
     mocks.indexPending = false;
     mocks.indexFile.mockClear();
@@ -392,6 +394,94 @@ describe("JournalWorkspace", () => {
     await user.click(await screen.findByRole("button", { name: "Show" }));
     expect(await screen.findByText("Buy milk")).toBeTruthy();
     expect((screen.getByRole("searchbox") as HTMLInputElement).value).toBe("");
+  });
+
+  it.each(["Second", "First", ""])(
+    "keeps only subsequent edits (%s) across remounts during a pending capture",
+    async (next) => {
+      const props = { vaultId: `pending-capture-${next}` };
+      const first = renderJournal(props);
+      await screen.findByText("Your Journal is empty");
+      const create = copper.journal.createEntry;
+      let finish!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      vi.spyOn(copper.journal, "createEntry").mockImplementationOnce(
+        async (...args) => {
+          await gate;
+          return create(...args);
+        },
+      );
+      const box = () => screen.getByRole("textbox", { name: "Journal entry" });
+      fireEvent.change(box(), { target: { value: "First" } });
+      fireEvent.keyDown(box(), { key: "Enter", ctrlKey: true });
+      await screen.findByText("Saving…");
+      first.unmount();
+      const second = renderJournal(props, first.client);
+      if (next) {
+        fireEvent.change(box(), { target: { value: "" } });
+        fireEvent.change(box(), { target: { value: next } });
+      }
+      finish();
+      await screen.findByRole("article");
+      expect(box()).toHaveValue(next);
+      second.unmount();
+      renderJournal(props, first.client);
+      expect(box()).toHaveValue(next);
+    },
+  );
+
+  it("checks for unreadable files after leaving during a pending repair", async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: 30000 } },
+    });
+    const first = renderJournal({}, client);
+    await screen.findByText("Your Journal is empty");
+    mocks.indexPending = true;
+    const box = screen.getByRole("textbox", { name: "Journal entry" });
+    fireEvent.change(box, { target: { value: "Repair me" } });
+    fireEvent.keyDown(box, { key: "Enter", ctrlKey: true });
+    let finish!: () => void;
+    const gate = new Promise<undefined>((resolve) => {
+      finish = () => resolve(undefined);
+    });
+    mocks.indexFile.mockReturnValueOnce(gate);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Retry indexing" }),
+    );
+    await waitFor(() => expect(mocks.indexFile).toHaveBeenCalledOnce());
+    first.unmount();
+    mocks.problems = [{ path: [...mocks.files.keys()][0], reason: "Denied" }];
+    finish();
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+    renderJournal({}, client);
+    expect(
+      screen.getByRole("button", { name: "Retry indexing" }),
+    ).toBeEnabled();
+    expect(screen.getByText("1 Journal file couldn’t be read")).toBeVisible();
+    mocks.problems = [];
+    fireEvent.click(screen.getByRole("button", { name: "Retry indexing" }));
+    await screen.findByText("Entry indexed.");
+    expect(screen.queryByText("1 Journal file couldn’t be read")).toBeNull();
+  });
+
+  it("retries a failed warning lookup without hiding readable entries", async () => {
+    seed("20261220-090000-aaaa", "Readable");
+    mocks.problems = [{ path: "bad.md", reason: "Malformed" }];
+    vi.spyOn(copper.journal, "listProblems").mockRejectedValueOnce(
+      new Error("busy"),
+    );
+    renderJournal();
+    await screen.findByText("Readable");
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Retry loading warnings" }),
+    );
+    await screen.findByText("1 Journal file couldn’t be read");
+    expect(
+      screen.queryByRole("button", { name: "Retry loading warnings" }),
+    ).toBeNull();
+    expect(mocks.listCalls.count).toBe(1);
   });
 
   it("clears a committed capture and retries only its index", async () => {
