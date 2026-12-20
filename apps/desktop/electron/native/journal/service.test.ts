@@ -200,7 +200,7 @@ describe("journal service", () => {
       trashed.push(absolute);
       fs.rmSync(absolute);
     });
-    expect(trashed).toEqual([path.join(root, entry.path)]);
+    expect(trashed).toEqual([path.join(fs.realpathSync(root), entry.path)]);
     expect(listJournalEntries(db, { includeArchived: true })).toEqual([]);
     expect(caught(() => restoreJournalEntry(root, db, entry.id)).code).toBe(
       "not_found",
