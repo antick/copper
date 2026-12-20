@@ -39,14 +39,18 @@ vi.mock("@/lib/copper", async () => {
   const service = await import("@/preview/preview-journal-service");
   const call =
     (command: string) =>
-    async (_vaultId: string, id?: unknown, input?: Record<string, unknown>) =>
-      service.dispatchPreviewJournal(
+    async (_vaultId: string, id?: unknown, input?: Record<string, unknown>) => {
+      const result = service.dispatchPreviewJournal(
         command,
         typeof id === "string"
           ? { path: id, ...(input ?? {}) }
           : { ...((id as object) ?? {}) },
         mocks.files,
       );
+      if (mocks.indexPending && command !== "list_journal_entries")
+        return { ...(result as object), indexPending: true };
+      return result;
+    };
   return {
     copper: {
       journal: {
@@ -111,10 +115,10 @@ function Harness(props: Partial<ComponentProps<typeof JournalWorkspace>> = {}) {
 
 function renderJournal(
   props: Partial<ComponentProps<typeof JournalWorkspace>> = {},
-) {
-  const client = new QueryClient({
+  client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
-  });
+  }),
+) {
   return {
     client,
     ...render(
@@ -663,6 +667,39 @@ describe("JournalWorkspace", () => {
     expect(onCreateNote).toHaveBeenCalledTimes(1);
     expect(mocks.indexFile).toHaveBeenCalledTimes(2);
     expect(mocks.indexFile).toHaveBeenLastCalledWith("demo", "Plan.md");
+  });
+
+  it("keeps the converted issue link and repairs both paths without converting twice", async () => {
+    const user = userEvent.setup();
+    const id = "20261220-090000-aaaa";
+    seed(id, "Convert once");
+    mocks.indexPending = true;
+    const onOpenIssue = vi.fn();
+    const first = renderJournal({ onOpenIssue });
+    await user.click(
+      await screen.findByRole("button", { name: "More entry actions" }),
+    );
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Convert to issue" }),
+    );
+    await screen.findByText(/The entry was archived/);
+    await user.click(screen.getByRole("button", { name: "Open issue" }));
+    expect(onOpenIssue).toHaveBeenCalledWith("ISSUE-7");
+    first.unmount();
+    renderJournal({}, first.client);
+    await user.click(
+      await screen.findByRole("button", { name: "Retry indexing" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    expect(mocks.indexFile).toHaveBeenCalledWith(
+      "demo",
+      journalEntryPath(id, false),
+    );
+    expect(mocks.indexFile).toHaveBeenCalledWith(
+      "demo",
+      journalEntryPath(id, true),
+    );
+    expect(mocks.createIssue).toHaveBeenCalledTimes(1);
   });
 
   it("archives, restores, converts and deletes entries", async () => {

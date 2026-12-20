@@ -276,9 +276,20 @@ export function createJournalEntry(
       throw CopperError.invalid("Journal entry already exists");
     }
   });
-  // The file is committed. A failed index or read-back must not invite
-  // a second create with a different ID.
+  return committedEntry(root, dbPath, relative, contents);
+}
+
+// Only call after the file change has succeeded. An index or read-back
+// failure must never send the user back through the filesystem operation.
+function committedEntry(
+  root: string,
+  dbPath: string,
+  relative: string,
+  contents: string,
+  previousPath?: string,
+): JournalEntry {
   try {
+    if (previousPath) removeIndexedPath(dbPath, previousPath);
     reindex(root, dbPath, relative);
     return readEntry(root, relative);
   } catch {
@@ -325,8 +336,7 @@ export function updateJournalEntry(
   }
   const next = serialize(values, body);
   if (next !== source) saveFile(root, relative, next, revision.hash);
-  reindex(root, dbPath, relative);
-  return readEntry(root, relative);
+  return committedEntry(root, dbPath, relative, next);
 }
 
 function moveEntry(
@@ -346,18 +356,14 @@ function moveEntry(
     );
   }
   fs.mkdirSync(path.dirname(target), { recursive: true });
-  if (
-    expectedHash !== undefined &&
-    readFile(root, from)[1].hash !== expectedHash
-  )
+  const [contents, revision] = readFile(root, from);
+  if (expectedHash !== undefined && revision.hash !== expectedHash)
     throw new CopperError(
       DOCUMENT_CONFLICT_CODE,
       "The entry changed during conversion. The newer version is still active.",
     );
   fs.renameSync(resolveInVault(root, from), target);
-  removeIndexedPath(dbPath, from);
-  reindex(root, dbPath, to);
-  return readEntry(root, to);
+  return committedEntry(root, dbPath, to, contents, from);
 }
 
 export function archiveJournalEntry(
@@ -382,8 +388,13 @@ export async function deleteJournalEntry(
   dbPath: string,
   entryPath: string,
   trash: TrashBackend,
-): Promise<void> {
+): Promise<{ indexPending: true } | null> {
   const relative = requireEntryPath(root, entryPath);
   await trash(resolveInVault(root, relative));
-  removeIndexedPath(dbPath, relative);
+  try {
+    removeIndexedPath(dbPath, relative);
+    return null;
+  } catch {
+    return { indexPending: true };
+  }
 }

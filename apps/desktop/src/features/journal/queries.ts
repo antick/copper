@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  skipToken,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { copper } from "@/lib/copper";
 import { markCopperSave } from "@/lib/copper/events";
 import type {
@@ -38,14 +43,45 @@ export function useJournalProblems(vaultId: string | undefined) {
 
 function useJournalCache(vaultId: string) {
   const queryClient = useQueryClient();
+  // Keep outstanding paths when opening an issue unmounts Journal.
+  const repairKey = ["journal-index-repairs", vaultId] as const;
+  const { data: repairs = [] } = useQuery<string[]>({
+    queryKey: repairKey,
+    queryFn: skipToken,
+    gcTime: Infinity,
+  });
+  function setRepairs(change: (current: string[]) => string[]) {
+    queryClient.setQueryData<string[]>(repairKey, (current) =>
+      change(current ?? []),
+    );
+  }
   const setRows = (change: (rows: JournalEntry[]) => JournalEntry[]) =>
     queryClient.setQueryData<JournalEntry[]>(
       journalKeys.entries(vaultId),
       (rows) => (rows ? change(rows) : rows),
     );
   return {
+    repairs,
+    async retryIndex() {
+      // Reconcile each path against disk. A move can leave both a stale
+      // source row and a missing destination. Never replay the file action.
+      const paths = new Set(repairs);
+      for (const path of paths) await copper.search.indexFile(vaultId, path);
+      await queryClient.refetchQueries(
+        { queryKey: journalKeys.all(vaultId), type: "active" },
+        { throwOnError: true },
+      );
+      const problems = queryClient.getQueryData<{ path: string }[]>(
+        journalKeys.problems(vaultId),
+      );
+      if (problems?.some((problem) => paths.has(problem.path)))
+        throw new Error("A Journal file is still unreadable.");
+      setRepairs((current) => current.slice(repairs.length));
+    },
     /** Replaces the row at `previousPath` (or the entry's own path). */
     put(entry: JournalEntry, previousPath = entry.path) {
+      if (entry.indexPending)
+        setRepairs((current) => [...current, previousPath, entry.path]);
       // The watcher reports this write too; skip refreshing for it.
       markCopperSave(vaultId, entry.path);
       if (previousPath !== entry.path) markCopperSave(vaultId, previousPath);
@@ -58,7 +94,8 @@ function useJournalCache(vaultId: string) {
         ].sort(byNewest),
       );
     },
-    remove(path: string) {
+    remove(path: string, pending: boolean) {
+      if (pending) setRepairs((current) => [...current, path]);
       markCopperSave(vaultId, path);
       setRows((rows) => rows.filter((row) => row.path !== path));
     },
@@ -108,12 +145,19 @@ export function useJournalMutations(vaultId: string) {
     ...settle,
   });
   const remove = useMutation({
-    mutationFn: async (path: string) => {
-      await copper.journal.deleteEntry(vaultId, path);
-      return path;
-    },
-    onSuccess: (path: string) => cache.remove(path),
+    mutationFn: (path: string) => copper.journal.deleteEntry(vaultId, path),
+    onSuccess: (result, path) =>
+      cache.remove(path, Boolean(result?.indexPending)),
     ...settle,
   });
-  return { create, update, archive, restore, remove };
+  const repair = useMutation({ mutationFn: cache.retryIndex });
+  return {
+    create,
+    update,
+    archive,
+    restore,
+    remove,
+    repair,
+    indexPending: cache.repairs.length > 0,
+  };
 }

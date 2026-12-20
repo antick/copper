@@ -232,29 +232,6 @@ export function JournalWorkspace({
     }
   }
 
-  function offerIndexRetry(path: string) {
-    setNotice({
-      kind: "error",
-      text: "Entry saved to disk, but indexing failed.",
-      action: {
-        label: "Retry indexing",
-        run: async () => {
-          try {
-            await copper.search.indexFile(vaultId, path);
-            const result = await entriesQuery.refetch({ throwOnError: true });
-            if (!result.data?.some((entry) => entry.path === path)) {
-              offerIndexRetry(path);
-              return;
-            }
-            setNotice({ kind: "info", text: "Entry indexed." });
-          } catch {
-            offerIndexRetry(path);
-          }
-        },
-      },
-    });
-  }
-
   async function submit(text: string): Promise<boolean> {
     let body = text.trimEnd();
     if (!body || mutations.create.isPending) return false;
@@ -262,11 +239,6 @@ export function JournalWorkspace({
       body = `${body}\n\n#${target.tag}`;
     try {
       const created = await mutations.create.mutateAsync(body);
-      if (created.indexPending) {
-        offerIndexRetry(created.path);
-        composerRef.current?.focus();
-        return true;
-      }
       const shown =
         filterJournalEntries([created], target, query, now).length > 0;
       setNotice(
@@ -636,6 +608,34 @@ export function JournalWorkspace({
               </details>
             ) : null}
             <div className="copper-journal-notice-slot" aria-live="polite">
+              {mutations.indexPending ? (
+                <div
+                  className="copper-task-error copper-journal-notice"
+                  role="alert"
+                >
+                  <AlertTriangle size={14} aria-hidden />
+                  <span>Changes saved to disk, but indexing failed.</span>
+                  <button
+                    type="button"
+                    className="copper-text-button"
+                    disabled={mutations.repair.isPending}
+                    onClick={() =>
+                      mutations.repair.mutate(undefined, {
+                        onSuccess: () =>
+                          setNotice(
+                            (current) =>
+                              current ?? {
+                                kind: "info",
+                                text: "Entry indexed.",
+                              },
+                          ),
+                      })
+                    }
+                  >
+                    Retry indexing
+                  </button>
+                </div>
+              ) : null}
               {notice ? (
                 <div
                   className={

@@ -88,6 +88,67 @@ describe("journal service", () => {
     expect(fs.existsSync(path.join(root, ".copper"))).toBe(false);
   });
 
+  it.each(["edit", "archive", "restore", "delete"])(
+    "keeps a committed %s when indexing fails",
+    async (action) => {
+      const { root, db } = vault();
+      const initial = createJournalEntry(root, db, "Original");
+      const before =
+        action === "restore"
+          ? archiveJournalEntry(root, db, initial.path)
+          : initial;
+      const blocked = path.join(root, "blocked");
+      fs.writeFileSync(blocked, "file");
+      const offline = path.join(blocked, "index.db");
+      if (action === "delete") {
+        const trash = vi.fn(async (file: string) => fs.unlinkSync(file));
+        expect(
+          await deleteJournalEntry(root, offline, before.path, trash),
+        ).toEqual({ indexPending: true });
+        expect(fs.existsSync(path.join(root, before.path))).toBe(false);
+        indexFilePath(db, root, before.path);
+        expect(listJournalEntries(db, { includeArchived: true })).toEqual([]);
+        expect(trash).toHaveBeenCalledTimes(1);
+        return;
+      }
+      const result =
+        action === "edit"
+          ? updateJournalEntry(root, offline, before.path, {
+              body: "Edited",
+              expectedHash: before.hash,
+            })
+          : action === "archive"
+            ? archiveJournalEntry(root, offline, before.path, before.hash)
+            : restoreJournalEntry(root, offline, before.path);
+      expect(result.indexPending).toBe(true);
+      expect(result.archived).toBe(action === "archive");
+      expect(result.body.trim()).toBe(
+        action === "edit" ? "Edited" : "Original",
+      );
+      for (const file of new Set([before.path, result.path]))
+        indexFilePath(db, root, file);
+      expect(listJournalEntries(db, { includeArchived: true })).toEqual([
+        expect.objectContaining({
+          path: result.path,
+          hash: result.hash,
+          body: result.body,
+        }),
+      ]);
+    },
+  );
+
+  it("leaves the entry active when Trash fails", async () => {
+    const { root, db } = vault();
+    const entry = createJournalEntry(root, db, "Keep");
+    await expect(
+      deleteJournalEntry(root, db, entry.path, async () => {
+        throw new Error("Trash unavailable");
+      }),
+    ).rejects.toThrow("Trash unavailable");
+    expect(listJournalEntries(db)).toEqual([entry]);
+    expect(fs.existsSync(path.join(root, entry.path))).toBe(true);
+  });
+
   it("keeps the saved identity when the index is unavailable", () => {
     const { root, db } = vault();
     const blocked = path.join(root, "blocked");

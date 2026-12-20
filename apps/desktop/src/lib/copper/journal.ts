@@ -82,6 +82,12 @@ export function restoreEntry(
   return copperInvoke<JournalEntry>("restore_journal_entry", { vaultId, path });
 }
 
-export function deleteEntry(vaultId: string, path: string): Promise<null> {
-  return copperInvoke<null>("delete_journal_entry", { vaultId, path });
+export function deleteEntry(
+  vaultId: string,
+  path: string,
+): Promise<{ indexPending: true } | null> {
+  return copperInvoke<{ indexPending: true } | null>("delete_journal_entry", {
+    vaultId,
+    path,
+  });
 }

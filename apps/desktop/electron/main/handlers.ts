@@ -407,7 +407,7 @@ export async function handleCommand(
       );
     case "delete_journal_entry": {
       const { default: trash } = await import("trash");
-      await deleteJournalEntry(
+      return deleteJournalEntry(
         vaultRoot(str("vaultId")),
         dbPath(str("vaultId")),
         str("path"),
@@ -421,7 +421,6 @@ export async function handleCommand(
           }
         },
       );
-      return null;
     }
     case "git_enable": {
       const root = vaultRoot(str("vaultId"));

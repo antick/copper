@@ -17,6 +17,11 @@ The system SHALL store each Journal entry as one Markdown file under `.copper/jo
 - **WHEN** the file was saved but indexing failed
 - **THEN** the composer clears and offers to retry indexing the same path without creating a second entry
 
+#### Scenario: Indexing fails after a file change
+- **WHEN** an edit, archive, restore or move to Trash succeeds but indexing fails
+- **THEN** Journal shows the committed change and offers to repair the affected index paths without repeating the file operation
+- **AND** a converted issue remains accessible while indexing is pending
+
 #### Scenario: Leading indentation
 - **WHEN** an entry begins with an indented Markdown code example
 - **THEN** capture preserves the indentation and the example adds no tags or checklist items
