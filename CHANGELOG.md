@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Journal orders entries by capture time across UTC offsets. Markdown link destinations and definitions no longer add tags, and link labels keep a single click target.
+
 - Returning to Journal during a save or index repair prevents duplicate submissions. A completed retry leaves newer repairs queued, including edits to the same file.
 
 - Journal preserves newer drafts when a save finishes after switching workspaces. Index repair checks for unreadable files even after leaving Journal, and failed warning checks can be retried. Converting an entry to an issue keeps Markdown indentation.

@@ -83,7 +83,34 @@ export function journalIdStem(date: Date): string {
 
 const TAG_PATTERN = /(^|[\s([{])#([\p{L}\p{N}_][\p{L}\p{N}_/-]*)/gu;
 
-export const journalParser = parser.configure(GFM);
+// Parse a wikilink as one token so its brackets cannot close an outer
+// Markdown link label. Only scan up to the next bracket or line break.
+export const journalParser = parser.configure([
+  GFM,
+  {
+    defineNodes: ["WikiLink"],
+    parseInline: [
+      {
+        name: "WikiLink",
+        before: "Link",
+        parse(context, char, start) {
+          if (char !== 91 || context.slice(start, start + 2) !== "[[")
+            return -1;
+          let end = start + 2;
+          while (end < context.end) {
+            const next = context.text[end - context.offset];
+            if (next === "[" || next === "]" || next === "\n" || next === "\r")
+              break;
+            end++;
+          }
+          if (end === start + 2 || context.slice(end, end + 2) !== "]]")
+            return -1;
+          return context.addElement(context.elt("WikiLink", start, end + 2));
+        },
+      },
+    ],
+  },
+]);
 
 export function isJournalCode(name: string) {
   return name === "InlineCode" || name === "FencedCode" || name === "CodeBlock";
@@ -110,6 +137,26 @@ export function normalizeJournalTag(raw: string): string | undefined {
   return tag;
 }
 
+function ignoresTag(node: ReturnType<typeof journalParser.parse>["topNode"]) {
+  for (
+    let current: typeof node | null = node;
+    current;
+    current = current.parent
+  ) {
+    const { name } = current;
+    if (
+      isJournalCode(name) ||
+      isJournalHeading(name) ||
+      name === "URL" ||
+      name === "LinkTitle" ||
+      name === "LinkLabel" ||
+      name === "LinkReference"
+    )
+      return true;
+  }
+  return false;
+}
+
 /**
  * Inline tags in an entry. `#tag` and `#parent/child` count; Markdown headings,
  * pure numbers such as `#42`, and code do not.
@@ -131,14 +178,7 @@ export function analyzeJournalBody(body: string) {
   });
   for (const match of body.matchAll(TAG_PATTERN)) {
     const offset = match.index + match[1].length;
-    let node = tree.resolveInner(offset, 1);
-    while (
-      node.parent &&
-      !isJournalHeading(node.name) &&
-      !isJournalCode(node.name)
-    )
-      node = node.parent;
-    if (isJournalHeading(node.name) || isJournalCode(node.name)) continue;
+    if (ignoresTag(tree.resolveInner(offset, 1))) continue;
     const tag = normalizeJournalTag(match[2]);
     if (tag) tags.add(tag);
   }

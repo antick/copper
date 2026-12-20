@@ -55,6 +55,14 @@ function entry(partial: Partial<JournalEntry> & { id: string }): JournalEntry {
 }
 
 describe("shared Journal parsing", () => {
+  it("ignores link destinations and definitions while keeping visible tags", () => {
+    expect(
+      extractJournalTags(
+        '[Contents](#section "go #hidden") (#visible) [see #label](https://example.org)\n\n[ref]: #other "more #metadata"',
+      ),
+    ).toEqual(["visible", "label"]);
+  });
+
   it("finds inline and nested tags but not headings, numbers or code", () => {
     expect(
       extractJournalTags(

@@ -987,6 +987,22 @@ describe("JournalWorkspace", () => {
 });
 
 describe("JournalMarkdown", () => {
+  it("keeps tags and wikilinks inside link labels noninteractive", () => {
+    render(
+      <JournalMarkdown source="[read **more #work**](https://example.com) [see [[Plan]]](https://example.org) #outside [[Other]]" />,
+    );
+    const links = screen.getAllByRole("link");
+    expect(links).toHaveLength(2);
+    expect(links[0]).toHaveTextContent("read more #work");
+    expect(links[1]).toHaveTextContent("see [[Plan]]");
+    expect(links[1]).toHaveAttribute("href", "https://example.org/");
+    for (const link of links)
+      expect(within(link).queryByRole("button")).toBeNull();
+    expect(
+      screen.getAllByRole("button").map((button) => button.textContent),
+    ).toEqual(["#outside", "Other"]);
+  });
+
   it("uses the explicit destination when a link label contains a URL", () => {
     render(
       <JournalMarkdown

@@ -108,6 +108,11 @@ The system SHALL save edits and checklist toggles only when the file on disk sti
 ### Requirement: Tags
 The system SHALL treat `#tag` and nested `#parent/child` words in entry text as tags, ignoring headings and code, and SHALL show a tag tree with entry counts.
 
+#### Scenario: Markdown links and tags
+- **WHEN** Markdown links contain fragments, titles or reference definitions
+- **THEN** hidden link metadata contributes no tags and ordinary parenthesized tags still count
+- **AND** tags and wikilinks inside an explicit link label remain visible without adding nested controls
+
 #### Scenario: Bounded tag paths
 - **WHEN** a tag exceeds 200 characters or 16 slash-separated levels
 - **THEN** it stays plain text and creates no sidebar or history destinations

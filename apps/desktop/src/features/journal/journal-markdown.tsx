@@ -23,8 +23,7 @@ const HIDDEN_MARKS = new Set([
   "LinkLabel",
 ]);
 
-const INLINE_TOKEN =
-  /(^|[\s([{])(#[\p{L}\p{N}_][\p{L}\p{N}_/-]*)|\[\[([^\]\n]+)\]\]/gu;
+const INLINE_TAG = /(^|[\s([{])(#[\p{L}\p{N}_][\p{L}\p{N}_/-]*)/gu;
 
 export interface JournalMarkdownHandlers {
   onToggleTask?: (line: number) => void;
@@ -40,57 +39,32 @@ function lineOf(source: string, offset: number) {
   return line;
 }
 
-function isWikiLink(source: string, node: SyntaxNode) {
-  return (
-    node.name === "Link" &&
-    !node.getChild("URL") &&
-    source[node.from - 1] === "[" &&
-    source[node.to] === "]"
-  );
-}
-
-/** Plain text with inline `#tags` and `[[wikilinks]]` turned into controls. */
 function renderInlineText(
   text: string,
   key: string,
   atLineStart: boolean,
   handlers: JournalMarkdownHandlers,
-  allowTags: boolean,
 ): ReactNode[] {
   const out: ReactNode[] = [];
   let cursor = 0;
-  for (const match of text.matchAll(INLINE_TOKEN)) {
+  for (const match of text.matchAll(INLINE_TAG)) {
     const index = match.index ?? 0;
-    // Headings are not indexed for tags, so they show plain text.
-    if (match[2] && !allowTags) continue;
-    if (match[2]) {
-      const start = index + match[1].length;
-      if (start === 0 && !atLineStart) continue;
-      const tag = normalizeJournalTag(match[2].slice(1));
-      if (!tag) continue;
-      if (cursor < start) out.push(text.slice(cursor, start));
-      out.push(
-        <button
-          key={`${key}-tag-${start}`}
-          type="button"
-          className="copper-journal-tag"
-          onClick={() => handlers.onSelectTag?.(tag)}
-        >
-          {match[2]}
-        </button>,
-      );
-      cursor = start + match[2].length;
-    } else if (match[3]) {
-      if (cursor < index) out.push(text.slice(cursor, index));
-      out.push(
-        <WikiLink
-          key={`${key}-wiki-${index}`}
-          raw={match[3]}
-          handlers={handlers}
-        />,
-      );
-      cursor = index + match[0].length;
-    }
+    const start = index + match[1].length;
+    if (start === 0 && !atLineStart) continue;
+    const tag = normalizeJournalTag(match[2].slice(1));
+    if (!tag) continue;
+    if (cursor < start) out.push(text.slice(cursor, start));
+    out.push(
+      <button
+        key={`${key}-tag-${start}`}
+        type="button"
+        className="copper-journal-tag"
+        onClick={() => handlers.onSelectTag?.(tag)}
+      >
+        {match[2]}
+      </button>,
+    );
+    cursor = start + match[2].length;
   }
   if (cursor < text.length) out.push(text.slice(cursor));
   return out;
@@ -130,6 +104,7 @@ function renderNode(
   handlers: JournalMarkdownHandlers,
   inCode = false,
   inHeading = false,
+  inLink = false,
 ): ReactNode {
   if (node.name === "URL") {
     if (isDestination(source, node) || node.parent?.name === "LinkReference")
@@ -150,12 +125,22 @@ function renderNode(
   if (HIDDEN_MARKS.has(node.name)) return null;
   const code = inCode || isJournalCode(node.name);
   const heading = inHeading || isJournalHeading(node.name);
+  const link =
+    inLink || (node.name === "Link" && Boolean(node.getChild("URL")));
+  if (node.name === "WikiLink") {
+    const raw = source.slice(node.from, node.to);
+    return link || code ? (
+      raw
+    ) : (
+      <WikiLink key={key} raw={raw.slice(2, -2)} handlers={handlers} />
+    );
+  }
   const children: ReactNode[] = [];
   let cursor = node.from;
   const pushText = (from: number, to: number) => {
     if (from >= to) return;
     const text = source.slice(from, to);
-    if (code) children.push(text);
+    if (code || heading || link) children.push(text);
     else
       children.push(
         ...renderInlineText(
@@ -163,24 +148,10 @@ function renderNode(
           `${key}-${from}`,
           from === 0 || /\s/.test(source[from - 1] ?? ""),
           handlers,
-          !heading,
         ),
       );
   };
   for (let child = node.firstChild; child; child = child.nextSibling) {
-    if (!code && isWikiLink(source, child)) {
-      pushText(cursor, child.from - 1);
-      const label = source.slice(child.from + 1, child.to - 1);
-      children.push(
-        <WikiLink
-          key={`${key}-wiki-${child.from}`}
-          raw={label}
-          handlers={handlers}
-        />,
-      );
-      cursor = child.to + 1;
-      continue;
-    }
     pushText(cursor, child.from);
     children.push(
       renderNode(
@@ -190,6 +161,7 @@ function renderNode(
         handlers,
         code,
         heading,
+        link,
       ),
     );
     cursor = child.to;
