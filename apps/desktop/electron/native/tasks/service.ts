@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { isJournalSourcePath } from "../../../shared/journal";
 import {
   compareTaskOrder,
   firstRank,
@@ -42,6 +43,7 @@ import {
 } from "./fields";
 import { allocateIssueId, slugifyTitle } from "./ids";
 import { migrateTaskStorage } from "./storage";
+import { discoverTaskIdentities } from "./task-discovery";
 import { fallbackTaskId } from "./task-identity";
 import { findTaskPath, sameTaskIdentity } from "./task-lookup";
 import type {
@@ -205,6 +207,27 @@ export function createIssue(
   issueIdPrefix?: string,
 ): TaskIssue {
   ensureTaskFolders(root);
+  const source = input.journalSource;
+  if (source !== undefined) {
+    const [path, hash, extra] = source.split("@");
+    if (
+      !isJournalSourcePath(path) ||
+      !/^[a-f0-9]{64}$/.test(hash) ||
+      extra !== undefined
+    )
+      throw CopperError.invalid("Invalid Journal conversion source");
+    // The marker is written atomically with the issue and survives index rebuilds.
+    const prior = discoverTaskIdentities(root).find(
+      (task) => task.kind === "issue" && task.journalSource === source,
+    );
+    if (prior) {
+      if (prior.archived)
+        throw CopperError.invalid(
+          "The converted issue is archived. Restore it before retrying.",
+        );
+      return getIssue(root, prior.id);
+    }
+  }
   const id = allocateIssueId(root, issueIdPrefix);
   const title = input.title.trim() || "Untitled";
   const created = nowIso();
@@ -231,20 +254,17 @@ export function createIssue(
       const parsed: Frontmatter = {
         raw: "",
         body,
-        values: writeIssueValues(
-          {},
-          {
-            id,
-            status,
-            priority: input.priority ?? DEFAULT_ISSUE_PRIORITY,
-            project: input.project ?? null,
-            labels: input.labels ?? [],
-            due: input.due ?? null,
-            rank,
-            created,
-            updated: created,
-          },
-        ),
+        values: writeIssueValues(source ? { journalSource: source } : {}, {
+          id,
+          status,
+          priority: input.priority ?? DEFAULT_ISSUE_PRIORITY,
+          project: input.project ?? null,
+          labels: input.labels ?? [],
+          due: input.due ?? null,
+          rank,
+          created,
+          updated: created,
+        }),
       };
       const contents = writeFrontmatter(parsed, "");
       const createdPath = createFile(root, relative, contents);

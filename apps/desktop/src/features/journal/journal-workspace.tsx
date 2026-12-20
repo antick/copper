@@ -349,6 +349,7 @@ export function JournalWorkspace({
         const issue = await withBusy(entry.path, () =>
           copper.tasks.createIssue(vaultId, {
             title: journalEntryTitle(entry.body),
+            journalSource: `${entry.path}@${entry.hash}`,
             body: entry.body,
           }),
         );

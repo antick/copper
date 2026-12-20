@@ -412,6 +412,49 @@ describe("JournalWorkspace", () => {
     expect(mocks.files.get(path)).not.toContain("mine");
   });
 
+  it("reuses the issue after an archive collision and reload", async () => {
+    const { dispatchPreviewTask } = await import(
+      "@/preview/preview-task-service"
+    );
+    const user = userEvent.setup();
+    const id = "20261220-090000-aabb";
+    seed(id, "Collision\n");
+    const active = journalEntryPath(id, false);
+    const archived = journalEntryPath(id, true);
+    mocks.files.set(archived, mocks.files.get(active) ?? "");
+    const convert = async () => {
+      mocks.createIssue.mockImplementationOnce(
+        async (_, input) =>
+          dispatchPreviewTask("create_issue", input, mocks.files, "ISSUE") as {
+            id: string;
+            title: string;
+          },
+      );
+      await user.click(
+        await screen.findByRole("button", { name: "More entry actions" }),
+      );
+      await user.click(
+        await screen.findByRole("menuitem", { name: "Convert to issue" }),
+      );
+    };
+    const first = renderJournal();
+    await convert();
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Created ISSUE-1",
+    );
+    expect(mocks.files.has(active)).toBe(true);
+    first.unmount();
+    mocks.files.delete(archived);
+    renderJournal();
+    await convert();
+    await screen.findByText(/Converted to ISSUE-/);
+    expect(mocks.files.has(active)).toBe(false);
+    expect(mocks.files.has(archived)).toBe(true);
+    expect(
+      [...mocks.files.keys()].filter((path) => path.includes("/issues/")),
+    ).toHaveLength(1);
+  });
+
   it("reports a created issue when archiving the converted entry fails", async () => {
     const user = userEvent.setup();
     seed("20261220-090000-aaaa", "Turn into issue\n");
@@ -475,6 +518,7 @@ describe("JournalWorkspace", () => {
     expect(await screen.findByText(/Converted to ISSUE-7/)).toBeTruthy();
     expect(mocks.createIssue).toHaveBeenCalledWith("demo", {
       title: "Turn into issue",
+      journalSource: expect.stringContaining(".md@"),
       body: "Turn into issue\n",
     });
     await user.click(screen.getByRole("button", { name: "Open issue" }));

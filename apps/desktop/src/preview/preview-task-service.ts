@@ -138,6 +138,21 @@ export function dispatchPreviewTask(
       return issue;
     }
     case "create_issue": {
+      const source = payload.journalSource;
+      if (source) {
+        const prior = issues(files).find(
+          (issue) =>
+            parsePreviewFrontmatter(files, issue.path).values.journalSource ===
+            source,
+        );
+        if (prior) {
+          if (isArchivedPath(prior.path))
+            throw new Error(
+              "The converted issue is archived. Restore it before retrying.",
+            );
+          return prior;
+        }
+      }
       const title = String(payload.title ?? "Untitled");
       const prefix = normalizeIssueIdPrefix(issueIdPrefix);
       const sequence = issues(files).reduce((max, issue) => {
@@ -155,6 +170,7 @@ export function dispatchPreviewTask(
         path,
         {
           type: "issue",
+          ...(source ? { journalSource: source } : {}),
           id,
           status: payload.status ?? "todo",
           priority: payload.priority ?? "none",

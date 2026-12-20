@@ -28,6 +28,7 @@ export interface DiscoveredTaskIdentity {
   kind: TaskKind;
   id: string;
   archived: boolean;
+  journalSource?: string;
 }
 
 const TASK_SOURCE_DIRECTORIES: Array<[TaskKind, string]> = [
@@ -110,7 +111,15 @@ export function taskIdentityFromSource(
       ? storedId
       : fallbackTaskId(relative, kind);
   if (!id) return undefined;
-  return { relative, kind, id, archived: isArchivedPath(relative) };
+  return {
+    relative,
+    kind,
+    id,
+    ...(typeof values.journalSource === "string"
+      ? { journalSource: values.journalSource }
+      : {}),
+    archived: isArchivedPath(relative),
+  };
 }
 
 export function discoverTaskIdentities(

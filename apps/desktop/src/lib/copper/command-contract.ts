@@ -135,6 +135,7 @@ const commands: Record<string, Record<string, Rule>> = {
   list_issues: { ...vault, includeArchived: optional(boolean) },
   get_issue: entity,
   create_issue: {
+    journalSource: optional(text),
     ...vault,
     ...issueFields,
     title: text,
