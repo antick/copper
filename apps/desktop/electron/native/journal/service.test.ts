@@ -338,6 +338,37 @@ describe("journal service", () => {
     expect(restoreJournalEntry(root, db, archived.path).path).toBe(misfiled);
   });
 
+  it.each(["statSync", "accessSync"] as const)(
+    "isolates %s failures on unchanged Journal entries",
+    (method) => {
+      const { root, db } = vault();
+      const entry = createJournalEntry(root, db, "Cached");
+      const absolute = path.join(root, entry.path);
+      fs.writeFileSync(path.join(root, "other.md"), "searchable");
+      const original = fs[method];
+      const spy = vi
+        .spyOn(fs, method)
+        .mockImplementation((...args: unknown[]) => {
+          if (args[0] === absolute)
+            throw Object.assign(new Error("denied"), { code: "EACCES" });
+          return Reflect.apply(original, fs, args);
+        });
+      try {
+        indexVault(db, root);
+        expect(listJournalEntries(db)).toEqual([]);
+        expect(listJournalProblems(root, db)).toEqual([
+          { path: entry.path, reason: expect.stringContaining("EACCES") },
+        ]);
+        expect(searchNotes(db, "searchable")).toHaveLength(1);
+      } finally {
+        spy.mockRestore();
+      }
+      indexVault(db, root);
+      expect(listJournalEntries(db)).toHaveLength(1);
+      expect(listJournalProblems(root, db)).toEqual([]);
+    },
+  );
+
   it("isolates a denied Journal read, retries it and clears removed warnings", () => {
     const { root: folder, db } = vault();
     // Incremental indexing canonicalizes paths, including macOS temporary directories.

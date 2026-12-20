@@ -53,8 +53,8 @@ function actualVaultPath(
   };
 }
 
-function mtimeNs(filePath: string): number {
-  return Math.trunc(fs.statSync(filePath).mtimeMs * 1_000_000);
+function mtimeNs(meta: fs.Stats): number {
+  return Math.trunc(meta.mtimeMs * 1_000_000);
 }
 
 function slug(text: string): string {
@@ -104,28 +104,37 @@ function deletePath(db: Database.Database, relative: string): void {
   db.prepare("DELETE FROM journal_tags WHERE path = ?").run(relative);
 }
 
+function handleFileError(
+  db: Database.Database,
+  relative: string,
+  error: unknown,
+) {
+  const code = (error as NodeJS.ErrnoException).code;
+  if (
+    !isJournalStorageFile(relative) ||
+    !code ||
+    !["EACCES", "EPERM", "EIO", "ENOENT"].includes(code)
+  )
+    throw error;
+  deletePath(db, relative);
+  if (code !== "ENOENT")
+    db.prepare(
+      "INSERT INTO journal_read_errors (path,reason) VALUES (?,?)",
+    ).run(relative, `Could not read the file (${code}).`);
+}
+
 function writeFileIndex(
   db: Database.Database,
   absolute: string,
   relative: string,
 ): void {
-  const meta = fs.statSync(absolute);
+  let meta: fs.Stats;
   let source: string;
   try {
+    meta = fs.statSync(absolute);
     source = fs.readFileSync(absolute, "utf8");
   } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
-    if (
-      !isJournalStorageFile(relative) ||
-      !code ||
-      !["EACCES", "EPERM", "EIO", "ENOENT"].includes(code)
-    )
-      throw error;
-    deletePath(db, relative);
-    if (code !== "ENOENT")
-      db.prepare(
-        "INSERT INTO journal_read_errors (path,reason) VALUES (?,?)",
-      ).run(relative, `Could not read the file (${code}).`);
+    handleFileError(db, relative, error);
     return;
   }
   const hash = crypto.createHash("sha256").update(source).digest("hex");
@@ -153,7 +162,7 @@ function writeFileIndex(
     path.basename(relative),
     path.extname(relative).slice(1) || null,
     meta.size,
-    mtimeNs(absolute),
+    mtimeNs(meta),
     hash,
     title,
     JSON.stringify(parsed.values),
@@ -395,14 +404,20 @@ function indexDir(
       continue;
     }
     seen.add(relative);
-    const meta = fs.statSync(absolute);
     const prior = existing.get(relative);
-    if (
-      prior &&
-      prior.mtime === mtimeNs(absolute) &&
-      prior.size === meta.size
-    ) {
-      continue;
+    if (prior) {
+      try {
+        const meta = fs.statSync(absolute);
+        if (prior.mtime === mtimeNs(meta) && prior.size === meta.size) {
+          // Permission changes do not update the modification time.
+          if (isJournalStorageFile(relative))
+            fs.accessSync(absolute, fs.constants.R_OK);
+          continue;
+        }
+      } catch (error) {
+        handleFileError(db, relative, error);
+        continue;
+      }
     }
     writeFileIndex(db, absolute, relative);
     indexed += 1;
@@ -462,9 +477,17 @@ export function indexFilePath(
   const db = openRecovering(dbPath);
   try {
     db.transaction(() => {
-      const absolute = resolveInVault(vaultRoot, relative);
-      if (fs.existsSync(absolute) && fs.statSync(absolute).isFile()) {
-        const actual = actualVaultPath(vaultRoot, absolute);
+      let actual: ReturnType<typeof actualVaultPath> | undefined;
+      try {
+        const absolute = resolveInVault(vaultRoot, relative);
+        if (fs.statSync(absolute, { throwIfNoEntry: false })?.isFile())
+          actual = actualVaultPath(vaultRoot, absolute);
+      } catch (error) {
+        handleFileError(db, relative, error);
+        resolveLinks(db);
+        return;
+      }
+      if (actual) {
         const requested = toPosix(relative);
         if (actual.relative !== requested) {
           deletePath(db, requested);
