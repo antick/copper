@@ -159,6 +159,22 @@ function writeFileIndex(
   } catch {
     parsed = { raw: "", body: source, values: {} };
   }
+  // YAML aliases can form cycles that JSON cannot represent. Isolate
+  // that entry before replacing its index rows in the Vault transaction.
+  let frontmatterJson: string;
+  try {
+    frontmatterJson = JSON.stringify(parsed.values);
+  } catch (error) {
+    if (!isJournalStorageFile(relative)) throw error;
+    handleFileError(
+      db,
+      relative,
+      CopperError.invalid(
+        "Journal frontmatter cannot be indexed. Check for circular YAML aliases.",
+      ),
+    );
+    return;
+  }
   const titleFromFm = parsed.values.title;
   const heading = parsed.body.split("\n").find((line) => line.startsWith("# "));
   const title =
@@ -180,7 +196,7 @@ function writeFileIndex(
     mtimeNs(meta),
     hash,
     title,
-    JSON.stringify(parsed.values),
+    frontmatterJson,
     now,
   );
   db.prepare("INSERT INTO fts_notes (path, title, body) VALUES (?, ?, ?)").run(

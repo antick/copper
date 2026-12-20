@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DOCUMENT_CONFLICT_CODE } from "../../../shared/document-save";
+import { toggleJournalChecklistLine } from "../../../shared/journal";
 import { MAX_SUPPORTED_FILE_SIZE } from "../constants";
 import type { CopperError } from "../errors";
 import { indexFilePath, indexVault, rebuildIndex } from "../index/indexer";
@@ -77,6 +78,55 @@ describe("journal service", () => {
     expect(source.endsWith("---\nWeekly focus #Copper\n")).toBe(true);
     expect(listJournalEntries(db).map((item) => item.id)).toEqual([entry.id]);
   });
+
+  it("isolates circular YAML during scans and incremental indexing until corrected", () => {
+    const { root, db } = vault();
+    const entry = createJournalEntry(root, db, "Original");
+    const file = path.join(root, entry.path);
+    const original = fs.readFileSync(file, "utf8");
+    fs.writeFileSync(
+      file,
+      original.replace(
+        "type: journal",
+        "type: journal\nextra: &row\n  ref: *row",
+      ),
+    );
+    fs.writeFileSync(path.join(root, "Other.md"), "# Unrelated");
+    indexVault(db, root);
+    expect(notePathByTitle(db, "Unrelated")).toBe("Other.md");
+    expect(listJournalEntries(db)).toEqual([]);
+    const warning = [
+      { path: entry.path, reason: expect.stringMatching(/frontmatter/i) },
+    ];
+    expect(listJournalProblems(root, db)).toEqual(warning);
+    indexFilePath(db, root, entry.path);
+    expect(listJournalProblems(root, db)).toEqual(warning);
+    fs.writeFileSync(file, original);
+    indexVault(db, root);
+    expect(listJournalProblems(root, db)).toEqual([]);
+    expect(listJournalEntries(db)).toEqual([entry]);
+  });
+
+  it.each(["", "\n"])(
+    "keeps intentional blank lines (%j) after CRLF frontmatter",
+    (leading) => {
+      const { root, db } = vault();
+      const entry = createJournalEntry(root, db, `${leading}- [ ] Task`);
+      const file = path.join(root, entry.path);
+      fs.writeFileSync(
+        file,
+        fs.readFileSync(file, "utf8").replaceAll("\n", "\r\n"),
+      );
+      indexFilePath(db, root, entry.path);
+      const [current] = listJournalEntries(db);
+      const updated = updateJournalEntry(root, db, entry.path, {
+        body: toggleJournalChecklistLine(current.body, leading ? 1 : 0),
+        expectedHash: current.hash,
+      });
+      expect(updated.body).toBe(`${leading}- [x] Task\n`);
+      expect(listJournalEntries(db)).toEqual([updated]);
+    },
+  );
 
   it("rejects NUL before creating or overwriting an entry", () => {
     const { root, db } = vault();

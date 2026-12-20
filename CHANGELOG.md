@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Journal preserves newer edits when a save finishes after switching workspaces. Circular YAML aliases in an entry no longer interrupt Vault indexing, and editing a Windows-formatted entry no longer adds a blank line.
+
 - Journal keeps drafts containing NUL characters for correction and warns about unreadable or oversized external entries. Links such as `[[Work/Plan]]` now open matching `.markdown` notes and prefer exact Vault paths.
 
 - Journal orders entries by capture time across UTC offsets. Markdown link destinations and definitions no longer add tags, and link labels keep a single click target.

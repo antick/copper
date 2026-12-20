@@ -93,6 +93,15 @@ The system SHALL save edits and checklist toggles only when the file on disk sti
 - **WHEN** the user edits an entry and saves
 - **THEN** the file body and update time change and the timeline shows the new text
 
+#### Scenario: Edit completes after switching workspaces
+- **WHEN** the user returns to a pending edit and continues typing
+- **THEN** the earlier save cannot clear the newer draft, even after another workspace switch
+- **AND** the pending edit cannot be submitted twice
+
+#### Scenario: Windows line endings
+- **WHEN** an entry with CRLF line endings is edited or a checklist item is toggled
+- **THEN** the line break closing the frontmatter is excluded from the body and intentional blank lines are preserved
+
 #### Scenario: External change during edit
 - **WHEN** the entry file changed on disk after the user started editing and the user saves
 - **THEN** the save is refused, the draft is kept, and the latest version is shown with a choice to discard the draft or replace the file with it
@@ -205,6 +214,11 @@ The system SHALL list Markdown files in Journal storage that cannot be read as e
 - **WHEN** a Journal file contains invalid UTF-8 or NUL bytes, or exceeds 25 MiB
 - **THEN** indexing removes any stale entry and reports the path and reason while keeping readable entries available
 - **AND** indexing the corrected entry restores it and clears the warning
+
+#### Scenario: Circular YAML aliases
+- **WHEN** a Journal file contains circular frontmatter that the index cannot serialize
+- **THEN** Copper reports that file and continues indexing the rest of the Vault
+- **AND** the warning clears after the corrected entry is indexed
 
 #### Scenario: Malformed entry file
 - **WHEN** a file in a Journal month folder has malformed frontmatter, no `type: journal`, or a name that is not an entry id
