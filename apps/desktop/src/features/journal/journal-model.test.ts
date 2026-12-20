@@ -83,6 +83,26 @@ describe("shared Journal parsing", () => {
     ).not.toThrow();
   });
 
+  it("bounds nested tags and restores every accepted destination", () => {
+    const longest = "a".repeat(200);
+    const deepest = Array(16).fill("a").join("/");
+    const excessive = Array(2000).fill("a").join("/");
+    const tags = extractJournalTags(
+      `#${longest} #${longest}x #${deepest} #${deepest}/b #${excessive}`,
+    );
+    expect(tags).toEqual([longest, deepest]);
+    expect(
+      journalTagTree([entry({ id: "a", tags: [...tags, excessive] })]),
+    ).toHaveLength(17);
+    for (const tag of tags) {
+      const target = { kind: "tag", tag };
+      expect(
+        normalizeVaultSession({ journalView: { target, back: [target] } })
+          .journalView,
+      ).toMatchObject({ target, back: [target] });
+    }
+  });
+
   it("ignores headings and code inside Markdown containers", () => {
     const body = [
       "Topic #heading",

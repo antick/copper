@@ -6,6 +6,7 @@ import {
   analyzeJournalBody,
   isArchivedJournalPath,
   isJournalSourcePath,
+  isJournalTagPath,
   JOURNAL_ARCHIVE_DIR,
   JOURNAL_ENTRIES_DIR,
   JOURNAL_TYPE,
@@ -163,6 +164,8 @@ export function listJournalEntries(
     for (const row of db
       .prepare("SELECT path, tag FROM journal_tags")
       .all() as Array<{ path: string; tag: string }>) {
+      // Existing indexes can predate the sidebar limits.
+      if (!isJournalTagPath(row.tag)) continue;
       const list = tagsByPath.get(row.path) ?? [];
       list.push(row.tag);
       tagsByPath.set(row.path, list);

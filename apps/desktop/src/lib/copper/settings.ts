@@ -19,6 +19,7 @@ import {
   isLightThemeId,
   type LightThemeId,
 } from "@/lib/copper/themes";
+import { isJournalTagPath } from "../../../shared/journal";
 
 export type NavigationLayout = "note-list" | "tree";
 
@@ -306,8 +307,6 @@ export function normalizeVaultSession(
   };
 }
 
-const JOURNAL_TAG_PATTERN = /^[\p{L}\p{N}_][\p{L}\p{N}_/-]{0,199}$/u;
-
 export function normalizeJournalTarget(
   value: unknown,
 ): JournalTarget | undefined {
@@ -322,7 +321,7 @@ export function normalizeJournalTarget(
   if (
     target.kind === "tag" &&
     typeof target.tag === "string" &&
-    JOURNAL_TAG_PATTERN.test(target.tag)
+    isJournalTagPath(target.tag.toLowerCase())
   ) {
     return { kind: "tag", tag: target.tag.toLowerCase() };
   }

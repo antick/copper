@@ -81,12 +81,20 @@ export function isJournalHeading(name: string) {
   return name.startsWith("ATXHeading") || name.startsWith("SetextHeading");
 }
 
+// Bound both the stored navigation target and the number of sidebar rows
+// one tag can create. Numeric parents (e.g. 2026/work) are valid targets.
+const TAG_PATH = /^[\p{L}\p{N}_][\p{L}\p{N}_/-]{0,199}$/u;
+export function isJournalTagPath(tag: string): boolean {
+  return TAG_PATH.test(tag) && tag.split("/").length <= 16;
+}
+
 export function normalizeJournalTag(raw: string): string | undefined {
+  if (!isJournalTagPath(raw)) return undefined;
   const tag = raw
     .toLowerCase()
     .replace(/\/{2,}/g, "/")
     .replace(/[/-]+$/g, "");
-  if (!tag || /^\d+$/.test(tag)) return undefined;
+  if (!isJournalTagPath(tag) || /^\d+$/.test(tag)) return undefined;
   return tag;
 }
 
@@ -131,8 +139,17 @@ export function extractJournalTags(body: string) {
 
 /** Parent tags implied by nested tags: `a/b/c` yields `a`, `a/b`, `a/b/c`. */
 export function expandJournalTag(tag: string): string[] {
-  const parts = tag.split("/");
-  return parts.map((_, index) => parts.slice(0, index + 1).join("/"));
+  // Older indexes can still contain paths above the current limits.
+  if (!isJournalTagPath(tag)) return [];
+  const paths: string[] = [];
+  for (
+    let slash = tag.indexOf("/");
+    slash >= 0;
+    slash = tag.indexOf("/", slash + 1)
+  )
+    paths.push(tag.slice(0, slash));
+  paths.push(tag);
+  return paths;
 }
 
 export function journalTagMatches(tags: readonly string[], filter: string) {
