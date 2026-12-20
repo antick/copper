@@ -67,11 +67,14 @@ function errorText(error: unknown, fallback: string) {
   return message ? `${fallback}: ${message}` : fallback;
 }
 
+/** Keys typed into fields, menus or dialogs are not workspace shortcuts. */
 function isEditableTarget(target: EventTarget | null) {
   return (
     target instanceof HTMLElement &&
     (target.isContentEditable ||
-      ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+      ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) ||
+      target.closest('[role="menu"], [role="dialog"], [role="alertdialog"]') !==
+        null)
   );
 }
 

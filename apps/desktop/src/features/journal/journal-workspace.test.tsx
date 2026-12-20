@@ -120,6 +120,36 @@ describe("JournalWorkspace", () => {
     mocks.problems = [];
   });
 
+  it("leaves single-key shortcuts to an open menu or dialog", async () => {
+    const user = userEvent.setup();
+    seed("20261220-090000-aaaa", "Menu entry\n");
+    renderJournal();
+    await user.click(
+      await screen.findByRole("button", { name: "More entry actions" }),
+    );
+    const menu = await screen.findByRole("menu");
+    await user.keyboard("c");
+    expect(screen.queryByRole("menu")).toBe(menu);
+    expect(document.activeElement).not.toBe(
+      screen.getByRole("textbox", { name: "Journal entry", hidden: true }),
+    );
+    await user.keyboard("/");
+    expect(document.activeElement).not.toBe(
+      screen.getByRole("searchbox", { name: "Search entries", hidden: true }),
+    );
+    await user.keyboard("{Escape}");
+    await user.click(
+      screen.getByRole("button", { name: "More entry actions" }),
+    );
+    await user.click(await screen.findByRole("menuitem", { name: "Delete…" }));
+    await screen.findByRole("dialog", { name: "Delete entry" });
+    await user.keyboard("c");
+    expect(screen.getByRole("dialog", { name: "Delete entry" })).toBeTruthy();
+    expect(document.activeElement).not.toBe(
+      screen.getByRole("textbox", { name: "Journal entry", hidden: true }),
+    );
+  });
+
   it("lists Journal files that could not be read", async () => {
     const user = userEvent.setup();
     mocks.problems = [
