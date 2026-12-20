@@ -120,7 +120,10 @@ export const JournalTextArea = forwardRef<
         aria-label={label}
         placeholder={placeholder}
         value={value}
-        disabled={disabled}
+        // Read-only rather than disabled while saving: a disabled field
+        // loses keyboard focus, and the user should stay where they are.
+        readOnly={disabled}
+        aria-busy={disabled || undefined}
         rows={3}
         spellCheck
         onChange={(event) => onChange(event.target.value)}

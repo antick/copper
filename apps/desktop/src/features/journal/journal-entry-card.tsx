@@ -142,6 +142,8 @@ export const JournalEntryCard = memo(function JournalEntryCard({
   return (
     <article
       className="copper-journal-entry"
+      data-entry-path={entry.path}
+      tabIndex={-1}
       data-pinned={entry.pinned || undefined}
       data-archived={entry.archived || undefined}
       data-editing={editing || undefined}

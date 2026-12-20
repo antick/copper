@@ -113,6 +113,50 @@ describe("JournalWorkspace", () => {
     mocks.listCalls.count = 0;
   });
 
+  it("keeps keyboard focus in place after saving and archiving", async () => {
+    const user = userEvent.setup();
+    seed("20261220-090000-aaaa", "Older entry\n");
+    seed("20261220-100000-bbbb", "Newer entry\n");
+    renderJournal();
+    await screen.findByText("Newer entry");
+
+    const composer = screen.getByRole("textbox", { name: "Journal entry" });
+    await user.type(composer, "Typed and saved");
+    await user.keyboard("{Control>}{Enter}{/Control}");
+    await screen.findByText("Typed and saved");
+    await waitFor(() => expect(document.activeElement).toBe(composer));
+
+    const newer = screen
+      .getByText("Newer entry")
+      .closest("article") as HTMLElement;
+    await user.click(
+      within(newer).getByRole("button", { name: "More entry actions" }),
+    );
+    await user.click(await screen.findByRole("menuitem", { name: "Archive" }));
+    await screen.findByText("Entry archived.");
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByText("Older entry").closest("article"),
+      ),
+    );
+    const older = screen
+      .getByText("Older entry")
+      .closest("article") as HTMLElement;
+    await user.click(
+      within(older).getByRole("button", { name: "More entry actions" }),
+    );
+    await user.click(await screen.findByRole("menuitem", { name: "Delete…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete entry" });
+    await user.click(
+      within(dialog).getByRole("button", { name: "Delete entry" }),
+    );
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByText("Typed and saved").closest("article"),
+      ),
+    );
+  });
+
   it("keeps unsaved edit text when the entry is archived elsewhere", async () => {
     const user = userEvent.setup();
     seed("20261220-090000-aaaa", "Original\n");

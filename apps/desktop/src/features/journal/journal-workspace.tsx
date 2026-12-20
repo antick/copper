@@ -111,6 +111,9 @@ export function JournalWorkspace({
   const [limit, setLimit] = useState(PAGE_SIZE);
   const composerRef = useRef<JournalTextAreaHandle>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const timelineRef = useRef<HTMLDivElement>(null);
+  // Set after a delete: where focus goes when the dialog closes.
+  const focusAfterDialog = useRef<string | null>(null);
   const saveShortcut = isMacPlatform(platform) ? "⌘↵" : "Ctrl+Enter";
 
   const entries = entriesQuery.data ?? [];
@@ -269,12 +272,44 @@ export function JournalWorkspace({
     }
   }
 
+  /** The entry shown after `path` in the timeline, or before it if last. */
+  function neighbourPath(path: string): string | null {
+    const paths = Array.from(
+      timelineRef.current?.querySelectorAll<HTMLElement>("[data-entry-path]") ??
+        [],
+      (element) => element.dataset.entryPath ?? "",
+    );
+    const index = paths.indexOf(path);
+    if (index < 0) return null;
+    return paths[index + 1] ?? paths[index - 1] ?? null;
+  }
+
+  /**
+   * After an entry leaves the timeline its controls are gone; move keyboard
+   * focus to its neighbour, or to the composer when none is left.
+   */
+  function focusAfterRemoval(path: string | null) {
+    window.requestAnimationFrame(() => {
+      const target = path
+        ? Array.from(
+            timelineRef.current?.querySelectorAll<HTMLElement>(
+              "[data-entry-path]",
+            ) ?? [],
+          ).find((element) => element.dataset.entryPath === path)
+        : undefined;
+      if (target) target.focus();
+      else if (composerRef.current) composerRef.current.focus();
+      else searchRef.current?.focus();
+    });
+  }
+
   async function runAction(entry: JournalEntry, action: JournalEntryAction) {
     setNotice(null);
     if (action === "delete") {
       setPendingDelete(entry);
       return;
     }
+    const next = neighbourPath(entry.path);
     try {
       if (action === "copy") {
         await navigator.clipboard.writeText(entry.body.trimEnd());
@@ -283,6 +318,7 @@ export function JournalWorkspace({
         const archived = await withBusy(entry.path, () =>
           mutations.archive.mutateAsync(entry.path),
         );
+        focusAfterRemoval(next);
         setNotice({
           kind: "info",
           text: "Entry archived.",
@@ -295,6 +331,7 @@ export function JournalWorkspace({
         await withBusy(entry.path, () =>
           mutations.restore.mutateAsync(entry.path),
         );
+        focusAfterRemoval(next);
         setNotice({ kind: "info", text: "Entry restored." });
       } else if (action === "convert") {
         // Two steps: create the issue, then archive the entry. If the second
@@ -317,6 +354,7 @@ export function JournalWorkspace({
           await withBusy(entry.path, () =>
             mutations.archive.mutateAsync(entry.path),
           );
+          focusAfterRemoval(next);
           setNotice({
             kind: "info",
             text: `Converted to ${issue.id}. The entry was archived.`,
@@ -356,10 +394,12 @@ export function JournalWorkspace({
   async function confirmDelete() {
     const entry = pendingDelete;
     if (!entry) return;
+    const next = neighbourPath(entry.path);
     try {
       await withBusy(entry.path, () =>
         mutations.remove.mutateAsync(entry.path),
       );
+      focusAfterDialog.current = next ?? "";
       setPendingDelete(null);
       setNotice({ kind: "info", text: "Entry moved to Trash." });
     } catch (error) {
@@ -533,7 +573,7 @@ export function JournalWorkspace({
                 }
               />
             ) : (
-              <div className="copper-journal-timeline">
+              <div className="copper-journal-timeline" ref={timelineRef}>
                 {groups.map((group) => (
                   <section
                     key={group.key}
@@ -573,7 +613,17 @@ export function JournalWorkspace({
       >
         <Dialog.Portal>
           <Dialog.Overlay className="copper-task-dialog-overlay" />
-          <Dialog.Content className="copper-task-management-dialog">
+          <Dialog.Content
+            className="copper-task-management-dialog"
+            onCloseAutoFocus={(event) => {
+              // The deleted entry's menu button is gone; focus its neighbour.
+              if (focusAfterDialog.current === null) return;
+              event.preventDefault();
+              const path = focusAfterDialog.current || null;
+              focusAfterDialog.current = null;
+              focusAfterRemoval(path);
+            }}
+          >
             <header className="copper-task-composer-header">
               <Dialog.Title>Delete entry</Dialog.Title>
               <Dialog.Close asChild>
