@@ -172,8 +172,18 @@ export function JournalWorkspace({
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset paging when the view changes
   useEffect(() => setLimit(PAGE_SIZE), [target, query]);
 
+  const pendingCapture = useRef(false);
   useEffect(() => {
-    const focusComposer = () => composerRef.current?.focus();
+    if (!archivedView && pendingCapture.current) {
+      pendingCapture.current = false;
+      composerRef.current?.focus();
+    }
+    const focusComposer = () => {
+      if (!archivedView) return composerRef.current?.focus();
+      pendingCapture.current = true;
+      setNotice(null);
+      onNavigate({ type: "navigate", target: { kind: "view", view: "all" } });
+    };
     const onKeyDown = (event: KeyboardEvent) => {
       if (
         event.defaultPrevented ||
@@ -197,7 +207,7 @@ export function JournalWorkspace({
       window.removeEventListener("copper:new-journal-entry", focusComposer);
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [archivedView]);
+  }, [archivedView, onNavigate]);
 
   function open(next: JournalTarget) {
     setNotice(null);

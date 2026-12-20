@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { type ComponentProps, useReducer } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -162,6 +168,21 @@ describe("JournalWorkspace", () => {
     );
     await waitFor(() => expect(open).toHaveBeenCalledWith("meeting.md"));
     expect(mocks.notePathByTitle).toHaveBeenCalledWith("demo", "Résumé Plan");
+  });
+
+  it("opens and focuses capture from Archived", async () => {
+    const user = userEvent.setup();
+    renderJournal();
+    await user.click(await screen.findByRole("button", { name: /Archived/ }));
+    expect(screen.queryByRole("textbox", { name: "Journal entry" })).toBeNull();
+    fireEvent(window, new Event("copper:new-journal-entry"));
+    expect(
+      await screen.findByRole("textbox", { name: "Journal entry" }),
+    ).toHaveFocus();
+    expect(screen.getByRole("button", { name: /All entries/ })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
   });
 
   it("lists Journal files that could not be read", async () => {
