@@ -11,7 +11,7 @@ import {
   SquareKanban,
   Trash2,
 } from "lucide-react";
-import { memo, useState } from "react";
+import { memo, useCallback, useSyncExternalStore } from "react";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
 import { JournalTextArea } from "@/features/journal/journal-composer";
@@ -22,16 +22,45 @@ import {
 } from "@/features/journal/journal-model";
 import type { JournalEntry } from "@/lib/copper/journal";
 
-export type JournalSaveResult = "saved" | "conflict" | "failed";
+export type JournalSaveResult = JournalEntry | "conflict" | "failed";
 
 /**
  * Unsaved edits live outside the card, so they survive the card unmounting
  * when the entry is archived, moved or deleted by another program.
  */
-const editDrafts = new Map<
-  string,
-  { vaultId: string; path: string; draft: string; baseHash: string }
->();
+interface EditDraft {
+  vaultId: string;
+  path: string;
+  draft: string;
+  baseHash: string;
+  conflict: boolean;
+  pending?: symbol;
+}
+
+const editDrafts = new Map<string, EditDraft>();
+const editListeners = new Map<string, Set<() => void>>();
+
+function writeEdit(key: string, edit: EditDraft | null) {
+  if (edit) editDrafts.set(key, edit);
+  else editDrafts.delete(key);
+  for (const listener of editListeners.get(key) ?? []) listener();
+}
+
+function useEditDraft(key: string) {
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      const listeners = editListeners.get(key) ?? new Set<() => void>();
+      editListeners.set(key, listeners);
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+        if (!listeners.size) editListeners.delete(key);
+      };
+    },
+    [key],
+  );
+  return useSyncExternalStore(subscribe, () => editDrafts.get(key));
+}
 
 function editDraftKey(vaultId: string, path: string) {
   return `${vaultId}\u0000${path}`;
@@ -45,7 +74,7 @@ export function takeOrphanedJournalEdits(
   const orphaned: string[] = [];
   for (const [key, edit] of editDrafts) {
     if (edit.vaultId !== vaultId || activePaths.has(edit.path)) continue;
-    editDrafts.delete(key);
+    writeEdit(key, null);
     if (edit.draft.trim()) orphaned.push(edit.draft);
   }
   return orphaned;
@@ -93,50 +122,61 @@ export const JournalEntryCard = memo(function JournalEntryCard({
   const onAction = (action: JournalEntryAction) =>
     handlers.onAction(entry, action);
   const draftKey = editDraftKey(vaultId, entry.path);
-  const stored = editDrafts.get(draftKey);
-  const [draft, setDraftState] = useState<string | null>(stored?.draft ?? null);
-  // The disk version the draft is based on; saves are refused if it moved.
-  const [baseHash, setBaseHashState] = useState(stored?.baseHash ?? "");
-  const [conflict, setConflict] = useState(false);
+  const edit = useEditDraft(draftKey);
+  const draft = edit?.draft ?? null;
+  const baseHash = edit?.baseHash ?? "";
+  const conflict = edit?.conflict;
   const editing = draft !== null;
-  function remember(next: string | null, hash: string) {
-    if (next === null) editDrafts.delete(draftKey);
-    else
-      editDrafts.set(draftKey, {
-        vaultId,
-        path: entry.path,
-        draft: next,
-        baseHash: hash,
-      });
-  }
   function setDraft(value: string | null) {
-    setDraftState(value);
-    remember(value, baseHash);
-    if (value === null) setConflict(false);
-  }
-  function setBaseHash(hash: string) {
-    setBaseHashState(hash);
-    remember(draft, hash);
+    if (edit)
+      writeEdit(draftKey, value === null ? null : { ...edit, draft: value });
   }
   function startEditing() {
-    const text = entry.body.replace(/\n$/, "");
-    setBaseHashState(entry.hash);
-    setConflict(false);
-    setDraftState(text);
-    remember(text, entry.hash);
+    writeEdit(draftKey, {
+      vaultId,
+      path: entry.path,
+      draft: entry.body.replace(/\n$/, ""),
+      baseHash: entry.hash,
+      conflict: false,
+    });
   }
   const edited = entry.updated && entry.updated !== entry.created;
   const totalTasks = entry.openTasks + entry.doneTasks;
 
   async function save(hash = baseHash) {
-    if (draft === null || !draft.trim()) return;
-    if (!conflict && draft.trimEnd() === entry.body.trimEnd()) {
+    if (
+      !edit ||
+      edit.pending ||
+      busy ||
+      !edit.draft.trim() ||
+      editDrafts.get(draftKey) !== edit
+    )
+      return;
+    if (!conflict && edit.draft.trimEnd() === entry.body.trimEnd()) {
       setDraft(null);
       return;
     }
-    const result = await handlers.onSave(entry, draft, hash);
-    if (result === "saved") setDraft(null);
-    else if (result === "conflict") setConflict(true);
+    // Remounted cards may continue editing while the original save settles.
+    const submitted = { ...edit, baseHash: hash, pending: Symbol() };
+    writeEdit(draftKey, submitted);
+    const result = await handlers.onSave(entry, edit.draft, hash);
+    const current = editDrafts.get(draftKey);
+    if (!current || current.pending !== submitted.pending) return;
+    // Only advance a newer draft's base if read-back matches our own write.
+    const ownWrite =
+      typeof result !== "string" &&
+      result.body.trimEnd() === submitted.draft.trimEnd();
+    if (ownWrite && current === submitted) {
+      writeEdit(draftKey, null);
+      return;
+    }
+    writeEdit(draftKey, {
+      ...current,
+      pending: undefined,
+      baseHash: ownWrite ? result.hash : current.baseHash,
+      conflict:
+        result === "conflict" || (typeof result !== "string" && !ownWrite),
+    });
   }
 
   return (
@@ -288,9 +328,8 @@ export const JournalEntryCard = memo(function JournalEntryCard({
                 <button
                   type="button"
                   className="copper-task-danger"
-                  disabled={busy}
+                  disabled={busy || Boolean(edit?.pending)}
                   onClick={() => {
-                    setBaseHash(entry.hash);
                     void save(entry.hash);
                   }}
                 >
@@ -322,9 +361,9 @@ export const JournalEntryCard = memo(function JournalEntryCard({
               type="submit"
               className="copper-task-primary"
               aria-label="Save changes"
-              disabled={busy || !draft.trim()}
+              disabled={busy || Boolean(edit?.pending) || !draft.trim()}
             >
-              {busy ? "Saving…" : "Save"}
+              {busy || edit?.pending ? "Saving…" : "Save"}
             </button>
           </JournalTextArea>
         </form>

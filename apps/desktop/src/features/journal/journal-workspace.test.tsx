@@ -426,6 +426,63 @@ describe("JournalWorkspace", () => {
     expect((screen.getByRole("searchbox") as HTMLInputElement).value).toBe("");
   });
 
+  it.each(["Second", "First", null])(
+    "protects a pending edit across remounts with subsequent text %s",
+    async (next) => {
+      seed("20261220-090000-abcd", "Original");
+      const props = { vaultId: `edit-remount-${next}` };
+      const first = renderJournal(props);
+      const update = copper.journal.updateEntry;
+      let finish!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      const spy = vi
+        .spyOn(copper.journal, "updateEntry")
+        .mockImplementationOnce(async (...args) => {
+          await gate;
+          return update(...args);
+        });
+      const box = () =>
+        screen.getByRole("textbox", { name: "Edit journal entry" });
+      const save = () =>
+        fireEvent.keyDown(box(), { key: "Enter", ctrlKey: true });
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Edit entry" }),
+      );
+      fireEvent.change(box(), { target: { value: "First" } });
+      save();
+      await waitFor(() => expect(spy).toHaveBeenCalledOnce());
+      first.unmount();
+      const second = renderJournal(props, first.client);
+      if (next) {
+        fireEvent.change(box(), { target: { value: "" } });
+        fireEvent.change(box(), { target: { value: next } });
+      } else save();
+      await act(async () => {
+        finish();
+        await spy.mock.results[0].value;
+      });
+      await waitFor(() => expect(first.client.isMutating()).toBe(0));
+      expect(spy).toHaveBeenCalledOnce();
+      if (!next)
+        expect(
+          await screen.findByText("First", { selector: "p" }),
+        ).toBeVisible();
+      second.unmount();
+      renderJournal(props, first.client);
+      if (next) {
+        expect(box()).toHaveValue(next);
+        save();
+        expect(await screen.findByText(next, { selector: "p" })).toBeVisible();
+        expect(screen.queryByRole("alert")).toBeNull();
+      } else
+        expect(
+          await screen.findByText("First", { selector: "p" }),
+        ).toBeVisible();
+    },
+  );
+
   it.each(["Second", "First", ""])(
     "keeps only subsequent edits (%s) across remounts during a pending capture",
     async (next) => {

@@ -281,13 +281,12 @@ export function JournalWorkspace({
   ): Promise<JournalSaveResult> {
     const expectedHash = options.expectedHash ?? entry.hash;
     try {
-      await withBusy(entry.path, () =>
+      return await withBusy(entry.path, () =>
         mutations.update.mutateAsync({
           path: entry.path,
           input: { ...input, expectedHash },
         }),
       );
-      return "saved";
     } catch (error) {
       if ((error as { code?: string }).code === DOCUMENT_CONFLICT_CODE) {
         // The editor shows the latest version and asks what to keep.
