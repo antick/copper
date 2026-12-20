@@ -638,7 +638,7 @@ export function JournalWorkspace({
                   <button
                     type="button"
                     className="copper-text-button"
-                    disabled={mutations.repair.isPending}
+                    disabled={mutations.repairing}
                     onClick={() =>
                       mutations.repair.mutate(undefined, {
                         onSuccess: () =>

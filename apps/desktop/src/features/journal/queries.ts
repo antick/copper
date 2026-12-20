@@ -1,5 +1,6 @@
 import {
   skipToken,
+  useIsMutating,
   useMutation,
   useQuery,
   useQueryClient,
@@ -53,19 +54,24 @@ export function useJournalProblems(vaultId: string | undefined) {
   });
 }
 
+// Each failed write supersedes any older repair for the same path.
+type Repairs = Map<string, symbol>;
+
 function useJournalCache(vaultId: string) {
   const queryClient = useQueryClient();
   // Keep outstanding paths when opening an issue unmounts Journal.
   const repairKey = ["journal-index-repairs", vaultId] as const;
-  const { data: repairs = [] } = useQuery<string[]>({
+  const { data: repairs = new Map<string, symbol>() } = useQuery<Repairs>({
     queryKey: repairKey,
     queryFn: skipToken,
     gcTime: Infinity,
   });
-  function setRepairs(change: (current: string[]) => string[]) {
-    queryClient.setQueryData<string[]>(repairKey, (current) =>
-      change(current ?? []),
-    );
+  function queueRepair(...paths: string[]) {
+    queryClient.setQueryData<Repairs>(repairKey, (current) => {
+      const next = new Map(current);
+      for (const path of paths) next.set(path, Symbol());
+      return next;
+    });
   }
   const setRows = (change: (rows: JournalEntry[]) => JournalEntry[]) =>
     queryClient.setQueryData<JournalEntry[]>(
@@ -77,8 +83,8 @@ function useJournalCache(vaultId: string) {
     async retryIndex() {
       // Reconcile each path against disk. A move can leave both a stale
       // source row and a missing destination. Never replay the file action.
-      const paths = new Set(repairs);
-      for (const path of paths) await copper.search.indexFile(vaultId, path);
+      for (const path of repairs.keys())
+        await copper.search.indexFile(vaultId, path);
       // Journal may have unmounted during the repair. Verify against fresh
       // disk results even if both queries are inactive or already collected.
       await queryClient.cancelQueries({ queryKey: journalKeys.all(vaultId) });
@@ -86,14 +92,19 @@ function useJournalCache(vaultId: string) {
         queryClient.fetchQuery({ ...problemsQuery(vaultId), staleTime: 0 }),
         queryClient.fetchQuery({ ...entriesQuery(vaultId), staleTime: 0 }),
       ]);
-      if (problems.some((problem) => paths.has(problem.path)))
+      if (problems.some((problem) => repairs.has(problem.path)))
         throw new Error("A Journal file is still unreadable.");
-      setRepairs((current) => current.slice(repairs.length));
+      queryClient.setQueryData<Repairs>(repairKey, (current) => {
+        const next = new Map(current);
+        for (const [path, revision] of repairs) {
+          if (next.get(path) === revision) next.delete(path);
+        }
+        return next;
+      });
     },
     /** Replaces the row at `previousPath` (or the entry's own path). */
     put(entry: JournalEntry, previousPath = entry.path) {
-      if (entry.indexPending)
-        setRepairs((current) => [...current, previousPath, entry.path]);
+      if (entry.indexPending) queueRepair(previousPath, entry.path);
       // The watcher reports this write too; skip refreshing for it.
       markCopperSave(vaultId, entry.path);
       if (previousPath !== entry.path) markCopperSave(vaultId, previousPath);
@@ -107,7 +118,7 @@ function useJournalCache(vaultId: string) {
       );
     },
     remove(path: string, pending: boolean) {
-      if (pending) setRepairs((current) => [...current, path]);
+      if (pending) queueRepair(path);
       markCopperSave(vaultId, path);
       setRows((rows) => rows.filter((row) => row.path !== path));
     },
@@ -162,7 +173,9 @@ export function useJournalMutations(vaultId: string) {
       cache.remove(path, Boolean(result?.indexPending)),
     ...settle,
   });
-  const repair = useMutation({ mutationFn: cache.retryIndex });
+  const mutationKey = ["journal-repair", vaultId] as const;
+  const repair = useMutation({ mutationKey, mutationFn: cache.retryIndex });
+  const repairing = useIsMutating({ mutationKey }) > 0;
   return {
     create,
     update,
@@ -170,6 +183,7 @@ export function useJournalMutations(vaultId: string) {
     restore,
     remove,
     repair,
-    indexPending: cache.repairs.length > 0,
+    repairing,
+    indexPending: cache.repairs.size > 0,
   };
 }

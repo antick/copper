@@ -17,6 +17,10 @@ The system SHALL store each Journal entry as one Markdown file under `.copper/jo
 - **WHEN** the user returns to Journal while an earlier capture is still saving
 - **THEN** completion clears only the submitted draft and preserves any subsequent edits, even if the same text was retyped
 
+#### Scenario: Repeated capture after returning
+- **WHEN** the user returns while a capture is pending and tries to submit the unchanged draft again
+- **THEN** only one entry is created, and a new edit or a failed save allows submission again
+
 #### Scenario: Indexing fails after capture
 - **WHEN** the file was saved but indexing failed
 - **THEN** the composer clears and offers to retry indexing the same path without creating a second entry
@@ -29,6 +33,11 @@ The system SHALL store each Journal entry as one Markdown file under `.copper/jo
 #### Scenario: Leave during index repair
 - **WHEN** the user leaves Journal during a repair
 - **THEN** Copper refreshes entries and warnings before clearing the repair and retains the retry option if verification fails or a repaired file is unreadable
+
+#### Scenario: Repeated repair after returning
+- **WHEN** the user returns while a repair is pending
+- **THEN** retry remains disabled for that Vault until the repair finishes
+- **AND** completion clears only the repairs it verified, preserving newer repairs even for the same path
 
 #### Scenario: Leading indentation
 - **WHEN** an entry begins with an indented Markdown code example

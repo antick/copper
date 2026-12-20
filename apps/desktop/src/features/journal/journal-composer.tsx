@@ -171,11 +171,12 @@ export const JournalComposer = forwardRef<
     onChange: (value: string) => void;
     onSubmit: () => void;
     saving: boolean;
+    readOnly: boolean;
     shortcut: string;
     defaultTag?: string | null;
   }
 >(function JournalComposer(
-  { value, onChange, onSubmit, saving, shortcut, defaultTag },
+  { value, onChange, onSubmit, saving, readOnly, shortcut, defaultTag },
   ref,
 ) {
   const empty = !value.trim();
@@ -201,7 +202,7 @@ export const JournalComposer = forwardRef<
         value={value}
         onChange={onChange}
         onSubmit={onSubmit}
-        disabled={saving}
+        disabled={readOnly}
       >
         <span className="copper-journal-hint" aria-hidden>
           {shortcut} to save
@@ -219,7 +220,7 @@ export const JournalComposer = forwardRef<
 });
 
 /** Unsent composer text survives switching workspace modes in a session. */
-const composerDrafts = new Map<string, { text: string }>();
+const composerDrafts = new Map<string, { text: string; pending: boolean }>();
 const draftListeners = new Set<() => void>();
 
 function subscribeDraft(listener: () => void) {
@@ -229,11 +230,13 @@ function subscribeDraft(listener: () => void) {
   };
 }
 
-function writeDraft(key: string, text: string) {
+function writeDraft(key: string, text: string, pending = false) {
   // Each edit gets a distinct revision, even if the same text is retyped.
-  if (text) composerDrafts.set(key, { text });
+  const revision = { text, pending };
+  if (text) composerDrafts.set(key, revision);
   else composerDrafts.delete(key);
   for (const listener of draftListeners) listener();
+  return revision;
 }
 
 /**
@@ -263,13 +266,24 @@ export const JournalComposerPanel = forwardRef<
       value={draft}
       onChange={(text) => writeDraft(draftKey, text)}
       onSubmit={() => {
-        if (!draft.trim() || saving) return;
+        if (
+          !revision ||
+          !draft.trim() ||
+          saving ||
+          revision.pending ||
+          composerDrafts.get(draftKey) !== revision
+        )
+          return;
+        // A remounted composer can edit the text, but the submitted revision
+        // stays locked until its original save settles.
+        const submitted = writeDraft(draftKey, draft, true);
         void onSubmit(draft).then((saved) => {
-          if (saved && composerDrafts.get(draftKey) === revision)
-            writeDraft(draftKey, "");
+          if (composerDrafts.get(draftKey) === submitted)
+            writeDraft(draftKey, saved ? "" : draft);
         });
       }}
-      saving={saving}
+      readOnly={saving}
+      saving={saving || Boolean(revision?.pending)}
       shortcut={shortcut}
       defaultTag={defaultTag}
     />

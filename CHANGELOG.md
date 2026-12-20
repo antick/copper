@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Returning to Journal during a save or index repair prevents duplicate submissions. A completed retry leaves newer repairs queued, including edits to the same file.
+
 - Journal preserves newer drafts when a save finishes after switching workspaces. Index repair checks for unreadable files even after leaving Journal, and failed warning checks can be retried. Converting an entry to an issue keeps Markdown indentation.
 
 - Refresh Journal entries and file warnings after reopening or reindexing a Vault. Quick Open, Vault search and New note now reveal the note from Journal. Rename file is available only for a visible, eligible file in Notes.

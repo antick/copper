@@ -1,7 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
   within,
@@ -16,6 +18,7 @@ import {
   journalNavigationReducer,
 } from "@/features/journal/journal-navigation";
 import { JournalWorkspace } from "@/features/journal/journal-workspace";
+import { useJournalMutations } from "@/features/journal/queries";
 import { copper } from "@/lib/copper";
 import {
   journalChecklistCounts,
@@ -419,16 +422,94 @@ describe("JournalWorkspace", () => {
       await screen.findByText("Saving…");
       first.unmount();
       const second = renderJournal(props, first.client);
+      fireEvent.keyDown(box(), { key: "Enter", ctrlKey: true });
+      expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled();
+      expect(box()).not.toHaveAttribute("readonly");
       if (next) {
         fireEvent.change(box(), { target: { value: "" } });
         fireEvent.change(box(), { target: { value: next } });
+        expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
       }
       finish();
       await screen.findByRole("article");
+      expect(copper.journal.createEntry).toHaveBeenCalledOnce();
       expect(box()).toHaveValue(next);
       second.unmount();
       renderJournal(props, first.client);
       expect(box()).toHaveValue(next);
+    },
+  );
+
+  it("allows retrying the same draft after a failed capture", async () => {
+    vi.spyOn(copper.journal, "createEntry").mockRejectedValueOnce(
+      new Error("busy"),
+    );
+    renderJournal({ vaultId: "failed-capture" });
+    await screen.findByText("Your Journal is empty");
+    const box = screen.getByRole("textbox", { name: "Journal entry" });
+    fireEvent.change(box, { target: { value: "Try again" } });
+    fireEvent.keyDown(box, { key: "Enter", ctrlKey: true });
+    await screen.findByText(/Couldn’t save the entry/);
+    expect(box).toHaveValue("Try again");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByRole("article");
+    expect(box).toHaveValue("");
+  });
+
+  it.each(["same", "different"])(
+    "keeps newer work on the %s path when overlapping repairs finish out of order",
+    async (pathKind) => {
+      const client = new QueryClient();
+      const { result } = renderHook(() => useJournalMutations("demo"), {
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        ),
+      });
+      mocks.indexPending = true;
+      await act(async () => {
+        await result.current.create.mutateAsync("Original");
+      });
+      await waitFor(() => expect(result.current.indexPending).toBe(true));
+      let finish!: () => void;
+      mocks.indexFile.mockReturnValueOnce(
+        new Promise<undefined>((resolve) => {
+          finish = () => resolve(undefined);
+        }),
+      );
+      const slow = result.current.repair.mutateAsync();
+      await waitFor(() => expect(mocks.indexFile).toHaveBeenCalledOnce());
+      await act(async () => {
+        await result.current.repair.mutateAsync();
+      });
+      await waitFor(() => expect(result.current.indexPending).toBe(false));
+      const original = result.current.create.data;
+      if (!original) throw new Error("Expected an entry");
+      await act(async () => {
+        if (pathKind === "same") {
+          await result.current.update.mutateAsync({
+            path: original.path,
+            input: { body: "New", expectedHash: original.hash },
+          });
+        } else {
+          await result.current.create.mutateAsync("New");
+        }
+      });
+      await waitFor(() => expect(result.current.indexPending).toBe(true));
+      await act(async () => {
+        finish();
+        await slow;
+      });
+      await waitFor(() => expect(result.current.repairing).toBe(false));
+      expect(result.current.indexPending).toBe(true);
+      await act(async () => {
+        await result.current.repair.mutateAsync();
+      });
+      expect(mocks.indexFile).toHaveBeenCalledTimes(3);
+      expect(mocks.indexFile).toHaveBeenLastCalledWith(
+        "demo",
+        pathKind === "same" ? original.path : [...mocks.files.keys()][1],
+      );
+      await waitFor(() => expect(result.current.indexPending).toBe(false));
     },
   );
 
@@ -452,6 +533,12 @@ describe("JournalWorkspace", () => {
     );
     await waitFor(() => expect(mocks.indexFile).toHaveBeenCalledOnce());
     first.unmount();
+    const second = renderJournal({}, client);
+    const retry = screen.getByRole("button", { name: "Retry indexing" });
+    expect(retry).toBeDisabled();
+    fireEvent.click(retry);
+    expect(mocks.indexFile).toHaveBeenCalledOnce();
+    second.unmount();
     mocks.problems = [{ path: [...mocks.files.keys()][0], reason: "Denied" }];
     finish();
     await waitFor(() => expect(client.isMutating()).toBe(0));
