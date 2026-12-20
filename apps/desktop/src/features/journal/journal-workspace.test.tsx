@@ -110,6 +110,17 @@ describe("JournalWorkspace", () => {
     mocks.listCalls.count = 0;
   });
 
+  it("shows every pinned entry even when it is older than the first page", async () => {
+    for (let n = 0; n < 120; n += 1) {
+      const id = `20261220-${String(80000 + n).padStart(6, "0")}-aaaa`;
+      seed(id, `Entry ${n}\n`, n === 0 ? "pinned: true\n" : "");
+    }
+    renderJournal();
+    const pinned = await screen.findByRole("region", { name: "Pinned" });
+    expect(within(pinned).getByText("Entry 0")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Show \d+ more/ })).toBeTruthy();
+  });
+
   it("updates the timeline from the save result without refetching the journal", async () => {
     const user = userEvent.setup();
     seed("20261220-090000-aaaa", "Existing\n");

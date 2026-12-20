@@ -114,8 +114,8 @@ export function JournalWorkspace({
     () => filterJournalEntries(entries, target, query),
     [entries, target, query],
   );
-  const groups = useMemo(
-    () => groupJournalEntries(visible.slice(0, limit), target),
+  const { groups, hidden } = useMemo(
+    () => groupJournalEntries(visible, target, new Date(), limit),
     [visible, limit, target],
   );
   const activity = useMemo(() => journalActivity(entries), [entries]);
@@ -528,13 +528,13 @@ export function JournalWorkspace({
                     ))}
                   </section>
                 ))}
-                {visible.length > limit ? (
+                {hidden > 0 ? (
                   <button
                     type="button"
                     className="copper-text-button copper-journal-more"
                     onClick={() => setLimit((value) => value + PAGE_SIZE)}
                   >
-                    Show {Math.min(PAGE_SIZE, visible.length - limit)} more
+                    Show {Math.min(PAGE_SIZE, hidden)} more
                   </button>
                 ) : null}
               </div>

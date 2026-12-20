@@ -166,11 +166,12 @@ describe("Journal model", () => {
   });
 
   it("groups pinned entries first, then by local day", () => {
-    const groups = groupJournalEntries(
+    const { groups, hidden } = groupJournalEntries(
       filterJournalEntries(entries, { kind: "view", view: "all" }, "", NOW),
       { kind: "view", view: "all" },
       NOW,
     );
+    expect(hidden).toBe(0);
     expect(groups.map((group) => [group.label, group.entries.length])).toEqual([
       ["Pinned", 1],
       ["Today", 1],
@@ -181,8 +182,26 @@ describe("Journal model", () => {
         entries.slice(1, 2),
         { kind: "view", view: "pinned" },
         NOW,
-      )[0].label,
+      ).groups[0].label,
     ).toBe("Today");
+  });
+
+  it("pages day groups but always shows every pinned entry", () => {
+    const many = Array.from({ length: 5 }, (_, n) =>
+      entry({ id: `2026122${n}-000000-aaaa`, created: at(n), pinned: n === 4 }),
+    );
+    const { groups, hidden } = groupJournalEntries(
+      many,
+      { kind: "view", view: "all" },
+      NOW,
+      2,
+    );
+    expect(groups[0]).toMatchObject({ label: "Pinned" });
+    expect(groups[0].entries.map((item) => item.id)).toEqual([
+      "20261224-000000-aaaa",
+    ]);
+    expect(groups.slice(1).flatMap((group) => group.entries)).toHaveLength(2);
+    expect(hidden).toBe(2);
   });
 
   it("builds a tag tree with parent counts from active entries", () => {

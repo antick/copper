@@ -112,23 +112,25 @@ export function journalDayLabel(dayKey: string, now = new Date()) {
 
 /**
  * Pinned entries form their own group first (unless the view is already the
- * Pinned view); the rest are grouped by local day, newest first.
+ * Pinned view); the rest are grouped by local day, newest first. Only the day
+ * groups are paged by `limit`, so an older pinned entry is never hidden.
  */
 export function groupJournalEntries(
   entries: readonly JournalEntry[],
   target: JournalTarget,
   now = new Date(),
-): JournalGroup[] {
+  limit = Number.POSITIVE_INFINITY,
+): { groups: JournalGroup[]; hidden: number } {
   const separatePinned = !(target.kind === "view" && target.view === "pinned");
+  const isPinned = (entry: JournalEntry) =>
+    separatePinned && entry.pinned && !entry.archived;
   const groups: JournalGroup[] = [];
-  const pinned = separatePinned
-    ? entries.filter((entry) => entry.pinned && !entry.archived)
-    : [];
+  const pinned = entries.filter(isPinned);
   if (pinned.length)
     groups.push({ key: "pinned", label: "Pinned", entries: pinned });
+  const rest = entries.filter((entry) => !isPinned(entry));
   const byDay = new Map<string, JournalEntry[]>();
-  for (const entry of entries) {
-    if (separatePinned && entry.pinned && !entry.archived) continue;
+  for (const entry of rest.slice(0, limit)) {
     const key = localDayKey(entry.created) || "undated";
     const list = byDay.get(key) ?? [];
     list.push(entry);
@@ -141,7 +143,7 @@ export function groupJournalEntries(
       entries: list,
     });
   }
-  return groups;
+  return { groups, hidden: Math.max(0, rest.length - limit) };
 }
 
 export interface JournalTagNode {
