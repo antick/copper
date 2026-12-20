@@ -221,6 +221,28 @@ describe("Journal model", () => {
     ]);
   });
 
+  it("nests tags under their own parent and counts only active entries", () => {
+    const tagged = [
+      entry({ id: "20261220-100000-aaaa", tags: ["work/meeting"] }),
+      entry({ id: "20261220-100000-bbbb", tags: ["work-log"] }),
+      entry({ id: "20261220-100000-cccc", tags: ["work"] }),
+    ];
+    expect(journalTagTree(tagged).map((node) => node.tag)).toEqual([
+      "work",
+      "work/meeting",
+      "work-log",
+    ]);
+    const withArchived = [
+      entry({ id: "20261220-100000-aaaa" }),
+      entry({ id: "20261220-110000-bbbb", archived: true }),
+    ];
+    const activity = journalActivity(withArchived, NOW);
+    expect(activity.total).toBe(1);
+    expect(activity.weeks.flat().filter(Boolean).at(-1)).toMatchObject({
+      count: 1,
+    });
+  });
+
   it("computes streak and heatmap levels by local day", () => {
     const activity = journalActivity(entries, NOW);
     expect(activity.total).toBe(3);

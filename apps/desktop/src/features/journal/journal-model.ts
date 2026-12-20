@@ -153,6 +153,21 @@ export interface JournalTagNode {
   count: number;
 }
 
+/**
+ * Orders tags segment by segment so children follow their own parent:
+ * `work`, `work/meeting`, then `work-log` (a plain string sort would put
+ * `work-log` between `work` and `work/meeting`).
+ */
+function compareTagPaths(a: string, b: string) {
+  const left = a.split("/");
+  const right = b.split("/");
+  for (let index = 0; index < Math.min(left.length, right.length); index += 1) {
+    const order = left[index].localeCompare(right[index]);
+    if (order !== 0) return order;
+  }
+  return left.length - right.length;
+}
+
 /** Flattened, alphabetical tag tree with entry counts including nested tags. */
 export function journalTagTree(
   entries: readonly JournalEntry[],
@@ -163,17 +178,15 @@ export function journalTagTree(
     const seen = new Set(entry.tags.flatMap(expandJournalTag));
     for (const tag of seen) counts.set(tag, (counts.get(tag) ?? 0) + 1);
   }
-  return [...counts.keys()]
-    .sort((a, b) => a.localeCompare(b))
-    .map((tag) => {
-      const parts = tag.split("/");
-      return {
-        tag,
-        name: parts.at(-1) ?? tag,
-        depth: parts.length - 1,
-        count: counts.get(tag) ?? 0,
-      };
-    });
+  return [...counts.keys()].sort(compareTagPaths).map((tag) => {
+    const parts = tag.split("/");
+    return {
+      tag,
+      name: parts.at(-1) ?? tag,
+      depth: parts.length - 1,
+      count: counts.get(tag) ?? 0,
+    };
+  });
 }
 
 export interface JournalActivity {
@@ -200,8 +213,11 @@ export function journalActivity(
   entries: readonly JournalEntry[],
   now = new Date(),
 ): JournalActivity {
+  // Archived entries are out of the way everywhere, including the heatmap
+  // and streak, so they match the entry and tag counts.
   const perDay = new Map<string, number>();
   for (const entry of entries) {
+    if (entry.archived) continue;
     const key = localDayKey(entry.created);
     if (key) perDay.set(key, (perDay.get(key) ?? 0) + 1);
   }

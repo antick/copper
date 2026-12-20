@@ -1,4 +1,5 @@
 import path from "node:path";
+import { JOURNAL_DIR } from "../../shared/journal";
 import { openIndex } from "./index/db";
 
 export interface Backlink {
@@ -13,13 +14,22 @@ export function backlinksFor(dbPath: string, filePath: string): Backlink[] {
     const headingLike = `${stem}#%`;
     return db
       .prepare(
+        // Journal entries are not notes: opening one from Notes would show
+        // the raw entry file, so they are not listed as backlinks.
         `SELECT DISTINCT source_path as sourcePath, target_raw as targetRaw FROM links
-         WHERE target_resolved_path = ?
+         WHERE (target_resolved_path = ?
             OR target_raw = ?
             OR target_raw = ?
-            OR target_raw LIKE ?`,
+            OR target_raw LIKE ?)
+           AND source_path NOT GLOB ?`,
       )
-      .all(filePath, filePath, stem, headingLike) as Backlink[];
+      .all(
+        filePath,
+        filePath,
+        stem,
+        headingLike,
+        `${JOURNAL_DIR}/*`,
+      ) as Backlink[];
   } finally {
     db.close();
   }
