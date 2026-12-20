@@ -1158,6 +1158,25 @@ describe("JournalMarkdown", () => {
 });
 
 describe("JournalMarkdown checklists and headings", () => {
+  it("does not rescan the entry for each checkbox and targets the last task", () => {
+    const body = `Intro\n\n${"- [ ] item\n".repeat(128)}`;
+    const toggle = vi.fn();
+    // Bound character reads instead of depending on machine-specific timings.
+    const reads = vi.spyOn(String.prototype, "charCodeAt");
+    try {
+      render(<JournalMarkdown source={body} onToggleTask={toggle} />);
+      expect(
+        reads.mock.contexts.filter((value) => value === body).length,
+      ).toBeLessThan(body.length * 10);
+    } finally {
+      reads.mockRestore();
+    }
+    const boxes = screen.getAllByRole("checkbox");
+    expect(boxes).toHaveLength(128);
+    fireEvent.click(boxes[127]);
+    expect(toggle).toHaveBeenCalledWith(129);
+  });
+
   it("toggles checklist items in numbered lists and quotes", async () => {
     const user = userEvent.setup();
     const body = "Plan\n1. [ ] numbered\n> - [ ] quoted\n- [ ] plain\n";

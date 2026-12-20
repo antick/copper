@@ -207,14 +207,15 @@ function renderNode(
       const checked = marker
         ? /x/i.test(source.slice(marker.from, marker.to))
         : false;
-      const line = lineOf(source, node.from);
+      // Resolve only the clicked task, avoiding a prefix scan per rendered item.
+      const offset = node.from;
       return (
         <label key={key} className="copper-journal-task" data-checked={checked}>
           <input
             type="checkbox"
             checked={checked}
             disabled={handlers.tasksDisabled || !handlers.onToggleTask}
-            onChange={() => handlers.onToggleTask?.(line)}
+            onChange={() => handlers.onToggleTask?.(lineOf(source, offset))}
           />
           <span>{children}</span>
         </label>

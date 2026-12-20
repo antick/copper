@@ -114,6 +114,10 @@ The system SHALL save edits and checklist toggles only when the file on disk sti
 - **WHEN** an entry being edited is archived, moved or deleted by another program
 - **THEN** the unsaved text is moved into the composer and the user is told
 
+#### Scenario: Long checklist
+- **WHEN** an entry contains many checklist items
+- **THEN** rendering avoids scanning the preceding text for each checkbox and toggling the last item changes only its marker
+
 #### Scenario: Toggle a checklist item
 - **WHEN** the user ticks a checklist item in an entry
 - **THEN** only that line changes from `- [ ]` to `- [x]` in the file, including items in numbered lists and quotes
