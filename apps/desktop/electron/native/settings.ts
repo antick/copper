@@ -50,9 +50,16 @@ export type TasksDestination =
   | "project";
 export type TasksProjectView = "overview" | "issues" | "board";
 
+export interface NotesSplitSession {
+  tabs: SessionTab[];
+  activePath: string | null;
+  side: "left" | "right";
+}
+
 export interface VaultSession {
   tabs: SessionTab[];
   activePath: string | null;
+  notesSplit: NotesSplitSession | null;
   leftCollapsed: boolean;
   rightCollapsed: boolean;
   favorites: string[];
@@ -133,6 +140,23 @@ function normalizeTabs(tabs: unknown): SessionTab[] {
   });
 }
 
+function normalizeNotesSplit(
+  value: unknown,
+  focusedTabs: readonly SessionTab[],
+): NotesSplitSession | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const raw = value as Record<string, unknown>;
+  const focused = new Set(focusedTabs.map((tab) => tab.path));
+  const tabs = normalizeTabs(raw.tabs).filter((tab) => !focused.has(tab.path));
+  if (tabs.length === 0) return null;
+  const activePath =
+    typeof raw.activePath === "string" &&
+    tabs.some((tab) => tab.path === raw.activePath)
+      ? raw.activePath
+      : tabs[0].path;
+  return { tabs, activePath, side: raw.side === "left" ? "left" : "right" };
+}
+
 export function normalizeSession(
   raw?: Partial<VaultSession> | null,
 ): VaultSession {
@@ -167,6 +191,7 @@ export function normalizeSession(
   return {
     tabs,
     activePath,
+    notesSplit: normalizeNotesSplit(raw?.notesSplit, tabs),
     leftCollapsed: raw?.leftCollapsed ?? false,
     rightCollapsed: raw?.rightCollapsed ?? false,
     favorites,

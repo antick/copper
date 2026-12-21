@@ -28,7 +28,10 @@ export type CommandId =
   | "previous-issue"
   | "toggle-tasks-view"
   | "export-note-pdf"
-  | "export-note-html";
+  | "export-note-html"
+  | "open-to-side"
+  | "focus-other-pane"
+  | "close-split";
 
 export interface CommandDefinition {
   id: CommandId;
@@ -183,6 +186,21 @@ export const commandDefinitions: CommandDefinition[] = [
     label: "Export note as HTML",
     shortcut: { mac: "", default: "" },
   },
+  {
+    id: "open-to-side",
+    label: "Open note to the side",
+    shortcut: { mac: "⌘\\", default: "Ctrl+\\" },
+  },
+  {
+    id: "focus-other-pane",
+    label: "Focus other editor pane",
+    shortcut: { mac: "⇧⌘\\", default: "Ctrl+Shift+\\" },
+  },
+  {
+    id: "close-split",
+    label: "Close split",
+    shortcut: { mac: "", default: "" },
+  },
 ];
 
 const handlers = new Map<CommandId, () => void>();
@@ -235,5 +253,7 @@ export function commandFromKeyboard(
   if (key === "[" && event.shiftKey) return "previous-tab";
   if (key === "tab" && event.shiftKey) return "previous-tab";
   if (key === "tab") return "next-tab";
+  if (event.code === "Backslash")
+    return event.shiftKey ? "focus-other-pane" : "open-to-side";
   return undefined;
 }

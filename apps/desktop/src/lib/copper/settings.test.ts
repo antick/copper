@@ -5,6 +5,31 @@ import {
 } from "@/lib/copper/settings";
 
 describe("normalizeVaultSession", () => {
+  it("keeps a valid Notes split and drops one without its own tabs", () => {
+    const tabs = [{ path: "a.md", preview: false }];
+    expect(
+      normalizeVaultSession(
+        {
+          tabs,
+          notesSplit: {
+            tabs: [{ path: "b.md" }, { path: "gone.md" }],
+            activePath: "gone.md",
+            side: "left",
+          },
+        },
+        ["a.md", "b.md"],
+      ).notesSplit,
+    ).toEqual({
+      tabs: [{ path: "b.md", preview: false }],
+      activePath: "b.md",
+      side: "left",
+    });
+    expect(
+      normalizeVaultSession({ tabs, notesSplit: { tabs } }).notesSplit,
+    ).toBeNull();
+    expect(normalizeVaultSession({ tabs }).notesSplit).toBeNull();
+  });
+
   it("defaults workspace fields from older sessions", () => {
     expect(normalizeVaultSession({ tabs: [], favorites: [] })).toMatchObject({
       workspaceMode: "notes",

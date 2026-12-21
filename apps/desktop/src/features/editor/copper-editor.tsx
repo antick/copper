@@ -42,6 +42,7 @@ export function CopperEditor({
   onLink,
   onSaveStatus,
   onInteraction,
+  focused = true,
 }: {
   vaultId: string;
   path: string;
@@ -52,13 +53,15 @@ export function CopperEditor({
   onLink?: (path: string) => void;
   onSaveStatus?: (status: DocumentSaveStatus) => void;
   onInteraction?: () => void;
+  /** Only the focused editor of a split answers in-file search. */
+  focused?: boolean;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<ReturnType<typeof createCopperEditor> | null>(null);
   const settings = useSettings();
   const document = useEditorDocument(vaultId, path, onSaveStatus);
-  const current = useRef({ document, settings, onInteraction });
-  current.current = { document, settings, onInteraction };
+  const current = useRef({ document, settings, onInteraction, focused });
+  current.current = { document, settings, onInteraction, focused };
   const { scheduleSave } = document;
 
   useEffect(() => {
@@ -80,7 +83,8 @@ export function CopperEditor({
       detail.enqueue(scheduleSave.flush());
     };
     const search = () => {
-      if (viewRef.current) openSearchPanel(viewRef.current);
+      if (viewRef.current && current.current.focused)
+        openSearchPanel(viewRef.current);
     };
     const write = (event: Event) => {
       const detail = (event as CustomEvent<DocumentWriteDetail>).detail;

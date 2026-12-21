@@ -54,4 +54,31 @@ describe("command registry", () => {
       ),
     ).toBe(true);
   });
+
+  it("maps backslash shortcuts to split editor commands", () => {
+    expect(
+      commandFromKeyboard(
+        new KeyboardEvent("keydown", {
+          key: "\\",
+          code: "Backslash",
+          ctrlKey: true,
+        }),
+      ),
+    ).toBe("open-to-side");
+    expect(
+      commandFromKeyboard(
+        new KeyboardEvent("keydown", {
+          key: "|",
+          code: "Backslash",
+          metaKey: true,
+          shiftKey: true,
+        }),
+      ),
+    ).toBe("focus-other-pane");
+    expect(
+      commandFromKeyboard(
+        new KeyboardEvent("keydown", { key: "\\", code: "Backslash" }),
+      ),
+    ).toBeUndefined();
+  });
 });

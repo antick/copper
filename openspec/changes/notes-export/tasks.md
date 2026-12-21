@@ -18,7 +18,7 @@
 ## 4. Verification and docs
 
 - [x] 4.1 Run focused tests, the frontend and native test suites, typecheck, Biome, the production web build and `git diff --check`; record results.
-- [ ] 4.2 Exercise PDF and HTML export in the Electron app with a demo note containing an image, code, math and a diagram.
+- [x] 4.2 Exercise PDF and HTML export in the Electron app with a demo note containing an image, code, math and a diagram.
 - [ ] 4.3 Update the CHANGELOG, run `pnpm run specs:check`, sync the accepted spec delta and maintain the baseline inventory.
 
 ## Workflow follow-up

@@ -117,9 +117,6 @@ export function AppShell({
     "idle",
   );
   const [livePreviewEnabled, setLivePreviewEnabled] = useState(true);
-  const [saveStatus, setSaveStatus] = useState<
-    "saved" | "dirty" | "saving" | "error"
-  >("saved");
   const searchRef = useRef<HTMLInputElement>(null);
   const allNotes = useNoteList(vaultId, "all", "");
   const archiveNotes = useNoteList(vaultId, "Archive", "");
@@ -203,6 +200,7 @@ export function AppShell({
               ? true
               : saved.rightCollapsed,
           favorites: saved.favorites ?? [],
+          split: saved.notesSplit,
         },
       });
       if (activePath) {
@@ -242,7 +240,7 @@ export function AppShell({
       ...collectSupportedFilePaths(vaultTree.data),
       ...(archiveNotes.data ?? []).map((note) => note.path),
     ]);
-    for (const tab of session.tabs) {
+    for (const tab of [...session.tabs, ...(session.split?.tabs ?? [])]) {
       if (!existing.has(tab.path) && !isTaskSourcePath(tab.path)) {
         sessionDirty.current = true;
         dispatch({ type: "remove", path: tab.path });
@@ -252,6 +250,7 @@ export function AppShell({
     archiveNotes.data,
     archiveNotes.isPending,
     session.tabs,
+    session.split,
     vaultTree.data,
     vaultTree.isPending,
   ]);
@@ -264,6 +263,13 @@ export function AppShell({
       void copper.settings.saveSession(vaultId, {
         tabs: session.tabs,
         activePath: session.activePath,
+        notesSplit: session.split
+          ? {
+              tabs: session.split.tabs,
+              activePath: session.split.activePath ?? null,
+              side: session.split.side,
+            }
+          : null,
         leftCollapsed: session.leftCollapsed,
         rightCollapsed: session.rightCollapsed,
         favorites: session.favorites,
@@ -458,7 +464,13 @@ export function AppShell({
             searchRef={searchRef}
             indexState={indexState}
             livePreviewEnabled={livePreviewEnabled}
-            saveStatus={saveStatus}
+            describeFile={(path) => ({
+              kind: fileKindForPath(
+                path,
+                findFileNode(vaultTree.data, path)?.fileKind,
+              ),
+              archived: Boolean(path && isArchivedPath(path)),
+            })}
             actions={noteActions}
             updateSession={updateSession}
             setNav={setNav}
@@ -466,7 +478,6 @@ export function AppShell({
             setSearchInput={setSearchInput}
             setListSearchOpen={setListSearchOpen}
             setLivePreviewEnabled={setLivePreviewEnabled}
-            setSaveStatus={setSaveStatus}
             onSearch={() => setVaultSearchOpen(true)}
             onToggleNoteList={() =>
               saveSettings.mutate({
@@ -523,11 +534,19 @@ export function AppShell({
       <StatusBar vaultId={vaultId} />
       <CommandMenu
         canRenameFile={canRenameFile}
-        unavailableCommands={
-          workspaceMode === "notes" && activeIsMarkdown
+        unavailableCommands={[
+          ...(workspaceMode === "notes" && activeIsMarkdown
             ? []
-            : ["export-note-pdf", "export-note-html"]
-        }
+            : (["export-note-pdf", "export-note-html"] as const)),
+          ...(workspaceMode === "notes" &&
+          session.activePath &&
+          (session.split || session.tabs.length > 1)
+            ? []
+            : (["open-to-side"] as const)),
+          ...(workspaceMode === "notes" && session.split
+            ? []
+            : (["focus-other-pane", "close-split"] as const)),
+        ]}
         open={commandOpen || quickOpen}
         onClose={() => {
           setCommandOpen(false);

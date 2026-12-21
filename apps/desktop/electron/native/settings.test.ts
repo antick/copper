@@ -109,6 +109,46 @@ describe("settings", () => {
     expect(loadSession(dir, "vault-1").tasksProjectView).toBe("issues");
   });
 
+  it("persists a Notes split and drops invalid or duplicated split tabs", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "copper-split-"));
+    temps.push(dir);
+    saveSession(dir, "vault-1", {
+      tabs: [{ path: "a.md", preview: false }],
+      activePath: "a.md",
+      notesSplit: {
+        tabs: [
+          { path: "a.md", preview: false },
+          { path: "b.md", preview: false },
+        ],
+        activePath: "b.md",
+        side: "left",
+      },
+    });
+    expect(loadSession(dir, "vault-1").notesSplit).toEqual({
+      tabs: [{ path: "b.md", preview: false }],
+      activePath: "b.md",
+      side: "left",
+    });
+    for (const notesSplit of [
+      null,
+      { tabs: [] },
+      { tabs: [{ path: "a.md", preview: false }] },
+      "broken",
+    ]) {
+      saveSession(dir, "vault-1", {
+        tabs: [{ path: "a.md", preview: false }],
+        notesSplit: notesSplit as never,
+      });
+      expect(loadSession(dir, "vault-1").notesSplit).toBeNull();
+    }
+    // Sessions written before split editors existed load as a single pane.
+    fs.writeFileSync(
+      sessionPath(dir, "vault-1"),
+      JSON.stringify({ tabs: ["a.md"], activePath: "a.md" }),
+    );
+    expect(loadSession(dir, "vault-1").notesSplit).toBeNull();
+  });
+
   it("old settings default navigation layout", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "copper-set2-"));
     temps.push(dir);

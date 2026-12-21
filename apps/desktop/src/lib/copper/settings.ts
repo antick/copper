@@ -100,9 +100,17 @@ export type TasksSessionTabInput = Partial<TasksSessionTab> & {
   forward?: unknown;
 };
 
+/** The unfocused Notes editor pane of a split; `side` is where it is drawn. */
+export interface NotesSplitSession {
+  tabs: SessionTab[];
+  activePath: string | null;
+  side: "left" | "right";
+}
+
 export interface VaultSession {
   tabs: SessionTab[];
   activePath: string | null;
+  notesSplit: NotesSplitSession | null;
   leftCollapsed: boolean;
   rightCollapsed: boolean;
   favorites: string[];
@@ -122,6 +130,7 @@ export interface VaultSession {
 export interface UnnormalizedVaultSession {
   tabs?: readonly SessionTabInput[] | null;
   activePath?: string | null;
+  notesSplit?: unknown;
   leftCollapsed?: boolean;
   rightCollapsed?: boolean;
   favorites?: readonly string[] | null;
@@ -211,6 +220,28 @@ export function normalizeSessionTabs(
   });
 }
 
+/** Keep a split only when it has tabs that are not open in the focused pane. */
+export function normalizeNotesSplit(
+  value: unknown,
+  focusedTabs: readonly SessionTab[],
+  availablePaths?: readonly string[],
+): NotesSplitSession | null {
+  if (!value || typeof value !== "object") return null;
+  const raw = value as Record<string, unknown>;
+  const focused = new Set(focusedTabs.map((tab) => tab.path));
+  const tabs = normalizeSessionTabs(
+    Array.isArray(raw.tabs) ? (raw.tabs as SessionTabInput[]) : [],
+    availablePaths,
+  ).filter((tab) => !focused.has(tab.path));
+  if (tabs.length === 0) return null;
+  const activePath =
+    typeof raw.activePath === "string" &&
+    tabs.some((tab) => tab.path === raw.activePath)
+      ? raw.activePath
+      : tabs[0].path;
+  return { tabs, activePath, side: raw.side === "left" ? "left" : "right" };
+}
+
 export function normalizeVaultSession(
   session?: UnnormalizedVaultSession | null,
   availablePaths?: readonly string[],
@@ -285,6 +316,7 @@ export function normalizeVaultSession(
   return {
     tabs,
     activePath,
+    notesSplit: normalizeNotesSplit(session?.notesSplit, tabs, availablePaths),
     leftCollapsed: session?.leftCollapsed ?? false,
     rightCollapsed: session?.rightCollapsed ?? false,
     favorites,

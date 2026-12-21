@@ -4,6 +4,7 @@ import {
   registerCommand,
   runCommand,
 } from "@/app/commands/registry";
+import { focusEditorPane } from "@/components/shell/editor-pane-focus";
 import { requestNoteExport } from "@/features/export/use-note-export";
 import {
   cycleTab,
@@ -142,6 +143,19 @@ export function useAppShellCommands({
       }),
       registerCommand("export-note-html", () => {
         if (workspaceMode === "notes") requestNoteExport("html");
+      }),
+      registerCommand("open-to-side", () => {
+        if (workspaceMode !== "notes" || !session.activePath) return;
+        updateSession({ type: "open-to-side", path: session.activePath });
+        focusEditorPane();
+      }),
+      registerCommand("focus-other-pane", () => {
+        if (workspaceMode !== "notes" || !session.split) return;
+        updateSession({ type: "focus-pane" });
+        focusEditorPane();
+      }),
+      registerCommand("close-split", () => {
+        if (workspaceMode === "notes") updateSession({ type: "close-split" });
       }),
     ];
     return () => {

@@ -338,7 +338,17 @@ export function resetAppShellMocks() {
   mocks.renameFile.mockReset();
   mocks.renameFile.mockImplementation(async (_vaultId, _from, to) => to);
   mocks.saveFile.mockClear();
-  mocks.loadSession.mockClear();
+  mocks.loadSession.mockReset();
+  mocks.loadSession.mockImplementation(async () => ({
+    tabs: [],
+    activePath: null,
+    leftCollapsed: false,
+    rightCollapsed: false,
+    favorites: [],
+    tasksProjectOrder: [],
+    tasksPinnedProjects: [],
+    tasksListColumnWidths: {},
+  }));
   mocks.saveSession.mockClear();
   mocks.archiveFile.mockClear();
   mocks.restoreFile.mockClear();

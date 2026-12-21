@@ -5,11 +5,13 @@ import {
   BookOpen,
   Circle,
   Code2,
+  Columns2,
   FileCode2,
   FileDown,
   LoaderCircle,
   MoreHorizontal,
   PanelRight,
+  PanelRightClose,
   Pencil,
   SquareKanban,
   Star,
@@ -19,6 +21,7 @@ import {
 } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 import { DocumentTitle } from "@/components/shell/document-title";
+import { focusEditorPane } from "@/components/shell/editor-pane-focus";
 import { WorkspaceTopBar } from "@/components/shell/workspace-top-bar";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -75,8 +78,26 @@ export function EditorPane({
   exportBusy = false,
   exportMessage,
   onDismissExportMessage,
+  label = "Editor",
+  paneSide,
+  split = false,
+  focused = true,
+  onFocusPane,
+  navigationControls = true,
+  canOpenToSide = false,
+  onOpenToSide,
+  onCloseSplit,
 }: {
   children?: ReactNode;
+  label?: string;
+  paneSide?: string;
+  split?: boolean;
+  focused?: boolean;
+  onFocusPane?: () => void;
+  navigationControls?: boolean;
+  canOpenToSide?: boolean;
+  onOpenToSide?: () => void;
+  onCloseSplit?: () => void;
   path?: string;
   fileKind?: SupportedFileKind;
   archived?: boolean;
@@ -117,13 +138,24 @@ export function EditorPane({
   const markdown = fileKind === "markdown";
   const [typographyOpen, setTypographyOpen] = useState(false);
   const menuTrigger = useRef<HTMLButtonElement>(null);
+  // Moving a note to the other pane must not return focus to this pane.
+  const movedToSide = useRef(false);
   const titleButton = useRef<HTMLButtonElement>(null);
   const editable = Boolean(fileKind && fileKind !== "image");
   const showProperties = Boolean(rightCollapsed && markdown);
 
   return (
-    <section className="copper-pane copper-pane-editor" aria-label="Editor">
+    <section
+      className="copper-pane copper-pane-editor"
+      aria-label={label}
+      data-pane-side={paneSide}
+      data-split={split || undefined}
+      data-focused={split ? String(focused) : undefined}
+      onPointerDownCapture={focused ? undefined : onFocusPane}
+      onFocusCapture={focused ? undefined : onFocusPane}
+    >
       <WorkspaceTopBar
+        navigationControls={navigationControls}
         tabs={tabs.map((tab) => ({
           id: tab.path,
           label: tab.path.split("/").at(-1) ?? tab.path,
@@ -207,7 +239,11 @@ export function EditorPane({
                   className="copper-menu"
                   align="end"
                   onCloseAutoFocus={(event) => {
-                    if (typographyOpen) event.preventDefault();
+                    if (movedToSide.current) {
+                      movedToSide.current = false;
+                      event.preventDefault();
+                      focusEditorPane();
+                    } else if (typographyOpen) event.preventDefault();
                   }}
                 >
                   <DropdownMenu.Item
@@ -220,6 +256,28 @@ export function EditorPane({
                     <Pencil size={14} strokeWidth={1.75} />
                     Rename file
                   </DropdownMenu.Item>
+                  {onOpenToSide ? (
+                    <DropdownMenu.Item
+                      className="copper-menu-item copper-menu-item-with-icon"
+                      disabled={!canOpenToSide}
+                      onSelect={() => {
+                        movedToSide.current = true;
+                        onOpenToSide();
+                      }}
+                    >
+                      <Columns2 size={14} strokeWidth={1.75} />
+                      Open to the side
+                    </DropdownMenu.Item>
+                  ) : null}
+                  {split && onCloseSplit ? (
+                    <DropdownMenu.Item
+                      className="copper-menu-item copper-menu-item-with-icon"
+                      onSelect={onCloseSplit}
+                    >
+                      <PanelRightClose size={14} strokeWidth={1.75} />
+                      Close split
+                    </DropdownMenu.Item>
+                  ) : null}
                   {onOpenInTasks ? (
                     <DropdownMenu.Item
                       className="copper-menu-item copper-menu-item-with-icon"

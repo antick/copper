@@ -17,6 +17,7 @@
 - Use reading mode in Notes and the viewer for an outline, typography controls, diagrams, math, document statistics, printing and export.
 - Customize editor typography and add an optional message when committing Vault changes.
 - Export a note as PDF or HTML from its file actions menu or the command palette. Exports include unsaved edits, embed Vault images and leave out properties. PDFs render in an isolated window that runs no scripts.
+- Split the Notes editor to work on two notes side by side. Use **Open to the side** (`⌘\` or `Ctrl+\`) to move a note into the other pane, switch panes with `⇧⌘\` or `Ctrl+Shift+\`, and use **Close split** to merge the tabs back. Each Vault remembers its split.
 
 ### Changed
 

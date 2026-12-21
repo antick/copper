@@ -71,9 +71,19 @@ const settings = object({
   navigationLayout: text,
   issueIdPrefix: text,
 });
+const sessionTabs = list(object({ path: text, preview: boolean }));
 const session = object({
-  tabs: list(object({ path: text, preview: boolean })),
+  tabs: sessionTabs,
   activePath: nullable(text),
+  notesSplit: optional(
+    nullable(
+      object({
+        tabs: sessionTabs,
+        activePath: nullable(text),
+        side: (value) => value === "left" || value === "right",
+      }),
+    ),
+  ),
   leftCollapsed: boolean,
   rightCollapsed: boolean,
   favorites: strings,
