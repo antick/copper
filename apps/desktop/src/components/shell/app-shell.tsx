@@ -536,9 +536,7 @@ export function AppShell({
                 label: note.title || note.path,
                 run: () => noteActions.openPinned(note.path),
               }))
-            : vaultId
-              ? [{ id: "focus", label: "Open Focus timer", run: showFocus }]
-              : []
+            : []
         }
       />
       <VaultSearchDialog

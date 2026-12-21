@@ -13,6 +13,7 @@ import {
   PREVIEW_TASK_UNHANDLED,
 } from "@/preview/preview-task-service";
 import { PREVIEW_VAULT_TREE } from "@/preview/preview-vault-tree";
+import { parseFocus } from "../../shared/focus";
 import {
   isArchivedTaskPath,
   isTaskSourcePath,
@@ -335,7 +336,9 @@ function dispatch(cmd: string, args?: Record<string, unknown>) {
     case "load_focus":
       return {
         revision: "",
-        data: JSON.parse(localStorage.getItem("demo-focus") ?? "null"),
+        data: localStorage.getItem("demo-focus")
+          ? parseFocus(String(localStorage.getItem("demo-focus")))
+          : null,
       };
     case "save_focus":
       localStorage.setItem("demo-focus", String(payload.raw));

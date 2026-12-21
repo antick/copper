@@ -52,6 +52,28 @@ try {
   const opened = app.waitForEvent("window", { timeout: 10000 });
   await click("Floating timer");
   const mini = await opened;
+  await mini.waitForFunction(() =>
+    Boolean(document.documentElement.dataset.colorTheme),
+  );
+  assert.equal(await mini.evaluate(() => Boolean(window.copperDesktop)), false);
+  const originalTheme = await mini
+    .locator("html")
+    .getAttribute("data-color-theme");
+  await click("Toggle theme");
+  await page.waitForFunction(
+    (old) => document.documentElement.dataset.colorTheme !== old,
+    originalTheme,
+  );
+  const theme = await page.locator("html").getAttribute("data-color-theme");
+  await mini.waitForFunction(
+    (expected) => document.documentElement.dataset.colorTheme === expected,
+    theme,
+  );
+  assert.ok(
+    await mini.evaluate(() =>
+      getComputedStyle(document.body).getPropertyValue("--accent").trim(),
+    ),
+  );
   await mini.getByText("Pause", { exact: true }).click();
   await page.getByText("Paused", { exact: true }).waitFor();
   await assertStableHover("Resume");

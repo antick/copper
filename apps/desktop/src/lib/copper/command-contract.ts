@@ -133,6 +133,7 @@ const commands: Record<string, Record<string, Rule>> = {
   save_settings: { settings },
   load_session: vault,
   focus_desktop: {
+    theme: text,
     running: boolean,
     active: boolean,
     shortcut: boolean,

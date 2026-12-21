@@ -9,12 +9,17 @@ import {
 } from "electron";
 import { brandIconPath } from "./brand";
 import { resolvePreloadScript } from "./preload-path";
+import { isPackagedApp } from "./runtime";
+import { rendererLocation } from "./security-policy";
 
 const key = "CommandOrControl+Alt+Shift+F";
 let tray: Tray | undefined,
   mini: BrowserWindow | undefined,
   owner: WebContents | undefined;
 let registered = false;
+let display:
+  | { label: string; clock: string; action: string; theme: string }
+  | undefined;
 function send(action: string) {
   if (owner && !owner.isDestroyed()) {
     if (action === "show") BrowserWindow.fromWebContents(owner)?.show();
@@ -33,19 +38,10 @@ function clear() {
   tray = undefined;
   mini?.destroy();
   mini = undefined;
+  display = undefined;
   if (registered) globalShortcut.unregister(key);
   registered = false;
 }
-const miniPage = `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><style>
-:root{color-scheme:light dark;--ink:light-dark(#27231f,#f4f4f5);--accent:light-dark(#8f4f36,#60a5fa);--paper:light-dark(#fffdf9,#18181b)}
-body{font:13px system-ui;background:var(--paper);color:var(--ink);margin:14px 16px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;app-region:drag}
-button{font:inherit;font-weight:500;color:inherit;app-region:no-drag;border:0;border-radius:6px;height:30px;cursor:pointer;background:light-dark(#f3efe8,#29292d);padding:0 10px}
-#label{width:100%;padding:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;background:transparent}
-#toggle{width:76px;background:var(--accent);color:var(--paper)}
-button:hover{filter:brightness(.92)}
-#label:hover{color:var(--accent)}
-b{font-size:25px;letter-spacing:-.04em;font-weight:550;margin-right:auto;font-variant-numeric:tabular-nums}
-</style><button id="label">Focus</button><b></b><button id="toggle">Pause</button><button id="stop">Stop</button>`;
 export function focusDesktop(
   sender: WebContents,
   args: Record<string, unknown>,
@@ -103,14 +99,20 @@ export function focusDesktop(
       win.on("closed", () => {
         if (mini === win) mini = undefined;
       });
-      win.webContents.once("did-finish-load", () =>
-        win.webContents.send("focus:display", { label, clock, action }),
+      win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+      win.webContents.on("will-navigate", (event) => event.preventDefault());
+      win.webContents.once("did-finish-load", () => {
+        if (win === mini) win.webContents.send("focus:display", display);
+      });
+      const location = rendererLocation(
+        __dirname,
+        isPackagedApp() ? undefined : process.env.ELECTRON_RENDERER_URL,
       );
-      void win.loadURL(
-        `data:text/html;charset=utf-8,${encodeURIComponent(miniPage)}`,
-      );
+      void win.loadURL(new URL("mini.html", location).href);
     }
-    mini?.webContents.send("focus:display", { label, clock, action });
+    display = { label, clock, action, theme: String(args.theme) };
+    if (mini && !mini.webContents.isLoadingMainFrame())
+      mini.webContents.send("focus:display", display);
     if (!tray) {
       const icon = nativeImage.createFromPath(brandIconPath());
       if (!icon.isEmpty())

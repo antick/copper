@@ -11,6 +11,18 @@ Copper SHALL support a Pomodoro, stopwatch and countdown, with controls availabl
 - **WHEN** the Vault reopens with a timed interval in progress
 - **THEN** elapsed time is restored up to the interval limit
 
+#### Scenario: Linked timer mode
+- **WHEN** a user starts from an issue or document after choosing a timer mode
+- **THEN** Copper uses the selected mode for that Vault
+
+#### Scenario: Repeating a block
+- **WHEN** a user starts the next interval after completing a planned countdown
+- **THEN** Copper repeats the block duration and preserves the default countdown
+
+#### Scenario: Desktop controls
+- **WHEN** the application palette changes with the floating timer open
+- **THEN** the floating timer uses the new palette without gaining access to the Vault bridge
+
 ### Requirement: Local history
 Copper SHALL retain editable sessions, preferences, estimates and planned work per Vault and derive Today, Insights and optional Journal totals from recorded work.
 
@@ -21,3 +33,15 @@ Copper SHALL retain editable sessions, preferences, estimates and planned work p
 #### Scenario: Conflict
 - **WHEN** another writer changed the loaded file
 - **THEN** Copper reports the failure and preserves the newer file
+
+#### Scenario: Temporary save failure
+- **WHEN** a write fails without a revision conflict
+- **THEN** the latest snapshot remains available to retry and Copper waits for confirmation before reporting it saved
+
+#### Scenario: Matching start times
+- **WHEN** two sessions start at the same time
+- **THEN** editing or removing one leaves the other unchanged
+
+#### Scenario: Project identity
+- **WHEN** a project changes title or shares a title with another project or activity
+- **THEN** Insights groups identified sessions by project ID independently of the title

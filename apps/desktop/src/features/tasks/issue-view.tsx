@@ -134,6 +134,7 @@ export function IssueView({
             target={{
               key: `issue:${issue.id}`,
               label: `${issue.id} · ${issue.title}`,
+              projectId: issue.project ?? undefined,
               project: issueProject?.title ?? "Tasks",
             }}
           />

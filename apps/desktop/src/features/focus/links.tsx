@@ -18,7 +18,9 @@ export function FocusLink({
     estimate = f.d.estimates[target.key] * 60;
   const label = f.d.timer ? "Show active timer" : "Start focus session";
   const action = (
-    <Tooltip content={`${label} · ${total}`}>
+    <Tooltip
+      content={`${label} · ${f.d.timer?.mode ?? f.d.preferredMode ?? "Pomodoro"} · ${total}`}
+    >
       <IconButton label={label} onClick={() => f.start(target)}>
         <Timer size={16} />
       </IconButton>
@@ -109,7 +111,7 @@ export function JournalFocus() {
         Today’s focus · {duration(sum(entries))} · {entries.length} sessions
       </summary>
       {entries.map((e) => (
-        <p key={e.at}>
+        <p key={e.id}>
           <span>{e.label}</span>
           {duration(e.seconds)}
         </p>

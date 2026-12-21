@@ -12,7 +12,9 @@ it("round trips Focus without overwriting newer Vault data", () => {
     const raw = JSON.stringify(initial);
     writeFocus(root, raw, rev);
     expect(readFocus(root).data).toEqual(initial);
-    expect(() => writeFocus(root, raw, rev)).toThrow();
+    expect(() => writeFocus(root, raw, rev)).toThrow(
+      expect.objectContaining({ code: "focus_conflict" }),
+    );
     expect(() => writeFocus(root, "{}", readFocus(root).revision)).toThrow();
     expect(readFocus(root).data).toEqual(initial);
   } finally {

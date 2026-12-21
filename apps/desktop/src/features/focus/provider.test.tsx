@@ -53,7 +53,11 @@ it("serializes rapid status actions against the last saved revision and summariz
   expect(screen.getByText(/Today’s focus · 12s/)).toBeInTheDocument();
 });
 it("exposes save conflicts and never overwrites a newer revision", async () => {
-  const save = vi.fn().mockRejectedValue(Error("Changed on disk"));
+  const save = vi
+    .fn()
+    .mockRejectedValue(
+      Object.assign(Error("Changed on disk"), { code: "focus_conflict" }),
+    );
   vi.spyOn(
     window.copperDesktop as NonNullable<typeof window.copperDesktop>,
     "invoke",
@@ -72,4 +76,32 @@ it("exposes save conflicts and never overwrites a newer revision", async () => {
     expect(screen.getByLabelText("Start focus session")).toBeInTheDocument(),
   );
   expect(save).toHaveBeenCalledTimes(1);
+});
+
+it("retries the latest unsaved snapshot using the last successful revision", async () => {
+  const save = vi
+    .fn()
+    .mockResolvedValueOnce("1")
+    .mockRejectedValueOnce(Error("Disk full"))
+    .mockResolvedValueOnce("2");
+  vi.spyOn(
+    window.copperDesktop as NonNullable<typeof window.copperDesktop>,
+    "invoke",
+  ).mockImplementation(async (cmd, args) =>
+    cmd === "load_focus"
+      ? { data: initial, revision: "0" }
+      : cmd === "save_focus"
+        ? save(args)
+        : true,
+  );
+  mount();
+  fireEvent.click(await screen.findByLabelText("Start focus session"));
+  fireEvent.click(screen.getByLabelText("Pause timer"));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Disk full");
+  fireEvent.click(screen.getByText("Retry save"));
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  expect(save.mock.calls[2][0]).toEqual(save.mock.calls[1][0]);
+  expect(save.mock.calls[2][0].revision).toBe("1");
+  fireEvent.click(screen.getByLabelText("Resume timer"));
+  await waitFor(() => expect(save.mock.calls[3][0].revision).toBe("2"));
 });

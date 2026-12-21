@@ -65,6 +65,7 @@ if (process.argv.includes("--focus-mini")) {
           ipcRenderer.send("focus:mini", id === "label" ? "show" : id),
         );
     ipcRenderer.on("focus:display", (_, data) => {
+      document.documentElement.dataset.colorTheme = data.theme;
       for (const [sel, text] of [
         ["#label", data.label],
         ["b", data.clock],
@@ -99,7 +100,10 @@ if (process.argv.includes("--focus-mini")) {
   contextBridge.exposeInMainWorld("viewer", viewer);
 } else contextBridge.exposeInMainWorld("copperDesktop", api);
 
-if (!process.argv.includes("--copper-viewer"))
+if (
+  !process.argv.includes("--copper-viewer") &&
+  !process.argv.includes("--focus-mini")
+)
   window.addEventListener(
     "click",
     (event) => {

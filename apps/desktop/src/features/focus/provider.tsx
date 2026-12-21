@@ -7,6 +7,8 @@ import {
   useRef,
   useState,
 } from "react";
+import { registerCommand } from "@/app/commands/registry";
+import { useEffectiveColorTheme } from "@/features/settings/settings-provider";
 import { copperInvoke } from "@/lib/copper/invoke";
 import {
   begin,
@@ -60,9 +62,14 @@ type State = {
   save: (patch: Partial<FocusData>) => void;
   open: (view: View) => void;
   view: View;
-  start: (target: Target, mode?: Timer["mode"]) => void;
+  start: (
+    target: Target,
+    mode?: Timer["mode"],
+    countdownSeconds?: number,
+  ) => void;
   pause: () => void;
   stop: () => void;
+  saved: boolean;
   completed: Timer | null;
   rest: () => void;
   mini: () => void;
@@ -87,13 +94,17 @@ export function FocusProvider({
   show: () => void;
   children: ReactNode;
 }) {
+  const theme = useEffectiveColorTheme();
   const [sound, setSound] = useState("Off");
   const [notice, warn] = useState("");
   const [data, set] = useState<FocusData | null>(null);
   const [error, fail] = useState("");
   const [view, select] = useState<View>("Timer");
   const [completed, complete] = useState<Timer | null>(null);
-  const queue = useRef(Promise.resolve(""));
+  const queue = useRef(Promise.resolve());
+  const revision = useRef("");
+  const conflict = useRef(false);
+  const [saved, markSaved] = useState(true);
   const current = useRef(initial);
   const d = data ?? initial;
   useSound(d.timer?.since && !d.timer.break ? sound : "Off");
@@ -106,7 +117,7 @@ export function FocusProvider({
       .then((r) => {
         if (!live) return;
         current.current = r.data ?? initial;
-        queue.current = Promise.resolve(r.revision);
+        revision.current = r.revision;
         set(current.current);
       })
       .catch((e) => {
@@ -121,23 +132,47 @@ export function FocusProvider({
     if (next.timer) complete(null);
     current.current = next;
     set(next);
-    queue.current = queue.current.then((revision) =>
-      copperInvoke<string>("save_focus", {
-        vaultId,
-        revision,
-        raw: JSON.stringify(next),
-      }),
-    );
-    void queue.current.catch((e) => fail(String(e)));
+    markSaved(false);
+    queue.current = queue.current.then(async () => {
+      if (conflict.current) return;
+      try {
+        revision.current = await copperInvoke<string>("save_focus", {
+          vaultId,
+          revision: revision.current,
+          raw: JSON.stringify(next),
+        });
+        if (next === current.current) {
+          fail("");
+          markSaved(true);
+        }
+      } catch (e) {
+        // Only an explicit reload can adopt a different writer's revision.
+        conflict.current = (e as { code?: string })?.code === "focus_conflict";
+        fail(String(e));
+      }
+    });
   }
   function open(v: View) {
     select(v);
     show();
   }
-  function start(target: Target, mode: Timer["mode"] = "Pomodoro") {
+  function start(
+    target: Target,
+    mode: Timer["mode"] = current.current.preferredMode ?? "Pomodoro",
+    countdownSeconds?: number,
+  ) {
     if (!current.current.timer) {
       complete(null);
-      save(begin(current.current, target, mode, Date.now()));
+      save(
+        begin(
+          current.current,
+          target,
+          mode,
+          Date.now(),
+          false,
+          countdownSeconds,
+        ),
+      );
     }
     open("Timer");
   }
@@ -148,11 +183,12 @@ export function FocusProvider({
     complete(null);
     save(finish(current.current, Date.now()));
   }
-  function desktop(event: string) {
+  function desktop(event: string, palette = theme) {
     const t = current.current.timer;
     const n = t ? elapsed(t, Date.now()) : 0;
     return copperInvoke<boolean>("focus_desktop", {
       event,
+      theme: palette,
       shortcut: event !== "clear" && current.current.shortcut,
       active: !!t && event !== "clear",
       running: !!t?.since,
@@ -181,21 +217,27 @@ export function FocusProvider({
     }
   });
   const act = useEffectEvent((a: unknown) => {
+    if (a === "show") {
+      open("Timer");
+      return;
+    }
     if (!data) return;
     if (a === "toggle") {
       if (current.current.timer) pause();
       else start(free);
     }
     if (a === "stop") stop();
-    if (a === "show") open("Timer");
   });
-  const sync = useEffectEvent((event: string) => void desktop(event));
+  const sync = useEffectEvent(
+    (event: string, palette?: typeof theme) => void desktop(event, palette),
+  );
   useEffect(() => {
     if (!data) return;
-    sync("sync");
-  }, [data]);
+    sync("sync", theme);
+  }, [data, theme]);
   useEffect(() => {
     if (!vaultId) return;
+    const unregister = registerCommand("open-focus", () => act("show"));
     const off = window.copperDesktop?.on("focus:action", act);
     let today = day(Date.now());
     const id = setInterval(() => {
@@ -208,6 +250,7 @@ export function FocusProvider({
     }, 1000);
     return () => {
       clearInterval(id);
+      unregister();
       off?.();
       sync("clear");
     };
@@ -227,6 +270,7 @@ export function FocusProvider({
               pause,
               stop,
               completed,
+              saved,
               rest: () => {
                 if (completed) {
                   save(begin(d, completed, "Pomodoro", Date.now(), true));
@@ -246,7 +290,12 @@ export function FocusProvider({
       )}{" "}
       {error && (
         <div role="alert" className="focus-error">
-          Focus error · {error} Check the Vault file before reopening.{" "}
+          Focus error · {error} {data && "Changes are unsaved. "}
+          {data && !conflict.current && (
+            <button type="button" onClick={() => save({})}>
+              Retry save
+            </button>
+          )}
           {data && (
             <button
               type="button"

@@ -9,3 +9,6 @@ Store timestamp transitions and session snapshots in .copper/focus.json, using c
 
 ## Risks / Trade-offs
 Renamed paths retain historical labels. A stale file must surface an error. Verify timer transitions, isolation, UI and native behavior.
+
+## Review decisions
+Persist the selected mode in the Vault. Assign missing session and block IDs when reading older files and retain them on the next checked save. Preserve historical titles for entries without a project ID because titles alone cannot identify a project. Retry temporary failures against the last confirmed revision. A conflict requires reopening the Vault and never silently adopts another writer's revision.

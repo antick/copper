@@ -16,7 +16,7 @@ import {
   Target,
   Timer,
 } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { WorkspaceTopBar } from "@/components/shell/workspace-top-bar";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -154,28 +154,31 @@ function TimerView({
 }) {
   const f = useFocus();
   const t = f?.d.timer ?? null;
-  const n = useTime(t);
-  const [choice, choose] = useState<Interval["mode"]>("Pomodoro");
+
   const issues = useTaskIssues(vaultId),
     projects = useTaskProjects(vaultId),
     notes = useNoteList(vaultId, "all", "");
   const [key, pick] = useState("");
-  const targets = [
-    ...(issues.data ?? []).map((i) => ({
-      key: `issue:${i.id}`,
-      label: `${i.id} · ${i.title}`,
-      project: projects.data?.find((p) => p.id === i.project)?.title ?? "Tasks",
-    })),
-    ...(notes.data ?? []).map((n) => ({
-      key: `note:${n.path}`,
-      label: n.path,
-      project: "Notes",
-    })),
-  ];
+  const targets = useMemo(() => {
+    const titles = new Map(projects.data?.map((p) => [p.id, p.title]));
+    return [
+      ...(issues.data ?? []).map((i) => ({
+        key: `issue:${i.id}`,
+        label: `${i.id} · ${i.title}`,
+        projectId: i.project ?? undefined,
+        project: titles.get(i.project ?? "") ?? "Tasks",
+      })),
+      ...(notes.data ?? []).map((n) => ({
+        key: `note:${n.path}`,
+        label: n.path,
+        project: "Notes",
+      })),
+    ];
+  }, [issues.data, projects.data, notes.data]);
   const [label, name] = useState("");
   if (!f) return null;
   const { d, completed } = f,
-    mode = t?.mode ?? choice;
+    mode = t?.mode ?? d.preferredMode ?? "Pomodoro";
   const limit =
     t?.limit ??
     (mode === "Pomodoro" ? d.minutes : mode === "Countdown" ? d.countdown : 0) *
@@ -195,41 +198,16 @@ function TimerView({
               type="button"
               disabled={!!t && m !== mode}
               aria-pressed={mode === m}
-              onClick={() => choose(m)}
+              onClick={() => {
+                if (!t) f.save({ preferredMode: m });
+              }}
             >
               {m}
             </button>
           ))}
         </div>
       )}
-      <div
-        className="focus-dial"
-        style={{
-          background: `conic-gradient(var(--accent) ${100 * (limit ? n / limit : (n % 3600) / 3600)}%,var(--border-subtle) 0)`,
-        }}
-      >
-        <div>
-          <span className="focus-phase">
-            {t?.break
-              ? "Break"
-              : mode === "Pomodoro"
-                ? `Focus · ${(d.round % 4) + 1} of 4`
-                : mode}
-          </span>
-          <strong role="timer">{clock(limit ? limit - n : n)}</strong>
-          {t && !t.since ? (
-            <span>Paused</span>
-          ) : mode === "Pomodoro" && !t?.break ? (
-            <div className="focus-rounds" aria-hidden="true">
-              {[0, 1, 2, 3].map((i) => (
-                <i key={i} data-filled={i <= d.round % 4} />
-              ))}
-            </div>
-          ) : (
-            <span>{t ? "Running" : "Ready"}</span>
-          )}
-        </div>
-      </div>
+      <Dial t={t} limit={limit} mode={mode} round={d.round} />
       {t ? (
         <strong className="focus-current">{t.label}</strong>
       ) : (
@@ -309,7 +287,11 @@ function TimerView({
       </div>
       {completed && !t && (
         <div className="focus-row focus-complete" role="status">
-          {completed.break ? "Break complete" : "Session saved"}
+          {completed.break
+            ? "Break complete"
+            : f.saved
+              ? "Session saved"
+              : "Session complete"}
           {!completed.break && completed.mode === "Pomodoro" && (
             <button type="button" onClick={f.rest}>
               Take {d.round > 0 && d.round % 4 === 0 ? d.long : d.short} min
@@ -318,7 +300,7 @@ function TimerView({
           )}
           <button
             type="button"
-            onClick={() => f.start(completed, completed.mode)}
+            onClick={() => f.start(completed, completed.mode, completed.limit)}
           >
             Start next
           </button>
@@ -435,5 +417,49 @@ function Preferences() {
         })}
       </SettingsSection>
     </>
+  );
+}
+
+function Dial({
+  t,
+  limit,
+  mode,
+  round,
+}: {
+  t: Interval | null;
+  limit: number;
+  mode: Interval["mode"];
+  round: number;
+}) {
+  const n = useTime(t);
+  return (
+    <div
+      className="focus-dial"
+      style={{
+        background: `conic-gradient(var(--accent) ${100 * (limit ? n / limit : (n % 3600) / 3600)}%,var(--border-subtle) 0)`,
+      }}
+    >
+      <div>
+        <span className="focus-phase">
+          {t?.break
+            ? "Break"
+            : mode === "Pomodoro"
+              ? `Focus · ${(round % 4) + 1} of 4`
+              : mode}
+        </span>
+        <strong role="timer">{clock(limit ? limit - n : n)}</strong>
+        {t && !t.since ? (
+          <span>Paused</span>
+        ) : mode === "Pomodoro" && !t?.break ? (
+          <div className="focus-rounds" aria-hidden="true">
+            {[0, 1, 2, 3].map((i) => (
+              <i key={i} data-filled={i <= round % 4} />
+            ))}
+          </div>
+        ) : (
+          <span>{t ? "Running" : "Ready"}</span>
+        )}
+      </div>
+    </div>
   );
 }

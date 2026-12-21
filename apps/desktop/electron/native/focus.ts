@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { parseFocus } from "../../shared/focus";
 import { atomicWrite } from "./atomic-write";
+import { CopperError } from "./errors";
 import { resolveInVault } from "./path";
 
 function file(root: string) {
@@ -25,7 +26,10 @@ export function writeFocus(root: string, raw: string, expected: string) {
   parseFocus(raw);
   atomicWrite(file(root), raw, () => {
     if (readFocus(root).revision !== expected)
-      throw Error("Focus changed on disk. Reopen the Vault before saving.");
+      throw new CopperError(
+        "focus_conflict",
+        "Focus changed on disk. Reopen the Vault before saving.",
+      );
   });
   return revision(raw);
 }

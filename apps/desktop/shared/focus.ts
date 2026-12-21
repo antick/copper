@@ -1,6 +1,11 @@
 export const modes = ["Pomodoro", "Stopwatch", "Countdown"] as const;
-export type Target = { key: string; label: string; project: string };
-export type Entry = Target & { at: number; seconds: number };
+export type Target = {
+  key: string;
+  label: string;
+  project: string;
+  projectId?: string;
+};
+export type Entry = Target & { id: string; at: number; seconds: number };
 export type Timer = Entry & {
   since: number | null;
   limit: number;
@@ -8,6 +13,7 @@ export type Timer = Entry & {
   break: boolean;
 };
 export type FocusData = {
+  preferredMode?: Timer["mode"];
   sessions: Entry[];
   plans: Entry[];
   timer: Timer | null;
@@ -49,6 +55,8 @@ function entry(e: Entry) {
   return (
     e &&
     [e.key, e.label, e.project].every((s) => typeof s === "string") &&
+    (e.projectId === undefined || typeof e.projectId === "string") &&
+    (e.id === undefined || (typeof e.id === "string" && e.id.length > 0)) &&
     Number.isSafeInteger(e.at) &&
     e.at > 0 &&
     e.at < 8640000000000000 &&
@@ -61,6 +69,7 @@ export function parseFocus(raw: string): FocusData {
   const t = d?.timer;
   if (
     !d ||
+    (d.preferredMode !== undefined && !modes.includes(d.preferredMode)) ||
     ![d.sessions, d.plans].every((a) => Array.isArray(a) && a.every(entry)) ||
     ![d.minutes, d.short, d.long, d.goal, d.countdown].every(positive) ||
     ![d.notify, d.shortcut, d.journal].every((b) => typeof b === "boolean") ||
@@ -82,6 +91,13 @@ export function parseFocus(raw: string): FocusData {
     )
   )
     throw Error("Invalid Focus data");
+  // Older Vaults have no IDs. Preserve each row even when start times match.
+  const seen = new Set<string>();
+  for (const e of [...d.sessions, ...d.plans, ...(t ? [t] : [])]) {
+    e.id ??= crypto.randomUUID();
+    if (seen.has(e.id)) throw Error("Duplicate Focus entry ID");
+    seen.add(e.id);
+  }
   return d;
 }
 export function begin(
@@ -90,6 +106,7 @@ export function begin(
   mode: Timer["mode"],
   now: number,
   rest = false,
+  countdownSeconds?: number,
 ): FocusData {
   const minutes = rest
     ? d.round > 0 && d.round % 4 === 0
@@ -103,12 +120,17 @@ export function begin(
   return {
     ...d,
     timer: {
+      id: crypto.randomUUID(),
+      projectId: target.projectId,
       key: target.key,
       label: target.label,
       project: target.project,
       mode,
       break: rest,
-      limit: minutes * 60,
+      limit:
+        mode === "Countdown" && !rest
+          ? (countdownSeconds ?? minutes * 60)
+          : minutes * 60,
       since: now,
       at: now,
       seconds: 0,
@@ -138,13 +160,13 @@ export function finish(d: FocusData, now: number): FocusData {
   const t = d.timer;
   if (!t || t.break) return { ...d, timer: null };
   const seconds = Math.floor(elapsed(t, now));
-  const { at, label, key, project } = t;
+  const { id, at, label, key, project, projectId } = t;
   return {
     ...d,
     timer: null,
     round: d.round + Number(t.mode === "Pomodoro" && seconds === t.limit),
     sessions: seconds
-      ? [{ at, label, key, project, seconds }, ...d.sessions]
+      ? [{ id, at, label, key, project, projectId, seconds }, ...d.sessions]
       : d.sessions,
   };
 }

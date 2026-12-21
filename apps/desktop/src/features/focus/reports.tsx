@@ -31,7 +31,7 @@ export function Log({ today }: { today: boolean }) {
       .sort((a, b) => (plan ? a.at - b.at : b.at - a.at));
     return list.length ? (
       list.map((e) => (
-        <div className="focus-line" key={e.at + e.key}>
+        <div className="focus-line" key={e.id}>
           <div>
             {e.label}
             <small>
@@ -49,14 +49,16 @@ export function Log({ today }: { today: boolean }) {
               disabled={!!d.timer}
               onClick={() => {
                 const next = begin(
-                  { ...d, countdown: e.seconds / 60 },
+                  d,
                   e,
                   "Countdown",
                   Date.now(),
+                  false,
+                  e.seconds,
                 );
                 save({
                   timer: next.timer,
-                  plans: d.plans.filter((p) => p !== e),
+                  plans: d.plans.filter((p) => p.id !== e.id),
                 });
                 open("Timer");
               }}
@@ -114,7 +116,13 @@ export function Log({ today }: { today: boolean }) {
             set({
               plan: today,
               add: true,
-              entry: { ...free, label: "", at: Date.now(), seconds: 1500 },
+              entry: {
+                id: crypto.randomUUID(),
+                ...free,
+                label: "",
+                at: Date.now(),
+                seconds: 1500,
+              },
             })
           }
         >
@@ -124,7 +132,7 @@ export function Log({ today }: { today: boolean }) {
       </div>
       {edit && (
         <form
-          key={edit.entry.at}
+          key={edit.entry.id}
           className="focus-form"
           onSubmit={(event) => {
             event.preventDefault();
@@ -135,13 +143,16 @@ export function Log({ today }: { today: boolean }) {
             const e = {
               ...edit.entry,
               label,
-              at: new Date(String(form.get("date"))).getTime(),
+              at:
+                form.get("date") === dateInput(edit.entry.at)
+                  ? edit.entry.at
+                  : new Date(String(form.get("date"))).getTime(),
               seconds: Math.round(Number(form.get("minutes")) * 60),
             };
             save({
               [field]: edit.add
                 ? [e, ...d[field]]
-                : d[field].map((old) => (old === edit.entry ? e : old)),
+                : d[field].map((old) => (old.id === edit.entry.id ? e : old)),
             });
             set(null);
           }}
@@ -194,7 +205,9 @@ export function Log({ today }: { today: boolean }) {
                 type="button"
                 onClick={() => {
                   const field = edit.plan ? "plans" : "sessions";
-                  save({ [field]: d[field].filter((e) => e !== edit.entry) });
+                  save({
+                    [field]: d[field].filter((e) => e.id !== edit.entry.id),
+                  });
                   set(null);
                 }}
               >
@@ -234,13 +247,38 @@ export function Insights({ entries }: { entries: Entry[] }) {
     streak++;
     start.setDate(start.getDate() - 1);
   }
-  const projects = new Map<string, number>(),
+  const projects = new Map<
+      string,
+      { name: string; seconds: number; at: number }
+    >(),
     hours = new Map<number, number>();
   for (const e of entries) {
     if (!week.some((x) => x.date.toDateString() === day(e.at))) continue;
-    projects.set(e.project, (projects.get(e.project) ?? 0) + e.seconds);
+    const group = e.projectId
+      ? `project:${e.projectId}`
+      : e.key.startsWith("issue:")
+        ? `legacy:${e.project}`
+        : e.key.startsWith("note:")
+          ? "notes"
+          : "personal";
+    const prev = projects.get(group);
+    projects.set(group, {
+      name: prev && prev.at > e.at ? prev.name : e.project,
+      seconds: (prev?.seconds ?? 0) + e.seconds,
+      at: Math.max(prev?.at ?? 0, e.at),
+    });
     const h = new Date(e.at).getHours();
     hours.set(h, (hours.get(h) ?? 0) + e.seconds);
+  }
+  const labels = new Map<string, number>();
+  for (const { name } of projects.values())
+    labels.set(name, (labels.get(name) ?? 0) + 1);
+  function projectLabel(group: string, name: string) {
+    if (labels.get(name) === 1) return name;
+    if (group.startsWith("project:")) return `${name} · ${group.slice(8)}`;
+    if (group === "notes") return `${name} · Documents`;
+    if (group === "personal") return `${name} · Personal activity`;
+    return `${name} · Unlinked tasks`;
   }
   const best = [...hours].sort((a, b) => b[1] - a[1])[0]?.[0];
   return (
@@ -287,13 +325,16 @@ export function Insights({ entries }: { entries: Entry[] }) {
         ))}
       </div>
       <h3>By project</h3>
-      {[...projects].map(([project, n]) => (
-        <div className="focus-line" key={project}>
-          <div>{project}</div>
-          <progress aria-label={project} value={n} max={total || 1} />
-          <span>{duration(n)}</span>
-        </div>
-      ))}
+      {[...projects].map(([group, { name, seconds: n }]) => {
+        const project = projectLabel(group, name);
+        return (
+          <div className="focus-line" key={group}>
+            <div>{project}</div>
+            <progress aria-label={project} value={n} max={total || 1} />
+            <span>{duration(n)}</span>
+          </div>
+        );
+      })}
       {best !== undefined ? (
         <p>Most focused start hour · {best}:00</p>
       ) : (

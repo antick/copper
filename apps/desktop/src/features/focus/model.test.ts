@@ -25,3 +25,16 @@ it("caps overdue intervals and excludes long breaks", () => {
   expect(rest.timer?.limit).toBe(900);
   expect(finish(rest, 9000000).sessions).toEqual(d.sessions);
 });
+
+it("upgrades legacy rows independently and keeps their IDs across reloads", () => {
+  const row = { ...free, at: 1000, seconds: 60 };
+  const data = parseFocus(
+    JSON.stringify({ ...initial, sessions: [row, row], plans: [row] }),
+  );
+  const ids = [...data.sessions, ...data.plans].map((e) => e.id);
+  expect(new Set(ids).size).toBe(3);
+  expect(parseFocus(JSON.stringify(data))).toEqual(data);
+  expect(() =>
+    parseFocus(JSON.stringify({ ...data, plans: [data.sessions[0]] })),
+  ).toThrow(/Duplicate/);
+});
