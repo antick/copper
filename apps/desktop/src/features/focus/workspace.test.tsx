@@ -59,6 +59,7 @@ async function mount(data: FocusData = initial) {
       <FocusProvider vaultId="demo" show={vi.fn()}>
         <FocusWorkspace vaultId="demo" collapsed={false} toggle={vi.fn()} />
         <FocusLink
+          issue
           target={{
             key: "issue:AB-1",
             label: "Write",
@@ -186,4 +187,48 @@ it("keeps New note first and opens the timer through the registry", async () => 
   expect(palette.getAllByRole("button")[0]).toHaveTextContent("New note");
   fireEvent.click(palette.getByText("Open Focus timer"));
   expect(screen.getByRole("timer")).toBeVisible();
+});
+
+it("displays the same whole seconds the stopwatch saves", async () => {
+  const disk = await mount();
+  const now = vi.spyOn(Date, "now").mockReturnValue(10000);
+  click("Stopwatch");
+  click("Start");
+  now.mockReturnValue(11250);
+  click("Pause");
+  expect(screen.getByRole("timer")).toHaveTextContent("00:01");
+  click("Stop session");
+  await waitFor(() => expect(disk().sessions[0]?.seconds).toBe(1));
+});
+
+it("allows a label edit on a 25-hour session without shortening it", async () => {
+  const disk = await mount({
+    ...initial,
+    sessions: [{ ...row, seconds: 90000 }],
+  });
+  click("History");
+  fireEvent.click(screen.getByLabelText("Edit entry"));
+  fireEvent.change(screen.getByLabelText("Activity"), {
+    target: { value: "Long session" },
+  });
+  click("Save");
+  await waitFor(() =>
+    expect(disk().sessions[0]).toMatchObject({
+      label: "Long session",
+      seconds: 90000,
+    }),
+  );
+});
+
+it("restores the saved estimate and explains invalid input", async () => {
+  const disk = await mount({ ...initial, estimates: { "issue:AB-1": 30 } });
+  const input = screen.getByRole("spinbutton", { name: /Estimate/ });
+  fireEvent.change(input, { target: { value: "1500" } });
+  fireEvent.blur(input);
+  expect(input).toHaveValue(30);
+  expect(screen.getByRole("alert")).toHaveTextContent("1440");
+  fireEvent.change(input, { target: { value: "60" } });
+  fireEvent.blur(input);
+  expect(screen.queryByRole("alert")).toBeNull();
+  await waitFor(() => expect(disk().estimates["issue:AB-1"]).toBe(60));
 });

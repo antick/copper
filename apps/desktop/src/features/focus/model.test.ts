@@ -38,3 +38,14 @@ it("upgrades legacy rows independently and keeps their IDs across reloads", () =
     parseFocus(JSON.stringify({ ...data, plans: [data.sessions[0]] })),
   ).toThrow(/Duplicate/);
 });
+
+it.each([0, 1.5, 86401])(
+  "rejects a planned block of %s seconds on load",
+  (seconds) => {
+    const raw = JSON.stringify({
+      ...initial,
+      plans: [{ ...free, at: 1000, seconds }],
+    });
+    expect(() => parseFocus(raw)).toThrow("Invalid Focus data");
+  },
+);

@@ -447,7 +447,7 @@ function Dial({
               ? `Focus · ${(round % 4) + 1} of 4`
               : mode}
         </span>
-        <strong role="timer">{clock(limit ? limit - n : n)}</strong>
+        <strong role="timer">{clock(limit, n)}</strong>
         {t && !t.since ? (
           <span>Paused</span>
         ) : mode === "Pomodoro" && !t?.break ? (

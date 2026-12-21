@@ -70,7 +70,16 @@ export function parseFocus(raw: string): FocusData {
   if (
     !d ||
     (d.preferredMode !== undefined && !modes.includes(d.preferredMode)) ||
-    ![d.sessions, d.plans].every((a) => Array.isArray(a) && a.every(entry)) ||
+    !Array.isArray(d.sessions) ||
+    !d.sessions.every(entry) ||
+    !Array.isArray(d.plans) ||
+    !d.plans.every(
+      (e) =>
+        entry(e) &&
+        Number.isSafeInteger(e.seconds) &&
+        e.seconds > 0 &&
+        e.seconds <= 86400,
+    ) ||
     ![d.minutes, d.short, d.long, d.goal, d.countdown].every(positive) ||
     ![d.notify, d.shortcut, d.journal].every((b) => typeof b === "boolean") ||
     !Number.isSafeInteger(d.round) ||

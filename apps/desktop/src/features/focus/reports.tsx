@@ -189,7 +189,7 @@ export function Log({ today }: { today: boolean }) {
               name="minutes"
               min={edit.plan ? 1 : 0.01}
               step={edit.plan ? 1 : "any"}
-              max={1440}
+              max={edit.plan ? 1440 : undefined}
               defaultValue={edit.entry.seconds / 60}
             />
           </label>

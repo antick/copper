@@ -36,8 +36,10 @@ export function duration(seconds: number) {
         .filter(Boolean)
         .join(" ");
 }
-export function clock(seconds: number) {
-  const n = Math.ceil(seconds);
+export function clock(limit: number, elapsedSeconds: number) {
+  const n = limit
+    ? Math.ceil(limit - elapsedSeconds)
+    : Math.floor(elapsedSeconds);
   return [Math.floor(n / 60), n % 60]
     .map((x) => String(x).padStart(2, "0"))
     .join(":");
@@ -193,7 +195,7 @@ export function FocusProvider({
       active: !!t && event !== "clear",
       running: !!t?.since,
       label: t?.label ?? "",
-      clock: clock(t?.limit ? t.limit - n : n),
+      clock: clock(t?.limit ?? 0, n),
     })
       .then((ok) => {
         warn(

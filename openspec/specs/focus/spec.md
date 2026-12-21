@@ -57,4 +57,6 @@ Copper SHALL retain editable sessions, preferences, estimates and planned work p
 - [Timer transitions and validation](../../../apps/desktop/shared/focus.ts)
 - [Workspace integration](../../../apps/desktop/src/features/focus/provider.tsx)
 - [Vault persistence tests](../../../apps/desktop/electron/native/focus.test.ts)
+- [Desktop shortcut lifecycle](../../../apps/desktop/electron/main/focus.test.ts)
+- [Duration and estimate editing](../../../apps/desktop/src/features/focus/workspace.test.tsx)
 - [Electron smoke test](../../../apps/desktop/scripts/test-focus.mjs)

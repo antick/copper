@@ -1,4 +1,5 @@
 import { Pause, PictureInPicture2, Play, Square, Timer } from "lucide-react";
+import { useState } from "react";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
 import type { Target } from "../../../shared/focus";
@@ -11,6 +12,7 @@ export function FocusLink({
   issue?: boolean;
 }) {
   const f = useFocus();
+  const [invalid, setInvalid] = useState(false);
   if (!f) return null;
   const sessions = f.d.sessions.filter((e) => e.key === target.key);
   const seconds = sum(sessions),
@@ -42,9 +44,14 @@ export function FocusLink({
           min={1}
           max={1440}
           defaultValue={f.d.estimates[target.key]}
+          onChange={() => setInvalid(false)}
           onBlur={(e) => {
             const n = e.target.valueAsNumber;
-            if (!e.target.validity.valid) return;
+            if (!e.target.validity.valid) {
+              e.target.value = String(f.d.estimates[target.key] ?? "");
+              setInvalid(true);
+              return;
+            }
             const estimates = { ...f.d.estimates };
             if (n) estimates[target.key] = n;
             else delete estimates[target.key];
@@ -53,6 +60,9 @@ export function FocusLink({
         />{" "}
         min
       </label>
+      {invalid && (
+        <span role="alert">Enter a whole number from 1 to 1440 minutes.</span>
+      )}
       {estimate > 0 && (
         <>
           <progress aria-label="Estimate used" max={estimate} value={seconds} />
@@ -83,7 +93,7 @@ export function FocusStatus() {
   return (
     <div className="focus-row focus-link">
       <button type="button" onClick={() => f.open("Timer")}>
-        <Timer size={14} /> {clock(t.limit ? t.limit - n : n)} ·{" "}
+        <Timer size={14} /> {clock(t.limit, n)} ·{" "}
         <span>{t.break ? "Break" : t.label}</span>
       </button>
       <IconButton
