@@ -4,6 +4,7 @@
 
 ### Added
 
+- Track work with Pomodoro sessions, a stopwatch or a countdown in Focus. Link sessions to issues and notes, plan time blocks, review weekly totals and optionally show a daily summary in Journal. Each Vault stores its own history in `.copper/focus.json`.
 - Capture dated Markdown entries in Journal. Organize them with nested tags, search, pins and archives, tick checklists, and track activity and streaks. Turn an entry into a note or a Tasks issue.
 - Open standalone Markdown files in tabs without creating a Vault. The viewer supports explicit saves and detects changes on disk.
 - Use reading mode in Notes and the viewer for an outline, typography controls, diagrams, math, document statistics, printing and export.

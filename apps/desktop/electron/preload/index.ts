@@ -15,6 +15,7 @@ export type CopperDesktopApi = {
 const allowedSubscribe = new Set([
   "vault://fs",
   "workspace:open",
+  "focus:action",
   UPDATE_EVENT_CHANNEL,
 ]);
 
@@ -55,7 +56,26 @@ const api: CopperDesktopApi = {
   },
 };
 
-if (process.argv.includes("--copper-viewer")) {
+if (process.argv.includes("--focus-mini")) {
+  window.addEventListener("DOMContentLoaded", () => {
+    for (const id of ["toggle", "stop", "label"])
+      document
+        .getElementById(id)
+        ?.addEventListener("click", () =>
+          ipcRenderer.send("focus:mini", id === "label" ? "show" : id),
+        );
+    ipcRenderer.on("focus:display", (_, data) => {
+      for (const [sel, text] of [
+        ["#label", data.label],
+        ["b", data.clock],
+        ["#toggle", data.action],
+      ]) {
+        const el = document.querySelector(sel);
+        if (el) el.textContent = text;
+      }
+    });
+  });
+} else if (process.argv.includes("--copper-viewer")) {
   const viewer: import("../../shared/viewer").ViewerBridge = {
     request: (action, id, value, hash) => {
       if (typeof action !== "string" || action === "drop")

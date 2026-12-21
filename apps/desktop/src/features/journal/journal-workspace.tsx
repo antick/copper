@@ -13,6 +13,7 @@ import {
 import { WorkspaceTopBar } from "@/components/shell/workspace-top-bar";
 import { IconButton } from "@/components/ui/icon-button";
 import { PaneResizer } from "@/components/ui/pane-resizer";
+import { JournalFocus } from "@/features/focus/links";
 import {
   appendJournalComposerDraft,
   JournalComposerPanel,
@@ -702,6 +703,7 @@ export function JournalWorkspace({
                 onQueryChange={setQuery}
               />
             </div>
+            {!archivedView && <JournalFocus />}
             {!archivedView ? (
               <JournalComposerPanel
                 ref={composerRef}

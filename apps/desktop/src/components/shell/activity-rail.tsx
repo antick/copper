@@ -4,12 +4,15 @@ import {
   NotebookPen,
   Settings,
   SquareKanban,
+  Timer,
 } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
 
 export function ActivityRail({
   platform,
+  focusActive,
+  onOpenFocus,
   notesActive = true,
   tasksActive = false,
   journalActive = false,
@@ -21,6 +24,8 @@ export function ActivityRail({
   onOpenSettings,
 }: {
   platform?: string;
+  focusActive?: boolean;
+  onOpenFocus?: () => void;
   notesActive?: boolean;
   tasksActive?: boolean;
   journalActive?: boolean;
@@ -66,6 +71,17 @@ export function ActivityRail({
             <BookOpenText size={16} strokeWidth={1.75} />
           </IconButton>
         </Tooltip>
+        {onOpenFocus && (
+          <Tooltip content="Focus" side="right">
+            <IconButton
+              label="Focus"
+              aria-pressed={focusActive}
+              onClick={onOpenFocus}
+            >
+              <Timer size={16} strokeWidth={1.75} />
+            </IconButton>
+          </Tooltip>
+        )}
       </div>
       <span className="copper-header-spacer" data-copper-drag-region />
       <Tooltip content="Open another Vault" side="right">

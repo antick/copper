@@ -332,6 +332,16 @@ function dispatch(cmd: string, args?: Record<string, unknown>) {
     case "save_session":
       previewSession = payload.session as typeof previewSession;
       return null;
+    case "load_focus":
+      return {
+        revision: "",
+        data: JSON.parse(localStorage.getItem("demo-focus") ?? "null"),
+      };
+    case "save_focus":
+      localStorage.setItem("demo-focus", String(payload.raw));
+      return "";
+    case "focus_desktop":
+      return null;
     case "load_session":
       return previewSession;
     case "index_open_vault":

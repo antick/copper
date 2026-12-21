@@ -21,6 +21,7 @@ import { WorkspaceTopBar } from "@/components/shell/workspace-top-bar";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
 import type { SupportedFileKind } from "@/features/file-tree/types";
+import { FocusLink } from "@/features/focus/links";
 import { EditorTypographyControls } from "@/features/settings/editor-typography-controls";
 import { SettingsDialog } from "@/features/settings/settings-dialog";
 import type { EditorTab } from "@/features/tabs/types";
@@ -133,6 +134,15 @@ export function EditorPane({
         onToggleNavigation={onToggleNoteList}
         actions={
           <>
+            {path && (
+              <FocusLink
+                target={{
+                  key: `note:${path}`,
+                  label: path.split("/").at(-1) ?? path,
+                  project: "Notes",
+                }}
+              />
+            )}
             {markdown && onRead && (
               <Tooltip content="Reading mode">
                 <IconButton

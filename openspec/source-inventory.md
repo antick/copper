@@ -157,3 +157,9 @@ plans distinguishable from implementation evidence.
 - [Document validation and revision checks](../apps/desktop/electron/native/standalone.ts)
 - [Shared reading surface](../apps/desktop/src/reader/reader.tsx)
 - [Electron acceptance script](../apps/desktop/scripts/test-viewer.mjs)
+
+## Focus
+
+- [Timer model](../apps/desktop/shared/focus.ts) and [workspace](../apps/desktop/src/features/focus/workspace.tsx)
+- [Vault storage](../apps/desktop/electron/native/focus.ts) and [desktop controls](../apps/desktop/electron/main/focus.ts)
+- [Electron verification](../apps/desktop/scripts/test-focus.mjs)

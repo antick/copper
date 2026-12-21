@@ -1,0 +1,261 @@
+import { Pencil, Play } from "lucide-react";
+import { useState } from "react";
+import { IconButton } from "@/components/ui/icon-button";
+import { begin, type Entry, free } from "../../../shared/focus";
+import { day, duration, sum, useFocus } from "./provider";
+
+function dateInput(at: number) {
+  const date = new Date(at);
+  return new Date(at - date.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 16);
+}
+export function Log({ today }: { today: boolean }) {
+  const f = useFocus();
+  const [search, find] = useState("");
+  const [edit, set] = useState<{
+    entry: Entry;
+    plan: boolean;
+    add: boolean;
+  } | null>(null);
+  if (!f) return null;
+  const { d, save, open } = f;
+  function rows(plan: boolean) {
+    const field = plan ? "plans" : "sessions";
+    const list = d[field]
+      .filter(
+        (e) =>
+          (plan || !today || day(e.at) === day(Date.now())) &&
+          e.label.toLowerCase().includes(search.toLowerCase()),
+      )
+      .sort((a, b) => (plan ? a.at - b.at : b.at - a.at));
+    return list.length ? (
+      list.map((e) => (
+        <div className="focus-line" key={e.at + e.key}>
+          <div>
+            {e.label}
+            <small>
+              {new Date(e.at).toLocaleString(undefined, {
+                dateStyle: "medium",
+                timeStyle: "short",
+              })}{" "}
+              · {e.project}
+            </small>
+          </div>
+          <span>{duration(e.seconds)}</span>
+          {plan && (
+            <IconButton
+              label="Start time block"
+              disabled={!!d.timer}
+              onClick={() => {
+                const next = begin(
+                  { ...d, countdown: e.seconds / 60 },
+                  e,
+                  "Countdown",
+                  Date.now(),
+                );
+                save({
+                  timer: next.timer,
+                  plans: d.plans.filter((p) => p !== e),
+                });
+                open("Timer");
+              }}
+            >
+              <Play size={15} />
+            </IconButton>
+          )}
+          <IconButton
+            label="Edit entry"
+            onClick={() => set({ entry: e, plan, add: false })}
+          >
+            <Pencil size={14} />
+          </IconButton>
+        </div>
+      ))
+    ) : (
+      <p>{plan ? "No time blocks planned." : "No matching sessions."}</p>
+    );
+  }
+  return (
+    <>
+      {!today && (
+        <input
+          type="search"
+          placeholder="Search sessions"
+          aria-label="Search sessions"
+          value={search}
+          onChange={(e) => find(e.target.value)}
+        />
+      )}
+      <button
+        type="button"
+        onClick={() =>
+          set({
+            plan: today,
+            add: true,
+            entry: { ...free, label: "", at: Date.now(), seconds: 1500 },
+          })
+        }
+      >
+        {today ? "+ Time block" : "+ Add time"}
+      </button>
+      {edit && (
+        <form
+          key={edit.entry.at}
+          className="focus-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
+            const field = edit.plan ? "plans" : "sessions";
+            const label = String(form.get("label")).trim();
+            if (!label) return;
+            const e = {
+              ...edit.entry,
+              label,
+              at: new Date(String(form.get("date"))).getTime(),
+              seconds: Math.round(Number(form.get("minutes")) * 60),
+            };
+            save({
+              [field]: edit.add
+                ? [e, ...d[field]]
+                : d[field].map((old) => (old === edit.entry ? e : old)),
+            });
+            set(null);
+          }}
+        >
+          <input
+            required
+            name="label"
+            placeholder="Activity"
+            aria-label="Activity"
+            defaultValue={edit.entry.label}
+          />
+          <input
+            required
+            type="datetime-local"
+            min="1970-01-02T00:00"
+            max="9999-12-31T23:59"
+            aria-label="Start"
+            name="date"
+            defaultValue={dateInput(edit.entry.at)}
+          />
+          <label>
+            <input
+              required
+              type="number"
+              name="minutes"
+              min={edit.plan ? 1 : 0.01}
+              step={edit.plan ? 1 : "any"}
+              max={1440}
+              defaultValue={edit.entry.seconds / 60}
+            />{" "}
+            min
+          </label>
+          <button className="focus-primary" type="submit">
+            Save
+          </button>
+          <button type="button" onClick={() => set(null)}>
+            Cancel
+          </button>
+          {!edit.add && (
+            <button
+              type="button"
+              onClick={() => {
+                const field = edit.plan ? "plans" : "sessions";
+                save({ [field]: d[field].filter((e) => e !== edit.entry) });
+                set(null);
+              }}
+            >
+              Remove
+            </button>
+          )}
+        </form>
+      )}
+      {today && (
+        <>
+          <h3>Planned</h3>
+          {rows(true)}
+        </>
+      )}
+      <h3>Completed</h3>
+      {rows(false)}
+    </>
+  );
+}
+export function Insights({ entries }: { entries: Entry[] }) {
+  const totals = new Map<string, number>();
+  for (const e of entries)
+    totals.set(day(e.at), (totals.get(day(e.at)) ?? 0) + e.seconds);
+  const days = Array.from({ length: 182 }, (_, i) => {
+    const date = new Date();
+    date.setDate(date.getDate() - 181 + i);
+    return { date, value: totals.get(day(date.getTime())) ?? 0 };
+  });
+  const week = days.slice(-7),
+    total = sum(week.map((x) => ({ seconds: x.value })));
+  const peak = Math.max(1, ...days.map((x) => x.value));
+  let streak = 0;
+  const start = new Date();
+  if (!totals.has(day(start.getTime()))) start.setDate(start.getDate() - 1);
+  while (totals.get(day(start.getTime()))) {
+    streak++;
+    start.setDate(start.getDate() - 1);
+  }
+  const projects = new Map<string, number>(),
+    hours = new Map<number, number>();
+  for (const e of entries) {
+    if (!week.some((x) => x.date.toDateString() === day(e.at))) continue;
+    projects.set(e.project, (projects.get(e.project) ?? 0) + e.seconds);
+    const h = new Date(e.at).getHours();
+    hours.set(h, (hours.get(h) ?? 0) + e.seconds);
+  }
+  const best = [...hours].sort((a, b) => b[1] - a[1])[0]?.[0];
+  return (
+    <>
+      <p>Last 7 days</p>
+      <div className="focus-line">
+        <strong>{duration(total)} focused</strong>
+        <span>{duration(total / 7)} daily average</span>
+        <span>{streak} day streak</span>
+      </div>
+      <div className="focus-bars">
+        {week.map(({ date, value }) => (
+          <div key={date.toDateString()}>
+            <small>{duration(value)}</small>
+            <i
+              style={{
+                height: Math.max(
+                  2,
+                  (110 * value) / Math.max(1, ...week.map((x) => x.value)),
+                ),
+              }}
+            />
+            {date.toLocaleDateString(undefined, { weekday: "short" })}
+          </div>
+        ))}
+      </div>
+      <h3>Consistency · Last 26 weeks</h3>
+      <div className="focus-heat">
+        {days.map(({ date, value }) => (
+          <i
+            key={date.toDateString()}
+            title={`${date.toDateString()} · ${duration(value)}`}
+            style={{ opacity: value ? 0.25 + (0.75 * value) / peak : 0.09 }}
+          />
+        ))}
+      </div>
+      <h3>By project</h3>
+      {[...projects].map(([project, n]) => (
+        <div className="focus-line" key={project}>
+          {project}
+          <span>{duration(n)}</span>
+        </div>
+      ))}
+      {best !== undefined ? (
+        <p>Most focused start hour · {best}:00</p>
+      ) : (
+        <p>Complete a session to see project totals.</p>
+      )}
+    </>
+  );
+}

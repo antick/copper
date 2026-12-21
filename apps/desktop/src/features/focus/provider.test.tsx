@@ -1,0 +1,75 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { initial, parseFocus } from "../../../shared/focus";
+import { FocusLink, FocusStatus, JournalFocus } from "./links";
+import { FocusProvider } from "./provider";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+function mount() {
+  return render(
+    <TooltipProvider>
+      <FocusProvider vaultId="demo" show={vi.fn()}>
+        <FocusLink
+          target={{ key: "issue:AB-1", label: "Read", project: "Design" }}
+        />
+        <FocusStatus />
+        <JournalFocus />
+      </FocusProvider>
+    </TooltipProvider>,
+  );
+}
+it("serializes rapid status actions against the last saved revision and summarizes linked work", async () => {
+  const writes: string[] = [];
+  const revisions: unknown[] = [];
+  vi.spyOn(
+    window.copperDesktop as NonNullable<typeof window.copperDesktop>,
+    "invoke",
+  ).mockImplementation(async (cmd, args) => {
+    if (cmd === "load_focus")
+      return { data: { ...initial, journal: true }, revision: "0" };
+    if (cmd === "save_focus") {
+      revisions.push(args?.revision);
+      writes.push(String(args?.raw));
+      return String(writes.length);
+    }
+    return true;
+  });
+  const now = vi.spyOn(Date, "now").mockReturnValue(1700000000000);
+  mount();
+  fireEvent.click(await screen.findByLabelText("Start focus session"));
+  now.mockReturnValue(1700000012000);
+  fireEvent.click(screen.getByLabelText("Pause timer"));
+  now.mockReturnValue(1700000112000);
+  fireEvent.click(screen.getByLabelText("Stop and save"));
+  await waitFor(() => expect(revisions).toEqual(["0", "1", "2"]));
+  expect(parseFocus(writes[2]).sessions[0]).toMatchObject({
+    seconds: 12,
+    key: "issue:AB-1",
+    project: "Design",
+  });
+  expect(screen.getByText(/Today’s focus · 12s/)).toBeInTheDocument();
+});
+it("exposes save conflicts and never overwrites a newer revision", async () => {
+  const save = vi.fn().mockRejectedValue(Error("Changed on disk"));
+  vi.spyOn(
+    window.copperDesktop as NonNullable<typeof window.copperDesktop>,
+    "invoke",
+  ).mockImplementation(async (cmd) =>
+    cmd === "load_focus"
+      ? { data: initial, revision: "0" }
+      : cmd === "save_focus"
+        ? save()
+        : true,
+  );
+  mount();
+  fireEvent.click(await screen.findByLabelText("Start focus session"));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Changed on disk");
+  fireEvent.click(screen.getByLabelText("Stop and save"));
+  await waitFor(() =>
+    expect(screen.getByLabelText("Start focus session")).toBeInTheDocument(),
+  );
+  expect(save).toHaveBeenCalledTimes(1);
+});

@@ -1,0 +1,281 @@
+.focus-space {
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  background: var(--editor-bg);
+  color: var(--text-primary);
+  font-size: 13px;
+}
+.focus-space aside {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 0 9px 12px;
+  width: clamp(156px, 18vw, 240px);
+  flex: none;
+  border-right: 1px solid var(--border-subtle);
+  background: var(--pane-bg);
+}
+.focus-space aside .copper-header-row {
+  justify-content: space-between;
+  padding: 0 8px;
+}
+.focus-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.focus-scroll {
+  overflow: auto;
+  flex: 1;
+  padding: clamp(20px, 4vw, 52px);
+}
+.focus-space article {
+  max-width: 680px;
+  margin: auto;
+  overflow-wrap: anywhere;
+}
+.focus-space h1 {
+  font-size: 24px;
+  letter-spacing: -0.7px;
+  font-weight: 600;
+  margin-bottom: 18px;
+}
+.focus-space h3 {
+  font-weight: 600;
+  margin: 24px 0 10px;
+}
+.focus-space button:not(.copper-header-row button),
+.focus-link button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 6px;
+  padding: 7px 10px;
+  cursor: pointer;
+}
+.focus-space button:hover,
+.focus-link button:hover {
+  background: var(--hover-bg);
+}
+.focus-space button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.focus-space button[aria-pressed="true"] {
+  background: var(--nav-selected-bg);
+  color: var(--nav-selected-fg);
+}
+.focus-space .focus-primary,
+.focus-space .focus-primary:hover {
+  background: var(--accent);
+  color: var(--text-inverse);
+  padding: 9px 21px;
+}
+.focus-goal,
+.focus-form {
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  padding: 14px;
+  margin: 12px 0;
+  color: var(--text-secondary);
+}
+.focus-space aside .focus-goal {
+  margin-top: auto;
+  font-size: 12px;
+}
+.focus-goal progress {
+  display: block;
+  width: 100%;
+  margin: 8px 0;
+  height: 6px;
+  accent-color: var(--accent);
+}
+.focus-timer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  text-align: center;
+}
+.focus-segment {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--pane-bg);
+  border: 1px solid var(--border-subtle);
+}
+.focus-segment button[aria-pressed="true"] {
+  background: var(--editor-bg);
+  box-shadow: var(--shadow-card);
+  color: var(--text-primary);
+}
+.focus-dial {
+  width: min(100%, clamp(210px, 36vh, 340px));
+  aspect-ratio: 1;
+  padding: 5px;
+  border-radius: 50%;
+  margin: 6px auto;
+}
+.focus-dial div {
+  display: flex;
+  height: 100%;
+  background: var(--editor-bg);
+  border-radius: 50%;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-secondary);
+}
+.focus-dial strong {
+  font-size: clamp(40px, 8vh, 66px);
+  letter-spacing: -0.045em;
+  font-weight: 500;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.focus-dial span:last-child {
+  color: var(--accent);
+}
+.focus-row,
+.focus-line,
+.focus-form {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.focus-row {
+  justify-content: center;
+}
+.focus-line {
+  padding: 12px 0;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.focus-line div {
+  flex: 1;
+  min-width: 0;
+}
+.focus-space small,
+.focus-space p {
+  display: block;
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin: 5px 0;
+}
+.focus-space input,
+.focus-space select,
+.focus-link input {
+  padding: 6px 8px;
+  background: var(--editor-bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  color: var(--text-primary);
+  max-width: 100%;
+}
+.focus-space input[type="number"],
+.focus-link input {
+  width: 74px;
+}
+.focus-link {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin: 6px 0;
+  justify-content: flex-start;
+}
+.copper-status-bar .focus-link {
+  margin: 0;
+  color: var(--accent);
+  flex-wrap: nowrap;
+  gap: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.copper-status-bar .focus-link button {
+  padding: 2px 5px;
+}
+.focus-bars {
+  display: flex;
+  align-items: end;
+  gap: 3%;
+  margin: 20px 0;
+  text-align: center;
+  font-size: 11px;
+}
+.focus-bars div {
+  flex: 1;
+}
+.focus-bars i,
+.focus-heat i {
+  display: block;
+  background: var(--accent);
+  border-radius: 3px;
+}
+.focus-bars i {
+  margin-bottom: 6px;
+  opacity: 0.65;
+}
+.focus-bars div:last-child i {
+  opacity: 1;
+}
+.focus-heat {
+  display: grid;
+  grid-template-rows: repeat(7, 12px);
+  grid-auto-flow: column;
+  gap: 3px;
+}
+.focus-error {
+  position: fixed;
+  bottom: 34px;
+  right: 12px;
+  padding: 12px;
+  max-width: 420px;
+  z-index: 999;
+  background: var(--elevated-bg);
+  color: var(--destructive);
+  box-shadow: var(--shadow-card);
+}
+@media (max-width: 700px) {
+  .focus-space aside {
+    width: 135px;
+  }
+  .focus-scroll {
+    padding: 14px;
+  }
+  .focus-space button:not(.copper-header-row button) {
+    padding: 6px;
+  }
+  .focus-bars {
+    gap: 1%;
+  }
+  .focus-bars small {
+    font-size: 10px;
+  }
+}
+.focus-space button.copper-icon-button:not(.copper-header-row button),
+.focus-link button.copper-icon-button {
+  padding: 4px;
+}
+.focus-goal progress::-webkit-progress-bar {
+  background: var(--border-subtle);
+  border-radius: 6px;
+}
+.focus-goal progress::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: 6px;
+}
+.focus-goal progress {
+  appearance: none;
+  background: none;
+}
+.focus-timer select {
+  max-width: min(360px, 100%);
+}
+.focus-link progress {
+  width: 96px;
+  accent-color: var(--accent);
+}

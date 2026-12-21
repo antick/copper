@@ -14,6 +14,8 @@ import {
   findFileNode,
   type SupportedFileKind,
 } from "@/features/file-tree/types";
+import { FocusProvider } from "@/features/focus/provider";
+import { FocusWorkspace } from "@/features/focus/workspace";
 import {
   initialJournalNavigation,
   journalNavigationReducer,
@@ -321,7 +323,11 @@ export function AppShell({
         ? folder || "Folder"
         : "All Notes";
 
-  return (
+  function showFocus() {
+    setSettingsOpen(false);
+    setWorkspaceMode("focus");
+  }
+  const shell = (
     <div
       className="copper-shell"
       data-left-collapsed={session.leftCollapsed}
@@ -338,6 +344,8 @@ export function AppShell({
       <div className="copper-workspace">
         <ActivityRail
           platform={appInfo.data?.platform ?? guessPlatform()}
+          focusActive={!settingsOpen && workspaceMode === "focus"}
+          onOpenFocus={vaultId ? showFocus : undefined}
           notesActive={!settingsOpen && workspaceMode === "notes"}
           tasksActive={!settingsOpen && workspaceMode === "tasks"}
           journalActive={!settingsOpen && workspaceMode === "journal"}
@@ -356,6 +364,12 @@ export function AppShell({
         />
         {settingsOpen ? (
           <SettingsOverlay open onClose={() => setSettingsOpen(false)} />
+        ) : workspaceMode === "focus" && vaultId ? (
+          <FocusWorkspace
+            vaultId={vaultId}
+            collapsed={session.leftCollapsed}
+            toggle={() => updateSession({ type: "toggle-left" })}
+          />
         ) : workspaceMode === "journal" && vaultId ? (
           <JournalWorkspace
             key={vaultId}
@@ -522,7 +536,9 @@ export function AppShell({
                 label: note.title || note.path,
                 run: () => noteActions.openPinned(note.path),
               }))
-            : []
+            : vaultId
+              ? [{ id: "focus", label: "Open Focus timer", run: showFocus }]
+              : []
         }
       />
       <VaultSearchDialog
@@ -534,6 +550,11 @@ export function AppShell({
         onPin={noteActions.openPinned}
       />
     </div>
+  );
+  return (
+    <FocusProvider key={vaultId} vaultId={vaultId} show={showFocus}>
+      {shell}
+    </FocusProvider>
   );
 }
 

@@ -1,0 +1,11 @@
+## Context
+ActivityRail and AppShell currently select three modes. The shared status bar remains mounted across mode changes.
+
+## Goals / Non-Goals
+Support the approved timer, history, goals, insights and desktop controls. Avoid monitoring user activity or editing Markdown automatically.
+
+## Decisions
+Store timestamp transitions and session snapshots in .copper/focus.json, using checked atomic replacement. Derive elapsed time from wall time, excluding pauses. Associate issues by id and documents by path. Summarize by local start day. Use the shared workspace header and a persistent provider per Vault.
+
+## Risks / Trade-offs
+Renamed paths retain historical labels. A stale file must surface an error. Verify timer transitions, isolation, UI and native behavior.

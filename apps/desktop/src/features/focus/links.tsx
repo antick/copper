@@ -1,0 +1,119 @@
+import { Pause, PictureInPicture2, Play, Square, Timer } from "lucide-react";
+import { IconButton } from "@/components/ui/icon-button";
+import { Tooltip } from "@/components/ui/tooltip";
+import type { Target } from "../../../shared/focus";
+import { clock, day, duration, sum, useFocus, useTime } from "./provider";
+export function FocusLink({
+  target,
+  issue = false,
+}: {
+  target: Target;
+  issue?: boolean;
+}) {
+  const f = useFocus();
+  if (!f) return null;
+  const sessions = f.d.sessions.filter((e) => e.key === target.key);
+  const seconds = sum(sessions),
+    total = duration(seconds),
+    estimate = f.d.estimates[target.key] * 60;
+  const label = f.d.timer ? "Show active timer" : "Start focus session";
+  const action = (
+    <Tooltip content={`${label} · ${total}`}>
+      <IconButton label={label} onClick={() => f.start(target)}>
+        <Timer size={16} />
+      </IconButton>
+    </Tooltip>
+  );
+  if (!issue) return action;
+  return (
+    <div className="focus-row focus-link">
+      {action}
+      <span>
+        {total} tracked · {sessions.length} sessions
+      </span>
+      <label>
+        Estimate{" "}
+        <input
+          type="number"
+          min={1}
+          max={1440}
+          defaultValue={f.d.estimates[target.key]}
+          onBlur={(e) => {
+            const n = e.target.valueAsNumber;
+            if (!e.target.validity.valid) return;
+            const estimates = { ...f.d.estimates };
+            if (n) estimates[target.key] = n;
+            else delete estimates[target.key];
+            f.save({ estimates });
+          }}
+        />{" "}
+        min
+      </label>
+      {estimate > 0 && (
+        <>
+          <progress aria-label="Estimate used" max={estimate} value={seconds} />
+          <span>
+            {duration(Math.abs(estimate - seconds))}{" "}
+            {seconds > estimate ? "over" : "remaining"}
+          </span>
+        </>
+      )}
+    </div>
+  );
+}
+export function FocusStatus() {
+  const f = useFocus(),
+    t = f?.d.timer ?? null;
+  const n = useTime(t);
+  if (!f) return null;
+  if (!t)
+    return f.completed ? (
+      <button
+        type="button"
+        className="focus-link"
+        onClick={() => f.open("Timer")}
+      >
+        {f.completed.break ? "Break complete" : "Session complete"}
+      </button>
+    ) : null;
+  return (
+    <div className="focus-row focus-link">
+      <button type="button" onClick={() => f.open("Timer")}>
+        <Timer size={14} /> {clock(t.limit ? t.limit - n : n)} ·{" "}
+        {t.break ? "Break" : t.label.slice(0, 30)}
+      </button>
+      <IconButton
+        label={t.since ? "Pause timer" : "Resume timer"}
+        onClick={f.pause}
+      >
+        {t.since ? <Pause size={14} /> : <Play size={14} />}
+      </IconButton>
+      <IconButton label="Stop and save" onClick={f.stop}>
+        <Square size={13} />
+      </IconButton>
+      <IconButton label="Floating timer" onClick={f.mini}>
+        <PictureInPicture2 size={15} />
+      </IconButton>
+    </div>
+  );
+}
+export function JournalFocus() {
+  const f = useFocus();
+  if (!f?.d.journal) return null;
+  const entries = f.d.sessions.filter((e) => day(e.at) === day(Date.now()));
+  return (
+    <details className="focus-link">
+      <summary>
+        Today’s focus · {duration(sum(entries))} · {entries.length} sessions
+      </summary>
+      {entries.map((e) => (
+        <p key={e.at}>
+          {e.label} · {duration(e.seconds)}
+        </p>
+      ))}
+      <button type="button" onClick={() => f.open("Today")}>
+        View today
+      </button>
+    </details>
+  );
+}
