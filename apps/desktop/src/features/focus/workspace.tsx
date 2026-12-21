@@ -1,8 +1,11 @@
 import {
   CalendarDays,
   ChartNoAxesColumn,
+  ChevronDown,
+  Coffee,
   Headphones,
   History,
+  Link2,
   Maximize2,
   Minimize2,
   PanelLeft,
@@ -10,6 +13,7 @@ import {
   Play,
   Settings,
   Square,
+  Target,
   Timer,
 } from "lucide-react";
 import { useState } from "react";
@@ -17,6 +21,11 @@ import { WorkspaceTopBar } from "@/components/shell/workspace-top-bar";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useNoteList } from "@/features/search/queries";
+import {
+  SettingsRow,
+  SettingsSection,
+  SettingsSwitch,
+} from "@/features/settings/settings-controls";
 import { useTaskIssues, useTaskProjects } from "@/features/tasks/queries";
 import { free, type Timer as Interval, modes } from "../../../shared/focus";
 import {
@@ -48,9 +57,16 @@ export function FocusWorkspace({
   const total = sum(today);
   const goal = (
     <div className="focus-goal">
-      Daily goal
-      <progress value={total} max={d.goal * 60} />
-      {duration(total)} / {duration(d.goal * 60)}
+      <div>
+        <Target size={15} />
+        Daily goal <strong>{Math.round((total / (d.goal * 60)) * 100)}%</strong>
+      </div>
+      <progress aria-label="Daily goal" value={total} max={d.goal * 60} />
+      <span>
+        {duration(total)} of {duration(d.goal * 60)}
+        {view === "Today" &&
+          ` · ${today.length} ${today.length === 1 ? "session" : "sessions"}`}
+      </span>
     </div>
   );
   const hidden = collapsed || quiet;
@@ -71,16 +87,18 @@ export function FocusWorkspace({
             return (
               <button
                 type="button"
+                className="copper-nav-item"
+                data-selected={view === v}
                 key={v}
                 aria-pressed={view === v}
                 onClick={() => open(v)}
               >
-                <Icon size={16} />
+                <Icon size={16} strokeWidth={1.75} />
                 {v}
               </button>
             );
           })}
-          {goal}
+          {view !== "Today" && goal}
         </aside>
       )}
       <div className="focus-main">
@@ -96,7 +114,7 @@ export function FocusWorkspace({
               : undefined
           }
         />
-        <div className="copper-scroll focus-scroll">
+        <div className="copper-scroll focus-scroll" data-view={view}>
           <article>
             {view === "Timer" ? (
               <TimerView
@@ -168,7 +186,7 @@ function TimerView({
       ? { ...free, label: label.trim(), key: `custom:${label.trim()}` }
       : free);
   return (
-    <div className="focus-timer">
+    <div className="focus-timer" data-quiet={quiet}>
       {!quiet && (
         <div className="focus-segment">
           {modes.map((m) => (
@@ -191,7 +209,7 @@ function TimerView({
         }}
       >
         <div>
-          <span>
+          <span className="focus-phase">
             {t?.break
               ? "Break"
               : mode === "Pomodoro"
@@ -199,49 +217,78 @@ function TimerView({
                 : mode}
           </span>
           <strong role="timer">{clock(limit ? limit - n : n)}</strong>
-          <span>
-            {t && !t.since
-              ? "Paused"
-              : mode === "Pomodoro"
-                ? Array.from({ length: 4 }, (_, i) =>
-                    i < d.round % 4 ? "●" : "○",
-                  ).join("　")
-                : t
-                  ? "Running"
-                  : "Ready"}
-          </span>
+          {t && !t.since ? (
+            <span>Paused</span>
+          ) : mode === "Pomodoro" && !t?.break ? (
+            <div className="focus-rounds" aria-hidden="true">
+              {[0, 1, 2, 3].map((i) => (
+                <i key={i} data-filled={i <= d.round % 4} />
+              ))}
+            </div>
+          ) : (
+            <span>{t ? "Running" : "Ready"}</span>
+          )}
         </div>
       </div>
       {t ? (
-        <strong>{t.label}</strong>
+        <strong className="focus-current">{t.label}</strong>
       ) : (
-        <div className="focus-row">
-          <select
-            aria-label="Link activity"
-            value={key}
-            onChange={(e) => pick(e.target.value)}
-          >
-            <option value="">Custom activity</option>
-            {targets.map((x) => (
-              <option key={x.key} value={x.key}>
-                {x.label}
-              </option>
-            ))}
-          </select>
-          {!key && (
-            <input
-              aria-label="Activity"
-              placeholder="What are you working on?"
-              value={label}
-              onChange={(e) => name(e.target.value)}
-            />
-          )}
+        <div className="focus-setup">
+          <div className="focus-activity">
+            <label className="focus-picker" title="Link an issue or note">
+              <Link2 size={15} />
+              <ChevronDown size={12} />
+              <select
+                aria-label="Link activity"
+                value={key}
+                onChange={(e) => pick(e.target.value)}
+              >
+                <option value="">Custom activity</option>
+                {["Issues", "Notes"].map((group, i) => (
+                  <optgroup key={group} label={group}>
+                    {targets
+                      .filter((x) => x.key.startsWith(i ? "note:" : "issue:"))
+                      .map((x) => (
+                        <option key={x.key} value={x.key}>
+                          {x.label}
+                        </option>
+                      ))}
+                  </optgroup>
+                ))}
+              </select>
+            </label>
+            {key ? (
+              <button
+                type="button"
+                title="Clear linked activity"
+                onClick={() => pick("")}
+              >
+                {target.label}
+              </button>
+            ) : (
+              <input
+                aria-label="Activity"
+                placeholder="What are you working on?"
+                value={label}
+                onChange={(e) => name(e.target.value)}
+              />
+            )}
+          </div>
           {mode !== "Stopwatch" && (
             <Minutes field={mode === "Countdown" ? "countdown" : "minutes"} />
           )}
         </div>
       )}
-      <div className="focus-row">
+      <div className="focus-actions">
+        {t ? (
+          <Tooltip content="Stop and save">
+            <IconButton label="Stop session" onClick={f.stop}>
+              <Square size={15} />
+            </IconButton>
+          </Tooltip>
+        ) : (
+          <span />
+        )}
         <button
           type="button"
           className="focus-primary"
@@ -250,17 +297,18 @@ function TimerView({
           {t?.since ? <Pause size={16} /> : <Play size={16} />}
           {t ? (t.since ? "Pause" : "Resume") : "Start"}
         </button>
-        {t && (
-          <IconButton label="Stop session" onClick={f.stop}>
-            <Square size={16} />
+        <Tooltip
+          content={
+            quiet ? "Exit distraction-free view" : "Distraction-free view"
+          }
+        >
+          <IconButton label="Toggle distraction-free view" onClick={toggle}>
+            {quiet ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
           </IconButton>
-        )}
-        <IconButton label="Toggle distraction-free view" onClick={toggle}>
-          {quiet ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
-        </IconButton>
+        </Tooltip>
       </div>
       {completed && !t && (
-        <div className="focus-row" role="status">
+        <div className="focus-row focus-complete" role="status">
           {completed.break ? "Break complete" : "Session saved"}
           {!completed.break && completed.mode === "Pomodoro" && (
             <button type="button" onClick={f.rest}>
@@ -276,21 +324,30 @@ function TimerView({
           </button>
         </div>
       )}
-      <div className="focus-row">
-        <Headphones size={15} />
-        <select
-          aria-label="Ambient sound"
-          value={f.sound}
-          onChange={(e) => f.setSound(e.target.value)}
-        >
-          {["Off", "Rain", "Brown noise", "Fireplace"].map((s) => (
-            <option key={s}>{s}</option>
-          ))}
-        </select>{" "}
-        <button type="button" onClick={() => f.open("Settings")}>
-          {d.short} min break
-        </button>
-      </div>
+      {!quiet && (
+        <div className="focus-options">
+          <label className="focus-picker">
+            <Headphones size={15} />
+            {f.sound === "Off" ? "Sound off" : f.sound}
+            <ChevronDown size={13} />
+            <select
+              aria-label="Ambient sound"
+              value={f.sound}
+              onChange={(e) => f.setSound(e.target.value)}
+            >
+              {["Off", "Rain", "Brown noise", "Fireplace"].map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+          </label>
+          {mode === "Pomodoro" && (
+            <button type="button" onClick={() => f.open("Settings")}>
+              <Coffee size={15} />
+              {d.short} min break
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -302,7 +359,7 @@ function Minutes({
   const f = useFocus();
   if (!f) return null;
   return (
-    <label>
+    <label className="focus-minutes">
       <input
         key={field}
         type="number"
@@ -326,38 +383,57 @@ function Preferences() {
   if (!f) return null;
   return (
     <>
-      {(["minutes", "short", "long", "countdown", "goal"] as const).map(
-        (field, i) => (
-          <div className="focus-line" key={field}>
-            {
-              [
-                "Focus duration",
-                "Short break",
-                "Long break after four rounds",
-                "Countdown",
-                "Daily goal",
-              ][i]
-            }
-            <Minutes field={field} />
-          </div>
-        ),
-      )}
-      {(["notify", "journal", "shortcut"] as const).map((field, i) => (
-        <label className="focus-line" key={field}>
-          {
-            [
-              "Desktop notifications",
-              "Show focus summary in Journal",
-              "Global start / pause · Ctrl or Cmd + Alt + Shift + F",
-            ][i]
-          }
-          <input
-            type="checkbox"
-            checked={f.d[field]}
-            onChange={(e) => f.save({ [field]: e.target.checked })}
-          />
-        </label>
-      ))}
+      <SettingsSection title="Timer">
+        {(["minutes", "short", "long", "countdown", "goal"] as const).map(
+          (field, i) => (
+            <SettingsRow
+              key={field}
+              label={
+                [
+                  "Focus duration",
+                  "Short break",
+                  "Long break",
+                  "Countdown",
+                  "Daily goal",
+                ][i]
+              }
+              description={
+                field === "long" ? "After four Pomodoro sessions" : undefined
+              }
+              control={<Minutes field={field} />}
+            />
+          ),
+        )}
+      </SettingsSection>
+      <SettingsSection title="Integrations">
+        {(["notify", "journal", "shortcut"] as const).map((field, i) => {
+          const label = [
+            "Desktop notifications",
+            "Show focus summary in Journal",
+            "Global start and pause shortcut",
+          ][i];
+          return (
+            <SettingsRow
+              key={field}
+              label={label}
+              description={
+                [
+                  "When a session or break ends",
+                  "Show today’s totals above your entries",
+                  "Ctrl or Cmd + Alt + Shift + F",
+                ][i]
+              }
+              control={
+                <SettingsSwitch
+                  label={label}
+                  checked={f.d[field]}
+                  onCheckedChange={(checked) => f.save({ [field]: checked })}
+                />
+              }
+            />
+          );
+        })}
+      </SettingsSection>
     </>
   );
 }

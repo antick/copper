@@ -29,15 +29,32 @@ try {
   page.setDefaultTimeout(10000);
   const click = (name) =>
     page.getByRole("button", { name, exact: true }).first().click();
+  async function assertStableHover(name) {
+    const button = page
+      .locator(".focus-space")
+      .getByRole("button", { name, exact: true });
+    await page.mouse.move(0, 0);
+    await button.waitFor();
+    const before = await button.boundingBox();
+    await button.hover();
+    assert.deepEqual(
+      await button.boundingBox(),
+      before,
+      `${name} moved or resized on hover`,
+    );
+  }
   await page.getByText("FocusTest", { exact: true }).first().click();
   await click("Focus");
+  await assertStableHover("Start");
   await click("Start");
+  await assertStableHover("Pause");
   await page.getByRole("timer").filter({ hasText: /24:/ }).waitFor();
   const opened = app.waitForEvent("window", { timeout: 10000 });
   await click("Floating timer");
   const mini = await opened;
   await mini.getByText("Pause", { exact: true }).click();
   await page.getByText("Paused", { exact: true }).waitFor();
+  await assertStableHover("Resume");
   await mini.getByText("Stop", { exact: true }).click();
   await click("History");
   await page
@@ -54,6 +71,9 @@ try {
   assert.equal(read().timer, null);
   assert.equal(read().sessions.length, 1);
   assert.ok(read().sessions[0].seconds >= 1);
+  await click("+ Add time");
+  await assertStableHover("Save");
+  await click("Cancel");
   await click("Timer");
   await click("Stopwatch");
   await click("Start");

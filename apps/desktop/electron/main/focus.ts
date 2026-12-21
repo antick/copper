@@ -36,7 +36,16 @@ function clear() {
   if (registered) globalShortcut.unregister(key);
   registered = false;
 }
-const miniPage = `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><style>body{font:13px system-ui;color-scheme:light dark;margin:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;app-region:drag}button{app-region:no-drag;border:0;border-radius:5px;padding:6px;cursor:pointer}#label{width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}b{font-size:22px;margin-right:auto;font-variant-numeric:tabular-nums}</style><button id="label">Focus</button><b></b><button id="toggle">Pause</button><button id="stop">Stop</button>`;
+const miniPage = `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><style>
+:root{color-scheme:light dark;--ink:light-dark(#27231f,#f4f4f5);--accent:light-dark(#8f4f36,#60a5fa);--paper:light-dark(#fffdf9,#18181b)}
+body{font:13px system-ui;background:var(--paper);color:var(--ink);margin:14px 16px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;app-region:drag}
+button{font:inherit;font-weight:500;color:inherit;app-region:no-drag;border:0;border-radius:6px;height:30px;cursor:pointer;background:light-dark(#f3efe8,#29292d);padding:0 10px}
+#label{width:100%;padding:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;background:transparent}
+#toggle{width:76px;background:var(--accent);color:var(--paper)}
+button:hover{filter:brightness(.92)}
+#label:hover{color:var(--accent)}
+b{font-size:25px;letter-spacing:-.04em;font-weight:550;margin-right:auto;font-variant-numeric:tabular-nums}
+</style><button id="label">Focus</button><b></b><button id="toggle">Pause</button><button id="stop">Stop</button>`;
 export function focusDesktop(
   sender: WebContents,
   args: Record<string, unknown>,

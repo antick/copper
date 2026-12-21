@@ -12,3 +12,5 @@
 - Chromium preview covered linking from a note and an issue, workspace switches, time blocks, history, the Journal opt-in and compact Insights.
 - Linux development Electron verified floating controls, file persistence and paused reload with `node scripts/test-focus.mjs` after building.
 - Packaged tray icons, system notifications and shortcut delivery still need platform checks.
+- The Electron hover regression check measures Start, Pause, Resume and Save before and during pointer hover. The original Start button grew by 22 by 4 pixels. The revised controls keep their bounding boxes.
+- Reviewed all five Focus views in Linen at 960 by 710 and Graphite at 700 by 600, including the manual entry form. Neither layout required horizontal scrolling.

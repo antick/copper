@@ -1,4 +1,4 @@
-import { Pencil, Play } from "lucide-react";
+import { CalendarDays, Clock3, Pencil, Play, Plus, Search } from "lucide-react";
 import { useState } from "react";
 import { IconButton } from "@/components/ui/icon-button";
 import { begin, type Entry, free } from "../../../shared/focus";
@@ -73,32 +73,55 @@ export function Log({ today }: { today: boolean }) {
         </div>
       ))
     ) : (
-      <p>{plan ? "No time blocks planned." : "No matching sessions."}</p>
+      <div className="focus-empty">
+        {plan ? <CalendarDays size={18} /> : <Clock3 size={18} />}
+        {plan
+          ? "No time blocks planned."
+          : search
+            ? "No matching sessions."
+            : "No sessions recorded yet."}
+      </div>
     );
   }
   return (
     <>
-      {!today && (
-        <input
-          type="search"
-          placeholder="Search sessions"
-          aria-label="Search sessions"
-          value={search}
-          onChange={(e) => find(e.target.value)}
-        />
-      )}
-      <button
-        type="button"
-        onClick={() =>
-          set({
-            plan: today,
-            add: true,
-            entry: { ...free, label: "", at: Date.now(), seconds: 1500 },
-          })
-        }
-      >
-        {today ? "+ Time block" : "+ Add time"}
-      </button>
+      <div className="focus-toolbar">
+        {today ? (
+          <span>
+            {new Date().toLocaleDateString(undefined, {
+              weekday: "long",
+              month: "long",
+              day: "numeric",
+            })}
+          </span>
+        ) : (
+          <label>
+            <Search size={15} />
+            <input
+              type="search"
+              placeholder="Search sessions"
+              aria-label="Search sessions"
+              value={search}
+              onChange={(e) => find(e.target.value)}
+            />
+          </label>
+        )}
+        <button
+          className="focus-add"
+          aria-label={today ? "+ Time block" : "+ Add time"}
+          type="button"
+          onClick={() =>
+            set({
+              plan: today,
+              add: true,
+              entry: { ...free, label: "", at: Date.now(), seconds: 1500 },
+            })
+          }
+        >
+          <Plus size={15} />
+          {today ? "Time block" : "Add time"}
+        </button>
+      </div>
       {edit && (
         <form
           key={edit.entry.at}
@@ -123,23 +146,32 @@ export function Log({ today }: { today: boolean }) {
             set(null);
           }}
         >
-          <input
-            required
-            name="label"
-            placeholder="Activity"
-            aria-label="Activity"
-            defaultValue={edit.entry.label}
-          />
-          <input
-            required
-            type="datetime-local"
-            min="1970-01-02T00:00"
-            max="9999-12-31T23:59"
-            aria-label="Start"
-            name="date"
-            defaultValue={dateInput(edit.entry.at)}
-          />
           <label>
+            Activity
+            <input
+              required
+              name="label"
+              placeholder={
+                edit.plan ? "What are you planning?" : "What did you work on?"
+              }
+              aria-label="Activity"
+              defaultValue={edit.entry.label}
+            />
+          </label>
+          <label>
+            Start time
+            <input
+              required
+              type="datetime-local"
+              min="1970-01-02T00:00"
+              max="9999-12-31T23:59"
+              aria-label="Start"
+              name="date"
+              defaultValue={dateInput(edit.entry.at)}
+            />
+          </label>
+          <label>
+            Duration (min)
             <input
               required
               type="number"
@@ -148,27 +180,28 @@ export function Log({ today }: { today: boolean }) {
               step={edit.plan ? 1 : "any"}
               max={1440}
               defaultValue={edit.entry.seconds / 60}
-            />{" "}
-            min
+            />
           </label>
-          <button className="focus-primary" type="submit">
-            Save
-          </button>
-          <button type="button" onClick={() => set(null)}>
-            Cancel
-          </button>
-          {!edit.add && (
-            <button
-              type="button"
-              onClick={() => {
-                const field = edit.plan ? "plans" : "sessions";
-                save({ [field]: d[field].filter((e) => e !== edit.entry) });
-                set(null);
-              }}
-            >
-              Remove
+          <div className="focus-form-actions">
+            <button className="focus-primary" type="submit">
+              Save
             </button>
-          )}
+            <button type="button" onClick={() => set(null)}>
+              Cancel
+            </button>
+            {!edit.add && (
+              <button
+                type="button"
+                onClick={() => {
+                  const field = edit.plan ? "plans" : "sessions";
+                  save({ [field]: d[field].filter((e) => e !== edit.entry) });
+                  set(null);
+                }}
+              >
+                Remove
+              </button>
+            )}
+          </div>
         </form>
       )}
       {today && (
@@ -213,15 +246,22 @@ export function Insights({ entries }: { entries: Entry[] }) {
   return (
     <>
       <p>Last 7 days</p>
-      <div className="focus-line">
-        <strong>{duration(total)} focused</strong>
-        <span>{duration(total / 7)} daily average</span>
-        <span>{streak} day streak</span>
+      <div className="focus-stats">
+        {[
+          ["Focus time", duration(total)],
+          ["Daily average", duration(total / 7)],
+          ["Current streak", streak === 1 ? "1 day" : `${streak} days`],
+        ].map(([label, value]) => (
+          <div key={label}>
+            {label}
+            <strong>{value}</strong>
+          </div>
+        ))}
       </div>
       <div className="focus-bars">
         {week.map(({ date, value }) => (
           <div key={date.toDateString()}>
-            <small>{duration(value)}</small>
+            <small>{value ? duration(value) : "–"}</small>
             <i
               style={{
                 height: Math.max(
@@ -234,7 +274,9 @@ export function Insights({ entries }: { entries: Entry[] }) {
           </div>
         ))}
       </div>
-      <h3>Consistency · Last 26 weeks</h3>
+      <h3>
+        Consistency <small>Last 26 weeks</small>
+      </h3>
       <div className="focus-heat">
         {days.map(({ date, value }) => (
           <i
@@ -247,7 +289,8 @@ export function Insights({ entries }: { entries: Entry[] }) {
       <h3>By project</h3>
       {[...projects].map(([project, n]) => (
         <div className="focus-line" key={project}>
-          {project}
+          <div>{project}</div>
+          <progress aria-label={project} value={n} max={total || 1} />
           <span>{duration(n)}</span>
         </div>
       ))}

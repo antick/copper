@@ -29,12 +29,14 @@ export function FocusLink({
     <div className="focus-row focus-link">
       {action}
       <span>
-        {total} tracked · {sessions.length} sessions
+        {total} tracked · {sessions.length}{" "}
+        {sessions.length === 1 ? "session" : "sessions"}
       </span>
       <label>
         Estimate{" "}
         <input
           type="number"
+          placeholder="—"
           min={1}
           max={1440}
           defaultValue={f.d.estimates[target.key]}
@@ -80,7 +82,7 @@ export function FocusStatus() {
     <div className="focus-row focus-link">
       <button type="button" onClick={() => f.open("Timer")}>
         <Timer size={14} /> {clock(t.limit ? t.limit - n : n)} ·{" "}
-        {t.break ? "Break" : t.label.slice(0, 30)}
+        <span>{t.break ? "Break" : t.label}</span>
       </button>
       <IconButton
         label={t.since ? "Pause timer" : "Resume timer"}
@@ -108,7 +110,8 @@ export function JournalFocus() {
       </summary>
       {entries.map((e) => (
         <p key={e.at}>
-          {e.label} · {duration(e.seconds)}
+          <span>{e.label}</span>
+          {duration(e.seconds)}
         </p>
       ))}
       <button type="button" onClick={() => f.open("Today")}>

@@ -24,11 +24,12 @@ import { useSound } from "./sound";
 
 export function duration(seconds: number) {
   const n = Math.floor(seconds);
+  if (n === 0) return "0m";
   return n < 60
     ? `${n}s`
     : [
         Math.floor(n / 3600) ? `${Math.floor(n / 3600)}h` : "",
-        `${Math.floor((n % 3600) / 60)}m`,
+        n % 3600 >= 60 ? `${Math.floor((n % 3600) / 60)}m` : "",
       ]
         .filter(Boolean)
         .join(" ");
