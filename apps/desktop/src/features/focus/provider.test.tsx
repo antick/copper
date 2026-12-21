@@ -19,6 +19,7 @@ import { FocusNavigationGuard, FocusProvider } from "./provider";
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 function mount() {
   return render(
@@ -175,6 +176,17 @@ it.each([true, false])(
 it.each([true, false])(
   "waits for writes added during navigation before deciding whether to prompt (success: %s)",
   async (success) => {
+    const saving = vi.fn((pending: boolean) => {
+      if (!pending) {
+        const event = new Event("beforeunload", { cancelable: true });
+        window.dispatchEvent(event);
+        return event.defaultPrevented;
+      }
+    });
+    vi.stubGlobal("copperDesktop", {
+      ...window.copperDesktop,
+      setFocusSaving: saving,
+    });
     let finishStart!: (revision: string) => void;
     let finishPause!: () => void;
     const start = new Promise<string>((resolve) => {
@@ -196,7 +208,12 @@ it.each([true, false])(
     expect(save).toHaveBeenCalledTimes(2);
     expect(history.location.pathname).toBe("/");
     expect(confirm).not.toHaveBeenCalled();
+    expect(saving).toHaveBeenCalledWith(true);
+    expect(saving).not.toHaveBeenCalledWith(false);
     await act(async () => finishPause());
+    expect(saving).toHaveBeenLastCalledWith(false);
+    expect(saving).toHaveLastReturnedWith(!success);
+
     expect(history.location.pathname).toBe(success ? "/welcome" : "/");
     expect(confirm).toHaveBeenCalledTimes(success ? 0 : 1);
     if (!success) expect(screen.getByText("Retry save")).toBeVisible();

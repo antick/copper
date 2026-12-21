@@ -5,6 +5,7 @@ import { UPDATE_EVENT_CHANNEL } from "../../src/lib/updates/config";
 import { RELEASE_UPDATES } from "../../src/lib/updates/release-policy";
 
 export type CopperDesktopApi = {
+  setFocusSaving: (pending: boolean) => void;
   packaged: boolean;
   updatesSupported: boolean;
   pathForFile: (file: File) => string;
@@ -20,6 +21,7 @@ const allowedSubscribe = new Set([
 ]);
 
 const api: CopperDesktopApi = {
+  setFocusSaving: (pending) => ipcRenderer.send("focus:saving", pending),
   pathForFile: (file) => webUtils.getPathForFile(file),
   packaged: !process.env.ELECTRON_RENDERER_URL,
   updatesSupported:

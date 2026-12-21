@@ -2,6 +2,7 @@ declare global {
   interface Window {
     copperDesktop?: {
       pathForFile?: (file: File) => string;
+      setFocusSaving?: (pending: boolean) => void;
       packaged: boolean;
       updatesSupported: boolean;
       invoke: <T>(

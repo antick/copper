@@ -97,7 +97,7 @@ function UnsavedFocusBlocker({ waitForSaves }: Pick<State, "waitForSaves">) {
       !window.confirm(
         "Discard unsaved Focus changes and leave this Vault? Cancel to stay and retry saving or export a recovery copy.",
       ),
-    enableBeforeUnload: true,
+    enableBeforeUnload: false,
   });
   return null;
 }
@@ -135,6 +135,7 @@ export function FocusProvider({
   const [error, fail] = useState("");
   const [view, select] = useState<View>("Timer");
   const [completed, complete] = useState<Timer | null>(null);
+  const dirty = useRef(false);
   const queue = useRef(Promise.resolve(true));
   async function waitForSaves() {
     // Other actions can append writes while navigation is waiting.
@@ -174,8 +175,10 @@ export function FocusProvider({
     if (next.timer) complete(null);
     current.current = next;
     set(next);
+    dirty.current = true;
     markSaved(false);
-    queue.current = queue.current.then(async () => {
+    window.copperDesktop?.setFocusSaving?.(true);
+    const pending = queue.current.then(async () => {
       if (conflict.current) return false;
       try {
         revision.current = await copperInvoke<string>("save_focus", {
@@ -185,6 +188,7 @@ export function FocusProvider({
         });
         if (next === current.current) {
           fail("");
+          dirty.current = false;
           markSaved(true);
         }
         return true;
@@ -194,6 +198,12 @@ export function FocusProvider({
         fail(String(e));
         return false;
       }
+    });
+    queue.current = pending;
+    void pending.then(() => {
+      // A later snapshot may still be waiting for this write's revision.
+      if (pending === queue.current)
+        window.copperDesktop?.setFocusSaving?.(false);
     });
   }
   function open(v: View) {
@@ -282,6 +292,13 @@ export function FocusProvider({
   }, [data, theme, shortcut]);
   useEffect(() => {
     if (!vaultId) return;
+    // Native close can resume before React commits the final save result.
+    function protectUnsaved(event: BeforeUnloadEvent) {
+      if (!dirty.current) return;
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener("beforeunload", protectUnsaved);
     const unregister = registerCommand("open-focus", () => act("show"));
     const off = window.copperDesktop?.on("focus:action", act);
     let today = day(Date.now());
@@ -295,6 +312,7 @@ export function FocusProvider({
     }, 1000);
     return () => {
       clearInterval(id);
+      window.removeEventListener("beforeunload", protectUnsaved);
       unregister();
       off?.();
       sync("clear");

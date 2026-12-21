@@ -47,7 +47,7 @@ Copper SHALL retain editable sessions, preferences, estimates and planned work p
 - **THEN** the latest snapshot remains available to retry and Copper waits for confirmation before reporting it saved
 
 #### Scenario: Leaving with unsaved changes
-- **WHEN** a user tries to leave a Vault while Focus writes are pending
+- **WHEN** a user tries to leave a Vault, close the main window or quit Copper while Focus writes are pending
 - **THEN** Copper waits for queued writes, leaves automatically on success and requests confirmation only if changes remain unsaved
 
 #### Scenario: Closing after a save failure
