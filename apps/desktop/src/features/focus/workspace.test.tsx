@@ -232,3 +232,51 @@ it("restores the saved estimate and explains invalid input", async () => {
   expect(screen.queryByRole("alert")).toBeNull();
   await waitFor(() => expect(disk().estimates["issue:AB-1"]).toBe(60));
 });
+
+it.each([30, 90])(
+  "renames a %s-second block without changing its duration",
+  async (seconds) => {
+    const disk = await mount({ ...initial, plans: [{ ...row, seconds }] });
+    click("Today");
+    fireEvent.click(screen.getByLabelText("Edit entry"));
+    fireEvent.change(screen.getByLabelText("Activity"), {
+      target: { value: "Renamed" },
+    });
+    click("Save");
+    await waitFor(() =>
+      expect(disk().plans[0]).toMatchObject({ label: "Renamed", seconds }),
+    );
+  },
+);
+it("shows the fourth Pomodoro's long break consistently", async () => {
+  const disk = await mount({ ...initial, round: 3, long: 17 });
+  const now = vi.spyOn(Date, "now").mockReturnValue(Date.now());
+  click("Start");
+  expect(screen.getByText("17 min break")).toBeVisible();
+  now.mockReturnValue(Date.now() + 1500000);
+  await screen.findByText("Take 17 min break", {}, { timeout: 2500 });
+  expect(screen.getByText("17 min break")).toBeVisible();
+  click("Take 17 min break");
+  await waitFor(() => expect(disk().timer?.limit).toBe(1020));
+});
+it("ignores shared shortcut flags and keeps consent local to this Vault", async () => {
+  const legacy = parseFocus(JSON.stringify({ ...initial, shortcut: true }));
+  expect(legacy).not.toHaveProperty("shortcut");
+  const disk = await mount(legacy);
+  const invoke = vi.mocked(
+    (window.copperDesktop as NonNullable<typeof window.copperDesktop>).invoke,
+  );
+  const shortcut = () =>
+    invoke.mock.calls.filter(([cmd]) => cmd === "focus_desktop").at(-1)?.[1]
+      ?.shortcut;
+  expect(shortcut()).toBe(false);
+  click("Settings");
+  const toggle = screen.getByLabelText("Global start and pause shortcut");
+  fireEvent.click(toggle);
+  await waitFor(() => expect(shortcut()).toBe(true));
+  expect(localStorage.getItem("copper:focus-shortcut:demo")).toBe("true");
+  expect(disk()).not.toHaveProperty("shortcut");
+  fireEvent.click(toggle);
+  await waitFor(() => expect(shortcut()).toBe(false));
+  localStorage.removeItem("copper:focus-shortcut:demo");
+});

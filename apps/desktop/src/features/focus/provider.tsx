@@ -1,3 +1,4 @@
+import { useBlocker } from "@tanstack/react-router";
 import {
   createContext,
   type ReactNode,
@@ -58,6 +59,8 @@ export const views = [
 ] as const;
 type View = (typeof views)[number];
 type State = {
+  shortcut: boolean;
+  setShortcut: (enabled: boolean) => void;
   sound: string;
   setSound: (s: string) => void;
   d: FocusData;
@@ -78,6 +81,21 @@ type State = {
 };
 const Context = createContext<State | null>(null);
 export const useFocus = () => useContext(Context);
+export function FocusNavigationGuard() {
+  const focus = useFocus();
+  return focus && !focus.saved ? <UnsavedFocusBlocker /> : null;
+}
+function UnsavedFocusBlocker() {
+  useBlocker({
+    shouldBlockFn: ({ current, next }) =>
+      current.pathname !== next.pathname &&
+      !window.confirm(
+        "Discard unsaved Focus changes and leave this Vault? Cancel to stay and retry saving or export a recovery copy.",
+      ),
+    enableBeforeUnload: true,
+  });
+  return null;
+}
 export function useTime(t: Timer | null) {
   const [, refresh] = useState(0);
   useEffect(() => {
@@ -97,6 +115,15 @@ export function FocusProvider({
   children: ReactNode;
 }) {
   const theme = useEffectiveColorTheme();
+  const shortcutKey = `copper:focus-shortcut:${vaultId}`;
+  const [shortcut, setShortcut] = useState(() => {
+    try {
+      return localStorage.getItem(shortcutKey) === "true";
+    } catch {
+      return false;
+    }
+  });
+  const [shortcutError, setShortcutError] = useState("");
   const [sound, setSound] = useState("Off");
   const [notice, warn] = useState("");
   const [data, set] = useState<FocusData | null>(null);
@@ -185,13 +212,13 @@ export function FocusProvider({
     complete(null);
     save(finish(current.current, Date.now()));
   }
-  function desktop(event: string, palette = theme) {
+  function desktop(event: string, palette = theme, enabled = shortcut) {
     const t = current.current.timer;
     const n = t ? elapsed(t, Date.now()) : 0;
     return copperInvoke<boolean>("focus_desktop", {
       event,
       theme: palette,
-      shortcut: event !== "clear" && current.current.shortcut,
+      shortcut: event !== "clear" && enabled,
       active: !!t && event !== "clear",
       running: !!t?.since,
       label: t?.label ?? "",
@@ -231,12 +258,13 @@ export function FocusProvider({
     if (a === "stop") stop();
   });
   const sync = useEffectEvent(
-    (event: string, palette?: typeof theme) => void desktop(event, palette),
+    (event: string, palette?: typeof theme, enabled?: boolean) =>
+      void desktop(event, palette, enabled),
   );
   useEffect(() => {
     if (!data) return;
-    sync("sync", theme);
-  }, [data, theme]);
+    sync("sync", theme, shortcut);
+  }, [data, theme, shortcut]);
   useEffect(() => {
     if (!vaultId) return;
     const unregister = registerCommand("open-focus", () => act("show"));
@@ -262,6 +290,18 @@ export function FocusProvider({
       value={
         data
           ? {
+              shortcut,
+              setShortcut: (enabled) => {
+                try {
+                  localStorage.setItem(shortcutKey, String(enabled));
+                  setShortcutError("");
+                  setShortcut(enabled);
+                } catch {
+                  setShortcutError(
+                    "Could not save the shortcut preference on this device.",
+                  );
+                }
+              },
               sound,
               setSound,
               d,
@@ -285,9 +325,9 @@ export function FocusProvider({
       }
     >
       {children}
-      {notice && !error && (
+      {(shortcutError || notice) && !error && (
         <div role="alert" className="focus-error">
-          {notice}
+          {shortcutError || notice}
         </div>
       )}{" "}
       {error && (

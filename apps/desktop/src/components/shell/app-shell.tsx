@@ -14,7 +14,7 @@ import {
   findFileNode,
   type SupportedFileKind,
 } from "@/features/file-tree/types";
-import { FocusProvider } from "@/features/focus/provider";
+import { FocusNavigationGuard, FocusProvider } from "@/features/focus/provider";
 import { FocusWorkspace } from "@/features/focus/workspace";
 import {
   initialJournalNavigation,
@@ -551,6 +551,7 @@ export function AppShell({
   );
   return (
     <FocusProvider key={vaultId} vaultId={vaultId} show={showFocus}>
+      <FocusNavigationGuard />
       {shell}
     </FocusProvider>
   );

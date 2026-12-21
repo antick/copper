@@ -187,8 +187,8 @@ export function Log({ today }: { today: boolean }) {
               required
               type="number"
               name="minutes"
-              min={edit.plan ? 1 : 0.01}
-              step={edit.plan ? 1 : "any"}
+              min={0.01}
+              step="any"
               max={edit.plan ? 1440 : undefined}
               defaultValue={edit.entry.seconds / 60}
             />

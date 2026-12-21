@@ -1,9 +1,15 @@
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterContextProvider,
+} from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { initial, parseFocus } from "../../../shared/focus";
 import { FocusLink, FocusStatus, JournalFocus } from "./links";
-import { FocusProvider } from "./provider";
+import { FocusNavigationGuard, FocusProvider } from "./provider";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -105,3 +111,51 @@ it("retries the latest unsaved snapshot using the last successful revision", asy
   fireEvent.click(screen.getByLabelText("Resume timer"));
   await waitFor(() => expect(save.mock.calls[3][0].revision).toBe("2"));
 });
+
+it.each([true, false])(
+  "protects a failed save until retry or explicit discard (discard: %s)",
+  async (discard) => {
+    const history = createMemoryHistory({ initialEntries: ["/"] });
+    const router = createRouter({ routeTree: createRootRoute(), history });
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(discard);
+    const save = vi
+      .fn()
+      .mockRejectedValueOnce(Error("Disk full"))
+      .mockResolvedValue("1");
+    vi.spyOn(
+      window.copperDesktop as NonNullable<typeof window.copperDesktop>,
+      "invoke",
+    ).mockImplementation(async (cmd) =>
+      cmd === "load_focus"
+        ? { data: initial, revision: "0" }
+        : cmd === "save_focus"
+          ? save()
+          : true,
+    );
+    render(
+      <RouterContextProvider router={router}>
+        <TooltipProvider>
+          <FocusProvider vaultId="demo" show={vi.fn()}>
+            <FocusNavigationGuard />
+            <FocusLink
+              target={{ key: "free", label: "Work", project: "Personal" }}
+            />
+          </FocusProvider>
+        </TooltipProvider>
+      </RouterContextProvider>,
+    );
+    fireEvent.click(await screen.findByLabelText("Start focus session"));
+    await screen.findByRole("alert");
+    history.push("/welcome");
+    await waitFor(() => expect(confirm).toHaveBeenCalledOnce());
+    if (!discard) {
+      expect(history.location.pathname).toBe("/");
+      expect(screen.getByText("Export recovery copy")).toBeVisible();
+      fireEvent.click(screen.getByText("Retry save"));
+      await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+      history.push("/welcome");
+    }
+    await waitFor(() => expect(history.location.pathname).toBe("/welcome"));
+    expect(confirm).toHaveBeenCalledOnce();
+  },
+);

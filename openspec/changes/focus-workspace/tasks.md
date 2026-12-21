@@ -8,9 +8,10 @@
 
 ## Verification evidence
 
-- Desktop Vitest passed 496 renderer and 318 native tests, with four platform-dependent skips. Type checks, Biome, web and Electron builds passed.
+- Desktop Vitest passed 502 renderer and 318 native tests, with four platform-dependent skips. Type checks, Biome, web and Electron builds passed.
 - Chromium preview covered linking from a note and an issue, workspace switches, time blocks, history, the Journal opt-in and compact Insights.
 - Linux development Electron verified floating controls, file persistence and paused reload with `node scripts/test-focus.mjs` after building.
+- A temporary Vault in Linux Electron verified that cancelling navigation after a revision conflict retains the export action and confirming discard leaves the newer file untouched.
 - Packaged tray icons, system notifications and shortcut delivery still need platform checks.
 - The Electron hover regression check measures Start, Pause, Resume and Save before and during pointer hover. The original Start button grew by 22 by 4 pixels. The revised controls keep their bounding boxes.
 - Reviewed all five Focus views in Linen at 960 by 710 and Graphite at 700 by 600, including the manual entry form. Neither layout required horizontal scrolling.
@@ -21,3 +22,4 @@
 - [x] 3.3 Exercise the review regressions and rerun desktop verification.
 - [x] 3.4 Align stopwatch display and saved seconds, preserve long sessions, validate time blocks and restore rejected estimates.
 - [x] 3.5 Test shortcut registration failure, retry, disabling, Vault switches and window destruction with mocked Electron APIs.
+- [x] 3.6 Guard unsaved Vault navigation, preserve partial minutes when editing plans, align break labels and keep shortcut consent on the device.

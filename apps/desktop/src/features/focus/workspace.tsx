@@ -27,7 +27,12 @@ import {
   SettingsSwitch,
 } from "@/features/settings/settings-controls";
 import { useTaskIssues, useTaskProjects } from "@/features/tasks/queries";
-import { free, type Timer as Interval, modes } from "../../../shared/focus";
+import {
+  breakMinutes,
+  free,
+  type Timer as Interval,
+  modes,
+} from "../../../shared/focus";
 import {
   clock,
   day,
@@ -294,8 +299,7 @@ function TimerView({
               : "Session complete"}
           {!completed.break && completed.mode === "Pomodoro" && (
             <button type="button" onClick={f.rest}>
-              Take {d.round > 0 && d.round % 4 === 0 ? d.long : d.short} min
-              break
+              Take {breakMinutes(d)} min break
             </button>
           )}
           <button
@@ -325,7 +329,13 @@ function TimerView({
           {mode === "Pomodoro" && (
             <button type="button" onClick={() => f.open("Settings")}>
               <Coffee size={15} />
-              {d.short} min break
+              {breakMinutes(
+                d,
+                t?.break || (completed?.mode === "Pomodoro" && !completed.break)
+                  ? d.round
+                  : d.round + 1,
+              )}{" "}
+              min break
             </button>
           )}
         </div>
@@ -388,11 +398,10 @@ function Preferences() {
         )}
       </SettingsSection>
       <SettingsSection title="Integrations">
-        {(["notify", "journal", "shortcut"] as const).map((field, i) => {
+        {(["notify", "journal"] as const).map((field, i) => {
           const label = [
             "Desktop notifications",
             "Show focus summary in Journal",
-            "Global start and pause shortcut",
           ][i];
           return (
             <SettingsRow
@@ -402,7 +411,6 @@ function Preferences() {
                 [
                   "When a session or break ends",
                   "Show today’s totals above your entries",
-                  "Ctrl or Cmd + Alt + Shift + F",
                 ][i]
               }
               control={
@@ -415,6 +423,17 @@ function Preferences() {
             />
           );
         })}
+        <SettingsRow
+          label="Global start and pause shortcut"
+          description="Ctrl or Cmd + Alt + Shift + F · This device and Vault only"
+          control={
+            <SettingsSwitch
+              label="Global start and pause shortcut"
+              checked={f.shortcut}
+              onCheckedChange={f.setShortcut}
+            />
+          }
+        />
       </SettingsSection>
     </>
   );

@@ -23,6 +23,14 @@ Copper SHALL support a Pomodoro, stopwatch and countdown, with controls availabl
 - **WHEN** the application palette changes with the floating timer open
 - **THEN** the floating timer uses the new palette without gaining access to the Vault bridge
 
+#### Scenario: Long break
+- **WHEN** the fourth Pomodoro finishes
+- **THEN** both break labels and the next break timer use the configured long duration
+
+#### Scenario: Local shortcut consent
+- **WHEN** Copper opens a Vault that contains another device's shortcut preference
+- **THEN** the global shortcut stays disabled unless enabled locally for that Vault
+
 ### Requirement: Local history
 Copper SHALL retain editable sessions, preferences, estimates and planned work per Vault and derive Today, Insights and optional Journal totals from recorded work.
 
@@ -37,6 +45,14 @@ Copper SHALL retain editable sessions, preferences, estimates and planned work p
 #### Scenario: Temporary save failure
 - **WHEN** a write fails without a revision conflict
 - **THEN** the latest snapshot remains available to retry and Copper waits for confirmation before reporting it saved
+
+#### Scenario: Leaving with unsaved changes
+- **WHEN** a user tries to leave a Vault while Focus changes are unsaved
+- **THEN** Copper requests confirmation and cancelling keeps the snapshot available for retry or export
+
+#### Scenario: Editing short blocks
+- **WHEN** a user renames a planned block with a duration of 1 to 86400 whole seconds
+- **THEN** saving preserves its exact duration, including partial minutes
 
 #### Scenario: Matching start times
 - **WHEN** two sessions start at the same time

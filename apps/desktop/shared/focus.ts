@@ -26,7 +26,6 @@ export type FocusData = {
   estimates: Record<string, number>;
   journal: boolean;
   notify: boolean;
-  shortcut: boolean;
 };
 export const initial: FocusData = {
   sessions: [],
@@ -41,7 +40,6 @@ export const initial: FocusData = {
   estimates: {},
   journal: false,
   notify: true,
-  shortcut: false,
 };
 export const free = {
   key: "free",
@@ -65,7 +63,9 @@ function entry(e: Entry) {
   );
 }
 export function parseFocus(raw: string): FocusData {
-  const d: FocusData = JSON.parse(raw);
+  const d: FocusData & { shortcut?: unknown } = JSON.parse(raw);
+  // Legacy Vault files cannot grant a desktop shortcut on this device.
+  if (d) delete d.shortcut;
   const t = d?.timer;
   if (
     !d ||
@@ -81,7 +81,7 @@ export function parseFocus(raw: string): FocusData {
         e.seconds <= 86400,
     ) ||
     ![d.minutes, d.short, d.long, d.goal, d.countdown].every(positive) ||
-    ![d.notify, d.shortcut, d.journal].every((b) => typeof b === "boolean") ||
+    ![d.notify, d.journal].every((b) => typeof b === "boolean") ||
     !Number.isSafeInteger(d.round) ||
     d.round < 0 ||
     !d.estimates ||
@@ -109,6 +109,9 @@ export function parseFocus(raw: string): FocusData {
   }
   return d;
 }
+export function breakMinutes(d: FocusData, round = d.round) {
+  return round > 0 && round % 4 === 0 ? d.long : d.short;
+}
 export function begin(
   d: FocusData,
   target: Target,
@@ -118,9 +121,7 @@ export function begin(
   countdownSeconds?: number,
 ): FocusData {
   const minutes = rest
-    ? d.round > 0 && d.round % 4 === 0
-      ? d.long
-      : d.short
+    ? breakMinutes(d)
     : mode === "Stopwatch"
       ? 0
       : mode === "Countdown"
