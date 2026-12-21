@@ -92,6 +92,11 @@ const session = object({
 
 const commands: Record<string, Record<string, Rule>> = {
   save_reader_pdf: {},
+  export_note: {
+    format: (value) => value === "pdf" || value === "html",
+    name: text,
+    html: text,
+  },
   viewer: {
     action: text,
     id: optional(text),

@@ -523,6 +523,11 @@ export function AppShell({
       <StatusBar vaultId={vaultId} />
       <CommandMenu
         canRenameFile={canRenameFile}
+        unavailableCommands={
+          workspaceMode === "notes" && activeIsMarkdown
+            ? []
+            : ["export-note-pdf", "export-note-html"]
+        }
         open={commandOpen || quickOpen}
         onClose={() => {
           setCommandOpen(false);

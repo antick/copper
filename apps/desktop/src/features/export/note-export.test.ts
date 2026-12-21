@@ -1,0 +1,158 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const files = vi.hoisted(() => ({
+  read: vi.fn(),
+  binaryMetadata: vi.fn(),
+  readBinary: vi.fn(),
+  exportNote: vi.fn(),
+}));
+const flush = vi.hoisted(() => vi.fn());
+
+vi.mock("@/lib/copper", () => ({ copper: { files } }));
+vi.mock("@/lib/copper/events", () => ({ flushOpenDocuments: flush }));
+
+import {
+  clearDocumentDraft,
+  documentDraftKey,
+  keepDocumentDraft,
+} from "@/features/editor/document-drafts";
+import {
+  buildNoteExport,
+  exportNote,
+  readNoteForExport,
+  resolveVaultPath,
+  stripFrontmatter,
+  wikiLinksToText,
+} from "@/features/export/note-export";
+
+const vaultId = "a".repeat(64);
+
+function parse(html: string) {
+  return new DOMParser().parseFromString(html, "text/html");
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  flush.mockResolvedValue(undefined);
+  files.binaryMetadata.mockResolvedValue({ mimeType: "image/png" });
+  files.readBinary.mockResolvedValue(new Uint8Array([1, 2, 3]));
+});
+
+describe("note export helpers", () => {
+  it("removes front matter only at the start of the note", () => {
+    expect(stripFrontmatter("---\ntags: [a]\n---\n# Body\n")).toBe("# Body\n");
+    expect(stripFrontmatter("Intro\n---\nnot: yaml\n---\n")).toBe(
+      "Intro\n---\nnot: yaml\n---\n",
+    );
+  });
+
+  it("shows wiki links as the text the editor shows", () => {
+    expect(
+      wikiLinksToText(
+        "See [[Projects/Plan.md#Goals]] and [[Other|that note]].",
+      ),
+    ).toBe("See Plan and that note.");
+  });
+
+  it("resolves image references relative to the note and refuses escapes", () => {
+    expect(resolveVaultPath("Daily/today.md", "../attachments/a%20b.png")).toBe(
+      "attachments/a b.png",
+    );
+    expect(resolveVaultPath("today.md", "../../outside.png")).toBeUndefined();
+  });
+});
+
+describe("buildNoteExport", () => {
+  it("builds a standalone document with a title, embedded images and no scripts", async () => {
+    const html = await buildNoteExport(
+      vaultId,
+      "Notes/Trip plan.md",
+      "---\nstatus: draft\n---\nIntro $x^2$\n\n![map](../attachments/map.png)\n\n![remote](https://example.com/a.png)\n\n![gone](missing.png)\n\n<script>alert(1)</script>",
+    );
+    const doc = parse(html);
+    expect(doc.title).toBe("Trip plan");
+    expect(doc.querySelector("h1")?.textContent).toBe("Trip plan");
+    expect(doc.body.textContent).not.toContain("status: draft");
+    expect(doc.querySelector("script")).toBeNull();
+    expect(html).not.toMatch(/<script/i);
+    expect(
+      doc
+        .querySelector('meta[http-equiv="Content-Security-Policy"]')
+        ?.getAttribute("content"),
+    ).toContain("default-src 'none'");
+    const images = [...doc.querySelectorAll("img")];
+    expect(images.map((image) => image.getAttribute("src"))).toEqual([
+      "data:image/png;base64,AQID",
+      "https://example.com/a.png",
+      "data:image/png;base64,AQID",
+    ]);
+    expect(files.readBinary).toHaveBeenCalledWith(
+      vaultId,
+      "attachments/map.png",
+    );
+    expect(doc.querySelector("[data-local]")).toBeNull();
+    expect(doc.querySelector(".katex-html")).toBeNull();
+    expect(doc.querySelector(".katex-mathml math")).toBeTruthy();
+  });
+
+  it("keeps task checkbox state in the exported markup", async () => {
+    const doc = parse(
+      await buildNoteExport(vaultId, "a.md", "- [x] done\n- [ ] open\n"),
+    );
+    const boxes = [...doc.querySelectorAll("input[type=checkbox]")];
+    expect(boxes.map((box) => box.hasAttribute("checked"))).toEqual([
+      true,
+      false,
+    ]);
+    expect(boxes.every((box) => box.hasAttribute("disabled"))).toBe(true);
+  });
+
+  it("keeps alt text when a Vault image cannot be read", async () => {
+    files.readBinary.mockRejectedValue(new Error("missing"));
+    const doc = parse(
+      await buildNoteExport(vaultId, "a.md", "# Heading\n\n![the map](x.png)"),
+    );
+    expect(doc.querySelector("img")).toBeNull();
+    expect(doc.body.textContent).toContain("the map");
+    // The note's own first heading is kept instead of adding the file name.
+    expect(doc.querySelectorAll("h1")).toHaveLength(1);
+    expect(doc.querySelector("h1")?.textContent).toBe("Heading");
+  });
+});
+
+describe("readNoteForExport", () => {
+  it("exports the saved file after flushing pending edits", async () => {
+    files.read.mockResolvedValue(["saved text", { hash: "h" }]);
+    await expect(readNoteForExport(vaultId, "a.md")).resolves.toBe(
+      "saved text",
+    );
+    expect(flush).toHaveBeenCalledWith(vaultId);
+  });
+
+  it("exports the recovery draft when the save cannot complete", async () => {
+    const key = documentDraftKey(vaultId, "draft.md");
+    keepDocumentDraft(key, { contents: "unsaved text", baseHash: "h" });
+    flush.mockRejectedValue(new Error("Unsaved note drafts remain."));
+    try {
+      await expect(readNoteForExport(vaultId, "draft.md")).resolves.toBe(
+        "unsaved text",
+      );
+      expect(files.read).not.toHaveBeenCalled();
+    } finally {
+      clearDocumentDraft(key);
+    }
+  });
+
+  it("passes the format, note name and document to the native export", async () => {
+    files.read.mockResolvedValue(["Body", { hash: "h" }]);
+    files.exportNote.mockResolvedValue("saved");
+    await expect(exportNote(vaultId, "Folder/My note.md", "pdf")).resolves.toBe(
+      "saved",
+    );
+    expect(files.exportNote).toHaveBeenCalledWith(
+      "pdf",
+      "My note",
+      expect.stringContaining('<h1 class="export-title">My note</h1>'),
+    );
+  });
+});

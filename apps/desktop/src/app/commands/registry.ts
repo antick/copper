@@ -26,7 +26,9 @@ export type CommandId =
   | "set-issue-labels"
   | "next-issue"
   | "previous-issue"
-  | "toggle-tasks-view";
+  | "toggle-tasks-view"
+  | "export-note-pdf"
+  | "export-note-html";
 
 export interface CommandDefinition {
   id: CommandId;
@@ -169,6 +171,16 @@ export const commandDefinitions: CommandDefinition[] = [
   {
     id: "toggle-tasks-view",
     label: "Toggle issue list and board",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "export-note-pdf",
+    label: "Export note as PDF",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "export-note-html",
+    label: "Export note as HTML",
     shortcut: { mac: "", default: "" },
   },
 ];

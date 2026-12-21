@@ -4,6 +4,7 @@ import {
   registerCommand,
   runCommand,
 } from "@/app/commands/registry";
+import { requestNoteExport } from "@/features/export/use-note-export";
 import {
   cycleTab,
   type SessionAction,
@@ -136,6 +137,12 @@ export function useAppShellCommands({
       registerCommand("toggle-tasks-view", () =>
         dispatchTaskEvent("copper:toggle-tasks-view"),
       ),
+      registerCommand("export-note-pdf", () => {
+        if (workspaceMode === "notes") requestNoteExport("pdf");
+      }),
+      registerCommand("export-note-html", () => {
+        if (workspaceMode === "notes") requestNoteExport("html");
+      }),
     ];
     return () => {
       for (const stop of unsubscribers) stop();

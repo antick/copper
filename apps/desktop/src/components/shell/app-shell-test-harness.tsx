@@ -50,6 +50,7 @@ const mocks = vi.hoisted(() => ({
     path.replace(/^Archive\//, ""),
   ),
   trashFile: vi.fn(async () => undefined),
+  exportNote: vi.fn(async (): Promise<"saved" | "canceled"> => "saved"),
 }));
 
 vi.mock("@tanstack/react-router", async (importOriginal) => {
@@ -138,6 +139,7 @@ vi.mock("@/lib/copper", () => ({
       archive: mocks.archiveFile,
       restore: mocks.restoreFile,
       trash: mocks.trashFile,
+      exportNote: mocks.exportNote,
       binaryMetadata: async () => ({ mimeType: "image/png", size: 8 }),
       readBinary: async () => new Uint8Array(8),
       read: async () => [
@@ -341,4 +343,6 @@ export function resetAppShellMocks() {
   mocks.archiveFile.mockClear();
   mocks.restoreFile.mockClear();
   mocks.trashFile.mockClear();
+  mocks.exportNote.mockReset();
+  mocks.exportNote.mockResolvedValue("saved");
 }

@@ -5,6 +5,8 @@ import {
   BookOpen,
   Circle,
   Code2,
+  FileCode2,
+  FileDown,
   LoaderCircle,
   MoreHorizontal,
   PanelRight,
@@ -20,6 +22,8 @@ import { DocumentTitle } from "@/components/shell/document-title";
 import { WorkspaceTopBar } from "@/components/shell/workspace-top-bar";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
+import type { NoteExportFormat } from "@/features/export/note-export";
+import type { NoteExportMessage } from "@/features/export/use-note-export";
 import type { SupportedFileKind } from "@/features/file-tree/types";
 import { FocusLink } from "@/features/focus/links";
 import { EditorTypographyControls } from "@/features/settings/editor-typography-controls";
@@ -67,6 +71,10 @@ export function EditorPane({
   rightCollapsed,
   onToggleRight,
   onOpenInTasks,
+  onExport,
+  exportBusy = false,
+  exportMessage,
+  onDismissExportMessage,
 }: {
   children?: ReactNode;
   path?: string;
@@ -101,6 +109,10 @@ export function EditorPane({
   rightCollapsed?: boolean;
   onToggleRight?: () => void;
   onOpenInTasks?: () => void;
+  onExport?: (format: NoteExportFormat) => void;
+  exportBusy?: boolean;
+  exportMessage?: NoteExportMessage | null;
+  onDismissExportMessage?: () => void;
 }) {
   const markdown = fileKind === "markdown";
   const [typographyOpen, setTypographyOpen] = useState(false);
@@ -236,6 +248,28 @@ export function EditorPane({
                         <Type size={14} strokeWidth={1.75} />
                         Editor settings…
                       </DropdownMenu.Item>
+                      {onExport ? (
+                        <>
+                          <DropdownMenu.Separator className="copper-menu-separator" />
+                          <DropdownMenu.Item
+                            className="copper-menu-item copper-menu-item-with-icon"
+                            disabled={exportBusy}
+                            onSelect={() => onExport("pdf")}
+                          >
+                            <FileDown size={14} strokeWidth={1.75} />
+                            Export as PDF…
+                          </DropdownMenu.Item>
+                          <DropdownMenu.Item
+                            className="copper-menu-item copper-menu-item-with-icon"
+                            disabled={exportBusy}
+                            onSelect={() => onExport("html")}
+                          >
+                            <FileCode2 size={14} strokeWidth={1.75} />
+                            Export as HTML…
+                          </DropdownMenu.Item>
+                          <DropdownMenu.Separator className="copper-menu-separator" />
+                        </>
+                      ) : null}
                       <DropdownMenu.Item
                         className="copper-menu-item copper-menu-item-with-icon"
                         onSelect={() => {
@@ -289,6 +323,20 @@ export function EditorPane({
       >
         <EditorTypographyControls />
       </SettingsDialog>
+      {exportMessage ? (
+        <div
+          className="copper-export-message"
+          data-tone={exportMessage.tone}
+          role={exportMessage.tone === "error" ? "alert" : "status"}
+        >
+          <span>{exportMessage.text}</span>
+          {onDismissExportMessage ? (
+            <button type="button" onClick={onDismissExportMessage}>
+              Dismiss
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       <div
         className="copper-scroll"
         onPointerDownCapture={onDocumentInteraction}

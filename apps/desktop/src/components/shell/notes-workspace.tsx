@@ -1,5 +1,5 @@
 import type { Dispatch, ReactNode, RefObject, SetStateAction } from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { EditorPane } from "@/components/shell/editor-pane";
 import { LeftSidebar } from "@/components/shell/left-sidebar";
 import { NoteListPane } from "@/components/shell/note-list-pane";
@@ -9,6 +9,11 @@ import { PaneResizer } from "@/components/ui/pane-resizer";
 import { CopperEditor } from "@/features/editor/copper-editor";
 import { DocumentRecoveryBanner } from "@/features/editor/document-recovery-banner";
 import { ImageViewer } from "@/features/editor/image-viewer";
+import type { NoteExportFormat } from "@/features/export/note-export";
+import {
+  EXPORT_NOTE_EVENT,
+  useNoteExport,
+} from "@/features/export/use-note-export";
 import type { NoteFileActions } from "@/features/file-tree/note-context-menu";
 import type { SupportedFileKind } from "@/features/file-tree/types";
 import type {
@@ -89,6 +94,18 @@ export function NotesWorkspace({
   onOpenInTasks?: () => void;
 }) {
   const [reading, setReading] = useState(false);
+  const noteExport = useNoteExport(vaultId);
+  const exportPath = activeIsMarkdown ? selectedPath : undefined;
+  const runExport = noteExport.run;
+  useEffect(() => {
+    const onExport = (event: Event) =>
+      void runExport(
+        exportPath,
+        (event as CustomEvent<NoteExportFormat>).detail,
+      );
+    window.addEventListener(EXPORT_NOTE_EVENT, onExport);
+    return () => window.removeEventListener(EXPORT_NOTE_EVENT, onExport);
+  }, [exportPath, runExport]);
   const fileActions: NoteFileActions = {
     onRename: (path, returnFocus) =>
       actions.renameActiveFile(path, returnFocus),
@@ -221,6 +238,14 @@ export function NotesWorkspace({
         rightCollapsed={activeIsMarkdown && session.rightCollapsed}
         onToggleRight={() => updateSession({ type: "toggle-right" })}
         onOpenInTasks={onOpenInTasks}
+        onExport={
+          exportPath
+            ? (format) => void runExport(exportPath, format)
+            : undefined
+        }
+        exportBusy={noteExport.busy}
+        exportMessage={noteExport.message}
+        onDismissExportMessage={noteExport.dismiss}
       >
         <DocumentRecoveryBanner
           vaultId={vaultId}

@@ -16,6 +16,7 @@
 - Open standalone Markdown files in tabs without creating a Vault. The viewer supports explicit saves and detects changes on disk.
 - Use reading mode in Notes and the viewer for an outline, typography controls, diagrams, math, document statistics, printing and export.
 - Customize editor typography and add an optional message when committing Vault changes.
+- Export a note as PDF or HTML from its file actions menu or the command palette. Exports include unsaved edits, embed Vault images and leave out properties. PDFs render in an isolated window that runs no scripts.
 
 ### Changed
 
