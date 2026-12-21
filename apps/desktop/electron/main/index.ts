@@ -4,6 +4,7 @@ import { UPDATE_EVENT_CHANNEL } from "../../src/lib/updates/config";
 import { toCopperError } from "../native/errors";
 import { VaultManager } from "../native/vaults";
 import { applyNativeBrand, brandIconPath } from "./brand";
+import { focusDesktop, miniAction } from "./focus";
 import { handleCommand } from "./handlers";
 import { APP_IDENTITY, userDataPath } from "./identity";
 import { installApplicationMenu } from "./menu";
@@ -44,6 +45,8 @@ ipcMain.handle(
         return await viewer.invoke(event, validateInvocation(command, args));
       assertTrustedSender(event);
       const payload = validateInvocation(command, args);
+      if (command === "focus_desktop")
+        return focusDesktop(event.sender, payload);
       if (command === "save_reader_pdf")
         return await saveReaderPdf(event.sender);
       if (command === "check_for_update") {
@@ -65,6 +68,7 @@ ipcMain.handle(
   },
 );
 
+ipcMain.on("focus:mini", (event, action) => miniAction(event.sender, action));
 ipcMain.handle("copper:open-external", openExternalLink);
 
 let main: BrowserWindow | undefined;

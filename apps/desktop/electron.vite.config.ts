@@ -64,6 +64,7 @@ export default defineConfig({
       rollupOptions: {
         input: {
           index: path.resolve(dirname, "index.html"),
+          mini: path.resolve(dirname, "mini.html"),
         },
       },
     },

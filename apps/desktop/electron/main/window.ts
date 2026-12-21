@@ -8,6 +8,10 @@ import {
   WINDOW_WIDTH,
 } from "../native/constants";
 import { brandIconPath } from "./brand";
+import {
+  confirmBeforeUnload,
+  deferCloseWhileSaving,
+} from "./confirm-before-unload";
 import { APP_IDENTITY } from "./identity";
 import { resolvePreloadScript } from "./preload-path";
 import { isPackagedApp } from "./runtime";
@@ -37,6 +41,8 @@ export function createMainWindow(): BrowserWindow {
       devTools: !isPackagedApp(),
     },
   });
+  deferCloseWhileSaving(window);
+  confirmBeforeUnload(window);
   pinWindowTitle(window, APP_IDENTITY.appName);
   const developmentUrl = !isPackagedApp()
     ? process.env.ELECTRON_RENDERER_URL

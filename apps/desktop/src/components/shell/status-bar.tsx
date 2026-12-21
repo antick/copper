@@ -1,6 +1,7 @@
 import { Moon, Sun } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
+import { FocusStatus } from "@/features/focus/links";
 import { GitStatusControl } from "@/features/git/git-status-control";
 import {
   useEffectiveTheme,
@@ -20,6 +21,7 @@ export function StatusBar({ vaultId }: { vaultId?: string }) {
       <GitStatusControl vaultId={vaultId} />
       <UpdateStatusControl />
       <span className="copper-header-spacer" data-copper-drag-region />
+      <FocusStatus />
       <Tooltip content={dark ? "Light theme" : "Dark theme"}>
         <IconButton
           label="Toggle theme"

@@ -1,6 +1,14 @@
 # Changelog
 
-## 0.3.0 — Unreleased
+## 0.4.0 — Unreleased
+
+### Added
+
+- Use Focus to run Pomodoro sessions, a stopwatch or a countdown. Start from a note or issue to link the session automatically.
+- Plan time blocks, compare tracked time with task estimates, review weekly totals and optionally include a daily summary in Journal.
+- Enable the global timer shortcut separately for each Vault on each device. Focus history lives in `.copper/focus.json`.
+
+## 0.3.0 — 2026-12-20
 
 ### Added
 

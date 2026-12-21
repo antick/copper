@@ -16,6 +16,7 @@ import {
   trashPath,
 } from "../native/files/service";
 import { scanTree } from "../native/files/tree";
+import { readFocus, writeFocus } from "../native/focus";
 import {
   GitCommandError,
   inspectGitDiff,
@@ -252,6 +253,10 @@ export async function handleCommand(
     case "save_settings":
       saveSettings(appState.configDir, args.settings as CopperSettings);
       return null;
+    case "load_focus":
+      return readFocus(vaultRoot(str("vaultId")));
+    case "save_focus":
+      return writeFocus(vaultRoot(str("vaultId")), str("raw"), str("revision"));
     case "load_session":
       return loadSession(appState.dataDir, str("vaultId"));
     case "save_session":

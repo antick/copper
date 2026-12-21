@@ -2,6 +2,7 @@ import { ExternalLink, Gauge, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
+import { FocusLink } from "@/features/focus/links";
 import {
   type IssueCommentActions,
   IssueComments,
@@ -125,6 +126,16 @@ export function IssueView({
             onBlur={() => {
               if (title.trim() && title !== issue.title)
                 void commit({ title: title.trim() });
+            }}
+          />
+          <FocusLink
+            issue
+            key={issue.id}
+            target={{
+              key: `issue:${issue.id}`,
+              label: `${issue.id} · ${issue.title}`,
+              projectId: issue.project ?? undefined,
+              project: issueProject?.title ?? "Tasks",
             }}
           />
           <TaskMutationError message={error} />

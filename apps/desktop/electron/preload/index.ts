@@ -5,6 +5,7 @@ import { UPDATE_EVENT_CHANNEL } from "../../src/lib/updates/config";
 import { RELEASE_UPDATES } from "../../src/lib/updates/release-policy";
 
 export type CopperDesktopApi = {
+  setFocusSaving: (pending: boolean) => void;
   packaged: boolean;
   updatesSupported: boolean;
   pathForFile: (file: File) => string;
@@ -15,10 +16,12 @@ export type CopperDesktopApi = {
 const allowedSubscribe = new Set([
   "vault://fs",
   "workspace:open",
+  "focus:action",
   UPDATE_EVENT_CHANNEL,
 ]);
 
 const api: CopperDesktopApi = {
+  setFocusSaving: (pending) => ipcRenderer.send("focus:saving", pending),
   pathForFile: (file) => webUtils.getPathForFile(file),
   packaged: !process.env.ELECTRON_RENDERER_URL,
   updatesSupported:
@@ -55,7 +58,27 @@ const api: CopperDesktopApi = {
   },
 };
 
-if (process.argv.includes("--copper-viewer")) {
+if (process.argv.includes("--focus-mini")) {
+  window.addEventListener("DOMContentLoaded", () => {
+    for (const id of ["toggle", "stop", "label"])
+      document
+        .getElementById(id)
+        ?.addEventListener("click", () =>
+          ipcRenderer.send("focus:mini", id === "label" ? "show" : id),
+        );
+    ipcRenderer.on("focus:display", (_, data) => {
+      document.documentElement.dataset.colorTheme = data.theme;
+      for (const [sel, text] of [
+        ["#label", data.label],
+        ["b", data.clock],
+        ["#toggle", data.action],
+      ]) {
+        const el = document.querySelector(sel);
+        if (el) el.textContent = text;
+      }
+    });
+  });
+} else if (process.argv.includes("--copper-viewer")) {
   const viewer: import("../../shared/viewer").ViewerBridge = {
     request: (action, id, value, hash) => {
       if (typeof action !== "string" || action === "drop")
@@ -79,7 +102,10 @@ if (process.argv.includes("--copper-viewer")) {
   contextBridge.exposeInMainWorld("viewer", viewer);
 } else contextBridge.exposeInMainWorld("copperDesktop", api);
 
-if (!process.argv.includes("--copper-viewer"))
+if (
+  !process.argv.includes("--copper-viewer") &&
+  !process.argv.includes("--focus-mini")
+)
   window.addEventListener(
     "click",
     (event) => {

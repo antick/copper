@@ -16,6 +16,7 @@ export type CommandId =
   | "settings"
   | "publish-vault-git"
   | "toggle-tasks"
+  | "open-focus"
   | "toggle-journal"
   | "new-journal-entry"
   | "new-issue"
@@ -114,6 +115,11 @@ export const commandDefinitions: CommandDefinition[] = [
     id: "toggle-tasks",
     label: "Switch to Tasks",
     shortcut: { mac: "⇧⌘T", default: "Ctrl+Shift+T" },
+  },
+  {
+    id: "open-focus",
+    label: "Open Focus timer",
+    shortcut: { mac: "", default: "" },
   },
   {
     id: "toggle-journal",
