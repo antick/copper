@@ -8,7 +8,7 @@
 
 ## Verification evidence
 
-- Desktop Vitest passed 502 renderer and 318 native tests, with four platform-dependent skips. Type checks, Biome, web and Electron builds passed.
+- Desktop Vitest passed 505 renderer and 320 native tests, with four platform-dependent skips. Type checks, Biome, web and Electron builds passed.
 - Chromium preview covered linking from a note and an issue, workspace switches, time blocks, history, the Journal opt-in and compact Insights.
 - Linux development Electron verified floating controls, file persistence and paused reload with `node scripts/test-focus.mjs` after building.
 - A temporary Vault in Linux Electron verified that cancelling navigation after a revision conflict retains the export action and confirming discard leaves the newer file untouched.
@@ -23,3 +23,5 @@
 - [x] 3.4 Align stopwatch display and saved seconds, preserve long sessions, validate time blocks and restore rejected estimates.
 - [x] 3.5 Test shortcut registration failure, retry, disabling, Vault switches and window destruction with mocked Electron APIs.
 - [x] 3.6 Guard unsaved Vault navigation, preserve partial minutes when editing plans, align break labels and keep shortcut consent on the device.
+- [x] 3.7 Wait for the latest queued save before Vault navigation and show remaining seconds on individual entries.
+- [x] 3.8 Share native close confirmation with the viewer. Linux Electron with simulated dialog responses verified that Keep editing preserves recovery and Discard closes without overwriting a conflicting file.

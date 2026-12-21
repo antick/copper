@@ -25,7 +25,7 @@ import {
 import "./focus.css";
 import { useSound } from "./sound";
 
-export function duration(seconds: number) {
+export function duration(seconds: number, precise = false) {
   const n = Math.floor(seconds);
   if (n === 0) return "0m";
   return n < 60
@@ -33,6 +33,7 @@ export function duration(seconds: number) {
     : [
         Math.floor(n / 3600) ? `${Math.floor(n / 3600)}h` : "",
         n % 3600 >= 60 ? `${Math.floor((n % 3600) / 60)}m` : "",
+        precise && n % 60 ? `${n % 60}s` : "",
       ]
         .filter(Boolean)
         .join(" ");
@@ -75,6 +76,7 @@ type State = {
   pause: () => void;
   stop: () => void;
   saved: boolean;
+  waitForSaves: () => Promise<boolean>;
   completed: Timer | null;
   rest: () => void;
   mini: () => void;
@@ -83,12 +85,15 @@ const Context = createContext<State | null>(null);
 export const useFocus = () => useContext(Context);
 export function FocusNavigationGuard() {
   const focus = useFocus();
-  return focus && !focus.saved ? <UnsavedFocusBlocker /> : null;
+  return focus && !focus.saved ? (
+    <UnsavedFocusBlocker waitForSaves={focus.waitForSaves} />
+  ) : null;
 }
-function UnsavedFocusBlocker() {
+function UnsavedFocusBlocker({ waitForSaves }: Pick<State, "waitForSaves">) {
   useBlocker({
-    shouldBlockFn: ({ current, next }) =>
+    shouldBlockFn: async ({ current, next }) =>
       current.pathname !== next.pathname &&
+      !(await waitForSaves()) &&
       !window.confirm(
         "Discard unsaved Focus changes and leave this Vault? Cancel to stay and retry saving or export a recovery copy.",
       ),
@@ -130,7 +135,15 @@ export function FocusProvider({
   const [error, fail] = useState("");
   const [view, select] = useState<View>("Timer");
   const [completed, complete] = useState<Timer | null>(null);
-  const queue = useRef(Promise.resolve());
+  const queue = useRef(Promise.resolve(true));
+  async function waitForSaves() {
+    // Other actions can append writes while navigation is waiting.
+    for (;;) {
+      const pending = queue.current;
+      const success = await pending;
+      if (pending === queue.current) return success;
+    }
+  }
   const revision = useRef("");
   const conflict = useRef(false);
   const [saved, markSaved] = useState(true);
@@ -163,7 +176,7 @@ export function FocusProvider({
     set(next);
     markSaved(false);
     queue.current = queue.current.then(async () => {
-      if (conflict.current) return;
+      if (conflict.current) return false;
       try {
         revision.current = await copperInvoke<string>("save_focus", {
           vaultId,
@@ -174,10 +187,12 @@ export function FocusProvider({
           fail("");
           markSaved(true);
         }
+        return true;
       } catch (e) {
         // Only an explicit reload can adopt a different writer's revision.
         conflict.current = (e as { code?: string })?.code === "focus_conflict";
         fail(String(e));
+        return false;
       }
     });
   }
@@ -313,6 +328,7 @@ export function FocusProvider({
               stop,
               completed,
               saved,
+              waitForSaves,
               rest: () => {
                 if (completed) {
                   save(begin(d, completed, "Pomodoro", Date.now(), true));

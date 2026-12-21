@@ -165,3 +165,4 @@ plans distinguishable from implementation evidence.
 - [Electron verification](../apps/desktop/scripts/test-focus.mjs)
 - [Floating timer](../apps/desktop/mini.html) and [Focus regression tests](../apps/desktop/src/features/focus/workspace.test.tsx)
 - [Desktop shortcut lifecycle tests](../apps/desktop/electron/main/focus.test.ts)
+- [Shared native unload confirmation](../apps/desktop/electron/main/confirm-before-unload.ts) and [tests](../apps/desktop/electron/main/confirm-before-unload.test.ts)

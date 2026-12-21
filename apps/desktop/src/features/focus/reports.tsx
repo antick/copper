@@ -42,7 +42,7 @@ export function Log({ today }: { today: boolean }) {
               · {e.project}
             </small>
           </div>
-          <span>{duration(e.seconds)}</span>
+          <span>{duration(e.seconds, true)}</span>
           {plan && (
             <IconButton
               label="Start time block"

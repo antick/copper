@@ -4,7 +4,13 @@ import {
   createRouter,
   RouterContextProvider,
 } from "@tanstack/react-router";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { initial, parseFocus } from "../../../shared/focus";
@@ -112,39 +118,45 @@ it("retries the latest unsaved snapshot using the last successful revision", asy
   await waitFor(() => expect(save.mock.calls[3][0].revision).toBe("2"));
 });
 
+async function mountWithNavigation(save: () => Promise<string>) {
+  const history = createMemoryHistory({ initialEntries: ["/"] });
+  const router = createRouter({ routeTree: createRootRoute(), history });
+  vi.spyOn(
+    window.copperDesktop as NonNullable<typeof window.copperDesktop>,
+    "invoke",
+  ).mockImplementation(async (cmd) =>
+    cmd === "load_focus"
+      ? { data: initial, revision: "0" }
+      : cmd === "save_focus"
+        ? save()
+        : true,
+  );
+  render(
+    <RouterContextProvider router={router}>
+      <TooltipProvider>
+        <FocusProvider vaultId="demo" show={vi.fn()}>
+          <FocusNavigationGuard />
+          <FocusStatus />
+          <FocusLink
+            target={{ key: "free", label: "Work", project: "Personal" }}
+          />
+        </FocusProvider>
+      </TooltipProvider>
+    </RouterContextProvider>,
+  );
+  fireEvent.click(await screen.findByLabelText("Start focus session"));
+  return history;
+}
+
 it.each([true, false])(
   "protects a failed save until retry or explicit discard (discard: %s)",
   async (discard) => {
-    const history = createMemoryHistory({ initialEntries: ["/"] });
-    const router = createRouter({ routeTree: createRootRoute(), history });
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(discard);
     const save = vi
       .fn()
       .mockRejectedValueOnce(Error("Disk full"))
       .mockResolvedValue("1");
-    vi.spyOn(
-      window.copperDesktop as NonNullable<typeof window.copperDesktop>,
-      "invoke",
-    ).mockImplementation(async (cmd) =>
-      cmd === "load_focus"
-        ? { data: initial, revision: "0" }
-        : cmd === "save_focus"
-          ? save()
-          : true,
-    );
-    render(
-      <RouterContextProvider router={router}>
-        <TooltipProvider>
-          <FocusProvider vaultId="demo" show={vi.fn()}>
-            <FocusNavigationGuard />
-            <FocusLink
-              target={{ key: "free", label: "Work", project: "Personal" }}
-            />
-          </FocusProvider>
-        </TooltipProvider>
-      </RouterContextProvider>,
-    );
-    fireEvent.click(await screen.findByLabelText("Start focus session"));
+    const history = await mountWithNavigation(save);
     await screen.findByRole("alert");
     history.push("/welcome");
     await waitFor(() => expect(confirm).toHaveBeenCalledOnce());
@@ -157,5 +169,36 @@ it.each([true, false])(
     }
     await waitFor(() => expect(history.location.pathname).toBe("/welcome"));
     expect(confirm).toHaveBeenCalledOnce();
+  },
+);
+
+it.each([true, false])(
+  "waits for writes added during navigation before deciding whether to prompt (success: %s)",
+  async (success) => {
+    let finishStart!: (revision: string) => void;
+    let finishPause!: () => void;
+    const start = new Promise<string>((resolve) => {
+      finishStart = resolve;
+    });
+    const pause = new Promise<string>((resolve, reject) => {
+      finishPause = () => (success ? resolve("2") : reject(Error("Disk full")));
+    });
+    const save = vi.fn().mockReturnValueOnce(start).mockReturnValueOnce(pause);
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const history = await mountWithNavigation(save);
+    await act(async () => {
+      history.push("/welcome");
+    });
+    expect(history.location.pathname).toBe("/");
+    expect(confirm).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByLabelText("Pause timer"));
+    await act(async () => finishStart("1"));
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(history.location.pathname).toBe("/");
+    expect(confirm).not.toHaveBeenCalled();
+    await act(async () => finishPause());
+    expect(history.location.pathname).toBe(success ? "/welcome" : "/");
+    expect(confirm).toHaveBeenCalledTimes(success ? 0 : 1);
+    if (!success) expect(screen.getByText("Retry save")).toBeVisible();
   },
 );

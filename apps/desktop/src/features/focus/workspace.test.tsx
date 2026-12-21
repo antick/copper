@@ -280,3 +280,15 @@ it("ignores shared shortcut flags and keeps consent local to this Vault", async 
   await waitFor(() => expect(shortcut()).toBe(false));
   localStorage.removeItem("copper:focus-shortcut:demo");
 });
+
+it("shows remaining seconds for individual blocks and sessions", async () => {
+  await mount({
+    ...initial,
+    plans: [{ ...row, seconds: 90 }],
+    sessions: [{ ...row, id: "recorded", seconds: 3719 }],
+  });
+  click("Today");
+  expect(screen.getByText("1m 30s")).toBeVisible();
+  click("History");
+  expect(screen.getByText("1h 1m 59s")).toBeVisible();
+});

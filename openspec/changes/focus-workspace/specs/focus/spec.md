@@ -47,8 +47,16 @@ Copper SHALL retain editable sessions, preferences, estimates and planned work p
 - **THEN** the latest snapshot remains available to retry and Copper waits for confirmation before reporting it saved
 
 #### Scenario: Leaving with unsaved changes
-- **WHEN** a user tries to leave a Vault while Focus changes are unsaved
-- **THEN** Copper requests confirmation and cancelling keeps the snapshot available for retry or export
+- **WHEN** a user tries to leave a Vault while Focus writes are pending
+- **THEN** Copper waits for queued writes, leaves automatically on success and requests confirmation only if changes remain unsaved
+
+#### Scenario: Closing after a save failure
+- **WHEN** a user closes the desktop window after a failed Focus save
+- **THEN** Copper offers to keep editing or discard, with cancellation preserving the recovery options
+
+#### Scenario: Partial-minute labels
+- **WHEN** a planned block or recorded session has leftover seconds
+- **THEN** its individual duration label includes those seconds
 
 #### Scenario: Editing short blocks
 - **WHEN** a user renames a planned block with a duration of 1 to 86400 whole seconds

@@ -16,6 +16,7 @@ import {
   relativeAsset,
   saveDocument,
 } from "../native/standalone";
+import { confirmBeforeUnload } from "./confirm-before-unload";
 import { resolvePreloadScript } from "./preload-path";
 import { saveReaderPdf } from "./reader-pdf";
 import { isPackagedApp } from "./runtime";
@@ -99,17 +100,7 @@ export function installViewer(
         },
       });
       secureWindow(win, location, dev, true);
-      win.webContents.on("will-prevent-unload", (e) => {
-        if (
-          win &&
-          dialog.showMessageBoxSync(win, {
-            message: "Discard unsaved changes?",
-            buttons: ["Keep editing", "Discard"],
-            cancelId: 0,
-          }) === 1
-        )
-          e.preventDefault();
-      });
+      confirmBeforeUnload(win);
       win.webContents.on("did-start-loading", () => {
         ready = false;
       });

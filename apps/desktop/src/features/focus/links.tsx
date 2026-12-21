@@ -123,7 +123,7 @@ export function JournalFocus() {
       {entries.map((e) => (
         <p key={e.id}>
           <span>{e.label}</span>
-          {duration(e.seconds)}
+          {duration(e.seconds, true)}
         </p>
       ))}
       <button type="button" onClick={() => f.open("Today")}>
