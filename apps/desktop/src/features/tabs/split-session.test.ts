@@ -121,6 +121,13 @@ describe("split editor session", () => {
     expect(state.tabs.map((tab) => tab.path)).toEqual(["b.md", "c.md", "a.md"]);
   });
 
+  it("leaves a tab in place when it is dropped on its own pane's editor", () => {
+    const state = run(open("a.md", "b.md", "c.md"), { type: "open-to-side" });
+    expect(run(state, { type: "move-tab", path: "a.md", pane: 0 })).toEqual(
+      state,
+    );
+  });
+
   it("drags a tab to an editor edge to make a new pane there", () => {
     let state = open("a.md", "b.md", "c.md");
     state = run(state, {

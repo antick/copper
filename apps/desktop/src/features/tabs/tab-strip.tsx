@@ -53,6 +53,28 @@ export function TabStrip({
             onDropTab &&
             event.dataTransfer?.types?.includes(dragType),
         );
+  // A tab that moves to another strip is removed before its dragend fires, so
+  // React never sees that event, and a strip's drop handler stops the drop from
+  // bubbling. Listen in the capture phase and clear on the next task, after
+  // every strip's handlers for this drop or drag end have run.
+  useEffect(() => {
+    let timer: number | undefined;
+    const clear = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        draggedIndex.current = null;
+        setDropHint(null);
+        setDropAtEnd(false);
+      });
+    };
+    window.addEventListener("drop", clear, true);
+    window.addEventListener("dragend", clear, true);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("drop", clear, true);
+      window.removeEventListener("dragend", clear, true);
+    };
+  }, []);
   const dropForeign = (event: React.DragEvent, index: number) => {
     const id = dragType ? event.dataTransfer?.getData(dragType) : "";
     if (id && onDropTab) onDropTab(id, index);

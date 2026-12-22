@@ -435,9 +435,11 @@ function moveTab(
   }
   if (target < 0 || target >= count) return state;
   if (target === source) {
+    // A tab dropped on its own pane's editor, with no tab position, stays put.
+    if (options.index === undefined) return state;
     const pane = layout.panes[source];
     const from = pane.tabs.findIndex((item) => item.path === path);
-    let to = options.index ?? pane.tabs.length;
+    let to = options.index;
     if (to > from) to -= 1;
     const tabs = pane.tabs.filter((item) => item.path !== path);
     tabs.splice(Math.min(Math.max(0, to), tabs.length), 0, tab);

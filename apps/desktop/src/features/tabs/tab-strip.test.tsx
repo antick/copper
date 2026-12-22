@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { TabStrip, tabDropEdge } from "@/features/tabs/tab-strip";
@@ -161,5 +161,62 @@ describe("TabStrip drops from another strip", () => {
     const dataTransfer = transfer("text/plain", "z.md");
     fireEvent.drop(screen.getByRole("tab"), { dataTransfer });
     expect(onDropTab).not.toHaveBeenCalled();
+  });
+});
+
+describe("TabStrip after a tab leaves for another strip", () => {
+  it("treats the next drop from another strip as a move, not a reorder", async () => {
+    const type = "application/x-test-tab";
+    const first = { onDropTab: vi.fn(), onReorder: vi.fn() };
+    const second = { onDropTab: vi.fn(), onReorder: vi.fn() };
+    const common = { onActivate: vi.fn(), onPin: vi.fn(), onClose: vi.fn() };
+    const strips = (left: string[], right: string[]) => (
+      <>
+        <TabStrip
+          ariaLabel="Left"
+          tabs={left.map((id) => ({ id, label: id }))}
+          dragType={type}
+          {...common}
+          {...first}
+        />
+        <TabStrip
+          ariaLabel="Right"
+          tabs={right.map((id) => ({ id, label: id }))}
+          dragType={type}
+          {...common}
+          {...second}
+        />
+      </>
+    );
+    const { rerender } = render(strips(["a.md", "b.md"], ["z.md"]));
+    const data = new Map<string, string>();
+    const dataTransfer = {
+      getData: (key: string) => data.get(key) ?? "",
+      setData: (key: string, value: string) => data.set(key, value),
+      get types() {
+        return [...data.keys()];
+      },
+    };
+    const left = () => screen.getByRole("tablist", { name: "Left" });
+    const right = () => screen.getByRole("tablist", { name: "Right" });
+    fireEvent.dragStart(within(left()).getByRole("tab", { name: /a\.md/ }), {
+      dataTransfer,
+    });
+    // The right strip's tab takes the drop and stops it from bubbling.
+    fireEvent.drop(within(right()).getByRole("tab"), { dataTransfer });
+    expect(second.onDropTab).toHaveBeenCalledWith("a.md", 1);
+    // The tab leaves the left strip, so its dragend never reaches React.
+    rerender(strips(["b.md"], ["z.md", "a.md"]));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const incoming = new Map([[type, "z.md"]]);
+    fireEvent.drop(within(left()).getByRole("tab"), {
+      dataTransfer: {
+        getData: (key: string) => incoming.get(key) ?? "",
+        types: [type],
+      },
+    });
+    expect(first.onReorder).not.toHaveBeenCalled();
+    expect(first.onDropTab).toHaveBeenCalledWith("z.md", 1);
   });
 });
