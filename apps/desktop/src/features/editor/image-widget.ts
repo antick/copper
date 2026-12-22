@@ -2,6 +2,7 @@ import { Facet } from "@codemirror/state";
 import { type EditorView, WidgetType } from "@codemirror/view";
 import { safeExternalUrl } from "@/lib/safe-url";
 
+/** Loads a local image from the reference exactly as the note writes it. */
 export const localImageLoader = Facet.define<
   (path: string) => Promise<string>,
   ((path: string) => Promise<string>) | undefined
@@ -61,7 +62,7 @@ export class ImageWidget extends WidgetType {
         if (objectUrl) URL.revokeObjectURL(objectUrl);
       });
       void Promise.resolve()
-        .then(() => load(decodeURIComponent(this.url)))
+        .then(() => load(this.url))
         .then((url) => {
           if (disposed) {
             URL.revokeObjectURL(url);
