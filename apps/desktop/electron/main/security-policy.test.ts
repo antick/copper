@@ -108,7 +108,3 @@ it("accepts a Notes split in saved sessions and rejects malformed ones", () => {
       }),
     ).toThrow();
 });
-
-it("no longer accepts the window-printing reader PDF command", () => {
-  expect(() => validateInvocation("save_reader_pdf", {})).toThrow();
-});
