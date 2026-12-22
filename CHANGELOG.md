@@ -28,6 +28,7 @@
 
 ### Fixed
 
+- Show images that a note in a folder refers to by a path from its own folder, such as `![](icon.png)`, in the live editor. The editor, reading mode and export now all look in the note's folder first and then in the Vault root.
 - Recover note drafts after external moves and guard against overwriting newer changes on disk.
 - Improve board ordering and cross-column dragging, correct project counts, and protect unsaved edits when restoring archived tasks.
 - Preserve task links during migration and improve search after files move or change names.

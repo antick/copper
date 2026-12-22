@@ -20,7 +20,6 @@ import {
   buildNoteExport,
   exportNote,
   readNoteForExport,
-  resolveVaultPath,
   stripFrontmatter,
   wikiLinksToText,
 } from "@/features/export/note-export";
@@ -52,13 +51,6 @@ describe("note export helpers", () => {
         "See [[Projects/Plan.md#Goals]] and [[Other|that note]].",
       ),
     ).toBe("See Plan and that note.");
-  });
-
-  it("resolves image references relative to the note and refuses escapes", () => {
-    expect(resolveVaultPath("Daily/today.md", "../attachments/a%20b.png")).toBe(
-      "attachments/a b.png",
-    );
-    expect(resolveVaultPath("today.md", "../../outside.png")).toBeUndefined();
   });
 });
 
@@ -117,6 +109,29 @@ describe("buildNoteExport", () => {
     // The note's own first heading is kept instead of adding the file name.
     expect(doc.querySelectorAll("h1")).toHaveLength(1);
     expect(doc.querySelector("h1")?.textContent).toBe("Heading");
+  });
+
+  it("falls back to the Vault root for images dropped into a note in a folder", async () => {
+    files.readBinary.mockImplementation(
+      async (_vault: string, path: string) => {
+        if (path !== "attachments/drop.png") throw new Error("missing");
+        return new Uint8Array([1, 2, 3]);
+      },
+    );
+    const doc = parse(
+      await buildNoteExport(
+        vaultId,
+        "Inbox/a.md",
+        "![drop](attachments/drop.png)",
+      ),
+    );
+    expect(doc.querySelector("img")?.getAttribute("src")).toBe(
+      "data:image/png;base64,AQID",
+    );
+    expect(files.readBinary).toHaveBeenCalledWith(
+      vaultId,
+      "Inbox/attachments/drop.png",
+    );
   });
 });
 

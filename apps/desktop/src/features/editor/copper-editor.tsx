@@ -13,6 +13,10 @@ import {
 } from "@/features/editor/document-write-lock";
 import { ExternalChangeBanner } from "@/features/editor/external-change-banner";
 import { loadVaultImage } from "@/features/editor/load-vault-image";
+import {
+  loadFirstCandidate,
+  noteImageCandidates,
+} from "@/features/editor/note-image-path";
 import { UnavailableDocumentDraft } from "@/features/editor/unavailable-document-draft";
 import {
   type DocumentSaveStatus,
@@ -142,8 +146,7 @@ export function CopperEditor({
       mode: fileKind === "markdown" ? "markdown" : "source",
       livePreviewEnabled: fileKind === "markdown" && livePreviewEnabled,
       wrapping: settings.wrapping,
-      loadImage: async (imagePath) =>
-        (await loadVaultImage(vaultId, imagePath)).url,
+      loadImage: (imagePath) => loadNoteImage(vaultId, path, imagePath),
       onDocChanged: (contents) => {
         current.current.onInteraction?.();
         current.current.document.changed(contents);
@@ -281,9 +284,7 @@ export function CopperEditor({
                 changes: { from: 0, to: view.state.doc.length, insert: text },
               });
             }}
-            image={async (ref) =>
-              (await loadVaultImage(vaultId, relativePath(path, ref))).url
-            }
+            image={(ref) => loadNoteImage(vaultId, path, ref)}
             link={(ref) => {
               try {
                 onLink?.(relativePath(path, ref));
@@ -322,4 +323,13 @@ function relativePath(path: string, ref: string) {
     } else if (piece && piece !== ".") parts.push(piece);
   }
   return parts.join("/");
+}
+
+/** Load an image a note refers to, from the note's folder or the Vault root. */
+async function loadNoteImage(vaultId: string, notePath: string, ref: string) {
+  const image = await loadFirstCandidate(
+    noteImageCandidates(notePath, ref),
+    (candidate) => loadVaultImage(vaultId, candidate),
+  );
+  return image.url;
 }

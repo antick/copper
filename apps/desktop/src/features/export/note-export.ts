@@ -2,6 +2,10 @@ import {
   documentDraftKey,
   readDocumentDraft,
 } from "@/features/editor/document-drafts";
+import {
+  loadFirstCandidate,
+  noteImageCandidates,
+} from "@/features/editor/note-image-path";
 import { copper } from "@/lib/copper";
 import { flushOpenDocuments } from "@/lib/copper/events";
 import {
@@ -19,17 +23,6 @@ export {
 
 export type NoteExportFormat = ExportFormat;
 
-/** Resolve a Markdown link reference relative to the note that contains it. */
-export function resolveVaultPath(notePath: string, ref: string) {
-  const parts = notePath.split("/").slice(0, -1);
-  for (const piece of decodeURIComponent(ref.split(/[?#]/)[0]).split("/")) {
-    if (piece === "..") {
-      if (!parts.pop()) return undefined;
-    } else if (piece && piece !== ".") parts.push(piece);
-  }
-  return parts.length ? parts.join("/") : undefined;
-}
-
 async function vaultImageDataUrl(vaultId: string, path: string) {
   const [metadata, bytes] = await Promise.all([
     copper.files.binaryMetadata(vaultId, path),
@@ -44,10 +37,10 @@ export function buildNoteExport(vaultId: string, path: string, source: string) {
   return buildExportDocument({
     title: noteTitle(path),
     source,
-    image: async (ref) => {
-      const target = resolveVaultPath(path, ref);
-      return target ? vaultImageDataUrl(vaultId, target) : undefined;
-    },
+    image: (ref) =>
+      loadFirstCandidate(noteImageCandidates(path, ref), (target) =>
+        vaultImageDataUrl(vaultId, target),
+      ),
   });
 }
 
