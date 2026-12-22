@@ -17,8 +17,8 @@ import {
   saveDocument,
 } from "../native/standalone";
 import { confirmBeforeUnload } from "./confirm-before-unload";
+import { exportNote } from "./note-export";
 import { resolvePreloadScript } from "./preload-path";
-import { saveReaderPdf } from "./reader-pdf";
 import { isPackagedApp } from "./runtime";
 import { secureWindow } from "./security";
 import { rendererLocation, trustedRendererUrl } from "./security-policy";
@@ -131,7 +131,6 @@ export function installViewer(
       !trustedRendererUrl(e.sender.mainFrame.url, location)
     )
       throw Error("Invalid viewer");
-    if (action === "pdf") return saveReaderPdf(e.sender);
     if (action === "ready") {
       ready = true;
       for (const file of [...files.values(), ...pending.splice(0)]) open(file);
@@ -171,6 +170,15 @@ export function installViewer(
         return saveDocument(file, hash, value).hash;
       case "image":
         return relativeAsset(file, value, true);
+      case "export":
+        // `value` is the standalone HTML the viewer built; `hash` names the format.
+        if (hash !== "pdf" && hash !== "html")
+          throw Error("Choose PDF or HTML");
+        return exportNote(e.sender, {
+          format: hash,
+          name: path.basename(file).replace(/\.(md|markdown)$/i, ""),
+          html: value,
+        });
       case "link":
         open(relativeAsset(file, value, false), value.split("#")[1]);
         return;

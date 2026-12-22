@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
 } from "react";
+import type { ExportFormat } from "./export-document";
 import { diagram, moveSection, renderDocument } from "./render";
 import { share } from "./share";
 import "./reader.css";
@@ -30,6 +31,7 @@ export function Reader({
   anchor,
   edit,
   reorder,
+  exportDocument,
 }: {
   source: string;
   name: string;
@@ -40,6 +42,8 @@ export function Reader({
   anchor?: string;
   edit: () => void;
   reorder: (text: string) => void;
+  /** Save the document as PDF or HTML; resolves to a status message. */
+  exportDocument?: (format: ExportFormat) => Promise<string>;
 }) {
   const article = useRef<HTMLElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -239,7 +243,7 @@ export function Reader({
           onChange={(e) => {
             const action = e.target.value;
             if (article.current)
-              void share(action, article.current, name, source)
+              void share(action, article.current, name, source, exportDocument)
                 .then((message) => report(message || `${action} · done`))
                 .catch((e) => report(String(e)));
           }}

@@ -18,6 +18,7 @@ import {
   type DocumentSaveStatus,
   useEditorDocument,
 } from "@/features/editor/use-editor-document";
+import { exportNote } from "@/features/export/note-export";
 import type { SupportedFileKind } from "@/features/file-tree/types";
 import { useSettings } from "@/features/settings/settings-provider";
 import { copper } from "@/lib/copper";
@@ -265,6 +266,11 @@ export function CopperEditor({
             name={path.split("/").at(-1) ?? path}
             source={document.draft()?.contents ?? document.query.data[0]}
             edit={onEdit}
+            exportDocument={async (format) =>
+              (await exportNote(vaultId, path, format)) === "saved"
+                ? `${format === "pdf" ? "PDF" : "HTML"} export saved`
+                : "Export canceled"
+            }
             reorder={(text) => {
               const view = viewRef.current;
               if (!view || view.state.readOnly || document.conflict)
