@@ -13,6 +13,8 @@ type WorkspaceTabProps = {
   onPinTab: (id: string) => void;
   onCloseTab: (id: string) => void;
   onReorderTab?: (from: number, to: number) => void;
+  tabDragType?: string;
+  onDropTab?: (id: string, index: number) => void;
   title?: never;
 };
 
@@ -26,6 +28,8 @@ type WorkspaceTitleProps = {
   onPinTab?: never;
   onCloseTab?: never;
   onReorderTab?: never;
+  tabDragType?: never;
+  onDropTab?: never;
 };
 
 export function WorkspaceTopBar(
@@ -100,6 +104,8 @@ export function WorkspaceTopBar(
           onPin={props.onPinTab}
           onClose={props.onCloseTab}
           onReorder={props.onReorderTab}
+          dragType={props.tabDragType}
+          onDropTab={props.onDropTab}
         />
       )}
       {actions ? <div className="copper-header-actions">{actions}</div> : null}

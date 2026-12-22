@@ -81,9 +81,9 @@ it("accepts a Notes split in saved sessions and rejects malformed ones", () => {
     tasksListColumnWidths: {},
   };
   const notesSplit = {
-    tabs: [{ path: "b.md", preview: false }],
-    activePath: "b.md",
-    side: "right",
+    panes: [{ tabs: [{ path: "b.md", preview: false }], activePath: "b.md" }],
+    focusedIndex: 1,
+    sizes: [0.6, 0.4],
   };
   expect(() =>
     validateInvocation("save_session", { vaultId, session }),
@@ -95,8 +95,10 @@ it("accepts a Notes split in saved sessions and rejects malformed ones", () => {
     }),
   ).not.toThrow();
   for (const bad of [
-    { ...notesSplit, side: "top" },
-    { ...notesSplit, tabs: ["b.md"] },
+    { ...notesSplit, focusedIndex: "1" },
+    { ...notesSplit, sizes: ["0.6"] },
+    { ...notesSplit, panes: [{ tabs: ["b.md"], activePath: null }] },
+    { ...notesSplit, panes: [{ tabs: [], activePath: null, side: "left" }] },
     { ...notesSplit, extra: true },
   ])
     expect(() =>

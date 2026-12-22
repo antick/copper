@@ -50,11 +50,19 @@ export type TasksDestination =
   | "project";
 export type TasksProjectView = "overview" | "issues" | "board";
 
-export interface NotesSplitSession {
+export interface NotesSplitPane {
   tabs: SessionTab[];
   activePath: string | null;
-  side: "left" | "right";
 }
+
+/** Unfocused Notes editor panes in screen order, where the focused pane sits, and pane sizes. */
+export interface NotesSplitSession {
+  panes: NotesSplitPane[];
+  focusedIndex: number;
+  sizes: number[] | null;
+}
+
+const MAX_NOTES_PANES = 4;
 
 export interface VaultSession {
   tabs: SessionTab[];
@@ -146,15 +154,43 @@ function normalizeNotesSplit(
 ): NotesSplitSession | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const raw = value as Record<string, unknown>;
-  const focused = new Set(focusedTabs.map((tab) => tab.path));
-  const tabs = normalizeTabs(raw.tabs).filter((tab) => !focused.has(tab.path));
-  if (tabs.length === 0) return null;
-  const activePath =
-    typeof raw.activePath === "string" &&
-    tabs.some((tab) => tab.path === raw.activePath)
-      ? raw.activePath
-      : tabs[0].path;
-  return { tabs, activePath, side: raw.side === "left" ? "left" : "right" };
+  const list = Array.isArray(raw.panes) ? raw.panes : [];
+  const seen = new Set(focusedTabs.map((tab) => tab.path));
+  const rawFocus =
+    typeof raw.focusedIndex === "number" && Number.isInteger(raw.focusedIndex)
+      ? Math.min(list.length, Math.max(0, raw.focusedIndex))
+      : 0;
+  const panes: NotesSplitPane[] = [];
+  let focusedIndex = rawFocus;
+  list.forEach((item, index) => {
+    const pane =
+      item && typeof item === "object" && !Array.isArray(item)
+        ? (item as Record<string, unknown>)
+        : {};
+    const tabs = normalizeTabs(pane.tabs).filter((tab) => !seen.has(tab.path));
+    for (const tab of tabs) seen.add(tab.path);
+    if (tabs.length === 0 || panes.length >= MAX_NOTES_PANES - 1) {
+      if (index < rawFocus) focusedIndex -= 1;
+      return;
+    }
+    const activePath =
+      typeof pane.activePath === "string" &&
+      tabs.some((tab) => tab.path === pane.activePath)
+        ? pane.activePath
+        : tabs[0].path;
+    panes.push({ tabs, activePath });
+  });
+  if (panes.length === 0) return null;
+  const sizes =
+    Array.isArray(raw.sizes) &&
+    panes.length === list.length &&
+    raw.sizes.length === panes.length + 1 &&
+    raw.sizes.every(
+      (size) => typeof size === "number" && Number.isFinite(size) && size > 0,
+    )
+      ? (raw.sizes as number[])
+      : null;
+  return { panes, focusedIndex, sizes };
 }
 
 export function normalizeSession(

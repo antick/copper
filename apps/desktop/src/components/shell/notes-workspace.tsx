@@ -1,9 +1,11 @@
 import type { Dispatch, ReactNode, RefObject, SetStateAction } from "react";
 import { useEffect, useRef, useState } from "react";
 import { EditorPane } from "@/components/shell/editor-pane";
+import { focusEditorPane } from "@/components/shell/editor-pane-focus";
 import { LeftSidebar } from "@/components/shell/left-sidebar";
 import { NoteListPane } from "@/components/shell/note-list-pane";
 import { PropertiesPane } from "@/components/shell/properties-pane";
+import { SplitDivider } from "@/components/shell/split-divider";
 import type { NoteWorkspaceActions } from "@/components/shell/use-note-workspace-actions";
 import { PaneResizer } from "@/components/ui/pane-resizer";
 import { CopperEditor } from "@/features/editor/copper-editor";
@@ -16,10 +18,11 @@ import {
 } from "@/features/export/use-note-export";
 import type { NoteFileActions } from "@/features/file-tree/note-context-menu";
 import type { SupportedFileKind } from "@/features/file-tree/types";
-import type {
-  SessionAction,
-  SessionState,
-  SplitSide,
+import {
+  editorPanes,
+  MAX_EDITOR_PANES,
+  type SessionAction,
+  type SessionState,
 } from "@/features/tabs/session-reducer";
 import type { SearchHit } from "@/lib/copper/search";
 import type { CopperSettings } from "@/lib/copper/settings";
@@ -27,7 +30,7 @@ import { isMacPlatform } from "@/lib/platform";
 
 type SaveStatus = "saved" | "dirty" | "saving" | "error";
 
-/** Narrowest width either editor pane keeps while the editor is split. */
+/** Narrowest width each editor pane keeps while the editor is split. */
 const MIN_SPLIT_PANE = 280;
 
 export interface FileDescription {
@@ -100,17 +103,15 @@ export function NotesWorkspace({
   onToggleNoteList: () => void;
   onOpenInTasks?: () => void;
 }) {
-  const [reading, setReading] = useState<Record<SplitSide, boolean>>({
-    left: false,
-    right: false,
-  });
-  const [saveStatus, setSaveStatus] = useState<Record<SplitSide, SaveStatus>>({
-    left: "saved",
-    right: "saved",
-  });
-  const groupRef = useRef<HTMLDivElement>(null);
-  const split = session.split;
-  const focusedSide: SplitSide = split?.side === "left" ? "right" : "left";
+  // Reading mode and save status belong to a pane, keyed by its stable id.
+  const [reading, setReading] = useState<Record<number, boolean>>({});
+  const [saveStatus, setSaveStatus] = useState<Record<number, SaveStatus>>({});
+  const panesRef = useRef<HTMLDivElement>(null);
+  const panes = editorPanes(session);
+  const split = panes.length > 1;
+  const sizes =
+    session.split?.sizes ?? panes.map(() => 1 / Math.max(1, panes.length));
+  const canAddPane = panes.length < MAX_EDITOR_PANES;
   const noteExport = useNoteExport(vaultId);
   const exportPath = activeIsMarkdown ? selectedPath : undefined;
   const runExport = noteExport.run;
@@ -130,40 +131,53 @@ export function NotesWorkspace({
     onRestore: (path) => void actions.moveActiveArchive(true, path),
     onTrash: (path) => void actions.trashActiveFile(path),
   };
-  function renderPane(side: SplitSide) {
-    const focused = side === focusedSide;
-    const pane = focused ? session : split;
-    if (!pane) return null;
+  function renderPane(pane: (typeof panes)[number], index: number) {
+    const focused = pane.focused;
     const path = pane.activePath;
     const file = focused
       ? { kind: activeFileKind, archived: activeIsArchived }
       : describeFile(path);
     const markdown = file.kind === "markdown";
-    const leftmost = side === "left";
-    const rightmost = side === (split ? "right" : "left");
-    const paneReading = reading[side] && markdown;
+    const leftmost = index === 0;
+    const rightmost = index === panes.length - 1;
+    const paneReading = Boolean(reading[pane.id]) && markdown;
     const setPaneReading = (value: boolean) =>
-      setReading((current) => ({ ...current, [side]: value }));
-    const focusPane = () => updateSession({ type: "focus-pane" });
-    const label = split
-      ? `${side === "left" ? "Left" : "Right"} editor`
-      : "Editor";
+      setReading((current) => ({ ...current, [pane.id]: value }));
+    const focusPane = () => updateSession({ type: "focus-pane", index });
+    const label = split ? `Editor ${index + 1} of ${panes.length}` : "Editor";
     return (
       <EditorPane
-        key={side}
+        key={pane.id}
         label={label}
-        paneSide={side}
-        split={Boolean(split)}
+        paneId={pane.id}
+        split={split}
         focused={focused}
         onFocusPane={focusPane}
         navigationControls={leftmost}
-        canOpenToSide={
-          Boolean(path) && (Boolean(split) || pane.tabs.length > 1)
-        }
+        canOpenToSide={Boolean(path) && (split || pane.tabs.length > 1)}
         onOpenToSide={() => updateSession({ type: "open-to-side", path })}
+        onClosePane={() => updateSession({ type: "close-pane", index })}
         onCloseSplit={() => updateSession({ type: "close-split" })}
+        canAddPane={canAddPane}
+        onDropTab={(dropped, at) => {
+          updateSession({
+            type: "move-tab",
+            path: dropped,
+            pane: index,
+            index: at,
+          });
+          focusEditorPane();
+        }}
+        onDropTabOnEditor={(dropped, zone) => {
+          updateSession(
+            zone === "into"
+              ? { type: "move-tab", path: dropped, pane: index }
+              : { type: "move-tab", path: dropped, pane: index, newPane: zone },
+          );
+          focusEditorPane();
+        }}
         reading={paneReading}
-        onRead={() => setPaneReading(!reading[side])}
+        onRead={() => setPaneReading(!paneReading)}
         path={path}
         fileKind={file.kind}
         archived={file.archived}
@@ -185,7 +199,7 @@ export function NotesWorkspace({
         onArchive={() => void actions.moveActiveArchive(false, path)}
         onRestore={() => void actions.moveActiveArchive(true, path)}
         onTrash={() => void actions.trashActiveFile(path)}
-        saveStatus={saveStatus[side]}
+        saveStatus={saveStatus[pane.id] ?? "saved"}
         tabs={pane.tabs}
         onActivateTab={(tab) => updateSession({ type: "activate", path: tab })}
         onPinTab={(tab) => updateSession({ type: "pin", path: tab })}
@@ -247,9 +261,9 @@ export function NotesWorkspace({
                 livePreviewEnabled={livePreviewEnabled}
                 onSaveStatus={(status) =>
                   setSaveStatus((current) =>
-                    current[side] === status
+                    (current[pane.id] ?? "saved") === status
                       ? current
-                      : { ...current, [side]: status },
+                      : { ...current, [pane.id]: status },
                   )
                 }
                 onInteraction={focused ? actions.pinActive : undefined}
@@ -332,34 +346,33 @@ export function NotesWorkspace({
           <PaneResizer cssVar="--note-list-width" min={220} max={480} />
         </>
       ) : null}
-      <div className="copper-editor-group" ref={groupRef}>
+      <div className="copper-editor-group">
         <div
           className="copper-editor-panes"
+          ref={panesRef}
           data-split={split ? true : undefined}
+          data-pane-count={panes.length}
         >
-          {renderPane("left")}
-          {split ? (
-            <>
-              <PaneResizer
-                cssVar="--split-pane-width"
-                label="Resize editor panes"
-                min={MIN_SPLIT_PANE}
-                max={4000}
-                invert
-                measure={() =>
-                  groupRef.current
-                    ?.querySelector('[data-pane-side="right"]')
-                    ?.getBoundingClientRect().width
-                }
-                maxFor={() => {
-                  const width = groupRef.current?.getBoundingClientRect().width;
-                  // Leave the other pane its minimum width once layout is known.
-                  return width ? width - MIN_SPLIT_PANE : 4000;
-                }}
-              />
-              {renderPane("right")}
-            </>
-          ) : null}
+          {panes.map((pane, index) => (
+            <div
+              key={pane.id}
+              className="copper-editor-slot"
+              style={split ? { flexGrow: sizes[index] } : undefined}
+            >
+              {index > 0 ? (
+                <SplitDivider
+                  index={index - 1}
+                  sizes={sizes}
+                  containerRef={panesRef}
+                  minPanePx={MIN_SPLIT_PANE}
+                  onResize={(next) =>
+                    updateSession({ type: "resize-panes", sizes: next })
+                  }
+                />
+              ) : null}
+              {renderPane(pane, index)}
+            </div>
+          ))}
         </div>
       </div>
       {actions.nameDialog}

@@ -240,7 +240,10 @@ export function AppShell({
       ...collectSupportedFilePaths(vaultTree.data),
       ...(archiveNotes.data ?? []).map((note) => note.path),
     ]);
-    for (const tab of [...session.tabs, ...(session.split?.tabs ?? [])]) {
+    for (const tab of [
+      ...session.tabs,
+      ...(session.split?.panes.flatMap((pane) => pane.tabs) ?? []),
+    ]) {
       if (!existing.has(tab.path) && !isTaskSourcePath(tab.path)) {
         sessionDirty.current = true;
         dispatch({ type: "remove", path: tab.path });
@@ -265,9 +268,12 @@ export function AppShell({
         activePath: session.activePath,
         notesSplit: session.split
           ? {
-              tabs: session.split.tabs,
-              activePath: session.split.activePath ?? null,
-              side: session.split.side,
+              panes: session.split.panes.map((pane) => ({
+                tabs: pane.tabs,
+                activePath: pane.activePath ?? null,
+              })),
+              focusedIndex: session.split.focusedIndex,
+              sizes: session.split.sizes ?? null,
             }
           : null,
         leftCollapsed: session.leftCollapsed,
@@ -545,7 +551,11 @@ export function AppShell({
             : (["open-to-side"] as const)),
           ...(workspaceMode === "notes" && session.split
             ? []
-            : (["focus-other-pane", "close-split"] as const)),
+            : ([
+                "focus-other-pane",
+                "close-editor-pane",
+                "close-split",
+              ] as const)),
         ]}
         open={commandOpen || quickOpen}
         onClose={() => {

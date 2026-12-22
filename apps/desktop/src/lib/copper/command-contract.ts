@@ -78,9 +78,9 @@ const session = object({
   notesSplit: optional(
     nullable(
       object({
-        tabs: sessionTabs,
-        activePath: nullable(text),
-        side: (value) => value === "left" || value === "right",
+        panes: list(object({ tabs: sessionTabs, activePath: nullable(text) })),
+        focusedIndex: number,
+        sizes: nullable(list(number)),
       }),
     ),
   ),

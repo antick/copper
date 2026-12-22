@@ -107,3 +107,59 @@ describe("TabStrip", () => {
     expect(onReorder).toHaveBeenCalledWith(1, 0);
   });
 });
+
+describe("TabStrip drops from another strip", () => {
+  function transfer(type: string, id: string) {
+    const data = new Map([[type, id]]);
+    return {
+      getData: (key: string) => data.get(key) ?? "",
+      setData: (key: string, value: string) => data.set(key, value),
+      types: [...data.keys()],
+    };
+  }
+
+  it("inserts a tab from another strip beside the target tab or at the end", () => {
+    const onDropTab = vi.fn();
+    const onReorder = vi.fn();
+    render(
+      <TabStrip
+        tabs={[
+          { id: "a.md", label: "a.md" },
+          { id: "b.md", label: "b.md" },
+        ]}
+        onActivate={vi.fn()}
+        onPin={vi.fn()}
+        onClose={vi.fn()}
+        onReorder={onReorder}
+        dragType="application/x-test-tab"
+        onDropTab={onDropTab}
+      />,
+    );
+    const [first] = screen.getAllByRole("tab");
+    const dataTransfer = transfer("application/x-test-tab", "z.md");
+    fireEvent.dragOver(first, { dataTransfer });
+    // jsdom gives drag events no pointer position, so this lands after the tab.
+    fireEvent.drop(first, { dataTransfer });
+    expect(onDropTab).toHaveBeenCalledWith("z.md", 1);
+    fireEvent.drop(screen.getByRole("tablist"), { dataTransfer });
+    expect(onDropTab).toHaveBeenLastCalledWith("z.md", 2);
+    expect(onReorder).not.toHaveBeenCalled();
+  });
+
+  it("ignores drags of other kinds", () => {
+    const onDropTab = vi.fn();
+    render(
+      <TabStrip
+        tabs={[{ id: "a.md", label: "a.md" }]}
+        onActivate={vi.fn()}
+        onPin={vi.fn()}
+        onClose={vi.fn()}
+        dragType="application/x-test-tab"
+        onDropTab={onDropTab}
+      />,
+    );
+    const dataTransfer = transfer("text/plain", "z.md");
+    fireEvent.drop(screen.getByRole("tab"), { dataTransfer });
+    expect(onDropTab).not.toHaveBeenCalled();
+  });
+});

@@ -1908,24 +1908,30 @@ textarea,
   min-height: 0;
 }
 
-.copper-editor-panes > .copper-pane-editor {
+/* A pane and the divider on its left. Inline flex-grow holds the pane's share. */
+.copper-editor-slot {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+}
+
+.copper-editor-slot > .copper-pane-editor {
   flex: 1 1 0;
   min-width: 0;
 }
 
-.copper-editor-panes[data-split] > .copper-pane-editor {
+.copper-editor-panes[data-split] > .copper-editor-slot {
   min-width: 280px;
 }
 
-.copper-editor-panes[data-split] > .copper-pane-editor[data-pane-side="right"] {
-  flex: 0 1 var(--split-pane-width, 50%);
-}
-
-.copper-editor-panes > .copper-resizer {
+.copper-split-divider {
   flex: 0 0 1px;
+  /* Keep the grab area above the editor that follows it in the slot. */
+  z-index: 5;
 }
 
-.copper-editor-panes > .copper-resizer:focus-visible {
+.copper-split-divider:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 0;
 }
@@ -1935,31 +1941,90 @@ textarea,
   box-shadow: inset 0 2px 0 var(--accent);
 }
 
-@media (max-width: 1100px) {
-  .copper-editor-panes > .copper-pane-editor + .copper-resizer {
-    display: block;
-  }
+/* Where a dragged tab lands: a new pane at either edge, or this pane. */
+.copper-pane-editor .copper-scroll[data-drop-zone] {
+  position: relative;
 }
 
-/* Too narrow for two panes side by side: stack them instead. */
+.copper-pane-editor .copper-scroll[data-drop-zone]::before {
+  content: "";
+  position: absolute;
+  z-index: 20;
+  inset: 0;
+  pointer-events: none;
+  border: 2px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.copper-pane-editor .copper-scroll[data-drop-zone="before"]::before {
+  right: 50%;
+}
+
+.copper-pane-editor .copper-scroll[data-drop-zone="after"]::before {
+  left: 50%;
+}
+
+.copper-tab-strip[data-drop-end] {
+  box-shadow: inset -2px 0 0 var(--accent);
+}
+
+/* Too narrow for the panes side by side: stack them instead. */
 @container (max-width: 580px) {
-  .copper-editor-panes[data-split] {
+  .copper-editor-panes[data-pane-count="2"] {
     flex-direction: column;
   }
 
-  .copper-editor-panes[data-split] > .copper-resizer {
+  .copper-editor-panes[data-pane-count="2"] > .copper-editor-slot {
+    min-width: 0;
+  }
+
+  .copper-editor-panes[data-pane-count="2"] .copper-split-divider {
     display: none;
   }
 
-  .copper-editor-panes[data-split] > .copper-pane-editor,
-  .copper-editor-panes[data-split]
-    > .copper-pane-editor[data-pane-side="right"] {
-    flex: 1 1 0;
-    min-width: 0;
-    min-height: 0;
+  .copper-editor-panes[data-pane-count="2"]
+    > .copper-editor-slot
+    + .copper-editor-slot {
+    border-top: 1px solid var(--border-subtle);
+  }
+}
+
+@container (max-width: 870px) {
+  .copper-editor-panes[data-pane-count="3"] {
+    flex-direction: column;
   }
 
-  .copper-editor-panes[data-split] > .copper-pane-editor + .copper-pane-editor {
+  .copper-editor-panes[data-pane-count="3"] > .copper-editor-slot {
+    min-width: 0;
+  }
+
+  .copper-editor-panes[data-pane-count="3"] .copper-split-divider {
+    display: none;
+  }
+
+  .copper-editor-panes[data-pane-count="3"]
+    > .copper-editor-slot
+    + .copper-editor-slot {
+    border-top: 1px solid var(--border-subtle);
+  }
+}
+
+@container (max-width: 1160px) {
+  .copper-editor-panes[data-pane-count="4"] {
+    flex-direction: column;
+  }
+
+  .copper-editor-panes[data-pane-count="4"] > .copper-editor-slot {
+    min-width: 0;
+  }
+
+  .copper-editor-panes[data-pane-count="4"] .copper-split-divider {
+    display: none;
+  }
+
+  .copper-editor-panes[data-pane-count="4"]
+    > .copper-editor-slot
+    + .copper-editor-slot {
     border-top: 1px solid var(--border-subtle);
   }
 }

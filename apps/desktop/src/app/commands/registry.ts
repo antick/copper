@@ -31,6 +31,7 @@ export type CommandId =
   | "export-note-html"
   | "open-to-side"
   | "focus-other-pane"
+  | "close-editor-pane"
   | "close-split";
 
 export interface CommandDefinition {
@@ -193,8 +194,13 @@ export const commandDefinitions: CommandDefinition[] = [
   },
   {
     id: "focus-other-pane",
-    label: "Focus other editor pane",
+    label: "Focus next editor pane",
     shortcut: { mac: "⇧⌘\\", default: "Ctrl+Shift+\\" },
+  },
+  {
+    id: "close-editor-pane",
+    label: "Close editor pane",
+    shortcut: { mac: "", default: "" },
   },
   {
     id: "close-split",

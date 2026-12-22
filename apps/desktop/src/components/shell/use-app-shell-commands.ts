@@ -154,6 +154,11 @@ export function useAppShellCommands({
         updateSession({ type: "focus-pane" });
         focusEditorPane();
       }),
+      registerCommand("close-editor-pane", () => {
+        if (workspaceMode !== "notes" || !session.split) return;
+        updateSession({ type: "close-pane" });
+        focusEditorPane();
+      }),
       registerCommand("close-split", () => {
         if (workspaceMode === "notes") updateSession({ type: "close-split" });
       }),

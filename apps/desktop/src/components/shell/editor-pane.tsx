@@ -18,7 +18,9 @@ import {
   Trash2,
   TriangleAlert,
   Type,
+  X,
 } from "lucide-react";
+import type React from "react";
 import { type ReactNode, useRef, useState } from "react";
 import { DocumentTitle } from "@/components/shell/document-title";
 import { focusEditorPane } from "@/components/shell/editor-pane-focus";
@@ -33,6 +35,25 @@ import { EditorTypographyControls } from "@/features/settings/editor-typography-
 import { SettingsDialog } from "@/features/settings/settings-dialog";
 import type { EditorTab } from "@/features/tabs/types";
 import { isTaskSourcePath } from "../../../shared/task-paths";
+
+/** Drag data type that carries a note tab's path between editor panes. */
+export const NOTE_TAB_DRAG_TYPE = "application/x-copper-note-tab";
+
+export type EditorDropZone = "before" | "after" | "into";
+
+/** Where a tab dropped on an editor goes: a new pane at either edge, or into it. */
+export function editorDropZone(
+  clientX: number,
+  rect: { left: number; width: number },
+  canAddPane: boolean,
+): EditorDropZone {
+  if (canAddPane && rect.width > 0) {
+    const offset = (clientX - rect.left) / rect.width;
+    if (offset < 0.25) return "before";
+    if (offset > 0.75) return "after";
+  }
+  return "into";
+}
 
 const SAVE_CHROME = {
   dirty: { label: "Unsaved changes", icon: Circle, className: "is-dirty" },
@@ -79,7 +100,7 @@ export function EditorPane({
   exportMessage,
   onDismissExportMessage,
   label = "Editor",
-  paneSide,
+  paneId,
   split = false,
   focused = true,
   onFocusPane,
@@ -87,10 +108,20 @@ export function EditorPane({
   canOpenToSide = false,
   onOpenToSide,
   onCloseSplit,
+  onClosePane,
+  canAddPane = false,
+  onDropTab,
+  onDropTabOnEditor,
 }: {
   children?: ReactNode;
   label?: string;
-  paneSide?: string;
+  paneId?: number;
+  onClosePane?: () => void;
+  canAddPane?: boolean;
+  /** A note tab from another pane was dropped on this pane's tab strip. */
+  onDropTab?: (path: string, index: number) => void;
+  /** A note tab was dropped on this pane's editor. */
+  onDropTabOnEditor?: (path: string, zone: EditorDropZone) => void;
   split?: boolean;
   focused?: boolean;
   onFocusPane?: () => void;
@@ -140,6 +171,12 @@ export function EditorPane({
   const menuTrigger = useRef<HTMLButtonElement>(null);
   // Moving a note to the other pane must not return focus to this pane.
   const movedToSide = useRef(false);
+  const [dropZone, setDropZone] = useState<EditorDropZone | null>(null);
+  const acceptsTab = (event: React.DragEvent) =>
+    Boolean(
+      onDropTabOnEditor &&
+        event.dataTransfer?.types?.includes(NOTE_TAB_DRAG_TYPE),
+    );
   const titleButton = useRef<HTMLButtonElement>(null);
   const editable = Boolean(fileKind && fileKind !== "image");
   const showProperties = Boolean(rightCollapsed && markdown);
@@ -148,7 +185,7 @@ export function EditorPane({
     <section
       className="copper-pane copper-pane-editor"
       aria-label={label}
-      data-pane-side={paneSide}
+      data-pane-id={paneId}
       data-split={split || undefined}
       data-focused={split ? String(focused) : undefined}
       onPointerDownCapture={focused ? undefined : onFocusPane}
@@ -167,6 +204,8 @@ export function EditorPane({
         onPinTab={onPinTab ?? (() => undefined)}
         onCloseTab={onCloseTab ?? (() => undefined)}
         onReorderTab={onReorderTab}
+        tabDragType={onDropTab ? NOTE_TAB_DRAG_TYPE : undefined}
+        onDropTab={onDropTab}
         firstVisible={leftRestoreControl}
         onRestoreSidebar={leftRestoreControl ? onToggleLeft : undefined}
         canGoBack={canGoBack}
@@ -267,6 +306,15 @@ export function EditorPane({
                     >
                       <Columns2 size={14} strokeWidth={1.75} />
                       Open to the side
+                    </DropdownMenu.Item>
+                  ) : null}
+                  {split && onClosePane ? (
+                    <DropdownMenu.Item
+                      className="copper-menu-item copper-menu-item-with-icon"
+                      onSelect={onClosePane}
+                    >
+                      <X size={14} strokeWidth={1.75} />
+                      Close pane
                     </DropdownMenu.Item>
                   ) : null}
                   {split && onCloseSplit ? (
@@ -397,8 +445,40 @@ export function EditorPane({
       ) : null}
       <div
         className="copper-scroll"
+        data-drop-zone={dropZone ?? undefined}
         onPointerDownCapture={onDocumentInteraction}
         onFocusCapture={onDocumentInteraction}
+        onDragOver={(event) => {
+          if (!acceptsTab(event)) return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = "move";
+          setDropZone(
+            editorDropZone(
+              event.clientX,
+              event.currentTarget.getBoundingClientRect(),
+              canAddPane,
+            ),
+          );
+        }}
+        onDragLeave={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null))
+            setDropZone(null);
+        }}
+        onDrop={(event) => {
+          setDropZone(null);
+          if (!acceptsTab(event)) return;
+          event.preventDefault();
+          const dropped = event.dataTransfer.getData(NOTE_TAB_DRAG_TYPE);
+          if (dropped)
+            onDropTabOnEditor?.(
+              dropped,
+              editorDropZone(
+                event.clientX,
+                event.currentTarget.getBoundingClientRect(),
+                canAddPane,
+              ),
+            );
+        }}
       >
         {path ? (
           <DocumentTitle

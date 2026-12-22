@@ -1,4 +1,5 @@
 import { X } from "lucide-react";
+import type React from "react";
 import { useEffect, useRef, useState } from "react";
 
 export function tabDropEdge(
@@ -22,6 +23,8 @@ export function TabStrip({
   onPin,
   onClose,
   onReorder,
+  dragType,
+  onDropTab,
 }: {
   tabs: WorkspaceTab[];
   activeId?: string;
@@ -30,6 +33,10 @@ export function TabStrip({
   onPin: (id: string) => void;
   onClose: (id: string) => void;
   onReorder?: (from: number, to: number) => void;
+  /** Drag data type that carries a tab id between strips, e.g. editor panes. */
+  dragType?: string;
+  /** A tab from another strip with the same `dragType` was dropped before `index`. */
+  onDropTab?: (id: string, index: number) => void;
 }) {
   const activeRef = useRef<HTMLButtonElement>(null);
   const draggedIndex = useRef<number | null>(null);
@@ -37,6 +44,19 @@ export function TabStrip({
     id: string;
     edge: "before" | "after";
   } | null>(null);
+  const [dropAtEnd, setDropAtEnd] = useState(false);
+  const accepts = (event: React.DragEvent) =>
+    draggedIndex.current != null
+      ? Boolean(onReorder)
+      : Boolean(
+          dragType &&
+            onDropTab &&
+            event.dataTransfer?.types?.includes(dragType),
+        );
+  const dropForeign = (event: React.DragEvent, index: number) => {
+    const id = dragType ? event.dataTransfer?.getData(dragType) : "";
+    if (id && onDropTab) onDropTab(id, index);
+  };
   useEffect(() => {
     if (!activeId) return;
     activeRef.current?.scrollIntoView?.({
@@ -51,6 +71,25 @@ export function TabStrip({
       role="tablist"
       aria-label={ariaLabel}
       data-copper-drag-region
+      data-drop-end={dropAtEnd || undefined}
+      onDragOver={(event) => {
+        if (event.target !== event.currentTarget || !accepts(event)) return;
+        event.preventDefault();
+        setDropHint(null);
+        setDropAtEnd(true);
+      }}
+      onDragLeave={(event) => {
+        if (event.target === event.currentTarget) setDropAtEnd(false);
+      }}
+      onDrop={(event) => {
+        setDropAtEnd(false);
+        if (event.target !== event.currentTarget || !accepts(event)) return;
+        event.preventDefault();
+        if (draggedIndex.current != null) {
+          onReorder?.(draggedIndex.current, tabs.length - 1);
+          draggedIndex.current = null;
+        } else dropForeign(event, tabs.length);
+      }}
     >
       {tabs.map((tab, index) => {
         const active = tab.id === activeId;
@@ -66,28 +105,46 @@ export function TabStrip({
             data-active={active}
             data-preview={tab.preview}
             tabIndex={active ? 0 : -1}
-            draggable={Boolean(onReorder)}
+            draggable={Boolean(onReorder || onDropTab)}
             data-drop-edge={dropHint?.id === tab.id ? dropHint.edge : undefined}
-            onDragStart={() => {
+            onDragStart={(event) => {
               draggedIndex.current = index;
+              if (dragType && event.dataTransfer) {
+                event.dataTransfer.setData(dragType, tab.id);
+                event.dataTransfer.effectAllowed = "move";
+              }
             }}
             onDragOver={(event) => {
-              if (!onReorder) return;
+              if (!accepts(event)) return;
               event.preventDefault();
+              setDropAtEnd(false);
               const rect = event.currentTarget.getBoundingClientRect();
               setDropHint({
                 id: tab.id,
                 edge: tabDropEdge(event.clientX, rect),
               });
             }}
+            onDragLeave={() => setDropHint(null)}
             onDragEnd={() => {
               draggedIndex.current = null;
               setDropHint(null);
+              setDropAtEnd(false);
             }}
             onDrop={(event) => {
+              if (!accepts(event)) return;
               event.preventDefault();
+              event.stopPropagation();
               if (draggedIndex.current != null)
                 onReorder?.(draggedIndex.current, index);
+              else {
+                const rect = event.currentTarget.getBoundingClientRect();
+                dropForeign(
+                  event,
+                  tabDropEdge(event.clientX, rect) === "after"
+                    ? index + 1
+                    : index,
+                );
+              }
               draggedIndex.current = null;
               setDropHint(null);
             }}
