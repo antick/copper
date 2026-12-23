@@ -1,0 +1,33 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: Folder counts
+
+The system SHALL show the number of notes in each file-tree folder, including nested folders, and
+SHALL update the count when files are added, moved or removed.
+
+#### Scenario: Add a note
+
+- **WHEN** the user creates a note in a folder
+- **THEN** that folder's count and each ancestor's count increase by one
+
+### Requirement: Saved searches
+
+The system SHALL let the user save a search query as a named list in the sidebar that shows its
+matching notes and count, ordered and pinned per Vault in session state.
+
+#### Scenario: Save a search
+
+- **WHEN** the user runs a search and chooses Save as list
+- **THEN** a list with that name appears in the sidebar and opening it shows current results
+
+#### Scenario: Results change
+
+- **WHEN** a note starts matching the saved query
+- **THEN** it appears in the list after indexing without the user editing the list
+
+#### Scenario: Delete a list
+
+- **WHEN** the user deletes a saved search
+- **THEN** only the list is removed and no notes change
