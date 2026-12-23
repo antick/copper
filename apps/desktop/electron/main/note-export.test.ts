@@ -3,14 +3,44 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-const electron = vi.hoisted(() => ({
-  showSaveDialog: vi.fn(),
-  fromWebContents: vi.fn(),
-}));
+const electron = vi.hoisted(() => {
+  const exportSession = {
+    setPermissionRequestHandler: vi.fn(),
+    webRequest: { onBeforeRequest: vi.fn() },
+    clearStorageData: vi.fn(async () => undefined),
+  };
+  const windows: { loaded?: string; destroyed: boolean }[] = [];
+  class FakeWindow {
+    static fromWebContents = vi.fn();
+    state: { loaded?: string; destroyed: boolean } = { destroyed: false };
+    webContents = {
+      setWindowOpenHandler: vi.fn(),
+      on: vi.fn(),
+      printToPDF: vi.fn(async () => Buffer.from("%PDF")),
+    };
+    constructor() {
+      windows.push(this.state);
+    }
+    async loadURL(url: string) {
+      this.state.loaded = url;
+    }
+    destroy() {
+      this.state.destroyed = true;
+    }
+  }
+  return {
+    showSaveDialog: vi.fn(),
+    fromWebContents: FakeWindow.fromWebContents,
+    FakeWindow,
+    windows,
+    exportSession,
+    fromPartition: vi.fn(() => exportSession),
+  };
+});
 vi.mock("electron", () => ({
-  BrowserWindow: { fromWebContents: electron.fromWebContents },
+  BrowserWindow: electron.FakeWindow,
   dialog: { showSaveDialog: electron.showSaveDialog },
-  session: {},
+  session: { fromPartition: electron.fromPartition },
 }));
 
 import { validateInvocation } from "../../src/lib/copper/command-contract";
@@ -49,11 +79,12 @@ it("renders PDFs without scripts and loads only the export document and images",
     nodeIntegration: false,
   });
   const documentUrl = "file:///tmp/copper-export-1/note.html";
-  expect(allowedExportRequest(documentUrl, documentUrl)).toBe(true);
-  expect(allowedExportRequest("data:image/png;base64,AA", documentUrl)).toBe(
+  const documents = new Set([documentUrl]);
+  expect(allowedExportRequest(documentUrl, documents)).toBe(true);
+  expect(allowedExportRequest("data:image/png;base64,AA", documents)).toBe(
     true,
   );
-  expect(allowedExportRequest("https://example.com/a.png", documentUrl)).toBe(
+  expect(allowedExportRequest("https://example.com/a.png", documents)).toBe(
     true,
   );
   for (const url of [
@@ -61,7 +92,7 @@ it("renders PDFs without scripts and loads only the export document and images",
     "http://example.com/a.png",
     "copper://vault/a.md",
   ])
-    expect(allowedExportRequest(url, documentUrl)).toBe(false);
+    expect(allowedExportRequest(url, documents)).toBe(false);
 });
 
 it("writes HTML exports with the forced extension", async () => {
@@ -105,4 +136,42 @@ it("accepts only valid export commands", () => {
     { format: "pdf", name: "n", html: "", path: "/etc/passwd" },
   ])
     expect(() => validateInvocation("export_note", args)).toThrow();
+});
+
+it("renders every PDF export in one shared session and clears it afterwards", async () => {
+  const targets = ["one.pdf", "two.pdf"].map((name) => path.join(folder, name));
+  for (const filePath of targets) {
+    electron.showSaveDialog.mockResolvedValueOnce({
+      canceled: false,
+      filePath,
+    });
+    await expect(
+      exportNote({} as never, {
+        format: "pdf",
+        name: "Note",
+        html: "<p>x</p>",
+      }),
+    ).resolves.toBe("saved");
+    expect(fs.readFileSync(filePath, "utf8")).toBe("%PDF");
+  }
+  expect(electron.fromPartition).toHaveBeenCalledTimes(1);
+  expect(
+    electron.exportSession.webRequest.onBeforeRequest,
+  ).toHaveBeenCalledTimes(1);
+  expect(electron.exportSession.clearStorageData).toHaveBeenCalledTimes(2);
+  expect(electron.windows.slice(-2).every((window) => window.destroyed)).toBe(
+    true,
+  );
+
+  // A finished export's document is no longer allowed to load.
+  const filter = electron.exportSession.webRequest.onBeforeRequest.mock
+    .calls[0][0] as (
+    details: { url: string },
+    callback: (response: { cancel: boolean }) => void,
+  ) => void;
+  const loaded = electron.windows.at(-1)?.loaded ?? "";
+  expect(loaded).toMatch(/^file:/);
+  const callback = vi.fn();
+  filter({ url: loaded }, callback);
+  expect(callback).toHaveBeenCalledWith({ cancel: true });
 });

@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -7,6 +6,7 @@ import {
   BrowserWindow,
   type BrowserWindowConstructorOptions,
   dialog,
+  type Session,
   session,
   type WebContents,
 } from "electron";
@@ -38,9 +38,12 @@ export function withExportExtension(file: string, format: NoteExportFormat) {
   return file.toLowerCase().endsWith(extension) ? file : `${file}${extension}`;
 }
 
-/** The PDF renderer may load only its own document, embedded data and https images. */
-export function allowedExportRequest(url: string, documentUrl: string) {
-  if (url === documentUrl) return true;
+/** The PDF renderer may load only export documents, embedded data and https images. */
+export function allowedExportRequest(
+  url: string,
+  documents: ReadonlySet<string>,
+) {
+  if (documents.has(url)) return true;
   return url.startsWith("data:") || url.startsWith("https://");
 }
 
@@ -59,19 +62,28 @@ export const EXPORT_WINDOW_OPTIONS: BrowserWindowConstructorOptions = {
   },
 };
 
+/** Documents of the PDF exports in progress, which the export session may load. */
+const exportDocuments = new Set<string>();
+let exportSession: Session | undefined;
+
+/** One in-memory session for every PDF export, so exports do not leave sessions behind. */
+function exportPartition() {
+  if (exportSession) return exportSession;
+  exportSession = session.fromPartition("copper-export", { cache: false });
+  exportSession.setPermissionRequestHandler(
+    (_contents, _permission, callback) => callback(false),
+  );
+  exportSession.webRequest.onBeforeRequest((details, callback) =>
+    callback({ cancel: !allowedExportRequest(details.url, exportDocuments) }),
+  );
+  return exportSession;
+}
+
 async function renderPdf(html: string): Promise<Buffer> {
   const folder = await mkdtemp(path.join(os.tmpdir(), "copper-export-"));
   const file = path.join(folder, "note.html");
   const documentUrl = pathToFileURL(file).toString();
-  const partition = session.fromPartition(`copper-export-${randomUUID()}`, {
-    cache: false,
-  });
-  partition.setPermissionRequestHandler((_contents, _permission, callback) =>
-    callback(false),
-  );
-  partition.webRequest.onBeforeRequest((details, callback) =>
-    callback({ cancel: !allowedExportRequest(details.url, documentUrl) }),
-  );
+  const partition = exportPartition();
   const window = new BrowserWindow({
     ...EXPORT_WINDOW_OPTIONS,
     webPreferences: {
@@ -81,6 +93,7 @@ async function renderPdf(html: string): Promise<Buffer> {
   });
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   window.webContents.on("will-navigate", (event) => event.preventDefault());
+  exportDocuments.add(documentUrl);
   try {
     await writeFile(file, html, "utf8");
     await window.loadURL(documentUrl);
@@ -89,8 +102,11 @@ async function renderPdf(html: string): Promise<Buffer> {
       preferCSSPageSize: true,
     });
   } finally {
+    exportDocuments.delete(documentUrl);
     window.destroy();
     await rm(folder, { recursive: true, force: true });
+    if (exportDocuments.size === 0)
+      await partition.clearStorageData().catch(() => undefined);
   }
 }
 
