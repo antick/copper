@@ -30,7 +30,7 @@ feature exists but the adopted behavior is missing. **New** means it is not in C
 | 11 | AI summaries with 5 templates (overview, detailed analysis, key findings, method, critical review) written into the note | New | assistant |
 | 12 | Ask AI to explain a confusing passage | New | assistant |
 | 13 | Bring your own AI | New | assistant |
-| 14 | Canvas to arrange items and notes visually (experimental) | New | canvas |
+| 14 | Canvas to arrange items and notes visually | New (boards and sketches) | boards |
 | 15 | Quick-entry box and day-grouped timeline | Done (Journal composer and timeline) | journal |
 | 16 | Capture from anywhere (global shortcut) | Not adopted (removed from scope) | non-goal |
 | 17 | Capture photos and screenshots into an entry | Not adopted (removed from scope) | non-goal |
@@ -66,8 +66,10 @@ feature exists but the adopted behavior is missing. **New** means it is not in C
   model. Summary templates, explain selection, link summaries, tag and list suggestions,
   entry-to-issue suggestions and recap notes. Every result is plain Markdown that cites its source
   notes or entries. Keys are stored with the OS keychain via Electron `safeStorage`.
-- **Canvas (experimental)**: a board that places notes, library items and text cards, stored as a
-  JSON Canvas file in the Vault.
+- **Boards and sketches**: two drawing types. Boards (React Flow and perfect-freehand) arrange
+  cards for text, notes, PDFs, images and links with arrows, groups, shapes, sticky notes and pen
+  strokes, stored as JSON Canvas `.canvas` files. Sketches embed Excalidraw for freeform drawing,
+  stored as `.excalidraw` files.
 - **Design refinements**: Journal timeline rail, pill date dividers, mono caps metadata labels and
   card radius updates expressed through existing theme tokens in every palette.
 
@@ -78,7 +80,7 @@ feature exists but the adopted behavior is missing. **New** means it is not in C
   Markdown.
 - `assistant`: optional bring-your-own AI provider settings, secret storage, and AI actions whose
   output is Markdown with provenance.
-- `canvas`: experimental visual board stored as a JSON Canvas file in the Vault.
+- `boards`: boards stored as JSON Canvas files and sketches stored as Excalidraw files.
 
 ### Modified Capabilities
 - `vault`: the tree lists PDF files as openable items.
@@ -99,12 +101,12 @@ schedule the user created.
 
 ## Impact
 
-- New dependencies: `pdfjs-dist` (PDF rendering, Apache-2.0), `@anthropic-ai/sdk` (assistant), and a
-  JSON Canvas renderer kept in-house.
+- New dependencies: `pdfjs-dist` (PDF rendering, Apache-2.0), `@anthropic-ai/sdk` (assistant), and
+  `@xyflow/react`, `perfect-freehand` and `@excalidraw/excalidraw` (all MIT) for boards and sketches.
 - Main process: new IPC commands for library import, assistant requests and secret storage. Frontmatter errors report the file line. All network access goes through the main process
   with explicit user action.
 - Renderer: PDF reader tab, library flows, frontmatter error decorations, block move commands and
-  drag handle, assistant panel, canvas view, settings routes.
-- Data: new files live in the Vault as Markdown, PDFs and `.canvas` JSON. No existing file format
+  drag handle, assistant panel, board and sketch views, settings routes.
+- Data: new files live in the Vault as Markdown, PDFs, `.canvas` and `.excalidraw` JSON. No existing file format
   changes. AI keys are stored outside the Vault and outside `settings.json`.
 - Docs: README, CHANGELOG, `docs/` feature pages, baseline and source inventory.

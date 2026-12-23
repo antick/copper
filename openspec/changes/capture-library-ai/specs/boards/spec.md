@@ -1,0 +1,112 @@
+# Spec Delta
+
+## Purpose
+
+Gives users two kinds of drawing in their Vault: boards that arrange cards connected by arrows,
+stored as open JSON Canvas files, and freeform sketches drawn with Excalidraw, stored as
+`.excalidraw` files.
+
+## ADDED Requirements
+
+### Requirement: Board and sketch files
+
+The system SHALL store each board as a `.canvas` file using JSON Canvas 1.0 and each sketch as an
+`.excalidraw` file using Excalidraw's JSON format, list both in the file tree and the note list, and
+open them in their own views.
+
+#### Scenario: Create a board or sketch
+
+- **WHEN** the user chooses New board or New sketch from the command palette or a folder's menu
+- **THEN** Copper writes an empty, valid file with a unique name in that folder and opens it
+
+#### Scenario: Invalid file
+
+- **WHEN** a board or sketch file cannot be parsed
+- **THEN** Copper shows the reason, opens nothing for editing and never overwrites the file
+
+#### Scenario: Unknown fields kept
+
+- **WHEN** a board written by another app has fields Copper does not use
+- **THEN** saving the board keeps those fields
+
+### Requirement: Board canvas
+
+The system SHALL show a board as an infinite canvas with pan, zoom, fit to content and a minimap.
+
+#### Scenario: Navigate a large board
+
+- **WHEN** the user scrolls, pinches or drags the background
+- **THEN** the board pans and zooms, and the minimap shows the visible area
+
+### Requirement: Board cards
+
+The system SHALL let the user add text cards, sticky notes, shapes, and cards for Vault notes, PDFs,
+images and web links, and move, resize, recolor and delete them.
+
+#### Scenario: Add a note card
+
+- **WHEN** the user adds a Vault note to the board
+- **THEN** a file card shows the note's title and opening it opens the note beside the board
+
+#### Scenario: Add an image or PDF card
+
+- **WHEN** the user adds an image or PDF from the Vault
+- **THEN** the card shows the image or the PDF's name and opening it opens the file
+
+#### Scenario: Edit a text card
+
+- **WHEN** the user double-clicks a text card or sticky note
+- **THEN** its Markdown text can be edited in place and is shown formatted afterwards
+
+#### Scenario: Referenced file renamed
+
+- **WHEN** a file on a board is renamed through Copper
+- **THEN** the board's file card points to the new path
+
+### Requirement: Board arrows
+
+The system SHALL let the user connect cards with arrows, label them and delete them.
+
+#### Scenario: Connect two cards
+
+- **WHEN** the user drags from one card's handle to another card
+- **THEN** an arrow is saved as a JSON Canvas edge with its sides and an optional label
+
+### Requirement: Board groups
+
+The system SHALL let the user frame cards in labelled groups that move together.
+
+#### Scenario: Move a group
+
+- **WHEN** the user drags a group
+- **THEN** the cards inside it move with it
+
+### Requirement: Board drawing
+
+The system SHALL let the user draw freehand strokes on a board with a pen tool and erase them.
+
+#### Scenario: Draw a stroke
+
+- **WHEN** the user draws with the pen tool
+- **THEN** a smooth pressure-aware stroke is shown and saved in the board file in a Copper field that
+  other JSON Canvas apps ignore
+
+### Requirement: Sketches
+
+The system SHALL open `.excalidraw` files in an embedded Excalidraw editor that follows the app's
+light or dark theme, uses fonts bundled with Copper and makes no network requests.
+
+#### Scenario: Draw a sketch
+
+- **WHEN** the user draws shapes, arrows, text or freehand lines in a sketch
+- **THEN** the drawing is saved to the `.excalidraw` file and can be opened by Excalidraw
+
+### Requirement: Drawing saves
+
+The system SHALL save board and sketch changes with a debounced, revision-checked save, and undo
+and redo SHALL work inside each view.
+
+#### Scenario: External change
+
+- **WHEN** the file changes on disk while the user edits it
+- **THEN** Copper keeps the user's changes, reports the conflict and does not overwrite the file

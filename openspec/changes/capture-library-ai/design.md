@@ -182,9 +182,44 @@ This resolves the proposal's open question: no running when closed.
 Saved searches are per-Vault session state (name, query, order, pinned), like Tasks collections,
 never written into Markdown. Counts come from the index query.
 
-### Canvas
-In-house renderer on a transformed DOM layer (cards are React components, edges SVG). Read and
-write JSON Canvas 1.0 with unknown fields preserved. Behind an Experimental setting.
+### Boards and sketches
+Two file kinds, both UTF-8 JSON read and saved through the existing text commands, so revision
+checks and atomic writes come for free: `canvas` for `.canvas` boards and `sketch` for
+`.excalidraw` sketches. Both are always available (no Experimental setting) and appear in the tree
+and, like PDFs, in the note list. New board and New sketch create `Untitled board.canvas` or
+`Untitled sketch.excalidraw` (with a numeric suffix when taken) in the chosen folder.
+
+Boards use `@xyflow/react` (React Flow, MIT) for pan, zoom, minimap, selection, cards and edges.
+A pure `json-canvas` module parses and serializes JSON Canvas 1.0 and keeps unknown top-level, node
+and edge fields, so files written by other apps round-trip. Mapping to the spec:
+- text cards, sticky notes and shapes are `text` nodes; sticky notes and shapes add
+  `copperShape` (`sticky`, `rectangle`, `ellipse`, `diamond`), which other apps ignore and show as
+  text cards;
+- note, PDF and image cards are `file` nodes; web links are `link` nodes; frames are `group` nodes
+  with a label;
+- arrows are edges whose `fromSide`/`toSide` come from four handles per card, with `toEnd: arrow`;
+- colors use the JSON Canvas presets `1` to `6` or hex values.
+
+JSON Canvas groups are spatial, not parents, so dragging a group moves the cards whose bounds lie
+inside it, worked out when the drag starts. Pen strokes use `perfect-freehand` (MIT) and are kept
+in a top-level `copperStrokes` array of `{ id, color, size, points: [x, y, pressure][] }` in board
+coordinates, drawn as SVG paths in React Flow's viewport layer below the cards. The eraser removes
+the stroke under the pointer. Double-clicking a file card opens it beside the board; a link card
+opens in the browser through the preload `openExternal` method. Renaming a file through Copper
+rewrites matching `file` paths in the Vault's boards (folder renames update everything under the
+folder).
+
+Sketches embed `@excalidraw/excalidraw` (MIT), loaded lazily. The file holds Excalidraw's own
+JSON (`type: excalidraw`, `version: 2`, elements, app state and embedded files), written with its
+`serializeAsJSON` so excalidraw.com can open it. Excalidraw loads fonts from
+`window.EXCALIDRAW_ASSET_PATH` and otherwise falls back to a public CDN, which the CSP blocks, so
+the build copies its font files into the renderer output and the path points there. Its theme
+follows Copper's light or dark mode, and menu items that load or save outside the Vault are hidden.
+
+Both views share a debounced autosave hook: it saves 600 ms after the last change with the hash of
+the revision it read, saves at once when the view closes, and on a conflict stops saving and offers
+to reload the file or keep the current drawing (which then overwrites). Undo and redo stay inside
+each view: React Flow changes go through a small history stack, Excalidraw keeps its own.
 
 ### Design refinements through tokens
 Add tokens in both palette files for every theme: `--radius-card` (12px), `--radius-pill`

@@ -2,9 +2,9 @@
 
 ## ADDED Requirements
 
-### Requirement: PDF and canvas files in the tree
+### Requirement: PDF, board and sketch files in the tree
 
-The system SHALL list PDF and `.canvas` files in the Vault tree as openable items alongside
+The system SHALL list PDF, `.canvas` and `.excalidraw` files in the Vault tree as openable items alongside
 Markdown, text, code, data and image files.
 
 #### Scenario: PDF in a folder
