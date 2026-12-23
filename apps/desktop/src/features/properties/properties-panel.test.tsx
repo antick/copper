@@ -101,3 +101,19 @@ it("keeps duplicate property errors in the dialog without changing the note", as
   expect(mocks.update).not.toHaveBeenCalled();
   expect(screen.getByRole("dialog")).toBeVisible();
 });
+
+it("shows the line and reason when the frontmatter is invalid", async () => {
+  mocks.read
+    .mockReset()
+    .mockRejectedValue(
+      new Error("Invalid frontmatter on line 3: Map keys must be unique."),
+    );
+  mount();
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent(
+    "Invalid frontmatter on line 3: Map keys must be unique.",
+  );
+  expect(alert).toHaveTextContent(
+    "Fix the YAML in the note to edit properties.",
+  );
+});

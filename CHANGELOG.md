@@ -7,6 +7,11 @@
 - Use Focus to run Pomodoro sessions, a stopwatch or a countdown. Start from a note or issue to link the session automatically.
 - Plan time blocks, compare tracked time with task estimates, review weekly totals and optionally include a daily summary in Journal.
 - Enable the global timer shortcut separately for each Vault on each device. Focus history lives in `.copper/focus.json`.
+- Move whole Markdown blocks with `Alt+↑` and `Alt+↓`: a list item with its nested items, a heading with its section, or a paragraph, code block, table or quote. Numbered lists keep counting in order. In live preview, drag a block by the handle beside it.
+
+### Changed
+
+- Invalid frontmatter now shows the line and reason in the editor and the Properties panel, and live preview keeps the broken block visible until it is fixed.
 
 ## 0.3.0 — 2026-12-20
 

@@ -10,6 +10,7 @@ import {
   fenceBlocksOf,
   lineFenceRole,
 } from "@/features/editor/extensions/fence-blocks";
+import { frontmatterProblemOf } from "@/features/editor/extensions/frontmatter-errors";
 import { shouldLimitDecorations } from "@/features/editor/extensions/performance-mode";
 
 const MARKER_RE = /(\*\*|__|\*|_|~~|`)/g;
@@ -78,7 +79,8 @@ function build(view: EditorView) {
   const cursorLine = view.state.doc.lineAt(cursor).number;
   const fmEnd = frontmatterEnd(view.state.doc);
   const fences = fenceBlocksOf(view.state);
-  const hideFrontmatter = fmEnd >= 0 && cursor > fmEnd;
+  const hideFrontmatter =
+    fmEnd >= 0 && cursor > fmEnd && !frontmatterProblemOf(view.state);
 
   for (const visible of view.visibleRanges) {
     const start = view.state.doc.lineAt(visible.from).number;

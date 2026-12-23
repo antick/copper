@@ -1,0 +1,249 @@
+import { ensureSyntaxTree, type syntaxTree } from "@codemirror/language";
+import {
+  EditorSelection,
+  type EditorState,
+  type Text,
+} from "@codemirror/state";
+import type { Command, EditorView, KeyBinding } from "@codemirror/view";
+
+type SyntaxNode = ReturnType<typeof syntaxTree>["topNode"];
+
+export interface BlockRange {
+  from: number;
+  to: number;
+}
+
+export interface MovableBlock {
+  /** Index of the block in `siblings`. */
+  index: number;
+  /** Blocks that can trade places with it, in document order. */
+  siblings: BlockRange[];
+  /** Sibling list items whose numbers stay in order after a move. */
+  ordered: boolean;
+}
+
+const HEADING = /^(?:ATXHeading([1-6])|SetextHeading([12]))$/;
+const TREE_TIMEOUT_MS = 100;
+
+function headingLevel(node: SyntaxNode): number {
+  const match = HEADING.exec(node.name);
+  return match ? Number(match[1] ?? match[2]) : 0;
+}
+
+/** End of the frontmatter block, or -1. Nothing may move into it. */
+function frontmatterLimit(doc: Text): number {
+  if (doc.lines < 2 || doc.line(1).text.trim() !== "---") return -1;
+  for (let number = 2; number <= doc.lines; number += 1) {
+    const line = doc.line(number);
+    if (line.text.startsWith("---")) return line.to;
+  }
+  return -1;
+}
+
+/** Whole lines covering a node, without trailing blank lines. */
+function lineRange(doc: Text, from: number, to: number): BlockRange {
+  const start = doc.lineAt(from).from;
+  let end = to;
+  if (end > from && doc.sliceString(end - 1, end) === "\n") end -= 1;
+  let last = doc.lineAt(end);
+  while (last.number > 1 && last.from > start && last.text.trim() === "") {
+    last = doc.line(last.number - 1);
+  }
+  return { from: start, to: last.to };
+}
+
+function topLevelNodes(state: EditorState, limit: number): SyntaxNode[] {
+  const tree = ensureSyntaxTree(state, state.doc.length, TREE_TIMEOUT_MS);
+  if (!tree) return [];
+  const nodes: SyntaxNode[] = [];
+  for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
+    if (node.from > limit) nodes.push(node);
+  }
+  return nodes;
+}
+
+function listItemBlock(state: EditorState, item: SyntaxNode): MovableBlock {
+  const list = item.parent;
+  const items: SyntaxNode[] = [];
+  for (let node = list?.firstChild ?? null; node; node = node.nextSibling) {
+    if (node.name === "ListItem") items.push(node);
+  }
+  return {
+    index: items.findIndex((node) => node.from === item.from),
+    siblings: items.map((node) => lineRange(state.doc, node.from, node.to)),
+    ordered: list?.name === "OrderedList",
+  };
+}
+
+function headingSectionBlock(
+  state: EditorState,
+  nodes: SyntaxNode[],
+  heading: SyntaxNode,
+): MovableBlock {
+  const level = headingLevel(heading);
+  const headings = nodes.filter((node) => headingLevel(node) > 0);
+  const at = headings.findIndex((node) => node.from === heading.from);
+  // Sections of the same level under the same parent heading.
+  let first = at;
+  while (first > 0 && headingLevel(headings[first - 1]) >= level) first -= 1;
+  let last = at;
+  while (
+    last < headings.length - 1 &&
+    headingLevel(headings[last + 1]) >= level
+  ) {
+    last += 1;
+  }
+  const siblings: BlockRange[] = [];
+  let index = -1;
+  for (let k = first; k <= last; k += 1) {
+    const node = headings[k];
+    if (headingLevel(node) !== level) continue;
+    const next = headings
+      .slice(k + 1)
+      .find((candidate) => headingLevel(candidate) <= level);
+    const end = next ? next.from : state.doc.length;
+    if (node.from === heading.from) index = siblings.length;
+    siblings.push(lineRange(state.doc, node.from, end));
+  }
+  return { index, siblings, ordered: false };
+}
+
+/**
+ * The block on a line: the innermost list item (with its nested items), a
+ * heading section, or a top-level block after the frontmatter.
+ */
+export function blockAtLine(
+  state: EditorState,
+  lineNumber: number,
+): MovableBlock | null {
+  const doc = state.doc;
+  const line = doc.line(lineNumber);
+  const indent = line.text.search(/\S/);
+  if (indent < 0) return null;
+  const limit = frontmatterLimit(doc);
+  if (line.from <= limit) return null;
+  const nodes = topLevelNodes(state, limit);
+  const pos = line.from + indent;
+  const top = nodes.find((node) => node.from <= pos && pos <= node.to);
+  if (!top) return null;
+  const tree = ensureSyntaxTree(state, doc.length, TREE_TIMEOUT_MS);
+  for (
+    let node: SyntaxNode | null = tree?.resolveInner(pos, 1) ?? null;
+    node && node !== top;
+    node = node.parent
+  ) {
+    if (node.name === "ListItem") return listItemBlock(state, node);
+  }
+  if (headingLevel(top) > 0) return headingSectionBlock(state, nodes, top);
+  return {
+    index: nodes.indexOf(top),
+    siblings: nodes.map((node) => lineRange(doc, node.from, node.to)),
+    ordered: false,
+  };
+}
+
+const ORDERED_MARK = /^(\s*)(\d+)([.)])/;
+
+/**
+ * Moves sibling `from` to index `to`. Separators between positions stay in
+ * place, so blank-line spacing does not drift. Returns the change and where
+ * the moved block starts afterwards.
+ */
+export function reorderBlocks(
+  doc: Text,
+  block: MovableBlock,
+  to: number,
+): { change: { from: number; to: number; insert: string }; start: number } {
+  const { siblings, index } = block;
+  const low = Math.min(index, to);
+  const high = Math.max(index, to);
+  const texts = siblings
+    .slice(low, high + 1)
+    .map((range) => doc.sliceString(range.from, range.to));
+  const gaps: string[] = [];
+  for (let k = low; k < high; k += 1) {
+    gaps.push(doc.sliceString(siblings[k].to, siblings[k + 1].from));
+  }
+  const order = [...texts];
+  const [moved] = order.splice(index - low, 1);
+  order.splice(to - low, 0, moved);
+  if (block.ordered) {
+    // Numbers belong to positions, so the list still counts in order.
+    const numbers = texts.map((text) => ORDERED_MARK.exec(text)?.[2]);
+    if (numbers.every((number) => number !== undefined)) {
+      for (let k = 0; k < order.length; k += 1) {
+        order[k] = order[k].replace(
+          ORDERED_MARK,
+          (_, space: string, __: string, mark: string) =>
+            `${space}${numbers[k]}${mark}`,
+        );
+      }
+    }
+  }
+  let insert = "";
+  let start = siblings[low].from;
+  for (let k = 0; k < order.length; k += 1) {
+    if (k === to - low) start = siblings[low].from + insert.length;
+    insert += order[k] + (gaps[k] ?? "");
+  }
+  return {
+    change: { from: siblings[low].from, to: siblings[high].to, insert },
+    start,
+  };
+}
+
+/** Dispatches a move of `block` to sibling index `to`, keeping the cursor. */
+export function moveBlockTo(
+  view: EditorView,
+  block: MovableBlock,
+  to: number,
+): boolean {
+  if (to === block.index || to < 0 || to >= block.siblings.length) {
+    return false;
+  }
+  const state = view.state;
+  const source = block.siblings[block.index];
+  const { change, start } = reorderBlocks(state.doc, block, to);
+  const length = source.to - source.from;
+  const keep = (pos: number) =>
+    pos >= source.from && pos <= source.to
+      ? start + Math.min(pos - source.from, length)
+      : null;
+  const main = state.selection.main;
+  const anchor = keep(main.anchor);
+  const head = keep(main.head);
+  view.dispatch({
+    changes: change,
+    selection:
+      anchor !== null && head !== null
+        ? EditorSelection.range(anchor, head)
+        : EditorSelection.cursor(start),
+    scrollIntoView: true,
+    userEvent: "move.block",
+  });
+  return true;
+}
+
+function moveSelectedBlock(view: EditorView, direction: -1 | 1): boolean {
+  const state = view.state;
+  if (state.readOnly || state.selection.ranges.length > 1) return false;
+  const main = state.selection.main;
+  const doc = state.doc;
+  const block = blockAtLine(state, doc.lineAt(main.head).number);
+  if (!block || block.index < 0) return false;
+  const range = block.siblings[block.index];
+  // A selection that leaves the block is a plain line move.
+  if (main.from < range.from || main.to > range.to) return false;
+  const target = block.index + direction;
+  if (target < 0 || target >= block.siblings.length) return true;
+  return moveBlockTo(view, block, target);
+}
+
+export const moveBlockUp: Command = (view) => moveSelectedBlock(view, -1);
+export const moveBlockDown: Command = (view) => moveSelectedBlock(view, 1);
+
+/** Binds ahead of the default keymap; unhandled cases fall through. */
+export const blockMoveKeymap: KeyBinding[] = [
+  { key: "Alt-ArrowUp", run: moveBlockUp },
+  { key: "Alt-ArrowDown", run: moveBlockDown },
+];

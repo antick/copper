@@ -24,9 +24,12 @@ import {
 } from "@codemirror/view";
 import { copperEditorTheme } from "@/features/editor/editor-theme";
 import { editorTypography } from "@/features/editor/editor-typography";
+import { blockDragHandle } from "@/features/editor/extensions/block-drag-handle";
+import { blockMoveKeymap } from "@/features/editor/extensions/block-move";
 import { dropFiles } from "@/features/editor/extensions/drop-files";
 import { fenceBlocksField } from "@/features/editor/extensions/fence-blocks";
 import { folding } from "@/features/editor/extensions/folding";
+import { frontmatterErrors } from "@/features/editor/extensions/frontmatter-errors";
 import { images } from "@/features/editor/extensions/images";
 import { links } from "@/features/editor/extensions/links";
 import { livePreview } from "@/features/editor/extensions/live-preview";
@@ -101,6 +104,7 @@ export function createCopperEditor({
           ariaLabel ?? (markdown ? "Markdown editor" : "Source editor"),
       }),
       placeholder ? editorPlaceholder(placeholder) : [],
+      markdown ? frontmatterErrors() : [],
       markdown ? fenceBlocksField : [],
       markdown ? images : [],
       loadImage ? localImageLoader.of(loadImage) : [],
@@ -112,6 +116,7 @@ export function createCopperEditor({
       markdown && onDropPaths ? dropFiles(onDropPaths) : [],
       keymap.of([
         ...(markdown ? markdownFormattingKeymap : []),
+        ...(markdown ? blockMoveKeymap : []),
         ...defaultKeymap,
         ...historyKeymap,
       ]),
@@ -168,6 +173,7 @@ function presentationExtensions(
     markdown && preview ? [] : [lineNumbers(), highlightActiveLineGutter()],
     markdown && preview ? livePreview() : [],
     markdown && preview ? slashMenu() : [],
+    markdown && preview ? blockDragHandle : [],
     markdown ? folding(!preview) : [],
     wrapping ? EditorView.lineWrapping : [],
   ];

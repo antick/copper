@@ -66,10 +66,17 @@ export function PropertiesPanel({
     return <p className="copper-empty">Select a note to edit frontmatter.</p>;
   }
   if (query.isError) {
+    const message =
+      query.error instanceof Error && query.error.message
+        ? query.error.message
+        : "The properties could not be read.";
     return (
-      <p className="copper-empty">
-        Malformed frontmatter. Fix the YAML in the note to edit properties.
-      </p>
+      <div className="copper-empty" role="alert">
+        <p>{message}</p>
+        {message.startsWith("Invalid frontmatter") ? (
+          <p>Fix the YAML in the note to edit properties.</p>
+        ) : null}
+      </div>
     );
   }
   if (!query.data) {

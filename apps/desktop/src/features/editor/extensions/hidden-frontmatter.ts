@@ -5,6 +5,7 @@ import {
   EditorView,
   WidgetType,
 } from "@codemirror/view";
+import { frontmatterProblemOf } from "@/features/editor/extensions/frontmatter-errors";
 import { frontmatterEnd } from "@/features/editor/extensions/live-preview-decorations";
 
 class HiddenFrontmatterWidget extends WidgetType {
@@ -35,7 +36,8 @@ const hideFrontmatter = Decoration.replace({
 
 function build(state: EditorState): DecorationSet {
   const end = frontmatterEnd(state.doc);
-  if (end < 0) {
+  // Invalid frontmatter stays visible so its error marker can be seen.
+  if (end < 0 || frontmatterProblemOf(state)) {
     return Decoration.none;
   }
   const head = state.selection.main.head;
