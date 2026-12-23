@@ -15,6 +15,7 @@ export function FileTreeContextMenu({
   onRestore,
   onTrash,
   onOpen,
+  onOpenLibraryNote,
 }: {
   children: ReactNode;
   isFolder: boolean;
@@ -28,6 +29,7 @@ export function FileTreeContextMenu({
   onRestore: () => void;
   onTrash: () => void;
   onOpen?: () => void;
+  onOpenLibraryNote?: () => void;
 }) {
   const trigger = useRef<HTMLSpanElement>(null);
   const returnFocus = () => trigger.current?.focus();
@@ -41,6 +43,14 @@ export function FileTreeContextMenu({
           {onOpen ? (
             <ContextMenu.Item className="copper-menu-item" onSelect={onOpen}>
               Open in new tab
+            </ContextMenu.Item>
+          ) : null}
+          {onOpenLibraryNote ? (
+            <ContextMenu.Item
+              className="copper-menu-item"
+              onSelect={onOpenLibraryNote}
+            >
+              Open library note
             </ContextMenu.Item>
           ) : null}
           {isFolder ? (

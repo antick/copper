@@ -1,4 +1,5 @@
 export const DEFAULT_ATTACHMENT_FOLDER = "attachments";
+export const DEFAULT_LIBRARY_FOLDER = "Library/Inbox";
 
 export type AttachmentFolderValidation =
   | { valid: true; folder: string }
@@ -71,4 +72,10 @@ export function validateAttachmentFolder(
 export function normalizeAttachmentFolder(input: unknown): string {
   const result = validateAttachmentFolder(input);
   return result.valid ? result.folder : DEFAULT_ATTACHMENT_FOLDER;
+}
+
+/** The library folder follows the same rules as the attachment folder. */
+export function normalizeLibraryFolder(input: unknown): string {
+  const result = validateAttachmentFolder(input);
+  return result.valid ? result.folder : DEFAULT_LIBRARY_FOLDER;
 }

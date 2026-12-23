@@ -178,7 +178,9 @@ export function EditorPane({
         event.dataTransfer?.types?.includes(NOTE_TAB_DRAG_TYPE),
     );
   const titleButton = useRef<HTMLButtonElement>(null);
-  const editable = Boolean(fileKind && fileKind !== "image");
+  const editable = Boolean(
+    fileKind && fileKind !== "image" && fileKind !== "pdf",
+  );
   const showProperties = Boolean(rightCollapsed && markdown);
 
   return (

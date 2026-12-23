@@ -34,6 +34,34 @@ export const PREVIEW_VAULT_TREE = {
       children: [],
     },
     {
+      name: "Library",
+      path: "Library",
+      kind: "directory",
+      children: [
+        {
+          name: "Inbox",
+          path: "Library/Inbox",
+          kind: "directory",
+          children: [
+            {
+              name: "sample.md",
+              path: "Library/Inbox/sample.md",
+              kind: "file",
+              fileKind: "markdown",
+              typeLabel: "MD",
+            },
+            {
+              name: "sample.pdf",
+              path: "Library/Inbox/sample.pdf",
+              kind: "file",
+              fileKind: "pdf",
+              typeLabel: "PDF",
+            },
+          ],
+        },
+      ],
+    },
+    {
       name: "notes",
       path: "notes",
       kind: "directory",

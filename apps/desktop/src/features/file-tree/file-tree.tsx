@@ -15,6 +15,7 @@ export function FileTree({
   selectedPath,
   onSelect,
   onPinFile,
+  onOpenLibraryNote,
   mode = "tree",
   vaultId,
   onFileCreated,
@@ -26,6 +27,7 @@ export function FileTree({
   selectedPath?: string;
   onSelect?: (path: string, kind: string) => void;
   onPinFile?: (path: string) => void;
+  onOpenLibraryNote?: (path: string) => void;
   mode?: "folders" | "tree";
   vaultId?: string;
   onFileCreated?: (path: string) => void;
@@ -205,6 +207,11 @@ export function FileTree({
         onArchive={() => void requestArchive(row.node)}
         onRestore={() => void requestArchive(row.node, true)}
         onTrash={() => void requestTrash(row.node)}
+        onOpenLibraryNote={
+          onOpenLibraryNote && row.node.fileKind === "pdf"
+            ? () => onOpenLibraryNote(row.node.path)
+            : undefined
+        }
       >
         <FileTreeRow
           row={row}

@@ -1,5 +1,6 @@
 export type CommandId =
   | "new-note"
+  | "add-pdf-to-library"
   | "open-vault"
   | "quick-open"
   | "global-search"
@@ -185,6 +186,11 @@ export const commandDefinitions: CommandDefinition[] = [
   {
     id: "export-note-html",
     label: "Export note as HTML",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "add-pdf-to-library",
+    label: "Add PDF to Library…",
     shortcut: { mac: "", default: "" },
   },
   {

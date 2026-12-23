@@ -24,6 +24,10 @@ import {
 } from "@/features/editor/use-editor-document";
 import { exportNote } from "@/features/export/note-export";
 import type { SupportedFileKind } from "@/features/file-tree/types";
+import {
+  pdfPageLink,
+  requestPdfPage,
+} from "@/features/library/pdf-page-requests";
 import { useSettings } from "@/features/settings/settings-provider";
 import { copper } from "@/lib/copper";
 import type { FlushDocumentsDetail } from "@/lib/copper/events";
@@ -287,7 +291,12 @@ export function CopperEditor({
             image={(ref) => loadNoteImage(vaultId, path, ref)}
             link={(ref) => {
               try {
-                onLink?.(relativePath(path, ref));
+                const target = relativePath(path, ref);
+                // `paper.pdf#page=3` opens the reader at that page.
+                const page = pdfPageLink(ref);
+                if (page)
+                  requestPdfPage({ vaultId, path: target, page: page.page });
+                onLink?.(target);
               } catch (e) {
                 window.alert(String(e));
               }

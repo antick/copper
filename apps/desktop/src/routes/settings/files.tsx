@@ -18,23 +18,62 @@ export const Route = createFileRoute("/settings/files")({
 });
 
 export function FilesSettings() {
+  return (
+    <SettingsPage
+      title="Files & Links"
+      description="Control where attachments and library PDFs are written inside a Vault."
+    >
+      <SettingsSection title="Attachments">
+        <FolderSettingRow
+          setting="attachmentFolder"
+          label="Attachment folder"
+          description="Relative Vault folder used when files are dropped into the editor."
+          noun="attachment folder"
+        />
+      </SettingsSection>
+      <SettingsSection title="Library">
+        <FolderSettingRow
+          setting="libraryFolder"
+          label="Library folder"
+          description="Relative Vault folder where Add PDF to Library copies PDFs and their notes. Existing items stay where they are."
+          noun="library folder"
+        />
+      </SettingsSection>
+      <p className="copper-settings-footnote">
+        Tasks and projects are Markdown files kept in Copper’s hidden workspace
+        area inside the Vault.
+      </p>
+    </SettingsPage>
+  );
+}
+
+function FolderSettingRow({
+  setting,
+  label,
+  description,
+  noun,
+}: {
+  setting: "attachmentFolder" | "libraryFolder";
+  label: string;
+  description: string;
+  noun: string;
+}) {
   const settings = useSettings();
   const save = useSaveSettings();
   const errorId = useId();
-  const [draft, setDraft] = useState(settings.attachmentFolder);
+  const saved = settings[setting];
+  const [draft, setDraft] = useState(saved);
   const [error, setError] = useState<string | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
   const message =
     error ??
-    (save.isError
-      ? "Couldn’t save the attachment folder. The previous folder is still in use. Please try again."
+    (saveFailed
+      ? `Couldn’t save the ${noun}. The previous folder is still in use. Please try again.`
       : null);
 
-  useEffect(
-    () => setDraft(settings.attachmentFolder),
-    [settings.attachmentFolder],
-  );
+  useEffect(() => setDraft(saved), [saved]);
 
-  function commitAttachmentFolder() {
+  function commit() {
     if (save.isPending) return;
     const result = validateAttachmentFolder(draft);
     if (!result.valid) {
@@ -44,57 +83,52 @@ export function FilesSettings() {
 
     setError(null);
     setDraft(result.folder);
-    if (result.folder !== settings.attachmentFolder) {
+    if (result.folder !== saved) {
+      setSaveFailed(false);
       save.mutate(
-        { ...settings, attachmentFolder: result.folder },
-        { onError: () => setDraft(settings.attachmentFolder) },
+        { ...settings, [setting]: result.folder },
+        {
+          onError: () => {
+            setSaveFailed(true);
+            setDraft(saved);
+          },
+        },
       );
     }
   }
 
   return (
-    <SettingsPage
-      title="Files & Links"
-      description="Control where local attachments are written inside a Vault."
-    >
-      <SettingsSection title="Attachments">
-        <SettingsRow
-          label="Attachment folder"
-          description="Relative Vault folder used when files are dropped into the editor."
-          control={
-            <div className="copper-settings-inline-control">
-              <SettingsTextField
-                aria-label="Attachment folder"
-                aria-describedby={message ? errorId : undefined}
-                aria-invalid={message ? true : undefined}
-                disabled={save.isPending}
-                spellCheck={false}
-                value={draft}
-                onChange={(event) => {
-                  setDraft(event.target.value);
-                  setError(null);
-                }}
-                onBlur={commitAttachmentFolder}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    commitAttachmentFolder();
-                  }
-                }}
-              />
-              {message ? (
-                <SettingsStatus id={errorId} tone="error">
-                  {message}
-                </SettingsStatus>
-              ) : null}
-            </div>
-          }
-        />
-      </SettingsSection>
-      <p className="copper-settings-footnote">
-        Tasks and projects are Markdown files kept in Copper’s hidden workspace
-        area inside the Vault.
-      </p>
-    </SettingsPage>
+    <SettingsRow
+      label={label}
+      description={description}
+      control={
+        <div className="copper-settings-inline-control">
+          <SettingsTextField
+            aria-label={label}
+            aria-describedby={message ? errorId : undefined}
+            aria-invalid={message ? true : undefined}
+            disabled={save.isPending}
+            spellCheck={false}
+            value={draft}
+            onChange={(event) => {
+              setDraft(event.target.value);
+              setError(null);
+            }}
+            onBlur={commit}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                commit();
+              }
+            }}
+          />
+          {message ? (
+            <SettingsStatus id={errorId} tone="error">
+              {message}
+            </SettingsStatus>
+          ) : null}
+        </div>
+      }
+    />
   );
 }

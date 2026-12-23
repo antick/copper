@@ -20,6 +20,7 @@ import {
   TASK_ARCHIVE_DIR,
   TASKS_DIR,
 } from "../../shared/task-paths";
+import SAMPLE_PDF from "../../tests/fixtures/library/sample.pdf?raw";
 
 const DEMO_ID = "demo-vault";
 const DEMO_PATH = "~/Documents/Notes";
@@ -88,6 +89,10 @@ const OUTLINE_MD = `# Outline
 `;
 
 const previewFiles = new Map<string, string>([
+  [
+    "Library/Inbox/sample.md",
+    '---\ntype: library-item\nsource: "Library/Inbox/sample.pdf"\nadded: 2026-12-23\n---\n\n# sample\n\n[Open PDF](sample.pdf)\n',
+  ],
   ["Inbox/copper.md", COPPER_MD],
   ["Inbox/quick-thought.md", QUICK_THOUGHT_MD],
   ["Inbox/daily.md", DAILY_MD],
@@ -155,6 +160,7 @@ Scope issues by project.
 ]);
 
 const previewBinaryFiles = new Map<string, Uint8Array>([
+  ["Library/Inbox/sample.pdf", new TextEncoder().encode(SAMPLE_PDF)],
   [
     "assets/copper.png",
     Uint8Array.from(
@@ -189,6 +195,7 @@ let previewSettings = {
   tabSize: 2,
   wrapping: true,
   attachmentFolder: "attachments",
+  libraryFolder: "Library/Inbox",
   navigationLayout: "note-list" as const,
   issueIdPrefix: DEFAULT_ISSUE_ID_PREFIX,
 };
@@ -453,7 +460,35 @@ function dispatch(cmd: string, args?: Record<string, unknown>) {
       const path = String(payload.path ?? "");
       const bytes = previewBinaryFiles.get(path);
       if (!bytes) throw new Error("The image no longer exists");
-      return { mimeType: "image/png", size: bytes.length };
+      return {
+        mimeType: path.endsWith(".pdf") ? "application/pdf" : "image/png",
+        size: bytes.length,
+      };
+    }
+    case "add_pdf_to_library":
+      return null;
+    case "open_pdf_externally":
+      return null;
+    case "find_library_note": {
+      const source = String(payload.path ?? "");
+      for (const [path, contents] of previewFiles) {
+        if (
+          contents.includes("type: library-item") &&
+          contents.includes(`source: "${source}"`)
+        )
+          return path;
+      }
+      return null;
+    }
+    case "create_library_note": {
+      const pdfPath = String(payload.path ?? "");
+      const notePath = pdfPath.replace(/\.pdf$/i, ".md");
+      const name = pdfPath.split("/").at(-1) ?? pdfPath;
+      previewFiles.set(
+        notePath,
+        `---\ntype: library-item\nsource: "${pdfPath}"\nadded: 2026-12-23\n---\n\n# ${name.replace(/\.pdf$/i, "")}\n\n[Open PDF](${encodeURI(name)})\n`,
+      );
+      return { pdfPath, notePath };
     }
     case "read_binary_file": {
       const path = String(payload.path ?? "");

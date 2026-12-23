@@ -1,4 +1,10 @@
-export type SupportedFileKind = "markdown" | "text" | "code" | "data" | "image";
+export type SupportedFileKind =
+  | "markdown"
+  | "text"
+  | "code"
+  | "data"
+  | "image"
+  | "pdf";
 
 export interface FileTreeNode {
   name: string;

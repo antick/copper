@@ -1,4 +1,4 @@
-import { app, dialog } from "electron";
+import { app, dialog, shell } from "electron";
 import { backlinksFor } from "../native/backlinks";
 import { CopperError } from "../native/errors";
 import { importAttachment } from "../native/files/attachments";
@@ -39,6 +39,12 @@ import {
   restoreJournalEntry,
   updateJournalEntry,
 } from "../native/journal/service";
+import {
+  createCompanionNote,
+  findLibraryNote,
+  followLibraryRename,
+  importPdf,
+} from "../native/library/library";
 import { parseFrontmatter } from "../native/markdown/frontmatter";
 import { resolveInVault } from "../native/path";
 import { notePathByTitle, notesInFolder, searchNotes } from "../native/search";
@@ -169,8 +175,12 @@ export async function handleCommand(
       );
     case "create_folder":
       return createFolder(vaultRoot(str("vaultId")), str("path"));
-    case "rename_path":
-      return renamePath(vaultRoot(str("vaultId")), str("from"), str("to"));
+    case "rename_path": {
+      const root = vaultRoot(str("vaultId"));
+      const renamed = renamePath(root, str("from"), str("to"));
+      followLibraryRename(root, dbPath(str("vaultId")), str("from"), renamed);
+      return renamed;
+    }
     case "archive_file":
       return archiveFile(vaultRoot(str("vaultId")), str("path"));
     case "restore_file":
@@ -209,6 +219,38 @@ export async function handleCommand(
         str("sourcePath"),
       );
     }
+    case "add_pdf_to_library": {
+      const root = vaultRoot(str("vaultId"));
+      const picked = await dialog.showOpenDialog({
+        title: "Add PDF to Library",
+        properties: ["openFile"],
+        filters: [{ name: "PDF", extensions: ["pdf"] }],
+      });
+      const source = picked.filePaths[0];
+      if (picked.canceled || !source) return null;
+      return importPdf(root, str("libraryFolder"), source, localDay());
+    }
+    case "create_library_note":
+      return createCompanionNote(
+        vaultRoot(str("vaultId")),
+        str("path"),
+        localDay(),
+      );
+    case "open_pdf_externally": {
+      const root = vaultRoot(str("vaultId"));
+      const absolute = resolveInVault(root, str("path"));
+      if (!/\.pdf$/i.test(absolute)) {
+        throw CopperError.invalid(
+          "Only PDFs can be opened in the system viewer",
+        );
+      }
+      const failure = await shell.openPath(absolute);
+      if (failure) throw CopperError.io(failure);
+      return null;
+    }
+    case "find_library_note":
+      vaultRoot(str("vaultId"));
+      return findLibraryNote(dbPath(str("vaultId")), str("path"));
     case "rebuild_vault_index":
       return rebuildIndex(dbPath(str("vaultId")), vaultRoot(str("vaultId")));
     case "index_open_vault":
@@ -485,4 +527,10 @@ export async function handleCommand(
     default:
       throw CopperError.invalid(`Unknown command: ${command}`);
   }
+}
+
+/** Today's date in the local time zone, as YYYY-MM-DD. */
+function localDay(now = new Date()): string {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }

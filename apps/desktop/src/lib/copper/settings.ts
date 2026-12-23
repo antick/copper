@@ -30,6 +30,7 @@ export interface CopperSettings extends EditorTypography {
   tabSize: number;
   wrapping: boolean;
   attachmentFolder: string;
+  libraryFolder: string;
   navigationLayout: NavigationLayout;
   issueIdPrefix: string;
 }
@@ -167,6 +168,7 @@ export const defaultSettings: CopperSettings = {
   tabSize: 2,
   wrapping: true,
   attachmentFolder: "attachments",
+  libraryFolder: "Library/Inbox",
   navigationLayout: "note-list",
   issueIdPrefix: DEFAULT_ISSUE_ID_PREFIX,
 };

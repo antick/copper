@@ -63,6 +63,26 @@ describe("FileService", () => {
     expect(() => readBinaryFile(root, "../photo.png")).toThrow();
   });
 
+  it("reads PDFs as read-only binaries after a header check", () => {
+    const root = tmpDir();
+    fs.writeFileSync(path.join(root, "paper.pdf"), "%PDF-1.7\nbody");
+    expect(binaryMetadata(root, "paper.pdf")).toEqual({
+      mimeType: "application/pdf",
+      size: 13,
+    });
+    expect(readBinaryFile(root, "paper.pdf").toString()).toBe("%PDF-1.7\nbody");
+    expect(() => readFile(root, "paper.pdf")).toThrow(
+      "Images and PDFs must be opened with their viewers",
+    );
+    expect(() => saveFile(root, "paper.pdf", "x")).toThrow(
+      "Images and PDFs are read-only",
+    );
+    fs.writeFileSync(path.join(root, "fake.pdf"), "<html>");
+    expect(() => readBinaryFile(root, "fake.pdf")).toThrow(
+      "File contents are not a PDF",
+    );
+  });
+
   it("archives and restores without overwriting", () => {
     const root = tmpDir();
     fs.mkdirSync(path.join(root, "Projects"));

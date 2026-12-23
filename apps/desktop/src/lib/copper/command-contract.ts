@@ -68,6 +68,7 @@ const settings = object({
   tabSize: number,
   wrapping: boolean,
   attachmentFolder: text,
+  libraryFolder: optional(text),
   navigationLayout: text,
   issueIdPrefix: text,
 });
@@ -130,6 +131,10 @@ const commands: Record<string, Record<string, Rule>> = {
   restore_file: file,
   trash_path: file,
   import_attachment: { ...vault, sourcePath: text, attachmentFolder: text },
+  add_pdf_to_library: { ...vault, libraryFolder: text },
+  create_library_note: file,
+  find_library_note: file,
+  open_pdf_externally: file,
   rebuild_vault_index: vault,
   index_open_vault: vault,
   index_file_path: file,

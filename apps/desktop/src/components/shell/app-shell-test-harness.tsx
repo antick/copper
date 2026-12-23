@@ -197,6 +197,7 @@ vi.mock("@/lib/copper", () => ({
         tabSize: 2,
         wrapping: true,
         attachmentFolder: "attachments",
+        libraryFolder: "Library/Inbox",
         navigationLayout: mocks.navigationLayout,
       }),
       save: async (settings: { navigationLayout: "note-list" | "tree" }) => {

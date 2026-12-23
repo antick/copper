@@ -18,6 +18,7 @@ import {
 } from "@/features/export/use-note-export";
 import type { NoteFileActions } from "@/features/file-tree/note-context-menu";
 import type { SupportedFileKind } from "@/features/file-tree/types";
+import { PdfReaderPane } from "@/features/library/pdf-reader-pane";
 import {
   editorPanes,
   MAX_EDITOR_PANES,
@@ -263,6 +264,15 @@ export function NotesWorkspace({
           (vaultId && path && file.kind ? (
             file.kind === "image" ? (
               <ImageViewer key={path} vaultId={vaultId} path={path} />
+            ) : file.kind === "pdf" ? (
+              <PdfReaderPane
+                key={path}
+                vaultId={vaultId}
+                path={path}
+                onOpenNote={(notePath) =>
+                  updateSession({ type: "open-to-side", path: notePath })
+                }
+              />
             ) : (
               <CopperEditor
                 reading={paneReading}
@@ -316,6 +326,7 @@ export function NotesWorkspace({
               } else actions.openPreview(path);
             }}
             onPinFile={actions.openPinned}
+            onOpenLibraryNote={(path) => void actions.openLibraryNote(path)}
             onNewNote={() => void actions.createNote("")}
             platform={platform}
             leftCollapsed={false}

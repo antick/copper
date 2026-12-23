@@ -35,6 +35,7 @@ export function useAppShellCommands({
   setVaultSearchOpen,
   setLivePreviewEnabled,
   onCreateNote,
+  onAddPdfToLibrary,
   onRenameFile,
   onOpenVault,
 }: {
@@ -50,6 +51,7 @@ export function useAppShellCommands({
   setVaultSearchOpen: Dispatch<SetStateAction<boolean>>;
   setLivePreviewEnabled: Dispatch<SetStateAction<boolean>>;
   onCreateNote: () => void;
+  onAddPdfToLibrary: () => void;
   onRenameFile?: () => void;
   onOpenVault: () => void;
 }) {
@@ -70,6 +72,7 @@ export function useAppShellCommands({
       registerCommand("quick-open", () => setQuickOpen(true)),
       registerCommand("global-search", () => setVaultSearchOpen(true)),
       registerCommand("new-note", onCreateNote),
+      registerCommand("add-pdf-to-library", onAddPdfToLibrary),
       registerCommand("open-vault", onOpenVault),
       registerCommand("settings", () => setSettingsOpen(true)),
       registerCommand("close-tab", () => {

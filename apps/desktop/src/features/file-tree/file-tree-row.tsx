@@ -1,5 +1,6 @@
 import {
   AlignLeft,
+  BookOpen,
   Braces,
   Code2,
   FileText,
@@ -60,7 +61,9 @@ export const FileTreeRow = forwardRef<
           ? AlignLeft
           : row.node.fileKind === "image"
             ? Image
-            : FileText;
+            : row.node.fileKind === "pdf"
+              ? BookOpen
+              : FileText;
 
   return (
     <div

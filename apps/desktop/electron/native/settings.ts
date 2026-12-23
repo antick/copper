@@ -2,7 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import {
   DEFAULT_ATTACHMENT_FOLDER,
+  DEFAULT_LIBRARY_FOLDER,
   normalizeAttachmentFolder,
+  normalizeLibraryFolder,
   validateAttachmentFolder,
 } from "../../src/lib/copper/attachment-folder";
 import {
@@ -30,6 +32,7 @@ export interface CopperSettings extends EditorTypography {
   tabSize: number;
   wrapping: boolean;
   attachmentFolder: string;
+  libraryFolder: string;
   navigationLayout: string;
   issueIdPrefix: string;
 }
@@ -92,6 +95,7 @@ export const defaultSettings: CopperSettings = {
   tabSize: 2,
   wrapping: true,
   attachmentFolder: DEFAULT_ATTACHMENT_FOLDER,
+  libraryFolder: DEFAULT_LIBRARY_FOLDER,
   navigationLayout: "note-list",
   issueIdPrefix: DEFAULT_ISSUE_ID_PREFIX,
 };
@@ -106,6 +110,7 @@ export function normalizeSettings(
     ...merged,
     ...normalizeEditorTypography(merged),
     attachmentFolder: normalizeAttachmentFolder(merged.attachmentFolder),
+    libraryFolder: normalizeLibraryFolder(merged.libraryFolder),
     lightTheme: LIGHT_THEMES.has(merged.lightTheme)
       ? merged.lightTheme
       : defaultSettings.lightTheme,
@@ -294,12 +299,11 @@ export function saveSettings(
   configDir: string,
   settings: Partial<CopperSettings>,
 ): void {
-  if (settings.attachmentFolder !== undefined) {
-    const attachmentFolder = validateAttachmentFolder(
-      settings.attachmentFolder,
-    );
-    if (!attachmentFolder.valid) {
-      throw CopperError.invalid(attachmentFolder.message);
+  for (const folder of [settings.attachmentFolder, settings.libraryFolder]) {
+    if (folder === undefined) continue;
+    const validation = validateAttachmentFolder(folder);
+    if (!validation.valid) {
+      throw CopperError.invalid(validation.message);
     }
   }
   fs.mkdirSync(configDir, { recursive: true });

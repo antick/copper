@@ -6,6 +6,7 @@ import {
   renamedPath,
   UNTITLED_NOTE,
 } from "@/features/file-tree/file-names";
+import { useSettings } from "@/features/settings/settings-provider";
 import type {
   SessionAction,
   SessionState,
@@ -35,6 +36,7 @@ export function useNoteWorkspaceActions({
   updateSession: Dispatch<SessionAction>;
 }) {
   const queryClient = useQueryClient();
+  const settings = useSettings();
   const { requestName, nameDialog } = useFileNameDialog();
   const [history, setHistory] = useState<string[]>([]);
   const [historyIndex, setHistoryIndex] = useState(-1);
@@ -200,7 +202,47 @@ export function useNoteWorkspaceActions({
     }
   }
 
+  /** Copies a PDF chosen in a native dialog into the library folder. */
+  async function addPdfToLibrary() {
+    if (!vaultId) return;
+    try {
+      await flushOpenDocuments(vaultId);
+      const item = await copper.library.addPdf(vaultId, settings.libraryFolder);
+      if (!item) return;
+      await copper.search.indexFile(vaultId, item.notePath);
+      queryClient.setQueryData(
+        ["library-note", vaultId, item.pdfPath],
+        item.notePath,
+      );
+      await refreshVaultData();
+      openPinned(item.pdfPath);
+    } catch (error) {
+      window.alert(
+        operationError("Couldn’t add the PDF to the Library", error),
+      );
+    }
+  }
+
+  /** Opens the companion note of a PDF beside it, creating the note if needed. */
+  async function openLibraryNote(pdfPath: string) {
+    if (!vaultId) return;
+    try {
+      let notePath = await copper.library.findNote(vaultId, pdfPath);
+      if (!notePath) {
+        notePath = (await copper.library.createNote(vaultId, pdfPath)).notePath;
+        await copper.search.indexFile(vaultId, notePath);
+        await refreshVaultData();
+      }
+      queryClient.setQueryData(["library-note", vaultId, pdfPath], notePath);
+      updateSession({ type: "open-to-side", path: notePath });
+    } catch (error) {
+      window.alert(operationError("Couldn’t open the library note", error));
+    }
+  }
+
   return {
+    addPdfToLibrary,
+    openLibraryNote,
     nameDialog,
     renameFileTo,
     historyIndex,

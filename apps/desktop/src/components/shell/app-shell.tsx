@@ -322,6 +322,7 @@ export function AppShell({
     setVaultSearchOpen,
     setLivePreviewEnabled,
     onCreateNote: () => void noteActions.createNote(),
+    onAddPdfToLibrary: () => void noteActions.addPdfToLibrary(),
     onRenameFile: canRenameFile ? noteActions.renameActiveFile : undefined,
     onOpenVault: () => void navigate({ to: "/welcome" }),
   });

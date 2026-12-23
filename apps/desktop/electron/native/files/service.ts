@@ -17,9 +17,12 @@ import { normalizeRelative, resolveInVault, toPosix } from "../path";
 import { assertNoActiveTaskIdentityCollision } from "../tasks/restore-identity";
 import {
   classifyFile,
+  classifyKnownName,
   type FileClassification,
   isTextKind,
+  maxFileSize,
   validateImageSignature,
+  validatePdfSignature,
   validateTextBytes,
 } from "./classification";
 import { type DiskRevision, revisionFromPath } from "./revision";
@@ -63,8 +66,11 @@ function supportedExistingFile(
   if (!metadata.isFile()) {
     throw CopperError.invalid("Requested path is not a regular file");
   }
-  if (metadata.size > MAX_SUPPORTED_FILE_SIZE) {
-    throw CopperError.invalid("File exceeds the 25 MiB supported-file limit");
+  const limit = maxFileSize(classifyKnownName(path.basename(absolute))?.kind);
+  if (metadata.size > limit) {
+    throw CopperError.invalid(
+      `File exceeds the ${limit / 1024 / 1024} MiB supported-file limit`,
+    );
   }
   const classification = classifyFile(absolute);
   if (!classification) {
@@ -122,7 +128,9 @@ export function readFile(
     relativeInput,
   );
   if (!isTextKind(classification.kind)) {
-    throw CopperError.invalid("Images must be opened with the image viewer");
+    throw CopperError.invalid(
+      "Images and PDFs must be opened with their viewers",
+    );
   }
   const bytes = fs.readFileSync(absolute);
   const contents = validateTextBytes(bytes);
@@ -138,8 +146,7 @@ export function binaryMetadata(
     root,
     relativeInput,
   );
-  const bytes = fs.readFileSync(absolute);
-  validateImageSignature(classification, bytes);
+  const bytes = readBinaryBytes(absolute, classification);
   if (!classification.mimeType) {
     throw CopperError.invalid("Requested file is not a supported image");
   }
@@ -151,11 +158,19 @@ export function readBinaryFile(root: string, relativeInput: string): Buffer {
     root,
     relativeInput,
   );
-  if (classification.kind !== "image") {
-    throw CopperError.invalid("Requested file is not a supported image");
+  return readBinaryBytes(absolute, classification);
+}
+
+function readBinaryBytes(
+  absolute: string,
+  classification: FileClassification,
+): Buffer {
+  if (classification.kind !== "image" && classification.kind !== "pdf") {
+    throw CopperError.invalid("Requested file is not a supported image or PDF");
   }
   const bytes = fs.readFileSync(absolute);
-  validateImageSignature(classification, bytes);
+  if (classification.kind === "pdf") validatePdfSignature(bytes);
+  else validateImageSignature(classification, bytes);
   return bytes;
 }
 
@@ -170,7 +185,7 @@ export function saveFile(
     relativeInput,
   );
   if (!isTextKind(classification.kind)) {
-    throw CopperError.invalid("Images are read-only");
+    throw CopperError.invalid("Images and PDFs are read-only");
   }
   if (Buffer.byteLength(contents, "utf8") > MAX_SUPPORTED_FILE_SIZE) {
     throw CopperError.invalid("File exceeds the 25 MiB supported-file limit");

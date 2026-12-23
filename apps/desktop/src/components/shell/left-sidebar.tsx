@@ -34,6 +34,7 @@ export function LeftSidebar({
   treeMode = "tree",
   onNewNote,
   onPinFile,
+  onOpenLibraryNote,
   onFileCreated,
   onPathRenamed,
   onPathRemoved,
@@ -53,6 +54,7 @@ export function LeftSidebar({
   treeMode?: "folders" | "tree";
   onNewNote?: () => void;
   onPinFile?: (path: string) => void;
+  onOpenLibraryNote?: (path: string) => void;
   onFileCreated?: (path: string) => void;
   onPathRenamed?: (from: string, to: string) => void;
   onPathRemoved?: (path: string) => void;
@@ -181,6 +183,7 @@ export function LeftSidebar({
           selectedPath={selectedPath}
           onSelectPath={onSelectPath}
           onPinFile={onPinFile}
+          onOpenLibraryNote={onOpenLibraryNote}
           treeMode={treeMode}
           vaultId={vaultId}
           onFileCreated={onFileCreated}
@@ -201,6 +204,7 @@ function FolderSection({
   selectedPath,
   onSelectPath,
   onPinFile,
+  onOpenLibraryNote,
   treeMode,
   vaultId,
   onFileCreated,
@@ -214,6 +218,7 @@ function FolderSection({
   selectedPath?: string;
   onSelectPath?: (path: string, kind: string) => void;
   onPinFile?: (path: string) => void;
+  onOpenLibraryNote?: (path: string) => void;
   treeMode: "folders" | "tree";
   vaultId?: string;
   onFileCreated?: (path: string) => void;
@@ -243,6 +248,7 @@ function FolderSection({
       selectedPath={selectedPath}
       onSelect={onSelectPath}
       onPinFile={onPinFile}
+      onOpenLibraryNote={onOpenLibraryNote}
       mode={treeMode}
       vaultId={vaultId}
       onFileCreated={onFileCreated}

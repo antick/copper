@@ -7,6 +7,8 @@
 - Use Focus to run Pomodoro sessions, a stopwatch or a countdown. Start from a note or issue to link the session automatically.
 - Plan time blocks, compare tracked time with task estimates, review weekly totals and optionally include a daily summary in Journal.
 - Enable the global timer shortcut separately for each Vault on each device. Focus history lives in `.copper/focus.json`.
+- Add PDFs to a Library with **Add PDF to Library…**. Copper copies the PDF into `Library/Inbox` (editable in Settings → Files & Links) and creates a companion note beside it. PDFs in the Vault now show in the file tree and open in a reader with page navigation, zoom and find.
+- Highlight text in a PDF, optionally with a comment. Highlights are saved in the companion note as quotes with a `file.pdf#page=N` link, which opens the reader at that page from reading mode. The reader's Highlights list jumps to each one and marks any whose text is no longer on its page.
 - Move whole Markdown blocks with `Alt+↑` and `Alt+↓`: a list item with its nested items, a heading with its section, or a paragraph, code block, table or quote. Numbered lists keep counting in order. In live preview, drag a block by the handle beside it.
 
 ### Changed
