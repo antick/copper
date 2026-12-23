@@ -18,6 +18,8 @@ env:
 jobs:
   verify:
     uses: ./.github/workflows/ci.yml
+    with:
+      runner: macos-latest
 
   preflight:
     name: Preflight
