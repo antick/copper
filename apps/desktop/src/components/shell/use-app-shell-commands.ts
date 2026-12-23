@@ -4,6 +4,8 @@ import {
   registerCommand,
   runCommand,
 } from "@/app/commands/registry";
+import { focusEditorPane } from "@/components/shell/editor-pane-focus";
+import { requestNoteExport } from "@/features/export/use-note-export";
 import {
   cycleTab,
   type SessionAction,
@@ -136,6 +138,30 @@ export function useAppShellCommands({
       registerCommand("toggle-tasks-view", () =>
         dispatchTaskEvent("copper:toggle-tasks-view"),
       ),
+      registerCommand("export-note-pdf", () => {
+        if (workspaceMode === "notes") requestNoteExport("pdf");
+      }),
+      registerCommand("export-note-html", () => {
+        if (workspaceMode === "notes") requestNoteExport("html");
+      }),
+      registerCommand("open-to-side", () => {
+        if (workspaceMode !== "notes" || !session.activePath) return;
+        updateSession({ type: "open-to-side", path: session.activePath });
+        focusEditorPane();
+      }),
+      registerCommand("focus-other-pane", () => {
+        if (workspaceMode !== "notes" || !session.split) return;
+        updateSession({ type: "focus-pane" });
+        focusEditorPane();
+      }),
+      registerCommand("close-editor-pane", () => {
+        if (workspaceMode !== "notes" || !session.split) return;
+        updateSession({ type: "close-pane" });
+        focusEditorPane();
+      }),
+      registerCommand("close-split", () => {
+        if (workspaceMode === "notes") updateSession({ type: "close-split" });
+      }),
     ];
     return () => {
       for (const stop of unsubscribers) stop();

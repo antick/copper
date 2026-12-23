@@ -60,3 +60,51 @@ it("accepts an optional Git commit message and rejects other data types", () => 
     ).toThrow();
   }
 });
+
+it("accepts a Notes split in saved sessions and rejects malformed ones", () => {
+  const vaultId = "a".repeat(64);
+  const session = {
+    tabs: [{ path: "a.md", preview: false }],
+    activePath: "a.md",
+    leftCollapsed: false,
+    rightCollapsed: false,
+    favorites: [],
+    workspaceMode: "notes",
+    tasksView: "board",
+    tasksProject: null,
+    tasksDestination: "all",
+    tasksProjectView: "board",
+    tasksTabs: [],
+    activeTasksTabId: null,
+    tasksProjectOrder: [],
+    tasksPinnedProjects: [],
+    tasksListColumnWidths: {},
+  };
+  const notesSplit = {
+    panes: [{ tabs: [{ path: "b.md", preview: false }], activePath: "b.md" }],
+    focusedIndex: 1,
+    sizes: [0.6, 0.4],
+  };
+  expect(() =>
+    validateInvocation("save_session", { vaultId, session }),
+  ).not.toThrow();
+  expect(() =>
+    validateInvocation("save_session", {
+      vaultId,
+      session: { ...session, notesSplit },
+    }),
+  ).not.toThrow();
+  for (const bad of [
+    { ...notesSplit, focusedIndex: "1" },
+    { ...notesSplit, sizes: ["0.6"] },
+    { ...notesSplit, panes: [{ tabs: ["b.md"], activePath: null }] },
+    { ...notesSplit, panes: [{ tabs: [], activePath: null, side: "left" }] },
+    { ...notesSplit, extra: true },
+  ])
+    expect(() =>
+      validateInvocation("save_session", {
+        vaultId,
+        session: { ...session, notesSplit: bad },
+      }),
+    ).toThrow();
+});

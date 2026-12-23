@@ -16,7 +16,7 @@ in this adoption. See the PR validation report for commands actually run.
 | Existing area | Baseline spec | Remaining depth to audit |
 | --- | --- | --- |
 | Vault open, recents, tree | vault | Full permission revocation, cross-platform path edge cases |
-| Notes shell, tabs, file tree | notes-workspace | Every tree mutation, archive view and pinned workflow |
+| Notes shell, tabs, file tree, split editor, note export | notes-workspace | Every tree mutation, archive view and pinned workflow; split editor and export on macOS and Windows |
 | Markdown editor and saves | markdown-editor | Every extension, performance mode and conflict branch |
 | Tasks issues, projects, board | tasks | Full recurrence, comments, attachments and signed macOS board acceptance |
 | Journal entries, tags, views | journal | Interactive desktop acceptance on each platform and very large journals |

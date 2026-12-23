@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
   workflow_call:
+    inputs:
+      runner:
+        description: Runner for the checks. Releases verify on macOS.
+        type: string
+        default: ubuntu-24.04
 
 permissions:
   contents: read
@@ -15,7 +20,8 @@ concurrency:
 
 jobs:
   test:
-    runs-on: macos-latest
+    # Pull requests and main use Linux, which is quick to start. Releases pass macos-latest.
+    runs-on: ${{ inputs.runner || 'ubuntu-24.04' }}
     timeout-minutes: 30
     env:
       CI: true

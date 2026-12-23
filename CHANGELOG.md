@@ -16,15 +16,19 @@
 - Open standalone Markdown files in tabs without creating a Vault. The viewer supports explicit saves and detects changes on disk.
 - Use reading mode in Notes and the viewer for an outline, typography controls, diagrams, math, document statistics, printing and export.
 - Customize editor typography and add an optional message when committing Vault changes.
+- Export a note as PDF or HTML from its file actions menu or the command palette. Exports include unsaved edits, embed Vault images and leave out properties. PDFs render in an isolated window that runs no scripts.
+- Split the Notes editor into up to four panes side by side. Use **Open to the side** (`⌘\` or `Ctrl+\`) to move a note into a new pane, drag tabs between panes or onto an editor's edge, cycle panes with `⇧⌘\` or `Ctrl+Shift+\`, and use **Close pane** or **Close split** to merge tabs back. Each Vault remembers its panes and their widths.
 
 ### Changed
 
+- Reading mode's **Save PDF** and **Save HTML** now save the same standalone document as the note export, named after the note, instead of printing the whole window as `Document.pdf`.
 - Copper moves recognized legacy task files into `.copper/tasks/` on Vault open. Use **Edit source** in Tasks to edit the Markdown. Other notes stay in place.
 - Journal stores entries in `.copper/journal/`. The search index rebuilds once on upgrade.
 - Saving a note or Journal entry in a large Vault is faster because Copper avoids rechecking every link against every file.
 
 ### Fixed
 
+- Show images that a note in a folder refers to by a path from its own folder, such as `![](icon.png)`, in the live editor. The editor, reading mode and export now all look in the note's folder first and then in the Vault root.
 - Recover note drafts after external moves and guard against overwriting newer changes on disk.
 - Improve board ordering and cross-column dragging, correct project counts, and protect unsaved edits when restoring archived tasks.
 - Preserve task links during migration and improve search after files move or change names.

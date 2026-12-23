@@ -26,7 +26,13 @@ export type CommandId =
   | "set-issue-labels"
   | "next-issue"
   | "previous-issue"
-  | "toggle-tasks-view";
+  | "toggle-tasks-view"
+  | "export-note-pdf"
+  | "export-note-html"
+  | "open-to-side"
+  | "focus-other-pane"
+  | "close-editor-pane"
+  | "close-split";
 
 export interface CommandDefinition {
   id: CommandId;
@@ -171,6 +177,36 @@ export const commandDefinitions: CommandDefinition[] = [
     label: "Toggle issue list and board",
     shortcut: { mac: "", default: "" },
   },
+  {
+    id: "export-note-pdf",
+    label: "Export note as PDF",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "export-note-html",
+    label: "Export note as HTML",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "open-to-side",
+    label: "Open note to the side",
+    shortcut: { mac: "⌘\\", default: "Ctrl+\\" },
+  },
+  {
+    id: "focus-other-pane",
+    label: "Focus next editor pane",
+    shortcut: { mac: "⇧⌘\\", default: "Ctrl+Shift+\\" },
+  },
+  {
+    id: "close-editor-pane",
+    label: "Close editor pane",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "close-split",
+    label: "Close split",
+    shortcut: { mac: "", default: "" },
+  },
 ];
 
 const handlers = new Map<CommandId, () => void>();
@@ -223,5 +259,7 @@ export function commandFromKeyboard(
   if (key === "[" && event.shiftKey) return "previous-tab";
   if (key === "tab" && event.shiftKey) return "previous-tab";
   if (key === "tab") return "next-tab";
+  if (event.code === "Backslash")
+    return event.shiftKey ? "focus-other-pane" : "open-to-side";
   return undefined;
 }

@@ -44,6 +44,15 @@ plans distinguishable from implementation evidence.
 - [Tab session](../apps/desktop/src/features/tabs/session-reducer.ts)
 - [App shell tests](../apps/desktop/src/components/shell/app-shell.test.tsx)
 - [Notes usability tests](../apps/desktop/src/components/shell/notes-usability.test.tsx)
+- [Split editor session tests](../apps/desktop/src/features/tabs/split-session.test.ts)
+- [Split editor workflow tests](../apps/desktop/src/components/shell/split-panes-workflow.test.tsx)
+- [Note export document](../apps/desktop/src/features/export/note-export.ts)
+- [Native note export and PDF rendering](../apps/desktop/electron/main/note-export.ts)
+- [Note export workflow tests](../apps/desktop/src/components/shell/note-export-workflow.test.tsx)
+- [Split pane divider](../apps/desktop/src/components/shell/split-divider.tsx)
+- [Split pane geometry tests](../apps/desktop/src/components/shell/split-divider.test.ts)
+- [Standalone export document](../apps/desktop/src/reader/export-document.ts)
+- [Standalone export and reader share tests](../apps/desktop/src/reader/export-document.test.ts)
 
 ## Markdown editor
 

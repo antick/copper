@@ -5,6 +5,77 @@ import {
 } from "@/lib/copper/settings";
 
 describe("normalizeVaultSession", () => {
+  it("keeps a valid Notes split and drops one without its own tabs", () => {
+    const tabs = [{ path: "a.md", preview: false }];
+    expect(
+      normalizeVaultSession(
+        {
+          tabs,
+          notesSplit: {
+            panes: [
+              {
+                tabs: [{ path: "b.md" }, { path: "gone.md" }],
+                activePath: "gone.md",
+              },
+              { tabs: [{ path: "c.md" }], activePath: "c.md" },
+            ],
+            focusedIndex: 1,
+            sizes: [1, 2, 1],
+          },
+        },
+        ["a.md", "b.md", "c.md"],
+      ).notesSplit,
+    ).toEqual({
+      panes: [
+        { tabs: [{ path: "b.md", preview: false }], activePath: "b.md" },
+        { tabs: [{ path: "c.md", preview: false }], activePath: "c.md" },
+      ],
+      focusedIndex: 1,
+      sizes: [1, 2, 1],
+    });
+    // A dropped pane moves the focused position and discards stale sizes.
+    expect(
+      normalizeVaultSession({
+        tabs,
+        notesSplit: {
+          panes: [{ tabs }, { tabs: [{ path: "b.md" }] }],
+          focusedIndex: 2,
+          sizes: [1, 1, 1],
+        },
+      }).notesSplit,
+    ).toEqual({
+      panes: [{ tabs: [{ path: "b.md", preview: false }], activePath: "b.md" }],
+      focusedIndex: 1,
+      sizes: null,
+    });
+    expect(
+      normalizeVaultSession({ tabs, notesSplit: { panes: [{ tabs }] } })
+        .notesSplit,
+    ).toBeNull();
+    // Earlier split sessions without panes load as a single pane.
+    expect(
+      normalizeVaultSession({ tabs, notesSplit: { tabs: [{ path: "b.md" }] } })
+        .notesSplit,
+    ).toBeNull();
+    expect(normalizeVaultSession({ tabs }).notesSplit).toBeNull();
+  });
+
+  it("keeps at most three unfocused Notes panes", () => {
+    const panes = ["b", "c", "d", "e"].map((name) => ({
+      tabs: [{ path: `${name}.md` }],
+    }));
+    const split = normalizeVaultSession({
+      tabs: [{ path: "a.md", preview: false }],
+      notesSplit: { panes, focusedIndex: 0, sizes: [1, 1, 1, 1, 1] },
+    }).notesSplit;
+    expect(split?.panes.map((pane) => pane.activePath)).toEqual([
+      "b.md",
+      "c.md",
+      "d.md",
+    ]);
+    expect(split?.sizes).toBeNull();
+  });
+
   it("defaults workspace fields from older sessions", () => {
     expect(normalizeVaultSession({ tabs: [], favorites: [] })).toMatchObject({
       workspaceMode: "notes",

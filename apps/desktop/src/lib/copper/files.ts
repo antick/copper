@@ -111,3 +111,19 @@ export function importAttachment(
     attachmentFolder,
   });
 }
+
+/**
+ * Save a standalone export of a note through the native save dialog. The main
+ * process chooses the file and renders PDFs in an isolated window.
+ */
+export function exportNote(
+  format: "pdf" | "html",
+  name: string,
+  html: string,
+): Promise<"saved" | "canceled"> {
+  return copperInvoke<"saved" | "canceled">("export_note", {
+    format,
+    name,
+    html,
+  });
+}

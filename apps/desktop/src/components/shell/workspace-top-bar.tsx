@@ -13,6 +13,8 @@ type WorkspaceTabProps = {
   onPinTab: (id: string) => void;
   onCloseTab: (id: string) => void;
   onReorderTab?: (from: number, to: number) => void;
+  tabDragType?: string;
+  onDropTab?: (id: string, index: number) => void;
   title?: never;
 };
 
@@ -26,6 +28,8 @@ type WorkspaceTitleProps = {
   onPinTab?: never;
   onCloseTab?: never;
   onReorderTab?: never;
+  tabDragType?: never;
+  onDropTab?: never;
 };
 
 export function WorkspaceTopBar(
@@ -41,6 +45,8 @@ export function WorkspaceTopBar(
     navigationVisible?: boolean;
     navigationName?: string;
     onToggleNavigation?: () => void;
+    /** Hide sidebar restore and history controls, e.g. on a second editor pane. */
+    navigationControls?: boolean;
     actions?: ReactNode;
   },
 ) {
@@ -56,6 +62,7 @@ export function WorkspaceTopBar(
     navigationVisible,
     navigationName,
     onToggleNavigation,
+    navigationControls = true,
     actions,
   } = props;
   return (
@@ -64,24 +71,26 @@ export function WorkspaceTopBar(
       data-copper-drag-region
       data-first-visible-pane={firstVisible || undefined}
     >
-      {onRestoreSidebar ? (
+      {navigationControls && onRestoreSidebar ? (
         <Tooltip content="Show left sidebar">
           <IconButton label="Show left sidebar" onClick={onRestoreSidebar}>
             <PanelLeft size={16} strokeWidth={1.75} />
           </IconButton>
         </Tooltip>
       ) : null}
-      <WindowNavControls
-        canGoBack={canGoBack}
-        canGoForward={canGoForward}
-        onBack={onBack}
-        onForward={onForward}
-        onSearch={onSearch}
-        searchLabel={searchLabel}
-        navigationVisible={navigationVisible}
-        navigationName={navigationName}
-        onToggleNavigation={onToggleNavigation}
-      />
+      {navigationControls ? (
+        <WindowNavControls
+          canGoBack={canGoBack}
+          canGoForward={canGoForward}
+          onBack={onBack}
+          onForward={onForward}
+          onSearch={onSearch}
+          searchLabel={searchLabel}
+          navigationVisible={navigationVisible}
+          navigationName={navigationName}
+          onToggleNavigation={onToggleNavigation}
+        />
+      ) : null}
       {props.title !== undefined ? (
         <h2 className="copper-workspace-title" data-copper-drag-region>
           {props.title}
@@ -95,6 +104,8 @@ export function WorkspaceTopBar(
           onPin={props.onPinTab}
           onClose={props.onCloseTab}
           onReorder={props.onReorderTab}
+          dragType={props.tabDragType}
+          onDropTab={props.onDropTab}
         />
       )}
       {actions ? <div className="copper-header-actions">{actions}</div> : null}

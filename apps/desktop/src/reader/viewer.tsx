@@ -16,6 +16,7 @@ import { createRoot } from "react-dom/client";
 import { WorkspaceTopBar } from "@/components/shell/workspace-top-bar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { ViewerDocument } from "../../shared/viewer";
+import { buildExportDocument, noteTitle } from "./export-document";
 import { Reader } from "./reader";
 
 const Editor = lazy(() => import("./standalone-editor"));
@@ -297,6 +298,18 @@ function Viewer() {
             reorder={(draft) => patch(tab.id, { draft })}
             anchor={tab.anchor}
             edit={() => patch(tab.id, { editing: true })}
+            exportDocument={async (format) => {
+              const html = await buildExportDocument({
+                title: noteTitle(tab.name),
+                source: tab.draft,
+                image: async (path) =>
+                  (await request("image", tab.id, path)) ?? undefined,
+              });
+              const result = await request("export", tab.id, html, format);
+              return result === "saved"
+                ? `${format === "pdf" ? "PDF" : "HTML"} export saved`
+                : "Export canceled";
+            }}
             image={(path) => request("image", tab.id, path)}
             link={(path) => void request("link", tab.id, path).catch(fail)}
             issue={(text) => void request("issue", tab.id, text).catch(fail)}

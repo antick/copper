@@ -8,7 +8,7 @@ import { focusDesktop, miniAction } from "./focus";
 import { handleCommand } from "./handlers";
 import { APP_IDENTITY, userDataPath } from "./identity";
 import { installApplicationMenu } from "./menu";
-import { saveReaderPdf } from "./reader-pdf";
+import { exportNote, type NoteExportFormat } from "./note-export";
 import { assertTrustedSender, openExternalLink } from "./security";
 import { appState } from "./state";
 import {
@@ -47,8 +47,11 @@ ipcMain.handle(
       const payload = validateInvocation(command, args);
       if (command === "focus_desktop")
         return focusDesktop(event.sender, payload);
-      if (command === "save_reader_pdf")
-        return await saveReaderPdf(event.sender);
+      if (command === "export_note")
+        return await exportNote(
+          event.sender,
+          payload as { format: NoteExportFormat; name: string; html: string },
+        );
       if (command === "check_for_update") {
         return await checkForUpdate();
       }

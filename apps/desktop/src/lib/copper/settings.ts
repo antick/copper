@@ -100,9 +100,29 @@ export type TasksSessionTabInput = Partial<TasksSessionTab> & {
   forward?: unknown;
 };
 
+/** One unfocused Notes editor pane of a split. */
+export interface NotesSplitPane {
+  tabs: SessionTab[];
+  activePath: string | null;
+}
+
+/**
+ * The unfocused Notes editor panes in screen order, the focused pane's screen
+ * position, and each pane's share of the editor width.
+ */
+export interface NotesSplitSession {
+  panes: NotesSplitPane[];
+  focusedIndex: number;
+  sizes: number[] | null;
+}
+
+/** The most Notes editor panes shown side by side, the focused one included. */
+export const MAX_NOTES_PANES = 4;
+
 export interface VaultSession {
   tabs: SessionTab[];
   activePath: string | null;
+  notesSplit: NotesSplitSession | null;
   leftCollapsed: boolean;
   rightCollapsed: boolean;
   favorites: string[];
@@ -122,6 +142,7 @@ export interface VaultSession {
 export interface UnnormalizedVaultSession {
   tabs?: readonly SessionTabInput[] | null;
   activePath?: string | null;
+  notesSplit?: unknown;
   leftCollapsed?: boolean;
   rightCollapsed?: boolean;
   favorites?: readonly string[] | null;
@@ -211,6 +232,57 @@ export function normalizeSessionTabs(
   });
 }
 
+/**
+ * Keep a split only when it has tabs that are not open in another pane. Panes
+ * without tabs are dropped; sizes survive only when every pane does.
+ */
+export function normalizeNotesSplit(
+  value: unknown,
+  focusedTabs: readonly SessionTab[],
+  availablePaths?: readonly string[],
+): NotesSplitSession | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const raw = value as Record<string, unknown>;
+  const list = Array.isArray(raw.panes) ? raw.panes : [];
+  const seen = new Set(focusedTabs.map((tab) => tab.path));
+  const rawFocus =
+    typeof raw.focusedIndex === "number" && Number.isInteger(raw.focusedIndex)
+      ? Math.min(list.length, Math.max(0, raw.focusedIndex))
+      : 0;
+  const panes: NotesSplitPane[] = [];
+  let focusedIndex = rawFocus;
+  list.forEach((item, index) => {
+    const pane =
+      item && typeof item === "object" ? (item as Record<string, unknown>) : {};
+    const tabs = normalizeSessionTabs(
+      Array.isArray(pane.tabs) ? (pane.tabs as SessionTabInput[]) : [],
+      availablePaths,
+    ).filter((tab) => !seen.has(tab.path));
+    for (const tab of tabs) seen.add(tab.path);
+    if (tabs.length === 0 || panes.length >= MAX_NOTES_PANES - 1) {
+      if (index < rawFocus) focusedIndex -= 1;
+      return;
+    }
+    const activePath =
+      typeof pane.activePath === "string" &&
+      tabs.some((tab) => tab.path === pane.activePath)
+        ? pane.activePath
+        : tabs[0].path;
+    panes.push({ tabs, activePath });
+  });
+  if (panes.length === 0) return null;
+  const sizes =
+    Array.isArray(raw.sizes) &&
+    panes.length === list.length &&
+    raw.sizes.length === panes.length + 1 &&
+    raw.sizes.every(
+      (size) => typeof size === "number" && Number.isFinite(size) && size > 0,
+    )
+      ? (raw.sizes as number[])
+      : null;
+  return { panes, focusedIndex, sizes };
+}
+
 export function normalizeVaultSession(
   session?: UnnormalizedVaultSession | null,
   availablePaths?: readonly string[],
@@ -285,6 +357,7 @@ export function normalizeVaultSession(
   return {
     tabs,
     activePath,
+    notesSplit: normalizeNotesSplit(session?.notesSplit, tabs, availablePaths),
     leftCollapsed: session?.leftCollapsed ?? false,
     rightCollapsed: session?.rightCollapsed ?? false,
     favorites,

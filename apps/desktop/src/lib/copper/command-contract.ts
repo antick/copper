@@ -71,9 +71,19 @@ const settings = object({
   navigationLayout: text,
   issueIdPrefix: text,
 });
+const sessionTabs = list(object({ path: text, preview: boolean }));
 const session = object({
-  tabs: list(object({ path: text, preview: boolean })),
+  tabs: sessionTabs,
   activePath: nullable(text),
+  notesSplit: optional(
+    nullable(
+      object({
+        panes: list(object({ tabs: sessionTabs, activePath: nullable(text) })),
+        focusedIndex: number,
+        sizes: nullable(list(number)),
+      }),
+    ),
+  ),
   leftCollapsed: boolean,
   rightCollapsed: boolean,
   favorites: strings,
@@ -91,7 +101,11 @@ const session = object({
 });
 
 const commands: Record<string, Record<string, Rule>> = {
-  save_reader_pdf: {},
+  export_note: {
+    format: (value) => value === "pdf" || value === "html",
+    name: text,
+    html: text,
+  },
   viewer: {
     action: text,
     id: optional(text),

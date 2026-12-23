@@ -13,11 +13,16 @@ import {
 } from "@/features/editor/document-write-lock";
 import { ExternalChangeBanner } from "@/features/editor/external-change-banner";
 import { loadVaultImage } from "@/features/editor/load-vault-image";
+import {
+  loadFirstCandidate,
+  noteImageCandidates,
+} from "@/features/editor/note-image-path";
 import { UnavailableDocumentDraft } from "@/features/editor/unavailable-document-draft";
 import {
   type DocumentSaveStatus,
   useEditorDocument,
 } from "@/features/editor/use-editor-document";
+import { exportNote } from "@/features/export/note-export";
 import type { SupportedFileKind } from "@/features/file-tree/types";
 import { useSettings } from "@/features/settings/settings-provider";
 import { copper } from "@/lib/copper";
@@ -42,6 +47,7 @@ export function CopperEditor({
   onLink,
   onSaveStatus,
   onInteraction,
+  focused = true,
 }: {
   vaultId: string;
   path: string;
@@ -52,13 +58,15 @@ export function CopperEditor({
   onLink?: (path: string) => void;
   onSaveStatus?: (status: DocumentSaveStatus) => void;
   onInteraction?: () => void;
+  /** Only the focused editor of a split answers in-file search. */
+  focused?: boolean;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<ReturnType<typeof createCopperEditor> | null>(null);
   const settings = useSettings();
   const document = useEditorDocument(vaultId, path, onSaveStatus);
-  const current = useRef({ document, settings, onInteraction });
-  current.current = { document, settings, onInteraction };
+  const current = useRef({ document, settings, onInteraction, focused });
+  current.current = { document, settings, onInteraction, focused };
   const { scheduleSave } = document;
 
   useEffect(() => {
@@ -80,7 +88,8 @@ export function CopperEditor({
       detail.enqueue(scheduleSave.flush());
     };
     const search = () => {
-      if (viewRef.current) openSearchPanel(viewRef.current);
+      if (viewRef.current && current.current.focused)
+        openSearchPanel(viewRef.current);
     };
     const write = (event: Event) => {
       const detail = (event as CustomEvent<DocumentWriteDetail>).detail;
@@ -137,8 +146,7 @@ export function CopperEditor({
       mode: fileKind === "markdown" ? "markdown" : "source",
       livePreviewEnabled: fileKind === "markdown" && livePreviewEnabled,
       wrapping: settings.wrapping,
-      loadImage: async (imagePath) =>
-        (await loadVaultImage(vaultId, imagePath)).url,
+      loadImage: (imagePath) => loadNoteImage(vaultId, path, imagePath),
       onDocChanged: (contents) => {
         current.current.onInteraction?.();
         current.current.document.changed(contents);
@@ -261,6 +269,11 @@ export function CopperEditor({
             name={path.split("/").at(-1) ?? path}
             source={document.draft()?.contents ?? document.query.data[0]}
             edit={onEdit}
+            exportDocument={async (format) =>
+              (await exportNote(vaultId, path, format)) === "saved"
+                ? `${format === "pdf" ? "PDF" : "HTML"} export saved`
+                : "Export canceled"
+            }
             reorder={(text) => {
               const view = viewRef.current;
               if (!view || view.state.readOnly || document.conflict)
@@ -271,9 +284,7 @@ export function CopperEditor({
                 changes: { from: 0, to: view.state.doc.length, insert: text },
               });
             }}
-            image={async (ref) =>
-              (await loadVaultImage(vaultId, relativePath(path, ref))).url
-            }
+            image={(ref) => loadNoteImage(vaultId, path, ref)}
             link={(ref) => {
               try {
                 onLink?.(relativePath(path, ref));
@@ -312,4 +323,13 @@ function relativePath(path: string, ref: string) {
     } else if (piece && piece !== ".") parts.push(piece);
   }
   return parts.join("/");
+}
+
+/** Load an image a note refers to, from the note's folder or the Vault root. */
+async function loadNoteImage(vaultId: string, notePath: string, ref: string) {
+  const image = await loadFirstCandidate(
+    noteImageCandidates(notePath, ref),
+    (candidate) => loadVaultImage(vaultId, candidate),
+  );
+  return image.url;
 }

@@ -1,3 +1,5 @@
+import type { ExportFormat } from "./export-document";
+
 function download(name: string, blob: Blob) {
   const link = document.createElement("a");
   link.download = name;
@@ -10,13 +12,13 @@ export async function share(
   article: HTMLElement,
   name: string,
   source: string,
+  exportDocument?: (format: ExportFormat) => Promise<string>,
 ) {
-  if (action === "Save PDF") {
-    if (window.viewer) return window.viewer.request("pdf");
-    if (window.copperDesktop)
-      return window.copperDesktop.invoke<string>("save_reader_pdf");
-    return window.print();
-  }
+  // The desktop app saves PDF and HTML through the same isolated export as the
+  // editor's file menu, named after the note.
+  if (exportDocument && (action === "Save PDF" || action === "Save HTML"))
+    return exportDocument(action === "Save PDF" ? "pdf" : "html");
+  if (action === "Save PDF") return window.print();
   const base = name.replace(/\.(md|markdown)$/i, "");
   const copy = article.cloneNode(true) as HTMLElement;
   for (const button of copy.querySelectorAll("button")) button.remove();

@@ -11,18 +11,25 @@ export function CommandMenu({
   onClose,
   platform,
   canRenameFile,
+  unavailableCommands = [],
   extraItems = [],
 }: {
   open: boolean;
   onClose: () => void;
   platform?: string;
   canRenameFile: boolean;
+  /** Commands that do not apply to the current workspace or file. */
+  unavailableCommands?: readonly CommandId[];
   extraItems?: { id: string; label: string; run: () => void }[];
 }) {
   const [query, setQuery] = useState("");
   const items = useMemo(() => {
     const commands = commandDefinitions
-      .filter((command) => command.id !== "rename-file" || canRenameFile)
+      .filter(
+        (command) =>
+          (command.id !== "rename-file" || canRenameFile) &&
+          !unavailableCommands.includes(command.id),
+      )
       .map((command) => ({
         id: command.id,
         label: command.label,
@@ -41,7 +48,7 @@ export function CommandMenu({
             item.id.includes(needle),
         )
       : all;
-  }, [canRenameFile, extraItems, platform, query]);
+  }, [canRenameFile, extraItems, platform, query, unavailableCommands]);
 
   useEffect(() => {
     if (!open) {
