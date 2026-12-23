@@ -21,10 +21,12 @@ export function useNoteExport(vaultId?: string) {
   const timer = useRef<number | undefined>(undefined);
   const running = useRef(false);
 
-  const show = useCallback((next: NoteExportMessage) => {
+  /** Show a message; only a finished export's result hides itself. */
+  const show = useCallback((next: NoteExportMessage, keep = false) => {
     window.clearTimeout(timer.current);
     setMessage(next);
-    timer.current = window.setTimeout(() => setMessage(null), MESSAGE_MS);
+    if (!keep)
+      timer.current = window.setTimeout(() => setMessage(null), MESSAGE_MS);
   }, []);
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -34,7 +36,7 @@ export function useNoteExport(vaultId?: string) {
       if (!vaultId || !path || running.current) return;
       running.current = true;
       setBusy(true);
-      show({ tone: "status", text: `Exporting ${LABEL[format]}…` });
+      show({ tone: "status", text: `Exporting ${LABEL[format]}…` }, true);
       try {
         const result = await exportNote(vaultId, path, format);
         show(
