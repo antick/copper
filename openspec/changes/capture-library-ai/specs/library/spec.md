@@ -2,15 +2,15 @@
 
 ## Purpose
 
-Lets users collect PDFs and web pages in their Vault, read them inside Copper, and keep notes and
+Lets users collect PDFs in their Vault, read them inside Copper, and keep notes and
 highlights for each item as plain Markdown they own.
 
 ## ADDED Requirements
 
 ### Requirement: Library items
 
-The system SHALL treat a PDF file or a clipped web page in the Vault as a library item with exactly
-one companion Markdown note that records the item's source in frontmatter.
+The system SHALL treat a PDF file in the Vault as a library item with exactly one companion
+Markdown note that records the item's source in frontmatter.
 
 #### Scenario: Add a PDF
 
@@ -67,7 +67,8 @@ selection and in-document search, without modifying the PDF file.
 ### Requirement: Highlights saved to Markdown
 
 The system SHALL save each highlight made in the reader as a Markdown block in the companion note
-containing the quoted text, the page number, an optional comment, and a link back to that page.
+containing the quoted text, an optional comment, and a standard Markdown link to that page of the
+PDF (`file.pdf#page=N`).
 
 #### Scenario: Highlight a passage
 
@@ -90,30 +91,3 @@ containing the quoted text, the page number, an optional comment, and a link bac
 
 - **WHEN** the user follows a highlight's page link in the note
 - **THEN** the reader opens the PDF at that page
-
-### Requirement: Web clipping
-
-The system SHALL save a web link as a library item by fetching the page in the main process,
-extracting its readable content and writing it as a Markdown note with source frontmatter.
-
-#### Scenario: Clip a page
-
-- **WHEN** the user adds a URL to the library
-- **THEN** Copper writes a note with the page title, `source` URL, `clipped` time and the article
-  text as Markdown, and stores the main image as an attachment when one exists
-
-#### Scenario: Page cannot be fetched
-
-- **WHEN** the network is unavailable, the response is not HTML or PDF, or it exceeds the size limit
-- **THEN** Copper creates a link-only note with the URL and the reason, so the item is not lost
-
-#### Scenario: URL points to a PDF
-
-- **WHEN** the fetched URL returns a PDF
-- **THEN** Copper stores it as a PDF library item with the URL as its source
-
-#### Scenario: Unsafe content
-
-- **WHEN** the page contains scripts, forms or tracking pixels
-- **THEN** the saved Markdown contains no scripts or remote images, only text, links and local
-  attachments

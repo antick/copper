@@ -117,8 +117,8 @@ the Vault at a chosen time while Copper is running, and run a missed routine onc
 
 ### Requirement: Link summaries
 
-The system SHALL summarize the content of a clipped page or a web link in a note on request and
-store the summary in the note that contains the link.
+The system SHALL summarize the content of a web link in a note on request and store the summary in
+the note that contains the link.
 
 #### Scenario: Summarize a link
 

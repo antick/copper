@@ -42,30 +42,69 @@ See proposal.md for motivation and the feature inventory. Relevant current state
 ## Decisions
 
 ### PDF rendering with pdf.js in the renderer
-Use `pdfjs-dist` with its worker bundled by Vite, reading bytes through an existing read-file IPC
-that returns a buffer for Vault-relative paths only. Alternative: Chromium's built-in PDF viewer
-in a `<webview>`. Rejected because it gives no access to text selection coordinates for
-highlights and no theme control.
+Use `pdfjs-dist` (Apache-2.0) and its `PDFViewer` from `pdfjs-dist/web/pdf_viewer.mjs`, which
+already provides lazy page rendering, the text layer, zoom and `PDFFindController`. It is a dev
+dependency because Vite bundles it into the renderer; the packaged app never needs its optional
+native canvas package. The reader chunk loads lazily on first PDF open, and the worker is a bundled
+file URL, which the CSP allows through `script-src 'self'`. Bytes come from the existing
+`read_binary_file` command, which now accepts the `pdf` kind after a `%PDF-` signature check, with
+a 200 MiB cap instead of the 25 MiB text cap. pdf.js is told not to fetch anything (`useWasm:
+false`, `useWorkerFetch: false`, no CMap or standard font URLs), because `connect-src` stays
+`'none'`. Trade-off: some CJK PDFs without embedded fonts and JPEG 2000 images
+render with fallbacks. Alternative: Chromium's built-in PDF viewer in a `<webview>`. Rejected
+because it gives no access to text selection for highlights and no theme control.
+
+The last page per file is kept in `localStorage` under `pdf:<vaultId>:<path>`, the same pattern as
+reading mode's scroll position.
+
+### Library import and companion notes
+"Add PDF to Library" opens a native file dialog in the main process, so the renderer never sends a
+source path. The PDF is copied into the `libraryFolder` setting (default `Library/Inbox`,
+validated with the attachment folder rules) with `COPYFILE_EXCL`. The name stem gets the first
+numeric suffix for which neither `<stem>.pdf` nor `<stem>.md` exists. The companion note sits beside
+the PDF:
+
+    ---
+    type: library-item
+    source: Library/Inbox/paper.pdf
+    added: 2026-12-23
+    ---
+
+    # paper
+
+    [Open PDF](paper.pdf)
+
+For a PDF already in the Vault, the same command creates only the note. `find_library_note`
+queries the index with `json_extract(frontmatter_json, '$.source')` for the PDF path, and falls
+back to a `library-item` note whose `source` has the same file name, which covers PDFs moved
+outside Copper.
 
 ### Highlights live only in the companion note
-Each highlight is a Markdown block: `> quote` followed by a `[p. N](copper://pdf?path=..&page=N)`
-link and an optional comment line. The reader parses the companion note to draw highlights by
-searching the quoted text on that page. Alternative: a sidecar JSON with coordinates. Rejected:
-it duplicates state and breaks the "Markdown is the source of truth" rule. Trade-off: a highlight
-whose text appears twice on a page highlights the first match. Store an occurrence index in the
-link query (`&n=2`) to disambiguate.
+Each highlight is appended under a `## Highlights` heading (created when missing) as:
 
-### Companion note discovery through frontmatter
-Companion notes carry `type: library-item` and `source: <vault-relative path or URL>`. The search
-index adds a `source` column so the reader finds its note by query. Renames through Copper update
-`source`; external renames are found again by filename fallback, then flagged.
+    > quoted text
+    > [p. 3](paper.pdf#page=3)
+
+    Optional comment.
+
+The link is a standard relative Markdown link, so it also works in other Markdown apps. When the
+same text appears more than once on the page, `&n=2` records which occurrence was selected. The
+reader parses quote blocks whose link points to its PDF and draws them with the CSS Custom
+Highlight API over the text layer, matching text with whitespace ignored. Highlights it cannot find
+are listed as "not found on page". The write uses a new `appendToNote` helper that follows the
+Properties panel pattern: document write lock, flush open editors, read, change, save with the
+expected hash, then update the query cache and index. Alternative: a sidecar JSON with coordinates.
+Rejected: it duplicates state and breaks the "Markdown is the source of truth" rule.
+
+Reading mode keeps the `#page=N` fragment when it resolves a link and opens the reader at that page.
+The editor does not open links on click today, so page links work from reading mode and from the
+reader's own highlight list, which also marks highlights that are not found on their page. Renaming
+a PDF through Copper updates its companion note's `source`.
 
 ### Network fetches in the main process
-One module handles clipping and link summaries with Electron `net`. Limits: http and https only,
-no private or loopback addresses unless the user enables it for Ollama, 10 second timeout, 5 MB
-HTML and 50 MB PDF caps, redirects capped at 5. Extraction uses `@mozilla/readability` on a
-`linkedom` document and `turndown` for Markdown, then strips scripts and remote images. Images are
-downloaded as attachments.
+Link summaries use one module with Electron `net`. Limits: http and https only, no private or
+loopback addresses unless the user enables it for Ollama, 10 second timeout, 5 MB response cap,
+redirects capped at 5. No content is written to the Vault without a user action.
 
 ### Invalid frontmatter errors
 One rule decides where frontmatter ends in both processes: the file starts with `---` and the
@@ -153,7 +192,7 @@ transparency and high-contrast settings keep solid surfaces. No new palette is a
 
 ## Risks / Trade-offs
 
-- [Bundle size grows with pdf.js and readability] → Load each lazily on first use.
+- [Bundle size grows with pdf.js] → Load the reader chunk lazily on first PDF open.
 - [Fetching arbitrary URLs from the main process] → http(s) only, private address block, size and
   redirect caps, no cookies, content sanitized before writing.
 - [AI output may be wrong] → Output is marked AI generated, cites sources and is inserted only on

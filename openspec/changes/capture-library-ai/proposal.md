@@ -23,7 +23,7 @@ feature exists but the adopted behavior is missing. **New** means it is not in C
 | 4 | Categories as virtual folders with colors | Done in another form (folders, favorites, properties, projects) | notes-workspace |
 | 5 | Offline-first, local storage | Done (Vault folder, no account) | vault |
 | 6 | Add PDFs to the library and read them in the app | New | library |
-| 7 | Add a web link as a library item | New | library |
+| 7 | Add a web link as a library item | Not adopted (removed from scope) | non-goal |
 | 8 | One companion note per item | New | library |
 | 9 | Annotations and highlights on library items | New | library |
 | 10 | "Uncategorized" staging area for new items | New (library inbox folder) | library |
@@ -55,10 +55,9 @@ feature exists but the adopted behavior is missing. **New** means it is not in C
 
 ## What Changes
 
-- **Library**: list PDFs in the Vault tree, open them in a reader tab, add PDFs and web links from
-  a new "Add to library" flow, keep one companion Markdown note per item, and save highlights and
-  comments as Markdown quotes in that note.
-- **Web clipping**: adding a link saves a readable Markdown snapshot of the page into the Vault.
+- **Library**: list PDFs in the Vault tree, open them in a reader tab, add PDFs from a new "Add to
+  library" flow, keep one companion Markdown note per PDF, and save highlights and comments as
+  Markdown quotes in that note.
 - **Editor**: show invalid frontmatter in place with its line and reason, keep the broken block
   visible, and move whole blocks (list items with their children, paragraphs, fences, tables and
   heading sections) with Alt+Up/Down or a drag handle.
@@ -75,8 +74,8 @@ feature exists but the adopted behavior is missing. **New** means it is not in C
 ## Capabilities
 
 ### New Capabilities
-- `library`: PDF and web items in the Vault, the PDF reader, companion notes, highlights saved to
-  Markdown and web clipping.
+- `library`: PDF items in the Vault, the PDF reader, companion notes and highlights saved to
+  Markdown.
 - `assistant`: optional bring-your-own AI provider settings, secret storage, and AI actions whose
   output is Markdown with provenance.
 - `canvas`: experimental visual board stored as a JSON Canvas file in the Vault.
@@ -89,7 +88,7 @@ feature exists but the adopted behavior is missing. **New** means it is not in C
 
 ## Non-goals
 
-Items 16 to 18, 21, 27 and 29 to 33 in the inventory. No cloud account, no hosted sync, no paid credits, no telemetry
+Items 7, 16 to 18, 21, 27 and 29 to 33 in the inventory. No cloud account, no hosted sync, no paid credits, no telemetry
 of note content. AI never runs without explicit configuration and an explicit user action or
 schedule the user created.
 
@@ -100,10 +99,9 @@ schedule the user created.
 
 ## Impact
 
-- New dependencies: `pdfjs-dist` (PDF rendering), `@anthropic-ai/sdk` (assistant), a readability
-  extractor and HTML-to-Markdown converter for clipping, and a JSON Canvas renderer kept in-house.
-- Main process: new IPC commands for library import, clipping, assistant requests and secret
-  storage. Frontmatter errors report the file line. All network access goes through the main process
+- New dependencies: `pdfjs-dist` (PDF rendering, Apache-2.0), `@anthropic-ai/sdk` (assistant), and a
+  JSON Canvas renderer kept in-house.
+- Main process: new IPC commands for library import, assistant requests and secret storage. Frontmatter errors report the file line. All network access goes through the main process
   with explicit user action.
 - Renderer: PDF reader tab, library flows, frontmatter error decorations, block move commands and
   drag handle, assistant panel, canvas view, settings routes.
