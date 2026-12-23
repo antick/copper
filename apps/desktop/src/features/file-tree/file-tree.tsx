@@ -16,6 +16,7 @@ export function FileTree({
   onSelect,
   onPinFile,
   onOpenLibraryNote,
+  onNewDrawing,
   mode = "tree",
   vaultId,
   onFileCreated,
@@ -28,6 +29,7 @@ export function FileTree({
   onSelect?: (path: string, kind: string) => void;
   onPinFile?: (path: string) => void;
   onOpenLibraryNote?: (path: string) => void;
+  onNewDrawing?: (folder: string, kind: "canvas" | "sketch") => void;
   mode?: "folders" | "tree";
   vaultId?: string;
   onFileCreated?: (path: string) => void;
@@ -207,6 +209,11 @@ export function FileTree({
         onArchive={() => void requestArchive(row.node)}
         onRestore={() => void requestArchive(row.node, true)}
         onTrash={() => void requestTrash(row.node)}
+        onNewDrawing={
+          onNewDrawing && row.node.kind === "directory"
+            ? (kind) => onNewDrawing(row.node.path, kind)
+            : undefined
+        }
         onOpenLibraryNote={
           onOpenLibraryNote && row.node.fileKind === "pdf"
             ? () => onOpenLibraryNote(row.node.path)

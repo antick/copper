@@ -4,7 +4,9 @@ export type SupportedFileKind =
   | "code"
   | "data"
   | "image"
-  | "pdf";
+  | "pdf"
+  | "canvas"
+  | "sketch";
 
 export interface FileTreeNode {
   name: string;

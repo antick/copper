@@ -179,7 +179,7 @@ export function EditorPane({
     );
   const titleButton = useRef<HTMLButtonElement>(null);
   const editable = Boolean(
-    fileKind && fileKind !== "image" && fileKind !== "pdf",
+    fileKind && !["image", "pdf", "canvas", "sketch"].includes(fileKind),
   );
   const showProperties = Boolean(rightCollapsed && markdown);
 

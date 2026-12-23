@@ -16,6 +16,7 @@ export function FileTreeContextMenu({
   onTrash,
   onOpen,
   onOpenLibraryNote,
+  onNewDrawing,
 }: {
   children: ReactNode;
   isFolder: boolean;
@@ -30,6 +31,7 @@ export function FileTreeContextMenu({
   onTrash: () => void;
   onOpen?: () => void;
   onOpenLibraryNote?: () => void;
+  onNewDrawing?: (kind: "canvas" | "sketch") => void;
 }) {
   const trigger = useRef<HTMLSpanElement>(null);
   const returnFocus = () => trigger.current?.focus();
@@ -67,6 +69,22 @@ export function FileTreeContextMenu({
               >
                 New folder
               </ContextMenu.Item>
+              {onNewDrawing ? (
+                <>
+                  <ContextMenu.Item
+                    className="copper-menu-item"
+                    onSelect={() => onNewDrawing("canvas")}
+                  >
+                    New board
+                  </ContextMenu.Item>
+                  <ContextMenu.Item
+                    className="copper-menu-item"
+                    onSelect={() => onNewDrawing("sketch")}
+                  >
+                    New sketch
+                  </ContextMenu.Item>
+                </>
+              ) : null}
             </>
           ) : null}
           {!isRoot ? (

@@ -36,6 +36,7 @@ export function useAppShellCommands({
   setLivePreviewEnabled,
   onCreateNote,
   onAddPdfToLibrary,
+  onNewDrawing,
   onRenameFile,
   onOpenVault,
 }: {
@@ -52,6 +53,7 @@ export function useAppShellCommands({
   setLivePreviewEnabled: Dispatch<SetStateAction<boolean>>;
   onCreateNote: () => void;
   onAddPdfToLibrary: () => void;
+  onNewDrawing: (kind: "canvas" | "sketch") => void;
   onRenameFile?: () => void;
   onOpenVault: () => void;
 }) {
@@ -73,6 +75,8 @@ export function useAppShellCommands({
       registerCommand("global-search", () => setVaultSearchOpen(true)),
       registerCommand("new-note", onCreateNote),
       registerCommand("add-pdf-to-library", onAddPdfToLibrary),
+      registerCommand("new-board", () => onNewDrawing("canvas")),
+      registerCommand("new-sketch", () => onNewDrawing("sketch")),
       registerCommand("open-vault", onOpenVault),
       registerCommand("settings", () => setSettingsOpen(true)),
       registerCommand("close-tab", () => {

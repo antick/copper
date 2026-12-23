@@ -3,7 +3,15 @@ import path from "node:path";
 import { MAX_PDF_FILE_SIZE, MAX_SUPPORTED_FILE_SIZE } from "../constants";
 import { CopperError } from "../errors";
 
-export type FileKind = "markdown" | "text" | "code" | "data" | "image" | "pdf";
+export type FileKind =
+  | "markdown"
+  | "text"
+  | "code"
+  | "data"
+  | "image"
+  | "pdf"
+  | "canvas"
+  | "sketch";
 
 export interface FileClassification {
   kind: FileKind;
@@ -87,6 +95,12 @@ export function classifyKnownName(
   }
   if (ext === "md" || ext === "markdown") {
     return { kind: "markdown", typeLabel: ext.toUpperCase() };
+  }
+  if (ext === "canvas") {
+    return { kind: "canvas", typeLabel: "CANVAS" };
+  }
+  if (ext === "excalidraw") {
+    return { kind: "sketch", typeLabel: "EXCALIDRAW" };
   }
   if (TEXT_EXT.has(ext)) {
     return { kind: "text", typeLabel: ext.toUpperCase() };

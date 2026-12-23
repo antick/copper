@@ -6,6 +6,7 @@ import { MAX_PDF_FILE_SIZE, MAX_SUPPORTED_FILE_SIZE } from "../constants";
 import {
   classifyFile,
   classifyKnownName,
+  isTextKind,
   validateImageSignature,
   validatePdfSignature,
 } from "./classification";
@@ -30,6 +31,9 @@ describe("classification", () => {
       kind: "pdf",
       mimeType: "application/pdf",
     });
+    expect(classifyKnownName("Plan.canvas")?.kind).toBe("canvas");
+    expect(classifyKnownName("idea.excalidraw")?.kind).toBe("sketch");
+    expect(isTextKind("canvas") && isTextKind("sketch")).toBe(true);
     expect(classifyKnownName("archive.zip")).toBeUndefined();
     expect(classifyKnownName(".hidden.md")).toBeUndefined();
   });

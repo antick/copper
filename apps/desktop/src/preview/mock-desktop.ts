@@ -1,3 +1,4 @@
+import { EMPTY_SKETCH } from "@/features/boards/drawing-files";
 import { DEFAULT_ISSUE_ID_PREFIX } from "@/lib/copper/task-settings";
 import {
   dispatchPreviewJournal,
@@ -21,6 +22,9 @@ import {
   TASKS_DIR,
 } from "../../shared/task-paths";
 import SAMPLE_PDF from "../../tests/fixtures/library/sample.pdf?raw";
+
+const PREVIEW_BOARD =
+  '{\n  "nodes": [\n    {\n      "id": "group1",\n      "type": "group",\n      "label": "Launch plan",\n      "x": -40,\n      "y": -80,\n      "width": 620,\n      "height": 340\n    },\n    {\n      "id": "text1",\n      "type": "text",\n      "text": "# Goals\\n- Ship the **Library**\\n- Draw boards",\n      "x": 0,\n      "y": -20,\n      "width": 240,\n      "height": 140\n    },\n    {\n      "id": "sticky1",\n      "type": "text",\n      "text": "Remember the demo",\n      "x": 300,\n      "y": -20,\n      "width": 200,\n      "height": 160,\n      "color": "3",\n      "copperShape": "sticky"\n    },\n    {\n      "id": "file1",\n      "type": "file",\n      "file": "Inbox/copper.md",\n      "x": 700,\n      "y": -40,\n      "width": 300,\n      "height": 220\n    },\n    {\n      "id": "link1",\n      "type": "link",\n      "url": "https://example.com/docs",\n      "x": 700,\n      "y": 240,\n      "width": 280,\n      "height": 90\n    },\n    {\n      "id": "shape1",\n      "type": "text",\n      "text": "Decision",\n      "x": 120,\n      "y": 330,\n      "width": 180,\n      "height": 110,\n      "copperShape": "diamond",\n      "color": "5"\n    }\n  ],\n  "edges": [\n    {\n      "id": "edge1",\n      "fromNode": "text1",\n      "fromSide": "right",\n      "toNode": "file1",\n      "toSide": "left",\n      "toEnd": "arrow",\n      "label": "details"\n    }\n  ]\n}\n';
 
 const DEMO_ID = "demo-vault";
 const DEMO_PATH = "~/Documents/Notes";
@@ -89,6 +93,8 @@ const OUTLINE_MD = `# Outline
 `;
 
 const previewFiles = new Map<string, string>([
+  ["Boards/Plan.canvas", PREVIEW_BOARD],
+  ["Boards/Idea.excalidraw", EMPTY_SKETCH],
   [
     "Library/Inbox/sample.md",
     '---\ntype: library-item\nsource: "Library/Inbox/sample.pdf"\nadded: 2026-12-23\n---\n\n# sample\n\n[Open PDF](sample.pdf)\n',

@@ -4,6 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
+import { excalidrawAssets } from "./scripts/excalidraw-assets";
 import { rendererCsp } from "./scripts/renderer-csp";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -11,6 +12,7 @@ const dirname = path.dirname(fileURLToPath(import.meta.url));
 export default defineConfig({
   plugins: [
     rendererCsp(),
+    excalidrawAssets(),
     tanstackRouter({
       target: "react",
       autoCodeSplitting: false,

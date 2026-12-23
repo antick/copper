@@ -35,6 +35,7 @@ export function LeftSidebar({
   onNewNote,
   onPinFile,
   onOpenLibraryNote,
+  onNewDrawing,
   onFileCreated,
   onPathRenamed,
   onPathRemoved,
@@ -55,6 +56,7 @@ export function LeftSidebar({
   onNewNote?: () => void;
   onPinFile?: (path: string) => void;
   onOpenLibraryNote?: (path: string) => void;
+  onNewDrawing?: (folder: string, kind: "canvas" | "sketch") => void;
   onFileCreated?: (path: string) => void;
   onPathRenamed?: (from: string, to: string) => void;
   onPathRemoved?: (path: string) => void;
@@ -184,6 +186,7 @@ export function LeftSidebar({
           onSelectPath={onSelectPath}
           onPinFile={onPinFile}
           onOpenLibraryNote={onOpenLibraryNote}
+          onNewDrawing={onNewDrawing}
           treeMode={treeMode}
           vaultId={vaultId}
           onFileCreated={onFileCreated}
@@ -205,6 +208,7 @@ function FolderSection({
   onSelectPath,
   onPinFile,
   onOpenLibraryNote,
+  onNewDrawing,
   treeMode,
   vaultId,
   onFileCreated,
@@ -219,6 +223,7 @@ function FolderSection({
   onSelectPath?: (path: string, kind: string) => void;
   onPinFile?: (path: string) => void;
   onOpenLibraryNote?: (path: string) => void;
+  onNewDrawing?: (folder: string, kind: "canvas" | "sketch") => void;
   treeMode: "folders" | "tree";
   vaultId?: string;
   onFileCreated?: (path: string) => void;
@@ -249,6 +254,7 @@ function FolderSection({
       onSelect={onSelectPath}
       onPinFile={onPinFile}
       onOpenLibraryNote={onOpenLibraryNote}
+      onNewDrawing={onNewDrawing}
       mode={treeMode}
       vaultId={vaultId}
       onFileCreated={onFileCreated}

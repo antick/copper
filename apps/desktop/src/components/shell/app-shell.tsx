@@ -323,6 +323,7 @@ export function AppShell({
     setLivePreviewEnabled,
     onCreateNote: () => void noteActions.createNote(),
     onAddPdfToLibrary: () => void noteActions.addPdfToLibrary(),
+    onNewDrawing: (kind) => void noteActions.createDrawing(kind),
     onRenameFile: canRenameFile ? noteActions.renameActiveFile : undefined,
     onOpenVault: () => void navigate({ to: "/welcome" }),
   });
@@ -597,6 +598,11 @@ function fileKindForPath(
   classified: SupportedFileKind | undefined,
 ): SupportedFileKind | undefined {
   if (classified) return classified;
-  if (path && /\.(md|markdown)$/i.test(path)) return "markdown";
+  if (!path) return undefined;
+  // New files open before the tree refreshes, so fall back to the extension.
+  if (/\.(md|markdown)$/i.test(path)) return "markdown";
+  if (/\.canvas$/i.test(path)) return "canvas";
+  if (/\.excalidraw$/i.test(path)) return "sketch";
+  if (/\.pdf$/i.test(path)) return "pdf";
   return undefined;
 }

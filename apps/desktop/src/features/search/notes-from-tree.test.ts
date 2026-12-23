@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { FileTreeNode } from "@/features/file-tree/types";
 import {
+  collectFileItems,
   collectMarkdownNotes,
-  collectPdfItems,
   favoriteHits,
   mergeIndexedNotes,
   notesInScope,
@@ -156,8 +156,8 @@ describe("notes from the file tree", () => {
   });
 });
 
-describe("collectPdfItems", () => {
-  it("lists PDFs by file name with their modified time", () => {
+describe("collectFileItems", () => {
+  it("lists PDFs, boards and sketches by file name", () => {
     const tree = {
       name: "vault",
       path: "",
@@ -176,6 +176,13 @@ describe("collectPdfItems", () => {
               mtimeNs: 42,
             },
             {
+              name: "Plan.canvas",
+              path: "Library/Plan.canvas",
+              kind: "file",
+              fileKind: "canvas" as const,
+              mtimeNs: 7,
+            },
+            {
               name: "paper.md",
               path: "Library/paper.md",
               kind: "file",
@@ -185,13 +192,20 @@ describe("collectPdfItems", () => {
         },
       ],
     };
-    expect(collectPdfItems(tree)).toEqual([
+    expect(collectFileItems(tree)).toEqual([
       {
         path: "Library/paper.pdf",
         title: "paper.pdf",
         snippet: "PDF document",
         tags: [],
         mtimeNs: 42,
+      },
+      {
+        path: "Library/Plan.canvas",
+        title: "Plan.canvas",
+        snippet: "Board",
+        tags: [],
+        mtimeNs: 7,
       },
     ]);
   });

@@ -5,7 +5,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 import type { NoteFileActions } from "@/features/file-tree/note-context-menu";
 import { useVaultTree } from "@/features/file-tree/queries";
 import {
-  collectPdfItems,
+  collectFileItems,
   notesInScope,
 } from "@/features/search/notes-from-tree";
 import { useNoteList } from "@/features/search/queries";
@@ -55,12 +55,12 @@ export function NoteListPane({
 }) {
   const notes = useNoteList(vaultId, scope, searchQuery ?? "");
   const tree = useVaultTree(vaultId);
-  // PDFs are listed with the notes of a folder; they are not in the index.
-  const pdfs = useMemo(
+  // PDFs, boards and sketches are listed with the notes of a folder.
+  const files = useMemo(
     () =>
       tree.isPlaceholderData
         ? []
-        : notesInScope(collectPdfItems(tree.data), scope),
+        : notesInScope(collectFileItems(tree.data), scope),
     [scope, tree.data, tree.isPlaceholderData],
   );
   const [sort, setSort] = useState<"modified" | "title">("modified");
@@ -71,7 +71,7 @@ export function NoteListPane({
     onSearchOpen?.(open);
   }
   const sorted = useMemo(() => {
-    const source = notesOverride ?? [...(notes.data ?? []), ...pdfs];
+    const source = notesOverride ?? [...(notes.data ?? []), ...files];
     const query = (searchQuery ?? "").trim().toLowerCase();
     const rows = query
       ? source.filter(
@@ -86,7 +86,7 @@ export function NoteListPane({
       rows.sort((a, b) => b.mtimeNs - a.mtimeNs);
     }
     return rows;
-  }, [notes.data, notesOverride, pdfs, searchQuery, sort]);
+  }, [notes.data, notesOverride, files, searchQuery, sort]);
 
   return (
     <section className="copper-pane copper-pane-list" aria-label="Note list">

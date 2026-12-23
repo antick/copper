@@ -8,6 +8,7 @@ import { PropertiesPane } from "@/components/shell/properties-pane";
 import { SplitDivider } from "@/components/shell/split-divider";
 import type { NoteWorkspaceActions } from "@/components/shell/use-note-workspace-actions";
 import { PaneResizer } from "@/components/ui/pane-resizer";
+import { BoardPane } from "@/features/boards/board-pane";
 import { CopperEditor } from "@/features/editor/copper-editor";
 import { DocumentRecoveryBanner } from "@/features/editor/document-recovery-banner";
 import { ImageViewer } from "@/features/editor/image-viewer";
@@ -19,6 +20,7 @@ import {
 import type { NoteFileActions } from "@/features/file-tree/note-context-menu";
 import type { SupportedFileKind } from "@/features/file-tree/types";
 import { PdfReaderPane } from "@/features/library/pdf-reader-pane";
+import { SketchPane } from "@/features/sketch/sketch-pane";
 import {
   editorPanes,
   MAX_EDITOR_PANES,
@@ -264,6 +266,17 @@ export function NotesWorkspace({
           (vaultId && path && file.kind ? (
             file.kind === "image" ? (
               <ImageViewer key={path} vaultId={vaultId} path={path} />
+            ) : file.kind === "canvas" ? (
+              <BoardPane
+                key={path}
+                vaultId={vaultId}
+                path={path}
+                onOpenFile={(target) =>
+                  updateSession({ type: "open-to-side", path: target })
+                }
+              />
+            ) : file.kind === "sketch" ? (
+              <SketchPane key={path} vaultId={vaultId} path={path} />
             ) : file.kind === "pdf" ? (
               <PdfReaderPane
                 key={path}
@@ -327,6 +340,9 @@ export function NotesWorkspace({
             }}
             onPinFile={actions.openPinned}
             onOpenLibraryNote={(path) => void actions.openLibraryNote(path)}
+            onNewDrawing={(folder, kind) =>
+              void actions.createDrawing(kind, folder)
+            }
             onNewNote={() => void actions.createNote("")}
             platform={platform}
             leftCollapsed={false}

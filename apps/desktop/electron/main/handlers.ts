@@ -1,5 +1,6 @@
 import { app, dialog, shell } from "electron";
 import { backlinksFor } from "../native/backlinks";
+import { followBoardRename } from "../native/boards";
 import { CopperError } from "../native/errors";
 import { importAttachment } from "../native/files/attachments";
 import { updateProperties } from "../native/files/properties";
@@ -179,6 +180,7 @@ export async function handleCommand(
       const root = vaultRoot(str("vaultId"));
       const renamed = renamePath(root, str("from"), str("to"));
       followLibraryRename(root, dbPath(str("vaultId")), str("from"), renamed);
+      followBoardRename(root, str("from"), renamed);
       return renamed;
     }
     case "archive_file":

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { FileTreeContextMenu } from "@/features/file-tree/file-tree-menu";
+import type { SupportedFileKind } from "@/features/file-tree/types";
 
 export interface NoteFileActions {
   onRename: (path: string, returnFocus?: () => void) => void;
@@ -23,7 +24,7 @@ export function NoteContextMenu({
   return (
     <FileTreeContextMenu
       isFolder={false}
-      fileKind={/\.pdf$/i.test(path) ? "pdf" : "markdown"}
+      fileKind={fileKindOfPath(path)}
       archived={path.startsWith("Archive/")}
       onOpen={onPin ? () => onPin(path) : undefined}
       onNewNote={() => undefined}
@@ -36,4 +37,11 @@ export function NoteContextMenu({
       {children}
     </FileTreeContextMenu>
   );
+}
+
+function fileKindOfPath(path: string): SupportedFileKind {
+  if (/\.pdf$/i.test(path)) return "pdf";
+  if (/\.canvas$/i.test(path)) return "canvas";
+  if (/\.excalidraw$/i.test(path)) return "sketch";
+  return "markdown";
 }

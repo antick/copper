@@ -1,16 +1,26 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { type Dispatch, useCallback, useState } from "react";
+import {
+  type DrawingKind,
+  emptyDrawing,
+  uniqueDrawingPath,
+} from "@/features/boards/drawing-files";
 import { useFileNameDialog } from "@/features/file-tree/file-name-dialog";
 import {
   isMarkdownPath,
   renamedPath,
   UNTITLED_NOTE,
 } from "@/features/file-tree/file-names";
+import {
+  collectSupportedFilePaths,
+  type FileTreeNode,
+} from "@/features/file-tree/types";
 import { useSettings } from "@/features/settings/settings-provider";
 import type {
   SessionAction,
   SessionState,
 } from "@/features/tabs/session-reducer";
+import { vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 import { flushOpenDocuments } from "@/lib/copper/events";
 import type { SearchHit } from "@/lib/copper/search";
@@ -202,6 +212,35 @@ export function useNoteWorkspaceActions({
     }
   }
 
+  /** Creates an empty board or sketch in a folder and opens it. */
+  async function createDrawing(
+    kind: DrawingKind,
+    targetFolderOverride?: string,
+  ) {
+    if (!vaultId) return;
+    const tree = queryClient.getQueryData<FileTreeNode>(
+      vaultKeys.tree(vaultId),
+    );
+    const existing = new Set(collectSupportedFilePaths(tree));
+    const targetFolder =
+      targetFolderOverride ?? (nav === "folder" ? folder : "");
+    const path = uniqueDrawingPath(kind, targetFolder, existing);
+    try {
+      await copper.files.createFile(vaultId, path, emptyDrawing(kind));
+      await refreshVaultData();
+      openPinned(path);
+    } catch (error) {
+      window.alert(
+        operationError(
+          kind === "canvas"
+            ? "Couldn’t create a board"
+            : "Couldn’t create a sketch",
+          error,
+        ),
+      );
+    }
+  }
+
   /** Copies a PDF chosen in a native dialog into the library folder. */
   async function addPdfToLibrary() {
     if (!vaultId) return;
@@ -241,6 +280,7 @@ export function useNoteWorkspaceActions({
   }
 
   return {
+    createDrawing,
     addPdfToLibrary,
     openLibraryNote,
     nameDialog,

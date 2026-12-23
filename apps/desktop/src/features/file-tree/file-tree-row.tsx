@@ -7,6 +7,8 @@ import {
   Folder,
   FolderOpen,
   Image,
+  PenTool,
+  Waypoints,
 } from "lucide-react";
 import { forwardRef, type HTMLAttributes } from "react";
 import { treeVisibleName } from "@/features/file-tree/tree-visible-name";
@@ -63,7 +65,11 @@ export const FileTreeRow = forwardRef<
             ? Image
             : row.node.fileKind === "pdf"
               ? BookOpen
-              : FileText;
+              : row.node.fileKind === "canvas"
+                ? Waypoints
+                : row.node.fileKind === "sketch"
+                  ? PenTool
+                  : FileText;
 
   return (
     <div

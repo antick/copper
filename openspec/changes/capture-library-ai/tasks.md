@@ -62,21 +62,25 @@ All work lands in one pull request, one commit per task group.
 - [ ] 7.9 #24 Recap routines: daily and weekly, scheduler while running, missed run at launch, no duplicates by `period`, failure state when the provider is missing; tests with a fake clock
 - [ ] 7.10 #23 Link summaries for web links in notes; tests
 
-## 8. Canvas (experimental)
+## 8. Boards and sketches
 
-- [ ] 8.0 #14 Add a `canvas` kind for `.canvas` files to the tree classification; tests
-- [ ] 8.1 #14 JSON Canvas 1.0 read and write preserving unknown fields; invalid files open read-only with an error; tests
-- [ ] 8.2 #14 Canvas view: text, note, library item and link cards, move, resize, labelled edges, pan and zoom, keyboard access
-- [ ] 8.3 #14 Debounced, revision-checked saves; update file card paths on rename through Copper; tests
-- [ ] 8.4 #14 Experimental setting off by default; read-only view when off
+- [x] 8.1 #14 `canvas` and `sketch` file kinds for `.canvas` and `.excalidraw` (text JSON, modified time in the tree); New board and New sketch in the command palette and folder menus; boards and sketches in the note list; tests
+- [x] 8.2 #14 JSON Canvas 1.0 parse and serialize keeping unknown fields; invalid files open read-only with the reason; tests
+- [x] 8.3 #14 Shared debounced, revision-checked autosave for drawing views with conflict reload or keep; tests
+- [x] 8.4 #14 Board view with React Flow: pan, zoom, fit, minimap, text cards with Markdown, sticky notes, shapes, colors, resize, delete, undo and redo
+- [x] 8.5 #14 File cards for notes, PDFs and images from a Vault file picker, link cards, opening files beside the board and links in the browser
+- [x] 8.6 #14 Arrows between card sides with labels; labelled groups that move their cards
+- [x] 8.7 #14 Pen and eraser with perfect-freehand strokes stored in `copperStrokes`; tests for stroke paths and hit testing
+- [x] 8.8 #14 Renames through Copper update board file cards, including folder renames; tests
+- [x] 8.9 #14 Sketch view with Excalidraw: load and save `.excalidraw`, theme, bundled fonts, no network, hidden outside load and save actions; tests for the file format
 
 ## 9. Verification
 
 - [ ] 9.1 Focused tests per group, then `pnpm test`, `pnpm typecheck`, `pnpm lint`
 - [ ] 9.2 Electron and native tests for IPC, network, secrets, frontmatter errors and scheduler
 - [ ] 9.3 `pnpm build:web` and `pnpm build:desktop`; check the lazy pdf.js chunk
-- [ ] 9.4 Run the app and check core flows: invalid frontmatter, block moves by keyboard and drag, add PDF, highlight, saved search, summary with each provider, recap, canvas
-- [ ] 9.5 Accessibility and responsive checks for the editor drag handle, reader, assistant panel, settings pages and canvas in light and dark themes
+- [ ] 9.4 Run the app and check core flows: invalid frontmatter, block moves by keyboard and drag, add PDF, highlight, boards, sketches, saved search, summary with each provider, recap, canvas
+- [ ] 9.5 Accessibility and responsive checks for the editor drag handle, reader, assistant panel, settings pages, boards and sketches in light and dark themes
 - [ ] 9.6 `git diff --check` and review the final diff
 
 ## 10. Docs and specs
