@@ -52,7 +52,10 @@ describe("scanTree", () => {
     ).toBe(true);
     expect(
       nested.some(
-        (node) => node.name === "manual.pdf" && node.fileKind === "pdf",
+        (node) =>
+          node.name === "manual.pdf" &&
+          node.fileKind === "pdf" &&
+          (node.mtimeNs ?? 0) > 0,
       ),
     ).toBe(true);
     expect(nested.every((node) => node.name !== "archive.zip")).toBe(true);

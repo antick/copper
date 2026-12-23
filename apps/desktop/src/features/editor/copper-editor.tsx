@@ -1,4 +1,5 @@
 import { openSearchPanel } from "@codemirror/search";
+import { useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from "react";
 import {
   createCopperEditor,
@@ -11,6 +12,7 @@ import {
   isDocumentWriteLocked,
   waitForDocumentWrite,
 } from "@/features/editor/document-write-lock";
+import type { EditorLink } from "@/features/editor/extensions/link-clicks";
 import { ExternalChangeBanner } from "@/features/editor/external-change-banner";
 import { loadVaultImage } from "@/features/editor/load-vault-image";
 import {
@@ -24,13 +26,16 @@ import {
 } from "@/features/editor/use-editor-document";
 import { exportNote } from "@/features/export/note-export";
 import type { SupportedFileKind } from "@/features/file-tree/types";
+import { resolveNoteLink } from "@/features/journal/journal-notes";
 import {
   pdfPageLink,
   requestPdfPage,
 } from "@/features/library/pdf-page-requests";
 import { useSettings } from "@/features/settings/settings-provider";
+import { vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 import type { FlushDocumentsDetail } from "@/lib/copper/events";
+import type { SearchHit } from "@/lib/copper/search";
 import {
   DOCUMENT_WRITE_EVENT,
   MISSING_DOCUMENT_MESSAGE,
@@ -69,8 +74,15 @@ export function CopperEditor({
   const viewRef = useRef<ReturnType<typeof createCopperEditor> | null>(null);
   const settings = useSettings();
   const document = useEditorDocument(vaultId, path, onSaveStatus);
-  const current = useRef({ document, settings, onInteraction, focused });
-  current.current = { document, settings, onInteraction, focused };
+  const queryClient = useQueryClient();
+  const current = useRef({
+    document,
+    settings,
+    onInteraction,
+    focused,
+    onLink,
+  });
+  current.current = { document, settings, onInteraction, focused, onLink };
   const { scheduleSave } = document;
 
   useEffect(() => {
@@ -120,6 +132,37 @@ export function CopperEditor({
     };
   }, [scheduleSave, path, vaultId]);
 
+  /** Cmd/Ctrl+click in the editor, matching reading mode's link behavior. */
+  async function openEditorLink(link: EditorLink) {
+    if (link.kind === "url") {
+      await window.copperDesktop?.openExternal?.(link.target);
+      return;
+    }
+    if (link.kind === "wiki") {
+      const notes =
+        queryClient.getQueryData<SearchHit[]>(
+          vaultKeys.notes(vaultId, "all"),
+        ) ?? [];
+      const target =
+        resolveNoteLink(notes, link.target) ??
+        (await copper.search.notePathByTitle(
+          vaultId,
+          link.target.split("#")[0]?.trim() ?? link.target,
+        ));
+      if (!target) throw new Error(`No note named “${link.target}”.`);
+      current.current.onLink?.(target);
+      return;
+    }
+    const target = relativePath(path, link.target);
+    const page = pdfPageLink(link.target);
+    if (page) requestPdfPage({ vaultId, path: target, page: page.page });
+    current.current.onLink?.(target);
+  }
+
+  // The editor is created once; the ref keeps the latest link handler.
+  const openLinkRef = useRef(openEditorLink);
+  openLinkRef.current = openEditorLink;
+
   useLayoutEffect(() => {
     const host = hostRef.current;
     const payload = document.query.data;
@@ -154,6 +197,15 @@ export function CopperEditor({
       onDocChanged: (contents) => {
         current.current.onInteraction?.();
         current.current.document.changed(contents);
+      },
+      onOpenLink: (link) => {
+        void openLinkRef
+          .current(link)
+          .catch((cause: unknown) =>
+            current.current.document.setError(
+              cause instanceof Error ? cause.message : String(cause),
+            ),
+          );
       },
       onDropPaths:
         fileKind === "markdown"

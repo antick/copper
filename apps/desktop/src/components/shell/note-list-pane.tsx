@@ -3,6 +3,11 @@ import { type RefObject, useMemo, useState } from "react";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
 import type { NoteFileActions } from "@/features/file-tree/note-context-menu";
+import { useVaultTree } from "@/features/file-tree/queries";
+import {
+  collectPdfItems,
+  notesInScope,
+} from "@/features/search/notes-from-tree";
 import { useNoteList } from "@/features/search/queries";
 import { SearchResults } from "@/features/search/search-results";
 import type { SearchHit } from "@/lib/copper/search";
@@ -49,6 +54,15 @@ export function NoteListPane({
   fileActions?: NoteFileActions;
 }) {
   const notes = useNoteList(vaultId, scope, searchQuery ?? "");
+  const tree = useVaultTree(vaultId);
+  // PDFs are listed with the notes of a folder; they are not in the index.
+  const pdfs = useMemo(
+    () =>
+      tree.isPlaceholderData
+        ? []
+        : notesInScope(collectPdfItems(tree.data), scope),
+    [scope, tree.data, tree.isPlaceholderData],
+  );
   const [sort, setSort] = useState<"modified" | "title">("modified");
   const [localSearchOpen, setLocalSearchOpen] = useState(Boolean(searchInput));
   const searchFieldOpen = searchOpen ?? localSearchOpen;
@@ -57,7 +71,7 @@ export function NoteListPane({
     onSearchOpen?.(open);
   }
   const sorted = useMemo(() => {
-    const source = notesOverride ?? notes.data ?? [];
+    const source = notesOverride ?? [...(notes.data ?? []), ...pdfs];
     const query = (searchQuery ?? "").trim().toLowerCase();
     const rows = query
       ? source.filter(
@@ -72,7 +86,7 @@ export function NoteListPane({
       rows.sort((a, b) => b.mtimeNs - a.mtimeNs);
     }
     return rows;
-  }, [notes.data, notesOverride, searchQuery, sort]);
+  }, [notes.data, notesOverride, pdfs, searchQuery, sort]);
 
   return (
     <section className="copper-pane copper-pane-list" aria-label="Note list">

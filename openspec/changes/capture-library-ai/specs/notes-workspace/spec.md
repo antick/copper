@@ -31,3 +31,14 @@ matching notes and count, ordered and pinned per Vault in session state.
 
 - **WHEN** the user deletes a saved search
 - **THEN** only the list is removed and no notes change
+
+### Requirement: PDFs in the note list
+
+The system SHALL list PDF files with the notes of the selected folder in the note list, titled by
+file name, sorted with notes and opening in the PDF reader.
+
+#### Scenario: Folder with a PDF
+
+- **WHEN** the user selects a folder that contains `paper.pdf` and `paper.md`
+- **THEN** the note list shows both rows, `paper.pdf` and `paper`, and the PDF row has no Archive
+  action

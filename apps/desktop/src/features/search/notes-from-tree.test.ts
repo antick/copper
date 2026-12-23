@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { FileTreeNode } from "@/features/file-tree/types";
 import {
   collectMarkdownNotes,
+  collectPdfItems,
   favoriteHits,
   mergeIndexedNotes,
   notesInScope,
@@ -151,6 +152,47 @@ describe("notes from the file tree", () => {
     expect(hits.map((note) => note.path)).toEqual([
       "missing.md",
       "Inbox/quick.md",
+    ]);
+  });
+});
+
+describe("collectPdfItems", () => {
+  it("lists PDFs by file name with their modified time", () => {
+    const tree = {
+      name: "vault",
+      path: "",
+      kind: "directory",
+      children: [
+        {
+          name: "Library",
+          path: "Library",
+          kind: "directory",
+          children: [
+            {
+              name: "paper.pdf",
+              path: "Library/paper.pdf",
+              kind: "file",
+              fileKind: "pdf" as const,
+              mtimeNs: 42,
+            },
+            {
+              name: "paper.md",
+              path: "Library/paper.md",
+              kind: "file",
+              fileKind: "markdown" as const,
+            },
+          ],
+        },
+      ],
+    };
+    expect(collectPdfItems(tree)).toEqual([
+      {
+        path: "Library/paper.pdf",
+        title: "paper.pdf",
+        snippet: "PDF document",
+        tags: [],
+        mtimeNs: 42,
+      },
     ]);
   });
 });

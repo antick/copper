@@ -56,6 +56,7 @@ export const PREVIEW_VAULT_TREE = {
               kind: "file",
               fileKind: "pdf",
               typeLabel: "PDF",
+              mtimeNs: Date.UTC(2026, 11, 22) * 1_000_000,
             },
           ],
         },

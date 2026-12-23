@@ -11,6 +11,8 @@ export type CopperDesktopApi = {
   pathForFile: (file: File) => string;
   invoke: <T>(command: string, args?: Record<string, unknown>) => Promise<T>;
   on: (channel: string, handler: (payload: unknown) => void) => () => void;
+  /** Opens an http(s) URL in the system browser; other URLs are ignored. */
+  openExternal: (url: string) => Promise<void>;
 };
 
 const allowedSubscribe = new Set([
@@ -23,6 +25,10 @@ const allowedSubscribe = new Set([
 const api: CopperDesktopApi = {
   setFocusSaving: (pending) => ipcRenderer.send("focus:saving", pending),
   pathForFile: (file) => webUtils.getPathForFile(file),
+  openExternal: async (url) => {
+    const safe = safeExternalUrl(url);
+    if (safe) await ipcRenderer.invoke("copper:open-external", safe);
+  },
   packaged: !process.env.ELECTRON_RENDERER_URL,
   updatesSupported:
     !process.env.ELECTRON_RENDERER_URL &&

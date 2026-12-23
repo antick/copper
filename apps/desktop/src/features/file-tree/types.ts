@@ -12,6 +12,7 @@ export interface FileTreeNode {
   kind: "file" | "directory" | string;
   fileKind?: SupportedFileKind;
   typeLabel?: string;
+  mtimeNs?: number;
   children?: FileTreeNode[];
 }
 

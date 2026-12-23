@@ -74,7 +74,9 @@ the PDF:
 
     [Open PDF](paper.pdf)
 
-For a PDF already in the Vault, the same command creates only the note. `find_library_note`
+For a PDF already in the Vault, the same command creates only the note. The note list shows PDFs
+with the notes of the selected folder, taken from the file tree (whose PDF nodes carry `mtimeNs`),
+not from the note index, so search, counts, backlinks and wiki links stay notes-only. `find_library_note`
 queries the index with `json_extract(frontmatter_json, '$.source')` for the PDF path, and falls
 back to a `library-item` note whose `source` has the same file name, which covers PDFs moved
 outside Copper.
@@ -97,8 +99,10 @@ expected hash, then update the query cache and index. Alternative: a sidecar JSO
 Rejected: it duplicates state and breaks the "Markdown is the source of truth" rule.
 
 Reading mode keeps the `#page=N` fragment when it resolves a link and opens the reader at that page.
-The editor does not open links on click today, so page links work from reading mode and from the
-reader's own highlight list, which also marks highlights that are not found on their page. Renaming
+In the editor, Cmd+click (macOS) or Ctrl+click opens Markdown, wiki, page and http(s) links; a plain
+click still places the cursor. Web links go through a preload `openExternal` method that reuses the
+existing `copper:open-external` check. The reader's highlight list also marks highlights that are
+not found on their page. Renaming
 a PDF through Copper updates its companion note's `source`.
 
 ### Network fetches in the main process

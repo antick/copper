@@ -82,8 +82,8 @@ feature exists but the adopted behavior is missing. **New** means it is not in C
 
 ### Modified Capabilities
 - `vault`: the tree lists PDF files as openable items.
-- `markdown-editor`: invalid frontmatter errors and block moves.
-- `notes-workspace`: folder counts and saved searches.
+- `markdown-editor`: invalid frontmatter errors, block moves and opening links with Cmd/Ctrl+click.
+- `notes-workspace`: folder counts, saved searches and PDFs in the note list.
 - `settings-session`: new Library and Assistant settings sections.
 
 ## Non-goals

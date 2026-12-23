@@ -23,7 +23,7 @@ export function NoteContextMenu({
   return (
     <FileTreeContextMenu
       isFolder={false}
-      fileKind="markdown"
+      fileKind={/\.pdf$/i.test(path) ? "pdf" : "markdown"}
       archived={path.startsWith("Archive/")}
       onOpen={onPin ? () => onPin(path) : undefined}
       onNewNote={() => undefined}

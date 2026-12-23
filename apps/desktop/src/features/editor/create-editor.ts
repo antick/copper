@@ -31,6 +31,10 @@ import { fenceBlocksField } from "@/features/editor/extensions/fence-blocks";
 import { folding } from "@/features/editor/extensions/folding";
 import { frontmatterErrors } from "@/features/editor/extensions/frontmatter-errors";
 import { images } from "@/features/editor/extensions/images";
+import {
+  type EditorLink,
+  linkClicks,
+} from "@/features/editor/extensions/link-clicks";
 import { links } from "@/features/editor/extensions/links";
 import { livePreview } from "@/features/editor/extensions/live-preview";
 import { markdownLanguageSupport } from "@/features/editor/extensions/markdown";
@@ -52,6 +56,8 @@ export interface CreateCopperEditorOptions {
   onDocChanged?: (contents: string) => void;
   loadImage?: (path: string) => Promise<string>;
   onDropPaths?: (paths: string[]) => void;
+  /** Cmd/Ctrl+click on a link. */
+  onOpenLink?: (link: EditorLink) => void;
   livePreviewEnabled?: boolean;
   wrapping?: boolean;
   ariaLabel?: string;
@@ -65,6 +71,7 @@ export function createCopperEditor({
   mode = "markdown",
   onDocChanged,
   onDropPaths,
+  onOpenLink,
   loadImage,
   livePreviewEnabled = true,
   wrapping = true,
@@ -114,6 +121,7 @@ export function createCopperEditor({
       searchReplace(),
       performanceMode,
       markdown && onDropPaths ? dropFiles(onDropPaths) : [],
+      markdown && onOpenLink ? linkClicks(onOpenLink) : [],
       keymap.of([
         ...(markdown ? markdownFormattingKeymap : []),
         ...(markdown ? blockMoveKeymap : []),

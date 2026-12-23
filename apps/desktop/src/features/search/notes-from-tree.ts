@@ -39,6 +39,26 @@ export function collectMarkdownNotes(root?: FileTreeNode): SearchHit[] {
   return notes;
 }
 
+/** PDFs from the tree as note-list rows, titled by file name. */
+export function collectPdfItems(root?: FileTreeNode): SearchHit[] {
+  const items: SearchHit[] = [];
+  function walk(node: FileTreeNode) {
+    if (isHiddenTaskContent(node.path)) return;
+    if (node.kind === "file" && node.fileKind === "pdf") {
+      items.push({
+        path: node.path,
+        title: node.name,
+        snippet: "PDF document",
+        tags: [],
+        mtimeNs: node.mtimeNs ?? 0,
+      });
+    }
+    for (const child of node.children ?? []) walk(child);
+  }
+  for (const child of root?.children ?? []) walk(child);
+  return items;
+}
+
 /**
  * Normalize the scope used by note-list query keys and path comparisons.
  *

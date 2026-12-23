@@ -95,3 +95,28 @@ while dragging.
 
 - **WHEN** the note is read-only
 - **THEN** no drag handle is shown
+
+### Requirement: Open links from the editor
+
+The system SHALL open the link under the pointer when the user Cmd+clicks (macOS) or Ctrl+clicks
+it in the editor, while a plain click keeps placing the cursor.
+
+#### Scenario: Open a Vault file
+
+- **WHEN** the user Cmd/Ctrl+clicks a Markdown link to a Vault file
+- **THEN** the file opens, and a `file.pdf#page=N` link opens the PDF reader at that page
+
+#### Scenario: Open a wiki link
+
+- **WHEN** the user Cmd/Ctrl+clicks `[[Note]]`
+- **THEN** the note with that path or title opens, or the user sees that no note has that name
+
+#### Scenario: Open a web link
+
+- **WHEN** the user Cmd/Ctrl+clicks an http or https link
+- **THEN** it opens in the system browser, and links with other schemes do nothing
+
+#### Scenario: Plain click
+
+- **WHEN** the user clicks a link without the modifier
+- **THEN** the cursor moves into the link and nothing opens

@@ -29,6 +29,7 @@ All work lands in one pull request, one commit per task group.
 - [x] 3.3 #35 Block resolver (list items with children, heading sections, top-level blocks after frontmatter) and reorder function that keeps separators and swaps ordered list numbers; tests
 - [x] 3.4 #35 Alt+Up/Down block move ahead of the default keymap, cursor kept in the moved block, one undo step, line-move fallback on blank lines and multi-block selections; tests
 - [x] 3.5 #35 Drag handle in live preview with pointer drag, drop indicator, Escape cancel, hidden when read-only or in limited decoration mode; tests
+- [x] 3.6 Cmd/Ctrl+click opens Markdown, wiki, page and web links in the editor; plain clicks still place the cursor; tests
 
 ## 4. Library
 
@@ -37,6 +38,7 @@ All work lands in one pull request, one commit per task group.
 - [x] 4.3 #8 Query `source` frontmatter from the index, with a file-name fallback and source updates on rename; find the companion note after renames; open the note in a split pane from the reader; tests
 - [x] 4.4 #9 Highlights: select text, Highlight with optional comment, append Markdown block with a `file.pdf#page=N` link under a Highlights heading through the revision-checked save; draw highlights from the note; occurrence index; "not found on page" list; page links in notes open the reader at that page; tests
 - [x] 4.5 Add to library entry points: command palette and file tree context menu
+- [x] 4.6 List PDFs with the notes of a folder in the note list, sorted by modified time; tests
 
 ## 5. Design
 

@@ -10,6 +10,7 @@ declare global {
         args?: Record<string, unknown>,
       ) => Promise<T>;
       on: (channel: string, handler: (payload: unknown) => void) => () => void;
+      openExternal?: (url: string) => Promise<void>;
     };
   }
 }

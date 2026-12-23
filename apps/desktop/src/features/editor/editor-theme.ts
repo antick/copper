@@ -40,6 +40,11 @@ export const copperEditorTheme = EditorView.theme({
     fontSize: "0.85em",
     lineHeight: "1.4",
   },
+  "&.cm-copper-link-modifier .cm-copper-link, &.cm-copper-link-modifier .cm-copper-wiki":
+    {
+      cursor: "pointer",
+      textDecoration: "underline",
+    },
   ".cm-copper-block-handle": {
     position: "absolute",
     zIndex: "5",
