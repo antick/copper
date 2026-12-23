@@ -112,6 +112,21 @@ export function NotesWorkspace({
   const sizes =
     session.split?.sizes ?? panes.map(() => 1 / Math.max(1, panes.length));
   const canAddPane = panes.length < MAX_EDITOR_PANES;
+  const paneIds = panes.map((pane) => pane.id).join(",");
+  // Forget closed panes so a later pane that reuses an id starts fresh.
+  useEffect(() => {
+    const live = new Set(paneIds.split(",").map(Number));
+    const prune = <T,>(current: Record<number, T>) => {
+      const kept = Object.entries(current).filter(([id]) =>
+        live.has(Number(id)),
+      );
+      return kept.length === Object.keys(current).length
+        ? current
+        : (Object.fromEntries(kept) as Record<number, T>);
+    };
+    setReading(prune);
+    setSaveStatus(prune);
+  }, [paneIds]);
   const noteExport = useNoteExport(vaultId);
   const exportPath = activeIsMarkdown ? selectedPath : undefined;
   const runExport = noteExport.run;

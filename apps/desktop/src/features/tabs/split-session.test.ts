@@ -195,6 +195,24 @@ describe("split editor session", () => {
     ]);
   });
 
+  it("keeps the remaining pane's id when the split closes, and never reuses a live id", () => {
+    const ids = (state: SessionState) => editorPanes(state).map((p) => p.id);
+    const split = run(open("a.md", "b.md"), { type: "open-to-side" });
+    expect(ids(split)).toEqual([0, 1]);
+
+    const closedLeft = run(split, { type: "close-pane", index: 0 });
+    expect(closedLeft.split).toBeUndefined();
+    expect(ids(closedLeft)).toEqual([1]);
+    const closedLeftTab = run(split, { type: "close", path: "a.md" });
+    expect(ids(closedLeftTab)).toEqual([1]);
+    const merged = run(split, { type: "close-split" });
+    expect(ids(merged)).toEqual([1]);
+
+    const again = run(closedLeft, { type: "open-to-side" });
+    expect(ids(again)).toEqual([1, 2]);
+    expect(ids(run(split, { type: "close-pane", index: 1 }))).toEqual([0]);
+  });
+
   it("merges every pane into the focused one on close split", () => {
     const state = run(
       open("a.md", "b.md"),

@@ -296,3 +296,65 @@ it("opens a third pane to the side and closes one pane", async () => {
   ]);
   expect(remaining[0]).toHaveAttribute("data-focused", "true");
 });
+
+it("keeps the other pane's editor and mode when a reading pane closes", async () => {
+  const user = userEvent.setup();
+  restore({
+    tabs: [tab("Inbox/quick-thought.md"), tab("Projects/architecture.md")],
+    activePath: "Projects/architecture.md",
+  });
+  renderShell({ realEditor: true });
+  await screen.findByRole("region", { name: "Editor" });
+  await user.keyboard("{Meta>}[Backslash]{/Meta}");
+  const left = await screen.findByRole("region", { name: "Editor 1 of 2" });
+  const right = screen.getByRole("region", { name: "Editor 2 of 2" });
+  await within(right).findByTestId("copper-editor");
+  const rightView = editorView(right);
+
+  // The left pane reads its note, then loses its last tab and closes.
+  await user.click(within(left).getByRole("button", { name: "Reading mode" }));
+  expect(
+    within(left).getByRole("button", { name: "Reading mode" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  const close = within(left)
+    .getByRole("tab")
+    .querySelector<HTMLElement>("[data-tab-close]");
+  if (!close) throw new Error("The tab has no close button");
+  await user.click(close);
+
+  const single = await screen.findByRole("region", { name: "Editor" });
+  expect(single).toBe(right);
+  expect(tabPaths(single)).toEqual(["architecture.md"]);
+  expect(
+    within(single).getByRole("button", { name: "Reading mode" }),
+  ).toHaveAttribute("aria-pressed", "false");
+  expect(editorView(single)).toBe(rightView);
+});
+
+it("starts a new pane out of reading mode when it reuses a closed pane's id", async () => {
+  const user = userEvent.setup();
+  restore({
+    tabs: [tab("Inbox/quick-thought.md"), tab("Projects/architecture.md")],
+    activePath: "Projects/architecture.md",
+  });
+  renderShell();
+  await screen.findByRole("region", { name: "Editor" });
+  await user.keyboard("{Meta>}[Backslash]{/Meta}");
+  const right = await screen.findByRole("region", { name: "Editor 2 of 2" });
+  expect(right).toHaveAttribute("data-pane-id", "1");
+  await user.click(within(right).getByRole("button", { name: "Reading mode" }));
+
+  // Moving the right pane's note back closes the pane; splitting again reuses id 1.
+  await user.click(
+    within(right).getByRole("button", { name: "More file actions" }),
+  );
+  await user.click(screen.getByRole("menuitem", { name: "Close pane" }));
+  const single = await screen.findByRole("region", { name: "Editor" });
+  expect(single).toHaveAttribute("data-pane-id", "0");
+  await user.keyboard("{Meta>}[Backslash]{/Meta}");
+  const again = await screen.findByRole("region", { name: "Editor 2 of 2" });
+  expect(again).toHaveAttribute("data-pane-id", "1");
+  expect(
+    within(again).getByRole("button", { name: "Reading mode" }),
+  ).toHaveAttribute("aria-pressed", "false");
+});

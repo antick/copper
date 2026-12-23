@@ -40,6 +40,8 @@ export interface SessionState {
   rightCollapsed: boolean;
   favorites: string[];
   split?: SplitLayout;
+  /** Id of the only pane when the editor is not split; 0 when absent. */
+  paneId?: number;
 }
 
 export interface RestorableGroup {
@@ -152,7 +154,8 @@ function validSizes(
 
 function layoutOf(state: SessionState): Layout {
   const focused = { tabs: state.tabs, activePath: state.activePath };
-  if (!state.split) return { panes: [focused], focus: 0, ids: [0] };
+  if (!state.split)
+    return { panes: [focused], focus: 0, ids: [state.paneId ?? 0] };
   const others = state.split.panes;
   const focus = clampIndex(state.split.focusedIndex, others.length);
   const panes = [...others.slice(0, focus), focused, ...others.slice(focus)];
@@ -181,6 +184,12 @@ export function editorPanes(state: SessionState) {
 
 function nextPaneId(ids: readonly number[]) {
   return ids.length ? Math.max(...ids) + 1 : 0;
+}
+
+/** A state without a split, keeping the remaining pane's id so its editor survives. */
+function singlePane(state: SessionState, id: number): SessionState {
+  const { split: _split, paneId: _paneId, ...rest } = state;
+  return id ? { ...rest, paneId: id } : rest;
 }
 
 /**
@@ -246,13 +255,12 @@ function withLayout(state: SessionState, layout: Layout): SessionState {
         : pane.tabs[0]?.path,
   }));
   const focusedResult = panes[focus];
-  const { split: _previous, ...rest } = state;
   const base: SessionState = {
-    ...rest,
+    ...singlePane(state, 0),
     tabs: focusedResult.tabs,
     activePath: focusedResult.activePath,
   };
-  if (panes.length < 2) return base;
+  if (panes.length < 2) return singlePane(base, ids[focus] ?? 0);
   const finalSizes = validSizes(sizes, panes.length);
   return {
     ...base,
@@ -512,8 +520,11 @@ function closePane(state: SessionState, index: number): SessionState {
 function closeSplit(state: SessionState): SessionState {
   if (!state.split) return state;
   const others = state.split.panes.flatMap((pane) => pane.tabs);
-  const { split: _previous, ...rest } = state;
-  return { ...rest, tabs: normalizeSessionTabs([...state.tabs, ...others]) };
+  const layout = layoutOf(state);
+  return {
+    ...singlePane(state, layout.ids[layout.focus] ?? 0),
+    tabs: normalizeSessionTabs([...state.tabs, ...others]),
+  };
 }
 
 function resizePanes(
