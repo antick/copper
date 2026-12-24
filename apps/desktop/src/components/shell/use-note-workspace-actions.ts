@@ -27,6 +27,7 @@ import {
   NOTE_RESTORED_EVENT,
   type NoteRestored,
 } from "@/features/library/companion-note";
+import { renameSavedPages } from "@/features/library/pdf-last-page";
 import { useSettings } from "@/features/settings/settings-provider";
 import type {
   SessionAction,
@@ -112,6 +113,7 @@ export function useNoteWorkspaceActions({
     updateSession({ type: "rename", from, to });
     setHistory((current) => current.map(rename));
     renameAssistantPath(from, to);
+    if (vaultId) renameSavedPages(vaultId, from, to);
   }
 
   const followRestored = useEffectEvent((event: Event) => {

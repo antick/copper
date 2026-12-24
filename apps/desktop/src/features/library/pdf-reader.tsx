@@ -48,6 +48,7 @@ import {
   type PdfHighlight,
   parseHighlights,
 } from "@/features/library/pdf-highlights";
+import { savedPage, savePage } from "@/features/library/pdf-last-page";
 import {
   PDF_PAGE_EVENT,
   type PdfPageRequest,
@@ -76,19 +77,6 @@ interface PendingHighlight {
   top: number;
   left: number;
   error?: string;
-}
-
-function pageKey(vaultId: string, path: string) {
-  return `pdf:${vaultId}:${path}`;
-}
-
-function savedPage(vaultId: string, path: string): number | null {
-  try {
-    const page = Number(localStorage.getItem(pageKey(vaultId, path)));
-    return Number.isInteger(page) && page > 0 ? page : null;
-  } catch {
-    return null;
-  }
 }
 
 function errorMessage(error: unknown): string {
@@ -240,11 +228,7 @@ export function PdfReader({
     bus.on("pagechanging", (event: { pageNumber: number }) => {
       setPage(event.pageNumber);
       setPageInput(String(event.pageNumber));
-      try {
-        localStorage.setItem(pageKey(vaultId, path), String(event.pageNumber));
-      } catch {
-        // Storage can be full or disabled; the page is only a convenience.
-      }
+      savePage(vaultId, path, event.pageNumber);
     });
     bus.on("scalechanging", (event: { scale: number }) =>
       setScale(event.scale),
