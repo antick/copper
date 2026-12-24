@@ -145,15 +145,37 @@ export function blockAtLine(
 const ORDERED_MARK = /^(\s*)(\d+)([.)])/;
 
 /**
+ * Gives a list item a new number. A longer or shorter number moves where the
+ * item's content starts, so its indented lines shift with it and stay nested.
+ */
+function renumberItem(text: string, number: string): string {
+  const match = ORDERED_MARK.exec(text);
+  if (!match) return text;
+  const [mark, space = "", old = "", end = ""] = match;
+  const [first = "", ...rest] = text.slice(mark.length).split("\n");
+  const shift = number.length - old.length;
+  const lines = rest.map((line) => {
+    if (shift > 0) return /^ +\S/.test(line) ? " ".repeat(shift) + line : line;
+    const indent = /^ */.exec(line)?.[0].length ?? 0;
+    return line.slice(Math.min(-shift, indent));
+  });
+  return [`${space}${number}${end}${first}`, ...lines].join("\n");
+}
+
+/**
  * Moves sibling `from` to index `to`. Separators between positions stay in
  * place, so blank-line spacing does not drift. Returns the change and where
- * the moved block starts afterwards.
+ * the moved block starts afterwards, with its new text.
  */
 export function reorderBlocks(
   doc: Text,
   block: MovableBlock,
   to: number,
-): { change: { from: number; to: number; insert: string }; start: number } {
+): {
+  change: { from: number; to: number; insert: string };
+  start: number;
+  text: string;
+} {
   const { siblings, index } = block;
   const low = Math.min(index, to);
   const high = Math.max(index, to);
@@ -172,11 +194,7 @@ export function reorderBlocks(
     const numbers = texts.map((text) => ORDERED_MARK.exec(text)?.[2]);
     if (numbers.every((number) => number !== undefined)) {
       for (let k = 0; k < order.length; k += 1) {
-        order[k] = order[k].replace(
-          ORDERED_MARK,
-          (_, space: string, __: string, mark: string) =>
-            `${space}${numbers[k]}${mark}`,
-        );
+        order[k] = renumberItem(order[k], numbers[k] ?? "");
       }
     }
   }
@@ -189,7 +207,18 @@ export function reorderBlocks(
   return {
     change: { from: siblings[low].from, to: siblings[high].to, insert },
     start,
+    text: order[to - low],
   };
+}
+
+/** Where `offset` is after renumbering, which only changes line starts. */
+function offsetAfter(before: string, after: string, offset: number): number {
+  const line = before.slice(0, offset).split("\n").length - 1;
+  const old = before.split("\n");
+  const next = after.split("\n");
+  const end = (lines: string[]) => lines.slice(0, line + 1).join("\n").length;
+  const fromEnd = Math.min(end(old) - offset, next[line].length);
+  return end(next) - fromEnd;
 }
 
 /** Dispatches a move of `block` to sibling index `to`, keeping the cursor. */
@@ -203,11 +232,11 @@ export function moveBlockTo(
   }
   const state = view.state;
   const source = block.siblings[block.index];
-  const { change, start } = reorderBlocks(state.doc, block, to);
-  const length = source.to - source.from;
+  const { change, start, text } = reorderBlocks(state.doc, block, to);
+  const before = state.doc.sliceString(source.from, source.to);
   const keep = (pos: number) =>
     pos >= source.from && pos <= source.to
-      ? start + Math.min(pos - source.from, length)
+      ? start + offsetAfter(before, text, pos - source.from)
       : null;
   const main = state.selection.main;
   const anchor = keep(main.anchor);

@@ -52,6 +52,20 @@ describe("block moves", () => {
     expect(text(view)).toBe("1. sec|ond\n2. first\n3. third\n");
   });
 
+  it("keeps nested items nested when a number gains or loses a digit", () => {
+    const view = editor(
+      "9. ni|ne\n   - a\n\n     more\n10. ten\n    - b\n    c\n",
+    );
+    moveBlockDown(view);
+    expect(text(view)).toBe(
+      "9. ten\n   - b\n   c\n10. ni|ne\n    - a\n\n      more\n",
+    );
+    moveBlockUp(view);
+    expect(text(view)).toBe(
+      "9. ni|ne\n   - a\n\n     more\n10. ten\n    - b\n    c\n",
+    );
+  });
+
   it("moves a nested item only within its own list", () => {
     const view = editor("- a\n  - x\n  - |y\n- b\n");
     moveBlockUp(view);
