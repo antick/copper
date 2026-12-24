@@ -108,7 +108,16 @@ if (process.argv.includes("--focus-mini")) {
     },
   };
   contextBridge.exposeInMainWorld("viewer", viewer);
-} else contextBridge.exposeInMainWorld("copperDesktop", api);
+} else
+  contextBridge.exposeInMainWorld("copperDesktop", {
+    ...api,
+    // The bridge drops custom fields of an Error, so failures cross as plain
+    // data and copperInvoke turns them back into an Error with its code.
+    invoke: <T>(command: string, args?: Record<string, unknown>) =>
+      api.invoke<T>(command, args).catch((error: Error & { code?: string }) => {
+        throw { code: error.code, message: error.message };
+      }),
+  } satisfies CopperDesktopApi);
 
 if (
   !process.argv.includes("--copper-viewer") &&

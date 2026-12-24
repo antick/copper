@@ -43,6 +43,8 @@ jobs:
         run: |
           pnpm build:web
           pnpm build
+      - name: Start the built app
+        run: pnpm --filter @copper/desktop test:startup
       - name: Dependency audit
         run: pnpm audit --audit-level=moderate
       - name: Secret scan including history

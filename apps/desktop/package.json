@@ -14,6 +14,7 @@
     "preview": "vite preview",
     "postinstall": "electron-builder install-app-deps",
     "test": "vitest run --config vite.config.ts && vitest run --config vitest.native.config.ts",
+    "test:startup": "node scripts/test-startup.mjs",
     "test:watch": "vitest --config vite.config.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.electron.json",
     "lint": "biome check .",

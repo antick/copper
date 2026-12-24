@@ -1,3 +1,4 @@
+import { copperInvoke } from "@/lib/copper/invoke";
 import {
   UPDATE_EVENT_CHANNEL,
   UPDATE_NOT_AVAILABLE_DOWNLOAD_MESSAGE,
@@ -58,7 +59,7 @@ export async function checkForUpdate(): Promise<UpdateCheckResult> {
   if (!canCheckUpdates() || !window.copperDesktop) {
     return { kind: "not-packaged" };
   }
-  return window.copperDesktop.invoke<UpdateCheckResult>("check_for_update");
+  return copperInvoke<UpdateCheckResult>("check_for_update");
 }
 
 export async function downloadUpdate(
@@ -76,7 +77,7 @@ export async function downloadUpdate(
     },
   );
   try {
-    await window.copperDesktop.invoke("download_update");
+    await copperInvoke("download_update");
   } finally {
     unsubscribe();
   }
@@ -86,5 +87,5 @@ export async function installUpdate(): Promise<void> {
   if (!canCheckUpdates() || !window.copperDesktop) {
     throw new Error(UPDATE_NOT_DOWNLOADED_INSTALL_MESSAGE);
   }
-  await window.copperDesktop.invoke("install_update");
+  await copperInvoke("install_update");
 }
