@@ -1,3 +1,4 @@
+import { SEARCH_LIMIT } from "../../shared/search-limit";
 import { ARCHIVE_DIR, COPPER_DIR } from "../../shared/task-paths";
 import { openIndex } from "./index/db";
 
@@ -52,7 +53,7 @@ export function searchNotes(
              AND ${archiveFilter}
              AND ${visibleNotes()}
            ORDER BY rank
-           LIMIT 200`,
+           LIMIT ${SEARCH_LIMIT}`,
         )
         .all(fts) as Array<{ path: string; title: string; snippet: string }>;
       for (const row of rows) {
@@ -74,7 +75,7 @@ export function searchNotes(
          UNION
          SELECT file_path, file_path FROM tags
          WHERE tag LIKE ? ESCAPE '\\' AND ${tagFilter} AND ${visibleNotes("file_path")}
-         LIMIT 200`,
+         LIMIT ${SEARCH_LIMIT}`,
       )
       .all(like, like, like) as Array<{ path: string; title: string }>;
     for (const row of extra) {

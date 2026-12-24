@@ -8,6 +8,7 @@ import { VaultSearchDialog } from "@/components/ui/vault-search-dialog";
 import { SavedSearchNavList } from "@/features/search/saved-search-nav-list";
 import { useSavedSearches } from "@/features/search/use-saved-searches";
 import type { SavedSearch } from "@/lib/copper/saved-searches";
+import { SEARCH_LIMIT } from "../../../shared/search-limit";
 
 const VAULT = "a".repeat(64);
 const copperMock = vi.hoisted(() => ({
@@ -16,13 +17,22 @@ const copperMock = vi.hoisted(() => ({
   },
   search: {
     notes: vi.fn(async () => []),
-    query: vi.fn(async (_vault: string, query: string) =>
-      query === "idea"
-        ? [
-            { path: "a.md", title: "A", snippet: "", tags: [], mtimeNs: 1 },
-            { path: "b.md", title: "B", snippet: "", tags: [], mtimeNs: 2 },
-          ]
-        : [],
+    query: vi.fn(
+      async (_vault: string, query: string): Promise<unknown[]> =>
+        query === "idea"
+          ? [
+              { path: "a.md", title: "A", snippet: "", tags: [], mtimeNs: 1 },
+              { path: "b.md", title: "B", snippet: "", tags: [], mtimeNs: 2 },
+            ]
+          : query === "many"
+            ? Array.from({ length: SEARCH_LIMIT }, (_, n) => ({
+                path: `${n}.md`,
+                title: "",
+                snippet: "",
+                tags: [],
+                mtimeNs: n,
+              }))
+            : [],
     ),
   },
 }));
@@ -169,4 +179,22 @@ describe("saved searches", () => {
     ).toHaveLength(0);
     expect(onDeleted).toHaveBeenCalledTimes(1);
   });
+});
+
+it("says when a saved search has more matches than it can count", async () => {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <SavedSearchNavList
+        label="Saved searches"
+        searches={[{ id: "s", name: "Many", query: "many" }]}
+        vaultId={VAULT}
+        pinnedIds={[]}
+        onOpen={vi.fn()}
+        onAction={vi.fn()}
+        onPinnedChange={vi.fn()}
+        onReorder={vi.fn()}
+      />
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByText(`${SEARCH_LIMIT}+`)).toBeInTheDocument();
 });

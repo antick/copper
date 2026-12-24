@@ -27,6 +27,7 @@ import { useRef } from "react";
 import { useNoteList } from "@/features/search/queries";
 import type { SavedSearchAction } from "@/features/search/use-saved-searches";
 import type { SavedSearch } from "@/lib/copper/saved-searches";
+import { SEARCH_LIMIT } from "../../../shared/search-limit";
 
 function SavedSearchRow({
   search,
@@ -49,7 +50,10 @@ function SavedSearchRow({
   const button = useRef<HTMLButtonElement | null>(null);
   // Shares the Vault search query key, so results refresh after indexing.
   const results = useNoteList(vaultId, "all", search.query);
-  const count = results.data?.length;
+  const found = results.data?.length;
+  // The search stops at its limit, so there can be more.
+  const count =
+    found !== undefined && found >= SEARCH_LIMIT ? `${SEARCH_LIMIT}+` : found;
   const returnFocus = () => button.current?.focus();
   return (
     <li
