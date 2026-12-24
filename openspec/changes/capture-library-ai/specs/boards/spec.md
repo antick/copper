@@ -122,6 +122,16 @@ and redo SHALL work inside each view.
 - **THEN** the unsaved drawing is kept as a draft and offered when the file is opened again, even if
   the file can no longer be read
 
+#### Scenario: Closed while typing
+
+- **WHEN** the board closes or reloads while a card's text or a label is being typed
+- **THEN** the typed text is kept, and the whole edit is one undo step
+
+#### Scenario: Only opened
+
+- **WHEN** the user opens a sketch and changes nothing
+- **THEN** Copper does not write the file, whichever app made it
+
 #### Scenario: Rename with unsaved edits
 
 - **WHEN** an open drawing has edits that can't be saved and the user renames a file

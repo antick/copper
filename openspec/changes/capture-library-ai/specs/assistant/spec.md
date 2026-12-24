@@ -89,6 +89,11 @@ tools, and SHALL remove images and HTML from its answers before showing or savin
 - **WHEN** an answer contains an image with a remote address
 - **THEN** Copper shows and saves it as a plain link and loads nothing
 
+#### Scenario: An answer contains code
+
+- **WHEN** an answer has inline code or a code block
+- **THEN** Copper shows and saves the code exactly as the model wrote it
+
 ### Requirement: Secret storage
 
 The system SHALL store API keys with the operating system's secure storage outside the Vault and
@@ -104,6 +109,11 @@ outside `settings.json`, and SHALL never expose a stored key to the renderer.
 
 - **WHEN** the OS has no secure storage available
 - **THEN** Copper refuses to save the key and explains why instead of storing it in plain text
+
+#### Scenario: Stored keys can't be read
+
+- **WHEN** the system keychain is locked or was reset, so stored keys can't be decrypted
+- **THEN** Copper keeps them, changes nothing, and offers to check again or remove them
 
 ### Requirement: Summaries with templates
 
@@ -175,6 +185,11 @@ the Vault at a chosen time while Copper is running, and run a missed routine onc
 - **THEN** Copper writes one recap note for that day with provenance links and shows a
   notification, and never writes a duplicate for the same period
 
+#### Scenario: Entry written after the recap
+
+- **WHEN** an entry is written later on the day a recap ran
+- **THEN** the next scheduled recap includes it, because each one covers the time since the one before
+
 #### Scenario: Provider not configured
 
 - **WHEN** a routine is due but the provider was removed
@@ -182,9 +197,9 @@ the Vault at a chosen time while Copper is running, and run a missed routine onc
 
 #### Scenario: Recap before the day is over
 
-- **WHEN** the user runs a routine before its period has ended
-- **THEN** Copper writes a separate recap named with the time, and the scheduled recap still covers
-  the whole period
+- **WHEN** the user runs a routine before its next scheduled time
+- **THEN** Copper writes a separate recap of the entries since the last one, named with the time,
+  and the scheduled recap still covers the whole period
 
 #### Scenario: Temporary failure
 

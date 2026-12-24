@@ -205,8 +205,10 @@ inventing them.
 Routines are stored with the assistant settings in app data (time, cadence, scope, output folder). A scheduler in the main
 process checks every minute and at launch, and writes a recap only if no recap for that period
 exists, found by `type: recap` and `period` frontmatter. Missed routines run once at next launch.
-Run now before the period ends writes under its own key and name (`early-<period>-HHMM`), so it
-never stands in for the full recap. Network, provider and limit errors are retried after 5, 15 and
+A period runs from one scheduled time to the next, so an entry written after a recap is in the next
+one. Run now writes a failed or missing period first. Otherwise it covers the time since the last
+scheduled run under its own key and name (`early-<cadence>-<day>-HHMM`), so it never stands in for
+the full recap. Network, provider and limit errors are retried after 5, 15 and
 60 minutes; other errors need the user. The failed period is stored, and Run now writes it first.
 This resolves the proposal's open question: no running when closed.
 
@@ -256,7 +258,10 @@ restart never drops them, and flushing before a rename fails while a draft remai
 changes on disk and nothing is unsaved, the view starts over from the new contents. Electron's
 context bridge drops custom fields of an Error, so the preload script rejects with plain
 `{ code, message }` data and `copperInvoke` rebuilds the Error; `pnpm test:startup` checks this in the
-built app. Undo and redo stay inside
+built app. Text typed in a card is handed over with every keystroke and becomes one undo step when
+the edit ends. Sketch changes are measured against what Excalidraw writes for the loaded scene, not
+the file's own text, so opening a sketch saves nothing. Until a stroke is serialized the sketch
+holds off reloads, so a change on disk becomes a conflict. Undo and redo stay inside
 each view: React Flow changes go through a small history stack, Excalidraw keeps its own.
 
 ### Design refinements through tokens

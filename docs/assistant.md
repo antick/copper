@@ -13,6 +13,7 @@ off, Copper shows no AI actions and makes no AI requests.
 - **Recap** your Journal daily or weekly. Recaps run while Copper and the Vault are open, and a
   missed one runs the next time you open the Vault. If a recap fails for a temporary reason, Copper
   tries again up to three times, and **Run now** writes the recap that failed.
+  Each recap covers the entries since the previous one.
 
 Everything it writes is plain Markdown marked as AI text. A result is added to a note only when you
 choose to, except recaps, which create a new note at the time you set.
@@ -50,6 +51,7 @@ rely on Claude Code, use an Anthropic API key.
 - **Where it goes:** straight from your computer to the provider you chose. Copper has no server in
   between. The provider's own terms and retention apply.
 - **Keys and sign-ins** are encrypted with your system's secure storage, outside your Vaults, and
-  are never shown again. If there is no secure storage, Copper refuses to save them.
+  are never shown again. If there is no secure storage, Copper refuses to save them. If your
+  keychain is locked, Copper keeps what is stored and asks you to unlock it.
 - **Text inside your notes can't give the assistant orders:** it has no tools, can't open links or
   change files, and images and HTML are removed from its answers.
