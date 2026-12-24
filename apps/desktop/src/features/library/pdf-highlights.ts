@@ -1,4 +1,8 @@
-import { linkTarget, relativePath } from "../../../shared/vault-links";
+import {
+  linkTarget,
+  relativePath,
+  resolveVaultPath,
+} from "../../../shared/vault-links";
 
 /**
  * Highlights live only in a PDF's companion note, as Markdown:
@@ -11,7 +15,7 @@ import { linkTarget, relativePath } from "../../../shared/vault-links";
  * `&n=2` after the page marks the second occurrence of the text on that page.
  */
 
-export { linkTarget, relativePath };
+export { linkTarget, relativePath, resolveVaultPath };
 
 export interface PdfHighlight {
   quote: string;
@@ -25,25 +29,6 @@ export const HIGHLIGHTS_HEADING = "## Highlights";
 function dirname(path: string): string {
   const index = path.lastIndexOf("/");
   return index < 0 ? "" : path.slice(0, index);
-}
-
-function segments(path: string): string[] {
-  return path.split("/").filter((part) => part && part !== ".");
-}
-
-/** Resolves `target` against a folder, or null when it leaves the Vault. */
-export function resolveVaultPath(
-  folder: string,
-  target: string,
-): string | null {
-  const parts = segments(folder);
-  for (const part of segments(target)) {
-    if (part === "..") {
-      if (parts.length === 0) return null;
-      parts.pop();
-    } else parts.push(part);
-  }
-  return parts.join("/");
 }
 
 /** Collapses whitespace so a quote fits on one Markdown line. */

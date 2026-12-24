@@ -1,9 +1,16 @@
 import fs from "node:fs";
 import path from "node:path";
+import {
+  linkTarget,
+  relativePath,
+  relinkFile,
+} from "../../../shared/vault-links";
 import { validateAttachmentFolder } from "../../../src/lib/copper/attachment-folder";
+import { MAX_PDF_FILE_SIZE } from "../constants";
 import { CopperError } from "../errors";
 import { validatePdfSignature } from "../files/classification";
 import { updateProperties } from "../files/properties";
+import { readFile, saveFile } from "../files/service";
 import { openIndex } from "../index/db";
 import { indexFilePath } from "../index/indexer";
 import { resolveInVault, toPosix } from "../path";
@@ -25,11 +32,6 @@ function exists(absolute: string): boolean {
   }
 }
 
-/** Markdown link target for a file next to the note. */
-function linkTarget(name: string): string {
-  return encodeURI(name).replace(/[()]/g, (c) => (c === "(" ? "%28" : "%29"));
-}
-
 /** YAML scalar that stays a plain string. */
 function yamlString(value: string): string {
   return JSON.stringify(value);
@@ -42,7 +44,6 @@ export function companionNoteContents(
 ): string {
   const pdfName = path.posix.basename(pdfPath);
   const title = pdfName.replace(/\.pdf$/i, "");
-  const fromNote = path.posix.relative(path.posix.dirname(notePath), pdfPath);
   return `---
 type: ${LIBRARY_ITEM_TYPE}
 source: ${yamlString(pdfPath)}
@@ -51,7 +52,7 @@ added: ${added}
 
 # ${title}
 
-[Open PDF](${linkTarget(fromNote)})
+[Open PDF](${linkTarget(relativePath(notePath, pdfPath))})
 `;
 }
 
@@ -78,6 +79,12 @@ export function importPdf(
 ): LibraryItem {
   if (!fs.existsSync(source) || !fs.statSync(source).isFile()) {
     throw CopperError.invalid("The selected PDF is not a file");
+  }
+  // The reader and the file tree refuse larger PDFs, so don't copy one.
+  if (fs.statSync(source).size > MAX_PDF_FILE_SIZE) {
+    throw CopperError.invalid(
+      `This PDF is larger than the ${MAX_PDF_FILE_SIZE / 1024 / 1024} MiB limit`,
+    );
   }
   const head = Buffer.alloc(1024);
   const fd = fs.openSync(source, "r");
@@ -139,15 +146,12 @@ export function createCompanionNote(
   }
 }
 
-/**
- * Finds the companion note for a PDF: first by exact `source`, then by a
- * library-item note whose source has the same file name (the PDF moved
- * outside Copper).
- */
-export function findLibraryNote(
-  dbPath: string,
-  pdfPath: string,
-): string | null {
+interface LibraryRow {
+  path: string;
+  source: string;
+}
+
+function libraryNotes(dbPath: string): LibraryRow[] {
   const db = openIndex(dbPath);
   try {
     const rows = db
@@ -161,38 +165,82 @@ export function findLibraryNote(
          ORDER BY path`,
       )
       .all(LIBRARY_ITEM_TYPE) as { path: string; source: unknown }[];
-    const exact = rows.find((row) => row.source === pdfPath);
-    if (exact) return exact.path;
-    const name = path.posix.basename(pdfPath).toLowerCase();
-    const byName = rows.filter(
-      (row) =>
-        typeof row.source === "string" &&
-        path.posix.basename(row.source).toLowerCase() === name,
+    return rows.filter(
+      (row): row is LibraryRow => typeof row.source === "string",
     );
-    return byName.length === 1 ? (byName[0]?.path ?? null) : null;
   } finally {
     db.close();
   }
 }
 
+function inVault(root: string, relative: string): boolean {
+  try {
+    return exists(resolveInVault(root, relative));
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Keeps a companion note's `source` pointing at its PDF after a rename
- * through Copper. Failures are ignored: the file-name fallback in
- * `findLibraryNote` still finds the note.
+ * Finds the companion note for a PDF: first by exact `source`, then by a
+ * note with the same PDF file name whose own PDF is gone, which means the PDF
+ * moved outside Copper. A note whose PDF still exists belongs to that PDF.
+ */
+export function findLibraryNote(
+  root: string,
+  dbPath: string,
+  pdfPath: string,
+): string | null {
+  const rows = libraryNotes(dbPath);
+  const exact = rows.find((row) => row.source === pdfPath);
+  if (exact) return exact.path;
+  const name = path.posix.basename(pdfPath).toLowerCase();
+  const orphans = rows.filter(
+    (row) =>
+      path.posix.basename(row.source).toLowerCase() === name &&
+      !inVault(root, row.source),
+  );
+  return orphans.length === 1 ? (orphans[0]?.path ?? null) : null;
+}
+
+/**
+ * Keeps companion notes connected after a PDF, a note or a folder with either
+ * is renamed through Copper: `source` and every link to the PDF, highlights
+ * included, point at the new place. A note that can't be updated is skipped,
+ * because the rename itself already succeeded.
  */
 export function followLibraryRename(
   root: string,
   dbPath: string,
-  from: string,
+  fromInput: string,
   to: string,
 ): void {
-  if (!/\.pdf$/i.test(from) || !/\.pdf$/i.test(to)) return;
+  const from = toPosix(fromInput);
+  const moved = (value: string) =>
+    value === from
+      ? to
+      : value.startsWith(`${from}/`)
+        ? `${to}${value.slice(from.length)}`
+        : value;
+  let rows: LibraryRow[];
   try {
-    const notePath = findLibraryNote(dbPath, from);
-    if (!notePath) return;
-    updateProperties(root, notePath, { source: to });
-    indexFilePath(dbPath, root, notePath);
+    rows = libraryNotes(dbPath);
   } catch {
-    // The rename itself succeeded; the note can be found again later.
+    return;
+  }
+  for (const row of rows) {
+    const note = { from: row.path, to: moved(row.path) };
+    const pdf = { from: row.source, to: moved(row.source) };
+    if (note.from === note.to && pdf.from === pdf.to) continue;
+    try {
+      if (pdf.from !== pdf.to)
+        updateProperties(root, note.to, { source: pdf.to });
+      const [contents, revision] = readFile(root, note.to);
+      const next = relinkFile(contents, note, pdf);
+      if (next !== contents) saveFile(root, note.to, next, revision.hash);
+      indexFilePath(dbPath, root, note.to);
+    } catch {
+      // Broken frontmatter or a missing note must not block the others.
+    }
   }
 }

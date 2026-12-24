@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { parseHighlights } from "../../../src/features/library/pdf-highlights";
 import { indexVault } from "../index/indexer";
 import {
   createCompanionNote,
@@ -75,6 +76,16 @@ describe("library import", () => {
     expect(fs.readdirSync(root)).toEqual([]);
   });
 
+  it("refuses a PDF that the reader could not open, without copying it", () => {
+    const root = tmp("copper-lib-");
+    const big = externalPdf("big.pdf");
+    fs.truncateSync(big, 200 * 1024 * 1024 + 1);
+    expect(() => importPdf(root, "Library", big, "2026-12-23")).toThrow(
+      "200 MiB",
+    );
+    expect(fs.readdirSync(root)).toEqual([]);
+  });
+
   it("creates a companion note for a PDF already in the Vault", () => {
     const root = tmp("copper-lib-");
     fs.mkdirSync(path.join(root, "Papers"));
@@ -105,9 +116,17 @@ describe("findLibraryNote", () => {
       path.join(root, "Notes/x.md"),
     );
     indexVault(dbPath, root);
-    expect(findLibraryNote(dbPath, "Library/Inbox/x.pdf")).toBe("Notes/x.md");
-    expect(findLibraryNote(dbPath, "Elsewhere/x.pdf")).toBe("Notes/x.md");
-    expect(findLibraryNote(dbPath, "Library/Inbox/other.pdf")).toBeNull();
+    const find = (pdf: string) => findLibraryNote(root, dbPath, pdf);
+    expect(find("Library/Inbox/x.pdf")).toBe("Notes/x.md");
+    // The note's own PDF still exists, so another x.pdf is a different paper.
+    expect(find("Elsewhere/x.pdf")).toBeNull();
+    fs.mkdirSync(path.join(root, "Elsewhere"));
+    fs.renameSync(
+      path.join(root, item.pdfPath),
+      path.join(root, "Elsewhere/x.pdf"),
+    );
+    expect(find("Elsewhere/x.pdf")).toBe("Notes/x.md");
+    expect(find("Library/Inbox/other.pdf")).toBeNull();
   });
 });
 
@@ -130,6 +149,65 @@ describe("followLibraryRename", () => {
     expect(fs.readFileSync(path.join(root, item.notePath), "utf8")).toContain(
       "source: Library/new.pdf",
     );
-    expect(findLibraryNote(dbPath, "Library/new.pdf")).toBe(item.notePath);
+    expect(findLibraryNote(root, dbPath, "Library/new.pdf")).toBe(
+      item.notePath,
+    );
+  });
+
+  function setup() {
+    const root = tmp("copper-lib-");
+    const dbPath = path.join(tmp("copper-db-"), "index.sqlite");
+    fs.mkdirSync(path.join(root, "A"));
+    fs.mkdirSync(path.join(root, "B"));
+    fs.writeFileSync(path.join(root, "A/paper.pdf"), "%PDF-1.4");
+    createCompanionNote(root, "A/paper.pdf", "2026-12-23");
+    fs.appendFileSync(
+      path.join(root, "A/paper.md"),
+      "\n## Highlights\n\n> quote\n> [p. 2](paper.pdf#page=2&n=2)\n\n[other](more.pdf) [web](https://a.test/paper.pdf)\n",
+    );
+    indexVault(dbPath, root);
+    const rename = (from: string, to: string) => {
+      fs.renameSync(path.join(root, from), path.join(root, to));
+      followLibraryRename(root, dbPath, from, to);
+    };
+    const read = (note: string) =>
+      fs.readFileSync(path.join(root, note), "utf8");
+    return { root, dbPath, rename, read };
+  }
+
+  it("keeps highlights and links working when the PDF is renamed or moved", () => {
+    const { rename, read } = setup();
+    rename("A/paper.pdf", "B/New (1) #2.pdf");
+    const note = read("A/paper.md");
+    expect(note).toContain("[Open PDF](../B/New%20%281%29%20%232.pdf)");
+    expect(parseHighlights(note, "A/paper.md", "B/New (1) #2.pdf")).toEqual([
+      { quote: "quote", page: 2, occurrence: 2 },
+    ]);
+    expect(note).toContain("[other](more.pdf) [web](https://a.test/paper.pdf)");
+  });
+
+  it("keeps them working when the note moves", () => {
+    const { rename, read } = setup();
+    rename("A/paper.md", "B/paper.md");
+    const note = read("B/paper.md");
+    expect(parseHighlights(note, "B/paper.md", "A/paper.pdf")).toHaveLength(1);
+    expect(note).toContain('source: "A/paper.pdf"');
+  });
+
+  it("follows a folder that holds both", () => {
+    const { rename, read } = setup();
+    rename("A", "C");
+    const note = read("C/paper.md");
+    expect(note).toContain("source: C/paper.pdf");
+    expect(note).toContain("[Open PDF](paper.pdf)");
+    expect(parseHighlights(note, "C/paper.md", "C/paper.pdf")).toHaveLength(1);
+  });
+
+  it("leaves another paper's note alone when the names match", () => {
+    const { root, rename, read } = setup();
+    fs.writeFileSync(path.join(root, "B/paper.pdf"), "%PDF-1.4");
+    const before = read("A/paper.md");
+    rename("B/paper.pdf", "B/other.pdf");
+    expect(read("A/paper.md")).toBe(before);
   });
 });

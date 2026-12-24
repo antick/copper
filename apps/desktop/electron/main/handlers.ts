@@ -251,8 +251,11 @@ export async function handleCommand(
       return null;
     }
     case "find_library_note":
-      vaultRoot(str("vaultId"));
-      return findLibraryNote(dbPath(str("vaultId")), str("path"));
+      return findLibraryNote(
+        vaultRoot(str("vaultId")),
+        dbPath(str("vaultId")),
+        str("path"),
+      );
     case "rebuild_vault_index":
       return rebuildIndex(dbPath(str("vaultId")), vaultRoot(str("vaultId")));
     case "index_open_vault":

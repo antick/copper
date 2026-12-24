@@ -36,7 +36,3 @@ export function clearHighlightGroups(prefix: string) {
   }
   if (changed) refresh();
 }
-
-export function highlightGroup(key: string): readonly Range[] {
-  return groups.get(key) ?? [];
-}
