@@ -5,6 +5,11 @@ import {
 } from "@/lib/copper/editor-typography";
 import { copperInvoke } from "@/lib/copper/invoke";
 import {
+  normalizePinnedSearches,
+  normalizeSavedSearches,
+  type SavedSearch,
+} from "@/lib/copper/saved-searches";
+import {
   DEFAULT_ISSUE_ID_PREFIX,
   type IssueColumnId,
   normalizeIssueColumnWidths,
@@ -138,6 +143,8 @@ export interface VaultSession {
   tasksPinnedProjects: string[];
   tasksListColumnWidths: Partial<Record<IssueColumnId, number>>;
   journalView: JournalNavigation;
+  savedSearches: SavedSearch[];
+  pinnedSearches: string[];
 }
 
 export interface UnnormalizedVaultSession {
@@ -158,6 +165,8 @@ export interface UnnormalizedVaultSession {
   tasksPinnedProjects?: readonly string[] | null;
   tasksListColumnWidths?: Partial<Record<IssueColumnId, number>> | null;
   journalView?: unknown;
+  savedSearches?: unknown;
+  pinnedSearches?: unknown;
 }
 
 export const defaultSettings: CopperSettings = {
@@ -355,6 +364,7 @@ export function normalizeVaultSession(
     ? (session?.activeTasksTabId ?? null)
     : (tasksTabs[0]?.id ?? null);
   const journalView = normalizeJournalNavigation(session?.journalView);
+  const savedSearches = normalizeSavedSearches(session?.savedSearches);
 
   return {
     tabs,
@@ -381,6 +391,11 @@ export function normalizeVaultSession(
       session?.tasksListColumnWidths,
     ),
     journalView,
+    savedSearches,
+    pinnedSearches: normalizePinnedSearches(
+      session?.pinnedSearches,
+      savedSearches,
+    ),
   };
 }
 

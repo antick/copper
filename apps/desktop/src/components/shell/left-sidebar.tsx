@@ -13,6 +13,9 @@ import {
 import { useVaultTree } from "@/features/file-tree/queries";
 import type { FileTreeNode } from "@/features/file-tree/types";
 import { useNoteList } from "@/features/search/queries";
+import { SavedSearchNavList } from "@/features/search/saved-search-nav-list";
+import type { SavedSearchesModel } from "@/features/search/use-saved-searches";
+import type { SavedSearch } from "@/lib/copper/saved-searches";
 import type { SearchHit } from "@/lib/copper/search";
 import { fileName } from "@/lib/paths";
 
@@ -41,6 +44,9 @@ export function LeftSidebar({
   onPathRemoved,
   onBeforeFileOperation,
   fileActions,
+  savedSearches,
+  selectedSearchId,
+  onOpenSavedSearch,
 }: {
   selectedNav?: string;
   onSelectNav?: (id: string) => void;
@@ -62,6 +68,9 @@ export function LeftSidebar({
   onPathRemoved?: (path: string) => void;
   onBeforeFileOperation?: () => Promise<void>;
   fileActions?: NoteFileActions;
+  savedSearches?: SavedSearchesModel;
+  selectedSearchId?: string;
+  onOpenSavedSearch?: (search: SavedSearch) => void;
 }) {
   const tree = useVaultTree(vaultId);
   const mutations = useFileMutations(vaultId);
@@ -72,6 +81,8 @@ export function LeftSidebar({
     all: all.data?.length ?? 0,
     favorites: favorites?.length ?? 0,
   };
+  const pinnedEmpty =
+    !favorites?.length && !savedSearches?.pinnedSearches.length;
 
   return (
     <aside
@@ -106,8 +117,21 @@ export function LeftSidebar({
           })}
         </ul>
         <div className="copper-section-label">Pinned</div>
+        {savedSearches?.pinnedSearches.length ? (
+          <SavedSearchNavList
+            label="Pinned saved searches"
+            searches={savedSearches.pinnedSearches}
+            vaultId={vaultId}
+            selectedId={selectedSearchId}
+            pinnedIds={savedSearches.pinnedIds}
+            onOpen={(search) => onOpenSavedSearch?.(search)}
+            onAction={savedSearches.act}
+            onPinnedChange={savedSearches.setPinned}
+            onReorder={savedSearches.reorderPinned}
+          />
+        ) : null}
         <ul className="copper-nav-list">
-          {(favorites ?? []).length === 0 ? (
+          {pinnedEmpty ? (
             <li>
               <p className="copper-empty">Star a note to pin it here.</p>
             </li>
@@ -136,6 +160,22 @@ export function LeftSidebar({
             ))
           )}
         </ul>
+        {savedSearches?.searches.length ? (
+          <>
+            <div className="copper-section-label">Saved searches</div>
+            <SavedSearchNavList
+              label="Saved searches"
+              searches={savedSearches.searches}
+              vaultId={vaultId}
+              selectedId={selectedSearchId}
+              pinnedIds={savedSearches.pinnedIds}
+              onOpen={(search) => onOpenSavedSearch?.(search)}
+              onAction={savedSearches.act}
+              onPinnedChange={savedSearches.setPinned}
+              onReorder={savedSearches.reorder}
+            />
+          </>
+        ) : null}
         <div className="copper-section-heading">
           <div className="copper-section-label">Folders</div>
           <DropdownMenu.Root>

@@ -307,4 +307,29 @@ describe("settings", () => {
       journalView: null,
     });
   });
+
+  it("persists saved searches and their pins, dropping broken entries", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "copper-searches-"));
+    temps.push(dir);
+    saveSession(dir, "vault-searches", {
+      savedSearches: [
+        { id: "a", name: "Ideas", query: "idea" },
+        { id: "b", name: "Drafts", query: "draft" },
+        { id: "c", name: "Blank", query: " " },
+      ],
+      pinnedSearches: ["b", "c", "gone"],
+    });
+    expect(loadSession(dir, "vault-searches")).toMatchObject({
+      savedSearches: [
+        { id: "a", name: "Ideas", query: "idea" },
+        { id: "b", name: "Drafts", query: "draft" },
+      ],
+      pinnedSearches: ["b"],
+    });
+    saveSession(dir, "vault-old-searches", { favorites: [] });
+    expect(loadSession(dir, "vault-old-searches")).toMatchObject({
+      savedSearches: [],
+      pinnedSearches: [],
+    });
+  });
 });

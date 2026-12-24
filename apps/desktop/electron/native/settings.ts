@@ -13,6 +13,11 @@ import {
   normalizeEditorTypography,
 } from "../../src/lib/copper/editor-typography";
 import {
+  normalizePinnedSearches,
+  normalizeSavedSearches,
+  type SavedSearch,
+} from "../../src/lib/copper/saved-searches";
+import {
   DEFAULT_ISSUE_ID_PREFIX,
   type IssueColumnId,
   normalizeIssueColumnWidths,
@@ -85,6 +90,8 @@ export interface VaultSession {
   tasksPinnedProjects: string[];
   tasksListColumnWidths: Partial<Record<IssueColumnId, number>>;
   journalView: Record<string, unknown> | null;
+  savedSearches: SavedSearch[];
+  pinnedSearches: string[];
 }
 
 export const defaultSettings: CopperSettings = {
@@ -202,6 +209,7 @@ export function normalizeSession(
   raw?: Partial<VaultSession> | null,
 ): VaultSession {
   const tabs = normalizeTabs(raw?.tabs);
+  const savedSearches = normalizeSavedSearches(raw?.savedSearches);
   const favorites = [...new Set(raw?.favorites ?? [])].filter(
     (item) => typeof item === "string" && item.length > 0,
   );
@@ -270,6 +278,8 @@ export function normalizeSession(
       !Array.isArray(raw.journalView)
         ? raw.journalView
         : null,
+    savedSearches,
+    pinnedSearches: normalizePinnedSearches(raw?.pinnedSearches, savedSearches),
   };
 }
 

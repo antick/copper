@@ -13,6 +13,8 @@
 - Open links from the editor with `⌘`-click or `Ctrl`-click: Markdown links to Vault files, `[[wiki links]]`, PDF page links and web links. A plain click still places the cursor.
 - PDFs now appear in the note list with the notes of their folder.
 - Highlight text in a PDF, optionally with a comment. Highlights are saved in the companion note as quotes with a `file.pdf#page=N` link, which opens the reader at that page from reading mode. The reader's Highlights list jumps to each one and marks any whose text is no longer on its page.
+- Folders in the file tree show how many notes, PDFs, boards and sketches they hold, nested folders included, and the counts update as files change.
+- Save a Vault search as a list with **Save as list**. Saved searches appear in the Notes sidebar with their current result count. Open one to see its matching notes, and pin, rename, reorder by dragging or delete it. Lists are remembered per Vault and never change your notes.
 - Move whole Markdown blocks with `Alt+↑` and `Alt+↓`: a list item with its nested items, a heading with its section, or a paragraph, code block, table or quote. Numbered lists keep counting in order. In live preview, drag a block by the handle beside it.
 
 ### Changed

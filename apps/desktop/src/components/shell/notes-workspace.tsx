@@ -20,6 +20,7 @@ import {
 import type { NoteFileActions } from "@/features/file-tree/note-context-menu";
 import type { SupportedFileKind } from "@/features/file-tree/types";
 import { PdfReaderPane } from "@/features/library/pdf-reader-pane";
+import type { SavedSearchesModel } from "@/features/search/use-saved-searches";
 import { SketchPane } from "@/features/sketch/sketch-pane";
 import {
   editorPanes,
@@ -27,6 +28,7 @@ import {
   type SessionAction,
   type SessionState,
 } from "@/features/tabs/session-reducer";
+import type { SavedSearch } from "@/lib/copper/saved-searches";
 import type { SearchHit } from "@/lib/copper/search";
 import type { CopperSettings } from "@/lib/copper/settings";
 import { isMacPlatform } from "@/lib/platform";
@@ -55,6 +57,10 @@ export function NotesWorkspace({
   activeIsArchived,
   activeIsMarkdown,
   favoriteNotes,
+  savedSearches,
+  activeSavedSearchId,
+  savedSearchNotes,
+  onOpenSavedSearch,
   listTitle,
   searchInput,
   searchQuery,
@@ -87,6 +93,11 @@ export function NotesWorkspace({
   activeIsArchived: boolean;
   activeIsMarkdown: boolean;
   favoriteNotes: SearchHit[];
+  savedSearches?: SavedSearchesModel;
+  activeSavedSearchId?: string;
+  /** Results of the saved search shown in the note list. */
+  savedSearchNotes?: SearchHit[];
+  onOpenSavedSearch?: (search: SavedSearch) => void;
   listTitle: string;
   searchInput: string;
   searchQuery: string;
@@ -348,6 +359,9 @@ export function NotesWorkspace({
             leftCollapsed={false}
             onToggleLeft={() => updateSession({ type: "toggle-left" })}
             favorites={favoriteNotes}
+            savedSearches={savedSearches}
+            selectedSearchId={activeSavedSearchId}
+            onOpenSavedSearch={onOpenSavedSearch}
             fileActions={fileActions}
             onFileCreated={actions.openPinned}
             onPathRenamed={actions.renameSessionPaths}
@@ -368,7 +382,9 @@ export function NotesWorkspace({
             title={listTitle}
             vaultId={vaultId}
             scope={nav === "folder" ? folder : "all"}
-            notesOverride={nav === "favorites" ? favoriteNotes : undefined}
+            notesOverride={
+              nav === "favorites" ? favoriteNotes : savedSearchNotes
+            }
             searchInput={searchInput}
             onSearchInput={setSearchInput}
             searchOpen={listSearchOpen}

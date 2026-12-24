@@ -1290,6 +1290,13 @@ textarea,
   font-size: 13px;
 }
 
+.copper-vault-search-save {
+  flex-shrink: 0;
+  padding: 4px 2px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 .copper-vault-search-input {
   margin: 12px;
   border: 1px solid var(--border-strong);

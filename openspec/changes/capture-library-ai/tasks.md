@@ -46,8 +46,8 @@ All work lands in one pull request, one commit per task group.
 
 ## 6. Notes sidebar
 
-- [ ] 6.1 #19 Folder counts in the file tree, nested and live-updating; tests
-- [ ] 6.2 #20 Saved searches: Save as list, sidebar section with counts, open, rename, reorder, pin, delete; per-Vault session state; tests
+- [x] 6.1 #19 Folder counts in the file tree, nested and live-updating; tests
+- [x] 6.2 #20 Saved searches: Save as list, sidebar section with counts, open, rename, reorder, pin, delete; per-Vault session state; tests
 
 ## 7. Assistant
 

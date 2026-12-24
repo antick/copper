@@ -99,6 +99,8 @@ const session = object({
   tasksPinnedProjects: strings,
   tasksListColumnWidths: record,
   journalView: optional(record),
+  savedSearches: optional(list(object({ id: text, name: text, query: text }))),
+  pinnedSearches: optional(strings),
 });
 
 const commands: Record<string, Record<string, Rule>> = {

@@ -31,6 +31,11 @@ import {
   isArchivedPath,
 } from "@/features/search/notes-from-tree";
 import { useNoteList } from "@/features/search/queries";
+import {
+  savedSearchIdOfNav,
+  savedSearchNav,
+  useSavedSearches,
+} from "@/features/search/use-saved-searches";
 import { SettingsOverlay } from "@/features/settings/settings-overlay";
 import {
   useSaveSettings,
@@ -49,6 +54,7 @@ import { TasksWorkspace } from "@/features/tasks/tasks-workspace";
 import { invalidateIndexedViews } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 import { guessPlatform } from "@/lib/copper/platform";
+import type { SavedSearch } from "@/lib/copper/saved-searches";
 import type { WorkspaceMode } from "@/lib/copper/settings";
 import type { IssueColumnId } from "@/lib/copper/task-settings";
 import { isTaskSourcePath } from "../../../shared/task-paths";
@@ -98,6 +104,7 @@ export function AppShell({
   const [commandOpen, setCommandOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const [vaultSearchOpen, setVaultSearchOpen] = useState(false);
+  const [vaultSearchQuery, setVaultSearchQuery] = useState<string>();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>("notes");
   const [taskTabs, dispatchTaskTabs] = useReducer(
@@ -132,6 +139,30 @@ export function AppShell({
     setSettingsOpen(false);
     setWorkspaceMode("notes");
   }
+  const savedSearches = useSavedSearches({
+    onOpen: (search) => openSavedSearch(search),
+    onDeleted: (id) => {
+      setNav((current) => (current === savedSearchNav(id) ? "all" : current));
+    },
+  });
+  // The note list shows a saved search. Without one, Vault search does.
+  function openSavedSearch(search: SavedSearch) {
+    activateNotes();
+    if (settings.navigationLayout === "note-list") {
+      setNav(savedSearchNav(search.id));
+      setFolder("");
+      setSearchInput("");
+      return;
+    }
+    setVaultSearchQuery(search.query);
+    setVaultSearchOpen(true);
+  }
+  const activeSavedSearch = savedSearches.find(savedSearchIdOfNav(nav));
+  const savedSearchResults = useNoteList(
+    vaultId,
+    "all",
+    activeSavedSearch?.query ?? "",
+  );
   const noteActions = useNoteWorkspaceActions({
     activateNotes,
     vaultId,
@@ -189,6 +220,10 @@ export function AppShell({
       setTaskProjectOrder(saved.tasksProjectOrder);
       setTaskPinnedProjects(saved.tasksPinnedProjects);
       setTaskListColumnWidths(saved.tasksListColumnWidths);
+      savedSearches.restore(
+        saved.savedSearches ?? [],
+        saved.pinnedSearches ?? [],
+      );
       dispatch({
         type: "restore",
         session: {
@@ -212,7 +247,7 @@ export function AppShell({
     return () => {
       void unlisten.then((stop) => stop());
     };
-  }, [noteActions.restoreHistory, vaultId, queryClient]);
+  }, [noteActions.restoreHistory, savedSearches.restore, vaultId, queryClient]);
   useEffect(() => {
     if (!vaultId || restoredVaultId !== vaultId) return;
     const key = `viewer-note:${vaultId}`;
@@ -290,11 +325,15 @@ export function AppShell({
         tasksPinnedProjects: taskPinnedProjects,
         tasksListColumnWidths: taskListColumnWidths,
         journalView,
+        savedSearches: savedSearches.searches,
+        pinnedSearches: savedSearches.pinnedIds,
       });
     }, 250);
     return () => window.clearTimeout(timer);
   }, [
     session,
+    savedSearches.searches,
+    savedSearches.pinnedIds,
     journalView,
     taskListColumnWidths,
     taskPinnedProjects,
@@ -335,7 +374,7 @@ export function AppShell({
       ? "Favorites"
       : nav === "folder"
         ? folder || "Folder"
-        : "All Notes";
+        : (activeSavedSearch?.name ?? "All Notes");
 
   function showFocus() {
     setSettingsOpen(false);
@@ -465,6 +504,12 @@ export function AppShell({
             activeIsArchived={activeIsArchived}
             activeIsMarkdown={activeIsMarkdown}
             favoriteNotes={favoriteNotes}
+            savedSearches={savedSearches}
+            activeSavedSearchId={activeSavedSearch?.id}
+            savedSearchNotes={
+              activeSavedSearch ? (savedSearchResults.data ?? []) : undefined
+            }
+            onOpenSavedSearch={openSavedSearch}
             listTitle={listTitle}
             searchInput={searchInput}
             searchQuery={searchQuery}
@@ -577,12 +622,22 @@ export function AppShell({
       />
       <VaultSearchDialog
         open={vaultSearchOpen}
-        onOpenChange={setVaultSearchOpen}
+        onOpenChange={(open) => {
+          setVaultSearchOpen(open);
+          if (!open) setVaultSearchQuery(undefined);
+        }}
+        initialQuery={vaultSearchQuery}
+        onSaveSearch={(query) => {
+          setVaultSearchOpen(false);
+          setVaultSearchQuery(undefined);
+          savedSearches.save(query);
+        }}
         vaultId={vaultId}
         selectedPath={selectedPath}
         onOpen={noteActions.openPreview}
         onPin={noteActions.openPinned}
       />
+      {savedSearches.nameDialog}
     </div>
   );
   return (

@@ -14,13 +14,25 @@ SHALL update the count when files are added, moved or removed.
 
 ### Requirement: Saved searches
 
-The system SHALL let the user save a search query as a named list in the sidebar that shows its
-matching notes and count, ordered and pinned per Vault in session state.
+The system SHALL let the user save a Vault search query as a named list in the sidebar that shows
+its matching notes and count, ordered and pinned per Vault in session state. Pinned lists SHALL
+also appear in the Pinned section. With the note list shown, opening a list SHALL show its results
+in the note list; otherwise it SHALL open Vault search with the saved query.
 
 #### Scenario: Save a search
 
-- **WHEN** the user runs a search and chooses Save as list
+- **WHEN** the user runs a Vault search and chooses Save as list
 - **THEN** a list with that name appears in the sidebar and opening it shows current results
+
+#### Scenario: Pin and reorder
+
+- **WHEN** the user pins a saved search or drags it to a new place
+- **THEN** the list appears in Pinned or keeps its new order after the Vault is reopened
+
+#### Scenario: Folder counts include files
+
+- **WHEN** a folder holds a note, a PDF and a board
+- **THEN** its count is 3 and images or code files are not counted
 
 #### Scenario: Results change
 
