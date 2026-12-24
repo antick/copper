@@ -118,6 +118,11 @@ light or dark theme, uses fonts bundled with Copper and makes no network request
 - **WHEN** the user draws shapes, arrows, text or freehand lines in a sketch
 - **THEN** the drawing is saved to the `.excalidraw` file and can be opened by Excalidraw
 
+#### Scenario: Link on a shape
+
+- **WHEN** the user clicks the link icon of a shape with a web link
+- **THEN** the link opens in the browser
+
 ### Requirement: Drawing saves
 
 The system SHALL save board and sketch changes with a debounced, revision-checked save, and undo

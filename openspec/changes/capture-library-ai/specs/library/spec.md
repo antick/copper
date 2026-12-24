@@ -87,6 +87,11 @@ selection and in-document search, without modifying the PDF file.
 - **THEN** the reader shows the reason and offers to open the file in the system viewer, and
   Copper keeps running
 
+#### Scenario: PDF replaced while open
+
+- **WHEN** another app writes a new version of an open PDF
+- **THEN** the reader shows the new version at the same page and zoom
+
 #### Scenario: Reader beside the note
 
 - **WHEN** the user opens the companion note from the reader
