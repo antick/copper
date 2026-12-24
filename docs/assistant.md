@@ -1,0 +1,54 @@
+# Assistant
+
+The assistant is optional and off until you choose a provider in **Settings → Assistant**. With it
+off, Copper shows no AI actions and makes no AI requests.
+
+## What it can do
+
+- **Summarize** a note, a PDF or the Journal entries in view, with five templates. PDF summaries
+  cite pages, and Journal summaries cite entries.
+- **Explain** text you select in a note or PDF.
+- **Suggest** tags, a folder and next-step issues. Nothing changes until you accept a suggestion.
+- **Summarize web links** in a note. Copper downloads the page you pick, never one you didn't.
+- **Recap** your Journal daily or weekly. Recaps run while Copper and the Vault are open, and a
+  missed one runs the next time you open the Vault.
+
+Everything it writes is plain Markdown marked as AI text. A result is added to a note only when you
+choose to, except recaps, which create a new note at the time you set.
+
+## Providers
+
+| Provider | How you connect |
+| --- | --- |
+| ChatGPT plan | Sign in with ChatGPT in your browser |
+| Claude plan | Install Claude Code and sign in there |
+| Anthropic, OpenAI, OpenRouter, DeepSeek, Gemini, Mistral, Groq, xAI | Your own API key |
+| Ollama | A server on your computer or network |
+| Other | Any OpenAI-compatible server address, with an optional key |
+
+### ChatGPT plan
+
+Copper uses OpenAI's [sign-in for open-source apps](https://developers.openai.com/siwc/token-sharing-open-source).
+You sign in on OpenAI's page, and Copper asks only for permission to use your plan. It can't read
+your ChatGPT conversations. You can set a limit for Copper or disconnect it in
+[ChatGPT settings](https://chatgpt.com/settings/usage).
+
+### Claude plan
+
+Anthropic [doesn't let other apps](https://code.claude.com/docs/en/legal-and-compliance) offer a
+Claude login or handle its credentials, so Copper does neither. It runs the unmodified Claude Code
+you installed and signed in to, with every tool turned off, and Claude Code talks to Anthropic
+itself. If Claude Code is set up with an API key instead, that key is billed. If you'd rather not
+rely on Claude Code, use an Anthropic API key.
+
+## Privacy
+
+- **What is sent:** only the text needed for the action you choose, such as the note, the PDF's
+  text or the entries in view. Properties are left out. Suggestions also send your folder names and
+  existing tags.
+- **Where it goes:** straight from your computer to the provider you chose. Copper has no server in
+  between. The provider's own terms and retention apply.
+- **Keys and sign-ins** are encrypted with your system's secure storage, outside your Vaults, and
+  are never shown again. If there is no secure storage, Copper refuses to save them.
+- **Text inside your notes can't give the assistant orders:** it has no tools, can't open links or
+  change files, and images and HTML are removed from its answers.

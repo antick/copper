@@ -16,10 +16,10 @@ All work lands in one pull request, one commit per task group.
 ## 2. Shared foundations
 
 - [x] 2.1 Add a `pdf` kind to `electron/native/files/classification.ts`; update `classification.test.ts` and `tree.test.ts` to expect PDFs while other binaries stay hidden (vault delta)
-- [ ] 2.2 Add a main-process network module (Electron `net`) for link summaries: http(s) only, private address block with an opt-in for the Ollama URL, timeout, size and redirect caps; unit tests for each limit
+- [x] 2.2 Add a main-process network module for link summaries (Node `http`/`https`, so the address is checked for the connection itself): http(s) only, private address block, timeout, size and redirect caps; unit tests for each limit
 - [x] 2.3 Binary reads for PDFs: `read_binary_file` accepts the `pdf` kind after a `%PDF-` check, with a 200 MiB cap; tests
 - [x] 2.4 Library folder setting (default `Library/Inbox`) validated like the attachment folder in both processes, shown on the Files & Links settings page; tests
-- [ ] 2.5 Add Assistant and Experimental settings fields, routes and nav entries in `src/routes/settings/` and `settings-layout.tsx`; tests
+- [x] 2.5 Add the Assistant settings route and nav entry (nothing is experimental, so there is no Experimental page) in `src/routes/settings/` and `settings-layout.tsx`; tests
 - [x] 2.6 Add design tokens for every theme: `--radius-card`, `--radius-pill`, `--font-meta`, `--font-meta-tracking` and `--timeline-rail`, which mixes each theme's accent and border colors; solid high-contrast and forced-colors fallbacks (#28)
 
 ## 3. Editor additions
@@ -51,16 +51,16 @@ All work lands in one pull request, one commit per task group.
 
 ## 7. Assistant
 
-- [ ] 7.1 #13 Provider interface; Anthropic provider (`@anthropic-ai/sdk`, default `claude-opus-5-6`, adaptive thinking, streaming, refusal handling, cached system prompts); Ollama provider; tests with mocked clients
-- [ ] 7.2 #13 API key storage with `safeStorage` in app data; renderer sees only `hasKey`; refuse without encryption; tests
-- [ ] 7.3 Assistant settings page: provider, model, key, Ollama URL, Test connection, data retention note; assistant hidden until configured
-- [ ] 7.4 Streaming IPC channel with cancel; side panel UI reusing shared panels and focus return
-- [ ] 7.5 #11 Summaries with the five templates for notes, library items and Journal ranges, inserted under a template heading marked AI generated; failure leaves the note unchanged; tests
-- [ ] 7.6 #12 Explain selection from notes and the PDF reader, Insert into note as a quote with source; tests
-- [ ] 7.7 #25 Provenance: numbered inputs, cited output mapped to wiki, entry and PDF page links; tests that uncited claims get no invented sources
-- [ ] 7.8 #22 #26 Organize suggestions: tags, destination, next-step issues; apply only on accept through existing saves and conversion; tests
-- [ ] 7.9 #24 Recap routines: daily and weekly, scheduler while running, missed run at launch, no duplicates by `period`, failure state when the provider is missing; tests with a fake clock
-- [ ] 7.10 #23 Link summaries for web links in notes; tests
+- [x] 7.1 #13 Provider transports: Anthropic (`@anthropic-ai/sdk`, default `claude-opus-5-6`), Responses API, Chat Completions, Ollama and Claude Code, with streaming, cancel, refusal and cut-off handling; model lists; tests with fake servers and a fake Claude Code
+- [x] 7.2 #13 API keys and ChatGPT sign-in (registration, ID token checks, refresh, sign-out) stored with `safeStorage` in app data; the renderer sees only which providers have a key; refuse without encryption; keyring on Hyprland and similar; tests
+- [x] 7.3 Assistant settings page: provider, model, key, Ollama URL, Test connection, data retention note; assistant hidden until configured
+- [x] 7.4 Streaming IPC channel with cancel; side panel UI reusing shared panels and focus return
+- [x] 7.5 #11 Summaries with the five templates for notes, library items and Journal ranges, inserted under a template heading marked AI generated; failure leaves the note unchanged; tests
+- [x] 7.6 #12 Explain selection from notes and the PDF reader, Insert into note as a quote with source; tests
+- [x] 7.7 #25 Provenance: numbered inputs, cited output mapped to wiki, entry and PDF page links; tests that uncited claims get no invented sources
+- [x] 7.8 #22 #26 Organize suggestions: tags, folder and next-step issues, applied only on accept through existing saves; tests
+- [x] 7.9 #24 Recap routines: daily and weekly, scheduler while running, missed run at launch, no duplicates by `period`, failure state when the provider is missing; tests with a fake clock
+- [x] 7.10 #23 Link summaries for web links in notes; tests
 
 ## 8. Boards and sketches
 

@@ -62,7 +62,7 @@ feature exists but the adopted behavior is missing. **New** means it is not in C
   visible, and move whole blocks (list items with their children, paragraphs, fences, tables and
   heading sections) with Alt+Up/Down or a drag handle.
 - **Notes sidebar**: item counts on file-tree folders and saved searches as user-managed lists.
-- **Assistant (optional, off by default)**: bring your own Anthropic API key or a local Ollama
+- **Assistant (optional, off by default)**: connect a ChatGPT or Claude plan, an API key or a local Ollama
   model. Summary templates, explain selection, link summaries, tag and list suggestions,
   entry-to-issue suggestions and recap notes. Every result is plain Markdown that cites its source
   notes or entries. Keys are stored with the OS keychain via Electron `safeStorage`.

@@ -107,7 +107,7 @@ a PDF through Copper updates its companion note's `source`.
 
 ### Network fetches in the main process
 Link summaries use one module with Electron `net`. Limits: http and https only, no private or
-loopback addresses unless the user enables it for Ollama, 10 second timeout, 5 MB response cap,
+loopback addresses at connection time, 20 second timeout, 3 MiB response cap,
 redirects capped at 5. No content is written to the Vault without a user action.
 
 ### Invalid frontmatter errors
@@ -149,31 +149,60 @@ because Alt+Up/Down is the keyboard path, and it is not shown in read-only notes
 documents in limited decoration mode.
 
 ### Assistant providers
-A provider interface with two implementations:
-- **Anthropic** via `@anthropic-ai/sdk` in the main process, default model `claude-opus-5-6` with
-  adaptive thinking and streaming. The model is editable in settings. Settings note that this
-  model needs 30-day data retention on the user's account; under zero data retention, users pick
-  `claude-opus-5-5`. Check `stop_reason` for `refusal` and show it as an error, without
-  fallbacks, because the request is the user's own.
-- **Ollama** via its native HTTP API at a user-provided local URL.
+One request shape (system text, prompt, model, abort signal, text callback) with five transports in
+the main process:
+- **Anthropic** via `@anthropic-ai/sdk`, default model `claude-opus-5-6` at medium effort. The model
+  is editable. It needs 30-day data retention; settings point zero-retention users to
+  `claude-opus-5-5`. `refusal` is shown as an error, without fallbacks, because the request is the
+  user's own.
+- **Responses API** for an OpenAI key and for a ChatGPT plan, with only the fields plan use allows.
+- **Chat Completions** for OpenRouter, DeepSeek, Gemini, Mistral, Groq, xAI and custom servers.
+- **Ollama** via its native API, asking for a context window that fits the input, because Ollama
+  drops the overflow silently.
+- **Claude Code** as a child process.
 
-Stable system prompts per action are cached with `cache_control`. Output streams to the renderer
-through an IPC event channel with a cancel command. Alternative: one OpenAI-compatible client for
-both. Rejected: it is not the supported way to call Claude and loses refusal handling.
+Model lists come from each provider, so few model names are hardcoded. Prompts are sent once per
+action and are not cached: repeat runs on the same text are rare, and a cache write costs more.
+
+### Subscriptions and provider terms
+Checked on 2026-12-24.
+- **ChatGPT:** OpenAI publishes a flow for open-source, locally hosted apps
+  (https://developers.openai.com/siwc/token-sharing-open-source): dynamic client registration, a
+  loopback callback with PKCE, state and nonce, the `chatgpt.tokens.use.direct` scope, a stable
+  random host id, and rotating refresh tokens. Copper validates the ID token against OpenAI's keys,
+  serializes refreshes, revokes on sign-out and links to usage settings. Paid or hosted apps would
+  need OpenAI's approval, so this must be revisited if Copper stops being open source and local.
+- **Claude:** Anthropic's terms (https://code.claude.com/docs/en/legal-and-compliance) forbid other
+  apps from offering a claude.ai login, handling its tokens, or routing requests through plan
+  credentials for users. They allow products to run the unmodified Claude Code when each user signs
+  in with their own account and no sign-in method is disabled. Copper therefore spawns the user's
+  own install, never reads its credentials and avoids `--bare`, which blocks plan sign-in. The
+  boundary between the two rules is Anthropic's to interpret, so an API key stays the alternative.
+
+Claude Code runs in an empty temporary folder with tools, MCP servers, plugins and the browser
+turned off. `--tools ""` alone kept browser tools on, so Copper also passes `--no-chrome` and stops
+any run whose first event lists a tool.
+
+### Untrusted content
+Notes, PDFs and web pages can contain instructions aimed at the model. The model has no tools, its
+suggestions are checked against real folders and valid tags, and images and HTML are removed from
+every answer, because a remote image address could carry Vault text out.
 
 ### Secrets through safeStorage
-Keys are encrypted with Electron `safeStorage` and written to a file in app data. The renderer
-only receives `hasKey: boolean`. If `safeStorage.isEncryptionAvailable()` is false (some Linux
-setups without a keyring), saving is refused, as the spec requires.
+Keys and ChatGPT tokens are one JSON document encrypted with Electron `safeStorage` in app data. The
+renderer only learns which providers have a key. Saving is refused when encryption is unavailable
+or when Linux offers only `basic_text`, a fixed password. Chromium picks `basic_text` on desktops it
+does not know, such as Hyprland, even with a keyring running, so Copper asks for
+`gnome-libsecret` there.
 
 ### Provenance format
-Assistant output ends each section with a `Sources:` line of wiki links (`[[note]]`, Journal entry
-links, or PDF page links). Inputs are numbered when sent to the model and the model must cite
+Assistant output ends each section with a `Sources:` line of relative Markdown links to notes, Journal
+entries or PDF pages. Inputs are numbered when sent to the model and the model must cite
 numbers. Copper maps the numbers back to links and drops uncited claims' citations rather than
 inventing them.
 
 ### Recap routines while running
-Routines are stored in settings (time, cadence, scope, output folder). A scheduler in the main
+Routines are stored with the assistant settings in app data (time, cadence, scope, output folder). A scheduler in the main
 process checks every minute and at launch, and writes a recap only if no recap for that period
 exists, found by `type: recap` and `period` frontmatter. Missed routines run once at next launch.
 This resolves the proposal's open question: no running when closed.
@@ -239,7 +268,10 @@ transparency and high-contrast settings keep solid surfaces. No new palette is a
   redirect caps, no cookies, content sanitized before writing.
 - [AI output may be wrong] → Output is marked AI generated, cites sources and is inserted only on
   user action.
-- [API keys on Linux without a keyring] → Refuse to store and explain; Ollama still works.
+- [API keys on Linux without a keyring] → Refuse to store and explain; Ollama and Claude Code still
+  work.
+- [Provider terms for plans change] → Both connections are separate transports that can be removed
+  without touching the others.
 - [One large pull request is hard to review] → Commit per task group with its own tests, so the PR
   reads as a sequence of coherent commits.
 - [Text-search highlight anchoring breaks if the PDF changes] → Unmatched highlights are listed as

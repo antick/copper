@@ -72,6 +72,19 @@ plans distinguishable from implementation evidence.
 - [Tasks service tests](../apps/desktop/electron/native/tasks/service.test.ts)
 - [Tasks workspace tests](../apps/desktop/src/features/tasks/tasks-workspace.test.tsx)
 
+## Assistant
+
+- [Shared types, citations and answer cleanup](../apps/desktop/shared/assistant.ts)
+- [Providers](../apps/desktop/electron/native/assistant/providers.ts) and [tests](../apps/desktop/electron/native/assistant/providers.test.ts)
+- [ChatGPT sign-in](../apps/desktop/electron/native/assistant/chatgpt.ts) and [tests](../apps/desktop/electron/native/assistant/chatgpt.test.ts)
+- [Claude Code](../apps/desktop/electron/native/assistant/claude-code.ts) and [tests](../apps/desktop/electron/native/assistant/claude-code.test.ts)
+- [Config and secret storage tests](../apps/desktop/electron/native/assistant/storage.test.ts)
+- [Web page reader tests](../apps/desktop/electron/native/assistant/page-text.test.ts)
+- [Recap, citation and prompt tests](../apps/desktop/electron/native/assistant/recap.test.ts)
+- [Main-process commands and scheduler](../apps/desktop/electron/main/assistant.ts)
+- [Panel](../apps/desktop/src/features/assistant/assistant-panel.tsx) and [tests](../apps/desktop/src/features/assistant/assistant-panel.test.tsx)
+- [Settings](../apps/desktop/src/features/assistant/assistant-settings.tsx)
+
 ## Journal
 
 - [Markdown classification tests](../apps/desktop/src/features/journal/journal-model.test.ts)

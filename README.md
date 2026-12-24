@@ -147,6 +147,13 @@ For the desktop smoke test, run `pnpm build:desktop` and then
 `pnpm --dir apps/desktop exec node scripts/test-viewer.mjs` in a graphical session.
 Set `COPPER_TEST_BINARY` to an absolute packaged executable path to test it.
 
+## AI assistant
+
+The optional assistant summarizes and explains notes and PDFs, suggests tags and next steps, and
+writes Journal recaps. It is off until you connect a ChatGPT or Claude plan, an API key, Ollama or
+another OpenAI-compatible server. [Assistant](docs/assistant.md) explains the providers and what
+is sent.
+
 ## Supported files and file safety
 
 Copper’s full file tree intentionally opens a fixed set of local formats:

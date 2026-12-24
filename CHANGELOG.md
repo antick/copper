@@ -7,6 +7,10 @@
 - Use Focus to run Pomodoro sessions, a stopwatch or a countdown. Start from a note or issue to link the session automatically.
 - Plan time blocks, compare tracked time with task estimates, review weekly totals and optionally include a daily summary in Journal.
 - Enable the global timer shortcut separately for each Vault on each device. Focus history lives in `.copper/focus.json`.
+- Turn on an optional AI assistant in Settings → Assistant. Connect your ChatGPT plan, your Claude plan through your own Claude Code, an API key (Anthropic, OpenAI, OpenRouter, DeepSeek, Gemini, Mistral, Groq or xAI), Ollama, or any OpenAI-compatible server. Keys are encrypted with your system's secure storage. See [docs/assistant.md](docs/assistant.md) for what is sent and where.
+- Summarize notes, PDFs and Journal entries with five templates and links to the pages or entries used, explain selected text, get tag, folder and issue suggestions to accept one by one, and summarize web links in a note.
+- Schedule daily or weekly Journal recaps, written as notes with links to each entry.
+- Links to Journal entries in a note open the entry in Journal.
 - Draw on boards: **New board** creates a JSON Canvas (`.canvas`) file with text cards, sticky notes, shapes, cards for Vault notes, PDFs, images and web links, labelled arrows, groups that move their cards, and pen strokes. Double-click a file card to open it beside the board. Boards open in other JSON Canvas apps, and renaming a file in Copper updates the boards that show it.
 - Sketch freely with **New sketch**, which opens an embedded Excalidraw editor saved as an `.excalidraw` file. Its fonts ship with Copper, so sketches work offline and make no network requests.
 - Add PDFs to a Library with **Add PDF to Library…**. Copper copies the PDF into `Library/Inbox` (editable in Settings → Files & Links) and creates a companion note beside it. PDFs in the Vault now show in the file tree and open in a reader with page navigation, zoom and find.

@@ -9,8 +9,10 @@ Markdown that cites its sources and nothing is sent anywhere without explicit se
 
 ### Requirement: Opt-in provider configuration
 
-The system SHALL keep the assistant disabled until the user selects a provider in Assistant
-settings, and SHALL support an Anthropic API key or a local Ollama server.
+The system SHALL keep the assistant disabled until the user selects and connects a provider in
+Assistant settings. It SHALL support a ChatGPT plan, a Claude plan through the user's own Claude
+Code, API keys for Anthropic, OpenAI, OpenRouter, DeepSeek, Gemini, Mistral, Groq and xAI, a local
+Ollama server, and any OpenAI-compatible server address.
 
 #### Scenario: Fresh install
 
@@ -28,6 +30,64 @@ settings, and SHALL support an Anthropic API key or a local Ollama server.
 
 - **WHEN** the user selects Ollama with a local URL and model
 - **THEN** assistant requests go only to that URL
+
+#### Scenario: Unencrypted server address
+
+- **WHEN** the user enters an http address that is not on this computer or a private network
+- **THEN** Copper rejects it and keeps the previous address
+
+### Requirement: ChatGPT plan
+
+The system SHALL connect a ChatGPT plan only through OpenAI's published sign-in for open-source
+apps, in the system browser, and SHALL verify the returned identity and the granted plan
+permission before use.
+
+#### Scenario: Sign in
+
+- **WHEN** the user chooses Continue with ChatGPT and allows plan use
+- **THEN** the account is saved, becomes active, and the user is told once that requests use their
+  plan, with a link to manage usage
+
+#### Scenario: Plan use not allowed
+
+- **WHEN** the user signs in without allowing plan use
+- **THEN** no assistant request is sent with that account, and Copper says how to allow it
+
+#### Scenario: Usage limit
+
+- **WHEN** OpenAI reports a usage limit
+- **THEN** Copper shows it with a Manage usage link and does not switch to another provider
+
+#### Scenario: Sign out
+
+- **WHEN** the user signs out
+- **THEN** Copper revokes the session, deletes its tokens, and says so if OpenAI did not confirm
+
+### Requirement: Claude plan through Claude Code
+
+The system SHALL use a Claude plan only by running the user's own installed and unmodified Claude
+Code. It SHALL NOT offer a Claude login, read Claude credentials or restrict how Claude Code
+signs in, and SHALL run it with no tools.
+
+#### Scenario: Not signed in
+
+- **WHEN** Claude Code is missing or signed out
+- **THEN** settings explain how to install it and sign in there
+
+#### Scenario: A tool is enabled
+
+- **WHEN** Claude Code reports any enabled tool at the start of a run
+- **THEN** Copper stops it before an answer is used and explains why
+
+### Requirement: Untrusted content
+
+The system SHALL treat Vault and web content sent to a model as data, SHALL give the model no
+tools, and SHALL remove images and HTML from its answers before showing or saving them.
+
+#### Scenario: A note asks for an image
+
+- **WHEN** an answer contains an image with a remote address
+- **THEN** Copper shows and saves it as a plain link and loads nothing
 
 ### Requirement: Secret storage
 
@@ -53,8 +113,13 @@ templates: concise overview, detailed analysis, key findings, method summary and
 #### Scenario: Summarize a library item
 
 - **WHEN** the user chooses Summarize with a template on a library item
-- **THEN** the summary is inserted into the companion note under a heading naming the template,
-  marked as AI generated, and stays fully editable
+- **THEN** the panel shows the summary, and Add to note writes it into the companion note under a
+  heading naming the template, marked as written by AI and fully editable
+
+#### Scenario: Input too long
+
+- **WHEN** the text is longer than one request allows
+- **THEN** Copper says so and sends nothing instead of cutting the text
 
 #### Scenario: Request fails
 
@@ -85,8 +150,8 @@ each claim group to the notes, entries or PDF pages used.
 
 ### Requirement: Organize suggestions
 
-The system SHALL suggest tags, a destination folder or saved search, and next-step issues for an
-entry or note, and SHALL apply a suggestion only when the user accepts it.
+The system SHALL suggest tags and next-step issues for an entry or note, and a destination folder
+for a note, and SHALL apply a suggestion only when the user accepts it.
 
 #### Scenario: Accept a tag suggestion
 
@@ -96,8 +161,8 @@ entry or note, and SHALL apply a suggestion only when the user accepts it.
 #### Scenario: Suggest an issue
 
 - **WHEN** the user accepts a suggested next step
-- **THEN** Copper creates the issue through the existing entry-to-issue conversion with the
-  suggested title and links back to the entry
+- **THEN** Copper creates an issue with the suggested title that links back to the entry or note,
+  and leaves the entry in Journal
 
 ### Requirement: Recap routines
 
@@ -123,5 +188,10 @@ the note that contains the link.
 #### Scenario: Summarize a link
 
 - **WHEN** the user chooses Summarize on a web link in a note
-- **THEN** Copper fetches the page in the main process and inserts a short summary below the link
-  with the source URL
+- **THEN** Copper fetches the page in the main process and shows a short summary, and Insert below
+  link adds it to the note with the source URL
+
+#### Scenario: Private address
+
+- **WHEN** a link or a redirect leads to a private or loopback address
+- **THEN** Copper refuses it without connecting
