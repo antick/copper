@@ -152,25 +152,31 @@ export function entrySources(
   }));
 }
 
+/**
+ * A free path for a recap. The routine's time tells it apart from another
+ * routine's recap of the same day in the same folder.
+ */
 export function recapPath(
-  routine: Pick<AssistantRoutine, "cadence" | "folder">,
+  root: string,
+  routine: Pick<AssistantRoutine, "cadence" | "folder" | "time">,
   period: Pick<RecapPeriod, "name">,
 ): string {
-  const name =
-    routine.cadence === "weekly"
-      ? `Weekly recap ${period.name}`
-      : `Daily recap ${period.name}`;
-  return `${routine.folder}/${name}.md`;
+  const kind = routine.cadence === "weekly" ? "Weekly" : "Daily";
+  const plain = `${routine.folder}/${kind} recap ${period.name}`;
+  const timed = `${plain} ${routine.time.replace(":", "")}`;
+  for (let n = 0; ; n += 1) {
+    const stem = n === 0 ? plain : n === 1 ? timed : `${timed} ${n}`;
+    if (!fs.existsSync(resolveInVault(root, `${stem}.md`))) return `${stem}.md`;
+  }
 }
 
-/** The recap already written for a period, even if it was renamed. */
+/** The indexed recap a routine wrote for a period, even if it was renamed. */
 export function findRecap(
   root: string,
   dbPath: string,
-  path: string,
+  routineId: string,
   period: RecapPeriod,
 ): string | null {
-  if (fs.existsSync(resolveInVault(root, path))) return path;
   const db = openIndex(dbPath);
   try {
     const rows = db
@@ -184,7 +190,8 @@ export function findRecap(
       rows.find((row) => {
         try {
           const [source] = readFile(root, row.path);
-          return parseFrontmatter(source).values.period === period.key;
+          const { values } = parseFrontmatter(source);
+          return values.period === period.key && values.routine === routineId;
         } catch {
           return false;
         }
@@ -197,6 +204,7 @@ export function findRecap(
 
 export function recapNote(
   path: string,
+  routineId: string,
   period: RecapPeriod,
   sources: readonly AssistantSource[],
   text: string,
@@ -209,6 +217,7 @@ export function recapNote(
   return `---
 type: recap
 period: ${JSON.stringify(period.key)}
+routine: ${JSON.stringify(routineId)}
 generated: ${JSON.stringify(model)}
 ---
 
@@ -223,6 +232,6 @@ ${resolveCitations(text, links)}
 /** Writes a recap, refusing to replace a file that appeared meanwhile. */
 export function writeRecap(root: string, path: string, contents: string) {
   if (fs.existsSync(resolveInVault(root, path)))
-    throw CopperError.invalid("A recap for this period already exists");
+    throw CopperError.invalid("A file with this recap’s name already exists");
   return createFile(root, path, contents);
 }

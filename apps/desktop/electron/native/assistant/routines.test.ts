@@ -149,6 +149,34 @@ describe("scheduled recaps", () => {
     expect(read("Daily recap 2026-12-28.md")).toContain("Entries: 1");
   });
 
+  it("keeps two recaps of one day apart, and never replaces a note", async () => {
+    const day = setup();
+    const evening = setup({ id: "e", time: "20:00" });
+    at(24, 17);
+    write("One");
+    at(24, 18, 1);
+    await day.tick();
+    at(24, 19);
+    write("Two");
+    at(24, 20, 1);
+    await evening.tick();
+    expect(day.notes()).toEqual([
+      "Daily recap 2026-12-24 2000.md",
+      "Daily recap 2026-12-24.md",
+    ]);
+    expect(day.read("Daily recap 2026-12-24.md")).toContain("Entries: 1");
+    expect(day.read("Daily recap 2026-12-24 2000.md")).toContain("Entries: 2");
+
+    const mine = path.join(root, "Recaps", "Daily recap 2026-12-25.md");
+    fs.writeFileSync(mine, "My own note");
+    at(25, 9);
+    write("Three");
+    at(25, 18, 1);
+    await day.tick();
+    expect(fs.readFileSync(mine, "utf8")).toBe("My own note");
+    expect(day.read("Daily recap 2026-12-25 1800.md")).toContain("Entries: 2");
+  });
+
   it("writes a due recap on request only once", async () => {
     const { runNow, generate, current, tick } = setup({ enabled: false });
     at(24, 17);

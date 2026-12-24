@@ -92,10 +92,11 @@ describe("recap notes", () => {
 
   it("links the entries each section used and is found after a rename", () => {
     const period = periodEnding(routine(), at(24, 18));
-    const file = recapPath(routine(), period);
+    const file = recapPath(root, routine(), period);
     const source = entry(24);
     const contents = recapNote(
       file,
+      "r",
       period,
       [{ title: "2026-12-24 09:00", path: source.path, text: "Day" }],
       "## Progress\n- Shipped it [1]\n- Invented [7]",
@@ -107,16 +108,18 @@ describe("recap notes", () => {
     expect(contents).not.toContain("[7]");
 
     writeRecap(root, file, contents);
-    expect(findRecap(root, db, file, period)).toBe(file);
+    indexVault(db, root);
+    expect(findRecap(root, db, "r", period)).toBe(file);
+    expect(findRecap(root, db, "other", period)).toBeNull();
     expect(() => writeRecap(root, file, "again")).toThrow("already exists");
     fs.renameSync(path.join(root, file), path.join(root, "Moved.md"));
     indexVault(db, root);
-    expect(findRecap(root, db, file, period)).toBe("Moved.md");
+    expect(findRecap(root, db, "r", period)).toBe("Moved.md");
     expect(
       findRecap(
         root,
         db,
-        file,
+        "r",
         periodEnding(routine({ cadence: "weekly" }), at(24, 18)),
       ),
     ).toBeNull();

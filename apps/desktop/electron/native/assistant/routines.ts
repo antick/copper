@@ -124,8 +124,7 @@ export class RoutineRunner {
     try {
       const { root, db } = this.host.vault(routine.vaultId);
       indexVault(db, root);
-      const path = recapPath(routine, period);
-      const existing = findRecap(root, db, path, period);
+      const existing = findRecap(root, db, routine.id, period);
       if (existing) {
         settle("done", `Already written: ${existing}`);
         return existing;
@@ -140,10 +139,11 @@ export class RoutineRunner {
       );
       // The Vault can close, or another copy of the note appear, meanwhile.
       this.host.vault(routine.vaultId);
+      const path = recapPath(root, routine, period);
       const written = writeRecap(
         root,
         path,
-        recapNote(path, period, sources, answer.text, answer.model),
+        recapNote(path, routine.id, period, sources, answer.text, answer.model),
       );
       indexFilePath(db, root, written);
       settle("done", `Wrote ${written}`, written);
