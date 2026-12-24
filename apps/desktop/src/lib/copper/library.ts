@@ -16,7 +16,7 @@ export function addPdf(
   });
 }
 
-/** Writes a companion note beside a PDF that is already in the Vault. */
+/** A Vault PDF's companion note, written beside it when there is none. */
 export function createNote(
   vaultId: string,
   path: string,

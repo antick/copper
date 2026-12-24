@@ -49,15 +49,23 @@ vi.mock("@/lib/copper", () => ({
       read: async () => ({ raw: "", body: "", values: { tags: ["old"] } }),
       update: mock.updateProperties,
     },
+    library: {
+      createNote: async () => ({
+        pdfPath: "Library/paper.pdf",
+        notePath: "Library/paper.md",
+      }),
+    },
     search: { indexFile: async () => undefined },
     tasks: { createIssue: mock.createIssue },
   },
 }));
 
+let queryClient: QueryClient;
 const onMoveNote = vi.fn(async () => undefined);
 function setup(target: Parameters<typeof openAssistant>[0]) {
+  queryClient = new QueryClient();
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <AssistantPanel
           vaultId="v"
@@ -166,6 +174,24 @@ describe("AssistantPanel", () => {
     expect(
       screen.queryByRole("button", { name: "Insert into note" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("tells an open PDF reader which note it wrote to", async () => {
+    mock.run.mockResolvedValueOnce(answer("Plain words"));
+    const user = setup({
+      kind: "explain",
+      path: "Library/paper.pdf",
+      quote: "Quote",
+      page: 2,
+    });
+    // The reader looked before there was a note.
+    const key = ["library-note", "v", "Library/paper.pdf"];
+    queryClient.setQueryData(key, null);
+    await user.click(
+      await screen.findByRole("button", { name: "Insert into note" }),
+    );
+    await screen.findByText("Added to paper.md");
+    expect(queryClient.getQueryData(key)).toBe("Library/paper.md");
   });
 
   it("applies only accepted suggestions, and follows a moved note", async () => {

@@ -41,7 +41,7 @@ import {
   updateJournalEntry,
 } from "../native/journal/service";
 import {
-  createCompanionNote,
+  ensureCompanionNote,
   findLibraryNote,
   followLibraryRename,
   importPdf,
@@ -233,8 +233,9 @@ export async function handleCommand(
       return importPdf(root, str("libraryFolder"), source, localDay());
     }
     case "create_library_note":
-      return createCompanionNote(
+      return ensureCompanionNote(
         vaultRoot(str("vaultId")),
+        dbPath(str("vaultId")),
         str("path"),
         localDay(),
       );

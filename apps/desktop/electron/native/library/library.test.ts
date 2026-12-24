@@ -6,6 +6,7 @@ import { parseHighlights } from "../../../src/features/library/pdf-highlights";
 import { indexVault } from "../index/indexer";
 import {
   createCompanionNote,
+  ensureCompanionNote,
   findLibraryNote,
   followLibraryRename,
   importPdf,
@@ -74,6 +75,21 @@ describe("library import", () => {
       importPdf(root, "../outside", externalPdf(), "2026-12-23"),
     ).toThrow();
     expect(fs.readdirSync(root)).toEqual([]);
+  });
+
+  it("gives a PDF one note, however often it is asked for", () => {
+    const root = tmp("copper-lib-");
+    const dbPath = path.join(tmp("copper-db-"), "index.sqlite");
+    fs.writeFileSync(path.join(root, "paper.pdf"), "%PDF-1.4");
+    const ensure = () =>
+      ensureCompanionNote(root, dbPath, "paper.pdf", "2026-12-24").notePath;
+    expect([ensure(), ensure()]).toEqual(["paper.md", "paper.md"]);
+    fs.renameSync(path.join(root, "paper.md"), path.join(root, "Mine.md"));
+    indexVault(dbPath, root);
+    expect(ensure()).toBe("Mine.md");
+    // Deleted before the index noticed.
+    fs.rmSync(path.join(root, "Mine.md"));
+    expect(ensure()).toBe("paper.md");
   });
 
   it("refuses a PDF that the reader could not open, without copying it", () => {

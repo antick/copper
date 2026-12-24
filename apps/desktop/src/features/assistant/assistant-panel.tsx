@@ -1,4 +1,8 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  type QueryClient,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { Check, LoaderCircle, Plus, Sparkles, X } from "lucide-react";
 import {
   type ReactNode,
@@ -336,12 +340,16 @@ function WriteButton({
 }
 
 /** The note an answer about a file belongs in: the note, or a PDF's note. */
-async function noteFor(vaultId: string, path: string): Promise<string> {
+async function noteFor(
+  queryClient: QueryClient,
+  vaultId: string,
+  path: string,
+): Promise<string> {
   if (!isPdf(path)) return path;
-  return (
-    (await copper.library.findNote(vaultId, path)) ??
-    (await copper.library.createNote(vaultId, path)).notePath
-  );
+  const { notePath } = await copper.library.createNote(vaultId, path);
+  // An open reader shows and extends the same note.
+  queryClient.setQueryData(["library-note", vaultId, path], notePath);
+  return notePath;
 }
 
 async function readNote(vaultId: string, path: string): Promise<string> {
@@ -421,7 +429,7 @@ function SummaryView({
         result.model,
       );
     if (path) {
-      const note = await noteFor(vaultId, path);
+      const note = await noteFor(queryClient, vaultId, path);
       await changeNote(queryClient, vaultId, note, (contents) =>
         appendBlock(contents, block(note)),
       );
@@ -546,7 +554,7 @@ function ExplainView({
 
   async function insert(): Promise<string> {
     if (!result) throw new Error("There is no explanation to save.");
-    const note = await noteFor(vaultId, target.path);
+    const note = await noteFor(queryClient, vaultId, target.path);
     const [link] = sourceLinks(
       [{ title: "", path: target.path, page: target.page, text: "" }],
       note,

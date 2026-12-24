@@ -123,7 +123,25 @@ export function importPdf(
   }
 }
 
-/** Writes a companion note beside a PDF that is already in the Vault. */
+/**
+ * The companion note of a PDF in the Vault, written beside it when there is
+ * none. A PDF has one note, however many parts of the app ask for it.
+ */
+export function ensureCompanionNote(
+  root: string,
+  dbPath: string,
+  pdfInput: string,
+  added: string,
+): LibraryItem {
+  const pdfPath = toPosix(path.relative(root, resolveInVault(root, pdfInput)));
+  const notePath = findLibraryNote(root, dbPath, pdfPath);
+  if (notePath && inVault(root, notePath)) return { pdfPath, notePath };
+  const item = createCompanionNote(root, pdfPath, added);
+  indexFilePath(dbPath, root, item.notePath);
+  return item;
+}
+
+/** Writes a new companion note beside a PDF that is already in the Vault. */
 export function createCompanionNote(
   root: string,
   pdfInput: string,
