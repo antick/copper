@@ -200,6 +200,11 @@ the Vault at a chosen time while Copper is running, and run a missed routine onc
 - **WHEN** a recap is due in a Vault the user has switched away from
 - **THEN** nothing is sent or written until that Vault is shown again
 
+#### Scenario: Turned off while another recap runs
+
+- **WHEN** the user turns off or removes a due recap while another one is being written
+- **THEN** it does not run
+
 #### Scenario: Two recaps on one day
 
 - **WHEN** two recaps of the same kind end on the same day, or a note already has the recap's name
@@ -237,6 +242,16 @@ drop the panel and the remembered selection when the Vault changes.
 
 - **WHEN** the user opens Settings or Tasks and comes back
 - **THEN** the same answer is shown and nothing is sent to the provider again
+
+#### Scenario: Canceled while reading
+
+- **WHEN** the user cancels or closes the panel while Copper is still reading the note or PDF
+- **THEN** nothing is sent to the provider
+
+#### Scenario: File moved while the panel is open
+
+- **WHEN** the note, PDF or a folder with it is renamed or moved in Copper
+- **THEN** the panel keeps its answer, asks nothing again, and later actions use the new place
 
 #### Scenario: Selection from another file
 

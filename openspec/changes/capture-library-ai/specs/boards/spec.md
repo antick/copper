@@ -64,6 +64,12 @@ images and web links, and move, resize, recolor and delete them.
 - **THEN** it opens for writing, or a file or link card opens its target, and the focus returns to it
   after Escape or the end of the edit
 
+#### Scenario: Links in a card
+
+- **WHEN** the user follows a link in a card's text or note preview
+- **THEN** a Vault file opens beside the board, a web link opens in the browser, and a footnote or
+  heading link leaves the board as it is
+
 #### Scenario: New text card
 
 - **WHEN** the user adds a text card, sticky note or shape
