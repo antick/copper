@@ -195,6 +195,11 @@ the Vault at a chosen time while Copper is running, and run a missed routine onc
 - **WHEN** one or more scheduled recaps were missed or failed
 - **THEN** the next recap covers everything since the last one that was completed
 
+#### Scenario: Another Vault is shown
+
+- **WHEN** a recap is due in a Vault the user has switched away from
+- **THEN** nothing is sent or written until that Vault is shown again
+
 #### Scenario: Two recaps on one day
 
 - **WHEN** two recaps of the same kind end on the same day, or a note already has the recap's name

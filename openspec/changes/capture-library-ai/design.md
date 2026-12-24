@@ -237,7 +237,7 @@ and edge fields, so files written by other apps round-trip. Mapping to the spec:
 - colors use the JSON Canvas presets `1` to `6` or hex values.
 
 JSON Canvas groups are spatial, not parents, so dragging a group moves the cards whose bounds lie
-inside it, worked out when the drag starts. Pen strokes use `perfect-freehand` (MIT) and are kept
+inside it, worked out when the drag or arrow-key move starts. Pen strokes use `perfect-freehand` (MIT) and are kept
 in a top-level `copperStrokes` array of `{ id, color, size, points: [x, y, pressure][] }` in board
 coordinates, drawn as SVG paths in React Flow's viewport layer below the cards. The eraser removes
 the stroke under the pointer. Double-clicking a file card opens it beside the board; a link card

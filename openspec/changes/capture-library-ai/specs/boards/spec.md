@@ -78,7 +78,7 @@ The system SHALL let the user frame cards in labelled groups that move together.
 
 #### Scenario: Move a group
 
-- **WHEN** the user drags a group
+- **WHEN** the user drags a group or moves it with the arrow keys
 - **THEN** the cards inside it move with it
 
 ### Requirement: Board drawing
