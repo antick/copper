@@ -195,6 +195,12 @@ the Vault at a chosen time while Copper is running, and run a missed routine onc
 - **WHEN** one or more scheduled recaps were missed or failed
 - **THEN** the next recap covers everything since the last one that was completed
 
+#### Scenario: Two recaps on one day
+
+- **WHEN** two recaps of the same kind end on the same day, or a note already has the recap's name
+- **THEN** each recap gets its own note, the later one with its time in the name, and no note is
+  replaced
+
 #### Scenario: Too much to recap
 
 - **WHEN** the entries are too long for one request

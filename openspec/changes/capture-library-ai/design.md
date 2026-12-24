@@ -204,7 +204,7 @@ inventing them.
 ### Recap routines while running
 Routines are stored with the assistant settings in app data (time, cadence, scope, output folder). A scheduler in the main
 process checks every minute and at launch, and writes a recap only if no recap for that period
-exists, found by `type: recap` and `period` frontmatter. Missed routines run once at next launch.
+exists for that routine, found by `type: recap`, `period` and `routine` frontmatter. Missed routines run once at next launch.
 A period runs from the end of the last completed one (`coveredTo`) to a scheduled time, so entries
 written after a recap, or before runs that were missed or failed, are in the next one. The first
 recap covers one day or week. Only text that is too long moves `coveredTo` past a failure, because

@@ -33,7 +33,7 @@ Markdown note that records the item's source in frontmatter.
 
 - **WHEN** the PDF or its note is renamed or moved inside the Vault
 - **THEN** Copper updates the note's `source`, its link to the PDF and its highlight links, and
-  still finds the companion note
+  still finds the companion note, also in a note or reader that is open
 
 #### Scenario: Several features need the note
 
