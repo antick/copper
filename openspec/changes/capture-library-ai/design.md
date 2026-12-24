@@ -224,7 +224,10 @@ each view: React Flow changes go through a small history stack, Excalidraw keeps
 ### Design refinements through tokens
 Add tokens in both palette files for every theme: `--radius-card` (12px), `--radius-pill`
 (999px), `--font-meta` (mono caps label: `ui-monospace`, 10.5px, `letter-spacing: .06em`,
-uppercase) and a `--timeline-rail` color. The Journal gets a timeline rail with entry dots and
+uppercase, with `--font-meta-tracking`) and a `--timeline-rail` color. The shared tokens live once in
+the base palette block. The rail mixes each theme's accent and border colors, so every light and
+dark theme gets its own rail without a per-theme value, and it turns solid under
+`prefers-contrast: more` and forced colors. The Journal gets a timeline rail with entry dots and
 pill day dividers. Reduced
 transparency and high-contrast settings keep solid surfaces. No new palette is added, and the
 42px top bar is unchanged.

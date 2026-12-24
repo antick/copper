@@ -19,6 +19,7 @@
 
 ### Changed
 
+- Journal entries sit on a timeline: a rail with a dot per entry, pill-shaped day labels, timestamps in small monospace capitals and rounder cards. The rail follows every light and dark theme and turns solid when the system asks for more contrast.
 - Invalid frontmatter now shows the line and reason in the editor and the Properties panel, and live preview keeps the broken block visible until it is fixed.
 
 ## 0.3.0 — 2026-12-20

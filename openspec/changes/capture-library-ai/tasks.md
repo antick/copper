@@ -20,7 +20,7 @@ All work lands in one pull request, one commit per task group.
 - [x] 2.3 Binary reads for PDFs: `read_binary_file` accepts the `pdf` kind after a `%PDF-` check, with a 200 MiB cap; tests
 - [x] 2.4 Library folder setting (default `Library/Inbox`) validated like the attachment folder in both processes, shown on the Files & Links settings page; tests
 - [ ] 2.5 Add Assistant and Experimental settings fields, routes and nav entries in `src/routes/settings/` and `settings-layout.tsx`; tests
-- [ ] 2.6 Add design tokens in both palette files for every theme: `--radius-card`, `--radius-pill`, `--font-meta`, `--timeline-rail`; reduced-transparency fallbacks (#28)
+- [x] 2.6 Add design tokens for every theme: `--radius-card`, `--radius-pill`, `--font-meta`, `--font-meta-tracking` and `--timeline-rail`, which mixes each theme's accent and border colors; solid high-contrast and forced-colors fallbacks (#28)
 
 ## 3. Editor additions
 
@@ -42,7 +42,7 @@ All work lands in one pull request, one commit per task group.
 
 ## 5. Design
 
-- [ ] 5.1 #28 Journal visual refinements: timeline rail with entry dots, pill day dividers, mono caps metadata, card radius tokens; check every light and dark theme
+- [x] 5.1 #28 Journal visual refinements: timeline rail with entry dots, pill day dividers, mono caps metadata, card radius tokens; check every light and dark theme
 
 ## 6. Notes sidebar
 
