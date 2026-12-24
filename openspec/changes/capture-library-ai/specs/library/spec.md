@@ -104,6 +104,16 @@ PDF (`file.pdf#page=N`).
 - **THEN** a `> quoted text` block with the page link and comment is appended under a
   Highlights heading in the companion note and the reader shows the highlight
 
+#### Scenario: Comment canceled
+
+- **WHEN** the user cancels a comment and then highlights another passage
+- **THEN** the canceled comment is not saved
+
+#### Scenario: Comment that looks like a heading
+
+- **WHEN** a comment line starts with `# `
+- **THEN** it is saved as text, and later highlights go below that comment
+
 #### Scenario: Note changed elsewhere
 
 - **WHEN** the companion note changed on disk since Copper last read it

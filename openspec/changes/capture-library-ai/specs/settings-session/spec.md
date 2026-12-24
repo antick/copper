@@ -16,3 +16,8 @@ the library folder and assistant provider.
 
 - **WHEN** the user enters a path that leaves the Vault
 - **THEN** the main process rejects it and settings keep the previous value
+
+#### Scenario: Folder in Archive
+
+- **WHEN** the user sets the library folder or a recap's folder to Archive or a folder inside it
+- **THEN** Copper says that Archive is reserved, keeps the previous value, and copies or sends nothing
