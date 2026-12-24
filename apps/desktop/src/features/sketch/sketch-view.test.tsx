@@ -89,6 +89,8 @@ async function setup() {
     </QueryClientProvider>,
   );
   await screen.findByText("Canvas");
+  // Nobody can draw before the loaded scene is reported, so neither may a test.
+  await waitFor(() => expect(mocks.sketches).not.toHaveLength(0));
   return { client, ...view };
 }
 
@@ -240,7 +242,6 @@ it("opens a shape's link in the browser, once", async () => {
 
 it("never replaces a change on disk that arrives during a stroke", async () => {
   const { client } = await setup();
-  // Set delays, so a busy computer can't make this run out of time.
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   onTestFinished(() => void vi.useRealTimers());
   draw("mine");
