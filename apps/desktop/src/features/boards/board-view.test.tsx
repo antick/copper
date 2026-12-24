@@ -30,10 +30,17 @@ vi.mock("@xyflow/react", async (original) => ({
         {props.nodes?.map((node) => {
           const Card = props.nodeTypes?.[node.type ?? ""];
           return Card ? (
-            <Card
+            <div
               key={node.id}
-              {...({ ...node, selected: false } as unknown as NodeProps)}
-            />
+              className="react-flow__node"
+              data-id={node.id}
+              data-testid={node.id}
+              tabIndex={-1}
+            >
+              <Card
+                {...({ ...node, selected: false } as unknown as NodeProps)}
+              />
+            </div>
           ) : null;
         })}
         {props.children}
@@ -228,4 +235,35 @@ it("restores a group label on Escape, on disk too", async () => {
   await act(() => flushOpenDocuments("v"));
   expect(saved().nodes[0]).not.toHaveProperty("label");
   expect(screen.getByRole("button", { name: "Undo" })).toBeDisabled();
+});
+
+it("writes on a card with Enter and returns the focus to it", async () => {
+  const user = await setup();
+  screen.getByTestId("in").focus();
+  await user.keyboard("{Enter}");
+  const field = screen.getByLabelText("Card text");
+  expect(field).toHaveFocus();
+  expect(field).toHaveValue("in");
+  await user.keyboard("!{Escape}");
+  expect(screen.getByTestId("in")).toHaveFocus();
+  expect(screen.getByText("in")).toBeInTheDocument();
+  await user.keyboard("{Enter}");
+  await user.type(screen.getByLabelText("Card text"), "!");
+  await user.keyboard("{Control>}{Enter}{/Control}");
+  expect(screen.getByTestId("in")).toHaveFocus();
+  expect(screen.getByText("in!")).toBeInTheDocument();
+
+  screen.getByTestId("g").focus();
+  await user.keyboard("{Enter}Plan{Enter}");
+  expect(screen.getByText("Plan")).toBeInTheDocument();
+  expect(screen.queryByLabelText("Group label")).not.toBeInTheDocument();
+});
+
+it("starts writing on a new card, but not again after undo and redo", async () => {
+  const user = await setup();
+  await user.click(screen.getByRole("button", { name: "Text card" }));
+  expect(screen.getByLabelText("Card text")).toHaveFocus();
+  await user.click(screen.getByRole("button", { name: "Undo" }));
+  await user.click(screen.getByRole("button", { name: "Redo" }));
+  expect(screen.queryByLabelText("Card text")).not.toBeInTheDocument();
 });

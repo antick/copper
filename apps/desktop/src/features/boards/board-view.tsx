@@ -61,6 +61,8 @@ import {
   CanvasParseError,
   type CopperShape,
   colorValue,
+  type FileNode,
+  type LinkNode,
   newId,
   PRESET_COLORS,
   parseCanvas,
@@ -238,6 +240,7 @@ function BoardCanvas({
     >(),
   );
   const [picking, setPicking] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
   const { requestName, nameDialog } = useFileNameDialog();
   const tree = useVaultTree(vaultId);
   const filePaths = useMemo(
@@ -459,6 +462,7 @@ function BoardCanvas({
         { ...flowNode, selected: true },
       ]);
       commit();
+      return node.id;
     },
     [commit, setNodes, viewportCenter],
   );
@@ -470,13 +474,14 @@ function BoardCanvas({
         : shape
           ? CARD_SIZES.shape
           : CARD_SIZES.text;
-    addCard({
+    const id = addCard({
       type: "text",
       text: "",
       ...size,
       ...(shape ? { copperShape: shape } : {}),
       ...(shape === "sticky" ? { color: "3" } : {}),
     } as Omit<CanvasNode, "id" | "x" | "y">);
+    if (id) setEditing(id);
   };
 
   const addFile = (file: string) => {
@@ -619,8 +624,16 @@ function BoardCanvas({
       },
       openFile: (file) => onOpenFile?.(file),
       openLink: (url) => void window.copperDesktop?.openExternal?.(url),
+      editing,
+      onEditing: () => setEditing(null),
+      focusItem: (id) =>
+        frame.current
+          ?.querySelector<HTMLElement | SVGElement>(
+            `:is(.react-flow__node, .react-flow__edge)[data-id="${CSS.escape(id)}"]`,
+          )
+          ?.focus(),
     }),
-    [commit, onOpenFile, readOnly, send, setEdges, setNodes, vaultId],
+    [editing, commit, onOpenFile, readOnly, send, setEdges, setNodes, vaultId],
   );
 
   function boardPoint(event: ReactPointerEvent) {
@@ -677,9 +690,25 @@ function BoardCanvas({
     }
   }
 
+  /** Does what a double-click does: writes on an item, or opens its file. */
+  const activate = (id: string) => {
+    const card = nodesRef.current.find((node) => node.id === id)?.data.card;
+    if (card?.type === "file") actions.openFile((card as FileNode).file);
+    else if (card?.type === "link") actions.openLink((card as LinkNode).url);
+    else if (!readOnly) setEditing(id);
+  };
+
   const onKeyDown = (event: React.KeyboardEvent) => {
     const target = event.target as HTMLElement;
     if (target.closest("input, textarea")) return;
+    const item = target.closest<HTMLElement>(
+      ".react-flow__node, .react-flow__edge",
+    );
+    if (event.key === "Enter" && item?.dataset.id) {
+      event.preventDefault();
+      activate(item.dataset.id);
+      return;
+    }
     const mod = event.metaKey || event.ctrlKey;
     if (mod && event.key.toLowerCase() === "z") {
       event.preventDefault();
@@ -745,6 +774,12 @@ function BoardCanvas({
           connectionMode={ConnectionMode.Loose}
           forceColorMode={theme}
           proOptions={{ hideAttribution: true }}
+          ariaLabelConfig={{
+            "node.a11yDescription.default":
+              "Press Enter to write on the card or open its file, Space to select it, arrow keys to move it, and Delete to remove it.",
+            "edge.a11yDescription.default":
+              "Press Enter to label the arrow, Space to select it, and Delete to remove it.",
+          }}
           fitView
           fitViewOptions={{ padding: 0.2, maxZoom: 1 }}
           minZoom={0.1}

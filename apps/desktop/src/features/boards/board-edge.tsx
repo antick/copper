@@ -6,7 +6,11 @@ import {
 } from "@xyflow/react";
 import { useContext } from "react";
 import type { BoardEdge as BoardEdgeModel } from "@/features/boards/board-flow";
-import { BoardActionsContext } from "@/features/boards/board-nodes";
+import {
+  type BoardActions,
+  BoardActionsContext,
+  useEditRequest,
+} from "@/features/boards/board-nodes";
 import { colorValue } from "@/features/boards/json-canvas";
 import { useLiveText } from "@/features/boards/use-live-text";
 
@@ -29,7 +33,7 @@ export function BoardEdge({
   markerStart,
 }: EdgeProps<BoardEdgeModel>) {
   const actions = useContext(BoardActionsContext) as
-    | (BoardEdgeActions & { readOnly: boolean })
+    | (BoardEdgeActions & BoardActions)
     | null;
   const [path, labelX, labelY] = getBezierPath({
     sourceX,
@@ -45,6 +49,7 @@ export function BoardEdge({
   const edit = useLiveText(text, (value, live) =>
     actions?.updateEdgeLabel(id, value.trim(), live),
   );
+  useEditRequest(actions, id, edit.start);
   return (
     <>
       <BaseEdge
@@ -75,6 +80,8 @@ export function BoardEdge({
               onKeyDown={(event) => {
                 if (event.key === "Enter") edit.commit();
                 if (event.key === "Escape") edit.cancel();
+                if (event.key === "Enter" || event.key === "Escape")
+                  actions?.focusItem(id);
                 event.stopPropagation();
               }}
             />

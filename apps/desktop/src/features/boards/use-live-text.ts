@@ -10,8 +10,11 @@ export function useLiveText(
 ) {
   const [draft, setDraft] = useState<string | null>(null);
   const original = useRef(value);
+  // Returning focus also blurs the field, which must not end the edit twice.
+  const active = useRef(false);
   function end(next: string) {
-    if (draft === null) return;
+    if (draft === null || !active.current) return;
+    active.current = false;
     setDraft(null);
     if (draft !== original.current) update(next, false);
   }
@@ -20,6 +23,7 @@ export function useLiveText(
     draft: draft ?? "",
     start: () => {
       original.current = value;
+      active.current = true;
       setDraft(value);
     },
     change: (next: string) => {

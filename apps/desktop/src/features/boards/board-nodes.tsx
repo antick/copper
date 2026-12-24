@@ -35,6 +35,11 @@ export interface BoardActions {
   ) => void;
   openFile: (path: string) => void;
   openLink: (url: string) => void;
+  /** The card, group or arrow that should open for writing. */
+  editing: string | null;
+  onEditing: () => void;
+  /** Moves the focus back to a card, group or arrow. */
+  focusItem: (id: string) => void;
 }
 
 export const BoardActionsContext = createContext<BoardActions | null>(null);
@@ -43,6 +48,21 @@ function useBoardActions(): BoardActions {
   const actions = useContext(BoardActionsContext);
   if (!actions) throw new Error("Board cards need BoardActionsContext");
   return actions;
+}
+
+/** Starts an edit asked for with Enter, or for a new card. */
+export function useEditRequest(
+  actions: Pick<BoardActions, "editing" | "onEditing"> | null,
+  id: string,
+  start: () => void,
+) {
+  const requested = actions?.editing === id;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once per request
+  useEffect(() => {
+    if (!requested) return;
+    start();
+    actions?.onEditing();
+  }, [requested]);
 }
 
 const SIDES = [
@@ -116,11 +136,13 @@ function shapeClass(shape: CopperShape | undefined) {
 
 export function TextCard({ id, data, selected }: NodeProps<BoardNode>) {
   const card = data.card as TextNode;
-  const { updateCard, readOnly } = useBoardActions();
+  const actions = useBoardActions();
+  const { updateCard, readOnly, focusItem } = actions;
   const text = useLiveText(card.text ?? "", (value, live) =>
     updateCard(id, { text: value }, live),
   );
   const { editing } = text;
+  useEditRequest(actions, id, text.start);
   const field = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     if (editing) field.current?.focus();
@@ -143,11 +165,13 @@ export function TextCard({ id, data, selected }: NodeProps<BoardNode>) {
           onKeyDown={(event) => {
             if (event.key === "Escape") {
               text.cancel();
+              focusItem(id);
             } else if (
               event.key === "Enter" &&
               (event.metaKey || event.ctrlKey)
             ) {
               text.commit();
+              focusItem(id);
             }
             event.stopPropagation();
           }}
@@ -278,10 +302,12 @@ export function LinkCard({ data, selected }: NodeProps<BoardNode>) {
 
 export function GroupCard({ id, data, selected }: NodeProps<BoardNode>) {
   const card = data.card as GroupNode;
-  const { updateCard, readOnly } = useBoardActions();
+  const actions = useBoardActions();
+  const { updateCard, readOnly, focusItem } = actions;
   const label = useLiveText(card.label ?? "", (value, live) =>
     updateCard(id, { label: value || undefined }, live),
   );
+  useEditRequest(actions, id, label.start);
   return (
     <CardFrame
       selected={selected}
@@ -301,6 +327,7 @@ export function GroupCard({ id, data, selected }: NodeProps<BoardNode>) {
           onKeyDown={(event) => {
             if (event.key === "Enter") label.commit();
             if (event.key === "Escape") label.cancel();
+            if (event.key === "Enter" || event.key === "Escape") focusItem(id);
             event.stopPropagation();
           }}
         />
