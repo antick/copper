@@ -13,7 +13,11 @@ const mocks = vi.hoisted(() => ({
   createNote: vi.fn(),
   save: vi.fn(),
   open: undefined as Promise<void> | undefined,
-  viewer: undefined as { currentPageNumber: number } | undefined,
+  viewer: undefined as
+    | { currentPageNumber: number; currentScaleValue: string }
+    | undefined,
+  readBinary: vi.fn(),
+  fs: undefined as ((event: unknown) => void) | undefined,
 }));
 const PAGE = "The cat sat. The cat ran.";
 // pdf.js needs a real canvas, so the page and its text layer are drawn here.
@@ -50,6 +54,7 @@ vi.mock("pdfjs-dist/web/pdf_viewer.mjs", () => ({
     bus: { dispatch: (name: string, event: unknown) => void };
     pagesCount = 0;
     currentPageNumber = 1;
+    currentScaleValue = "";
     constructor(options: {
       viewer: HTMLElement;
       eventBus: { dispatch: (name: string, event: unknown) => void };
@@ -58,8 +63,10 @@ vi.mock("pdfjs-dist/web/pdf_viewer.mjs", () => ({
       this.bus = options.eventBus;
       mocks.viewer = this;
     }
-    setDocument() {
-      this.pagesCount = 2;
+    setDocument(pdf: unknown) {
+      this.viewer.innerHTML = "";
+      this.pagesCount = pdf ? 2 : 0;
+      if (!pdf) return;
       this.viewer.innerHTML = [1, 2]
         .map(
           (page) =>
@@ -78,7 +85,7 @@ vi.mock("@/lib/copper", () => ({
     },
     files: {
       read: async () => [mocks.contents, { hash: "h1" }],
-      readBinary: async () => new Uint8Array(),
+      readBinary: mocks.readBinary,
       save: mocks.save,
     },
     search: { indexFile: async () => undefined },
@@ -108,6 +115,13 @@ async function setup() {
 }
 
 beforeEach(() => {
+  mocks.readBinary.mockReset().mockImplementation(async () => new Uint8Array());
+  window.copperDesktop = {
+    on: (_channel: string, handler: (event: unknown) => void) => {
+      mocks.fs = handler;
+      return () => undefined;
+    },
+  } as unknown as typeof window.copperDesktop;
   localStorage.clear();
   mocks.note = null;
   mocks.open = undefined;
@@ -213,6 +227,34 @@ it("shows an archived note's highlights and restores it to add one", async () =>
     to: "Library/paper.md",
   });
   expect(screen.getByRole("button", { name: "Open note" })).toBeEnabled();
+});
+
+it("reads the PDF again when it changes, and says when it is gone", async () => {
+  await setup();
+  const viewer = () => mocks.viewer as NonNullable<typeof mocks.viewer>;
+  expect(viewer().currentScaleValue).toBe("page-width");
+  viewer().currentPageNumber = 2;
+  viewer().currentScaleValue = "1.5";
+  mocks.fs?.({ type: "modified", path: "Library/other.pdf" });
+  mocks.fs?.({ type: "modified", path: "Library/paper.pdf" });
+  mocks.fs?.({ type: "modified", path: "Library/paper.pdf" });
+  await waitFor(() => expect(mocks.readBinary).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(screen.getByLabelText("Page")).toBeEnabled());
+  const place = { currentPageNumber: 2, currentScaleValue: "1.5" };
+  expect(viewer()).toMatchObject(place);
+
+  mocks.readBinary.mockRejectedValueOnce(
+    new Error("Vault file does not exist"),
+  );
+  mocks.fs?.({ type: "removed", path: "Library/paper.pdf" });
+  expect(await screen.findByRole("alert")).toHaveTextContent("does not exist");
+  expect(
+    screen.getByRole("button", { name: "Open in system viewer" }),
+  ).toBeInTheDocument();
+
+  mocks.fs?.({ type: "created", path: "Library/paper.pdf" });
+  await waitFor(() => expect(screen.getByLabelText("Page")).toBeEnabled());
+  expect(viewer()).toMatchObject(place);
 });
 
 it("refuses a selection across pages", async () => {

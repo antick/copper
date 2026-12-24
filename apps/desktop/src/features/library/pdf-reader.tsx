@@ -56,6 +56,7 @@ import {
 import { indexTextLayer } from "@/features/library/text-layer-index";
 import { vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
+import { subscribeToVaultFs } from "@/lib/copper/events";
 import { isArchivedNote, unarchivedPath } from "../../../shared/vault-links";
 
 import "./pdf-reader.css";
@@ -64,6 +65,8 @@ pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
 const MIN_SCALE = 0.25;
 const MAX_SCALE = 5;
+/** Apps write a new PDF in several steps; wait until it is quiet. */
+const RELOAD_DELAY_MS = 300;
 let readerCount = 0;
 
 interface PendingHighlight {
@@ -126,6 +129,10 @@ export function PdfReader({
   const [document, setDocument] = useState<pdfjs.PDFDocumentProxy | null>(null);
   const assistantReady = useAssistantReady();
   const [error, setError] = useState<string | null>(null);
+  /** Goes up when the file changed on disk and must be read again. */
+  const [version, setVersion] = useState(0);
+  /** Page and zoom to go back to after that. */
+  const kept = useRef<{ page: number; scale: string } | null>(null);
   const [page, setPage] = useState(1);
   const [pageInput, setPageInput] = useState("1");
   const [scale, setScale] = useState(1);
@@ -185,12 +192,14 @@ export function PdfReader({
     [readerId],
   );
 
-  // Load the document and wire pdf.js's viewer.
+  // Load the document and wire pdf.js's viewer, again for each version.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: version asks for a new read
   useEffect(() => {
     const container = containerRef.current;
     const viewerElement = viewerRef.current;
     if (!container || !viewerElement) return;
     let disposed = false;
+    const listeners = new AbortController();
     let task: pdfjs.PDFDocumentLoadingTask | null = null;
     const bus = new EventBus();
     const linkService = new PDFLinkService({ eventBus: bus });
@@ -205,6 +214,8 @@ export function PdfReader({
       linkService,
       findController,
       textLayerMode: 1,
+      // Ends its scroll and resize listeners. The types leave this option out.
+      ...{ abortSignal: listeners.signal },
     });
     linkService.setViewer(viewer);
     pdfViewer.current = viewer;
@@ -213,8 +224,15 @@ export function PdfReader({
     setError(null);
 
     bus.on("pagesinit", () => {
-      viewer.currentScaleValue = "page-width";
-      const target = takePdfPage(vaultId, path) ?? savedPage(vaultId, path);
+      const before = kept.current;
+      kept.current = null;
+      viewer.currentScaleValue = before?.scale ?? "page-width";
+      const target =
+        takePdfPage(vaultId, path) ??
+        // The new file can be shorter.
+        (before
+          ? Math.min(before.page, viewer.pagesCount)
+          : savedPage(vaultId, path));
       if (target && target <= viewer.pagesCount) {
         viewer.currentPageNumber = target;
       }
@@ -271,9 +289,38 @@ export function PdfReader({
       clearHighlightGroups(readerId);
       pdfViewer.current = null;
       eventBus.current = null;
+      viewer.setDocument(null);
+      linkService.setDocument(null);
+      listeners.abort();
       void task?.destroy();
     };
-  }, [drawPage, path, readerId, vaultId]);
+  }, [drawPage, path, readerId, vaultId, version]);
+
+  // Read the file again when it changes. A removed one then shows why it
+  // can't be read, and comes back when the file does.
+  useEffect(() => {
+    let timer: number | undefined;
+    const stop = subscribeToVaultFs((event) => {
+      const paths = "path" in event ? [event.path] : [event.from, event.to];
+      if (!paths.includes(path)) return;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        const viewer = pdfViewer.current;
+        if (viewer?.pagesCount)
+          kept.current = {
+            page: viewer.currentPageNumber,
+            scale: viewer.currentScaleValue,
+          };
+        setQuery("");
+        setError(null);
+        setVersion((current) => current + 1);
+      }, RELOAD_DELAY_MS);
+    });
+    return () => {
+      window.clearTimeout(timer);
+      stop();
+    };
+  }, [path]);
 
   // Redraw rendered pages when the note's highlights change.
   useEffect(() => {
