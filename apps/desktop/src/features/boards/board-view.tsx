@@ -227,11 +227,16 @@ function BoardCanvas({
   const [penColor, setPenColor] = useState<string | undefined>(undefined);
   const [drawing, setDrawing] = useState<Stroke | null>(null);
   const erased = useRef(false);
-  const groupDrag = useRef<{
-    id: string;
-    start: { x: number; y: number };
-    members: Map<string, { x: number; y: number }>;
-  } | null>(null);
+  /** Where a moving group and the cards in it started, by group. */
+  const groupMoves = useRef(
+    new Map<
+      string,
+      {
+        start: { x: number; y: number };
+        members: Map<string, { x: number; y: number }>;
+      }
+    >(),
+  );
   const [picking, setPicking] = useState(false);
   const { requestName, nameDialog } = useFileNameDialog();
   const tree = useVaultTree(vaultId);
@@ -312,28 +317,82 @@ function BoardCanvas({
 
   const onNodesChange = useCallback(
     (changes: NodeChangeset<BoardNode>) => {
-      setNodes(changes.applyTo(nodesRef.current));
-      const finished = changes
-        .toArray()
-        .some(
-          (change) =>
-            change.type === "remove" ||
-            (change.type === "position" && change.dragging === false) ||
-            (change.type === "dimensions" && change.resizing === false),
-        );
+      const before = nodesRef.current;
+      const list = changes.toArray();
+      // Drags and arrow keys say whether they go on. A resize does not, and
+      // must leave the cards in a group where they are.
+      const moves = list.filter(
+        (change) =>
+          change.type === "position" && typeof change.dragging === "boolean",
+      ) as Extract<(typeof list)[number], { type: "position" }>[];
+      const moving = new Set(moves.map((change) => change.id));
+      let next = changes.applyTo(before);
+      for (const { id, dragging } of moves) {
+        const group = before.find((node) => node.id === id);
+        if (group?.type !== "group") continue;
+        let move = groupMoves.current.get(id);
+        if (!move) {
+          const inside = new Set(cardsInside(group, before));
+          move = {
+            start: group.position,
+            members: new Map(
+              before
+                .filter((node) => inside.has(node.id))
+                .map((node) => [node.id, node.position]),
+            ),
+          };
+          groupMoves.current.set(id, move);
+        }
+        const { start, members } = move;
+        const now = next.find((node) => node.id === id)?.position ?? start;
+        next = next.map((node) => {
+          const origin = members.get(node.id);
+          // Selected cards already move on their own.
+          return origin && !moving.has(node.id)
+            ? {
+                ...node,
+                position: {
+                  x: origin.x + now.x - start.x,
+                  y: origin.y + now.y - start.y,
+                },
+              }
+            : node;
+        });
+        if (!dragging) groupMoves.current.delete(id);
+      }
+      setNodes(next);
+      const finished = list.some(
+        (change) =>
+          (change.type === "position" && change.dragging === false) ||
+          (change.type === "dimensions" && change.resizing === false),
+      );
       if (finished) commit();
     },
     [commit, setNodes],
   );
 
   const onEdgesChange = useCallback(
-    (changes: EdgeChangeset<BoardEdge>) => {
-      setEdges(changes.applyTo(edgesRef.current));
-      if (changes.toArray().some((change) => change.type === "remove"))
-        commit();
-    },
-    [commit, setEdges],
+    (changes: EdgeChangeset<BoardEdge>) =>
+      setEdges(changes.applyTo(edgesRef.current)),
+    [setEdges],
   );
+
+  /** Removes cards with their arrows, and single arrows, as one undo step. */
+  const removeItems = (
+    cards: ReadonlySet<string>,
+    arrows: ReadonlySet<string>,
+  ) => {
+    setNodes(nodesRef.current.filter((node) => !cards.has(node.id)));
+    setEdges(
+      edgesRef.current.filter(
+        (edge) =>
+          !arrows.has(edge.id) &&
+          !cards.has(edge.source) &&
+          !cards.has(edge.target),
+      ),
+    );
+    commit();
+  };
 
   const onConnect = useCallback(
     (connection: Connection) => {
@@ -521,19 +580,9 @@ function BoardCanvas({
   };
 
   const deleteSelected = () => {
-    const removed = new Set(
-      nodesRef.current.filter((node) => node.selected).map((node) => node.id),
-    );
-    setNodes(nodesRef.current.filter((node) => !removed.has(node.id)));
-    setEdges(
-      edgesRef.current.filter(
-        (edge) =>
-          !edge.selected &&
-          !removed.has(edge.source) &&
-          !removed.has(edge.target),
-      ),
-    );
-    commit();
+    const selected = (items: { id: string; selected?: boolean }[]) =>
+      new Set(items.filter((item) => item.selected).map((item) => item.id));
+    removeItems(selected(nodesRef.current), selected(edgesRef.current));
   };
 
   const actions = useMemo<
@@ -683,39 +732,13 @@ function BoardCanvas({
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
           onConnect={onConnect}
-          onNodeDragStart={(_, node) => {
-            if (node.type !== "group") return;
-            const members = new Map<string, { x: number; y: number }>();
-            for (const id of cardsInside(node, nodesRef.current)) {
-              const member = nodesRef.current.find((item) => item.id === id);
-              if (member && !member.selected)
-                members.set(id, { ...member.position });
-            }
-            groupDrag.current = {
-              id: node.id,
-              start: { ...node.position },
-              members,
-            };
-          }}
-          onNodeDrag={(_, node) => {
-            const drag = groupDrag.current;
-            if (!drag || drag.id !== node.id) return;
-            const dx = node.position.x - drag.start.x;
-            const dy = node.position.y - drag.start.y;
-            setNodes(
-              nodesRef.current.map((item) => {
-                const origin = drag.members.get(item.id);
-                return origin
-                  ? {
-                      ...item,
-                      position: { x: origin.x + dx, y: origin.y + dy },
-                    }
-                  : item;
-              }),
+          // Handled here, so cards and their arrows are one undo step.
+          onBeforeDelete={async ({ nodes: cards, edges: arrows }) => {
+            removeItems(
+              new Set(cards.map((node) => node.id)),
+              new Set(arrows.map((edge) => edge.id)),
             );
-          }}
-          onNodeDragStop={() => {
-            groupDrag.current = null;
+            return false;
           }}
           // Groups must stay behind the cards they frame, even when selected.
           elevateNodesOnSelect={false}

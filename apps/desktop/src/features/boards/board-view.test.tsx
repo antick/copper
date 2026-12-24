@@ -145,26 +145,55 @@ it("drops redo after a new change", async () => {
 
 it("moves the cards inside a group with it, as one undo step", async () => {
   const user = await setup();
-  const group = () => {
-    const node = flow().nodes?.find((item) => item.id === "g");
-    if (!node) throw new Error("no group");
-    return node;
-  };
-  const event = {} as Parameters<NonNullable<FlowProps["onNodeDrag"]>>[0];
-  act(() => flow().onNodeDragStart?.(event, group(), [group()]));
-  const position = { x: 40, y: 10 };
-  change({ type: "position", id: "g", position, dragging: true });
-  act(() => flow().onNodeDrag?.(event, group(), [group()]));
-  change({ type: "position", id: "g", position, dragging: false });
-  act(() => flow().onNodeDragStop?.(event, group(), [group()]));
+  const undo = screen.getByRole("button", { name: "Undo" });
+  const move = (x: number, y: number, dragging: boolean) =>
+    change({ type: "position", id: "g", position: { x, y }, dragging });
+  move(20, 5, true);
+  move(40, 10, true);
+  expect(at("in")).toEqual({ x: 60, y: 30 });
+  expect(undo).toBeDisabled();
+  move(40, 10, false);
   expect(at("in")).toEqual({ x: 60, y: 30 });
   expect(at("out")).toEqual({ x: 500, y: 20 });
+  // An arrow key is a single finished move.
+  move(45, 10, false);
+  expect(at("in")).toEqual({ x: 65, y: 30 });
 
-  await user.click(screen.getByRole("button", { name: "Undo" }));
+  await user.click(undo);
+  await user.click(undo);
   expect([at("g"), at("in")]).toEqual([
     { x: 0, y: 0 },
     { x: 20, y: 20 },
   ]);
+  expect(undo).toBeDisabled();
+});
+
+it("moves a selected card in a group once, and none on a resize", async () => {
+  await setup();
+  change(
+    { type: "position", id: "g", position: { x: 5, y: 0 }, dragging: false },
+    { type: "position", id: "in", position: { x: 25, y: 20 }, dragging: false },
+  );
+  expect(at("in")).toEqual({ x: 25, y: 20 });
+  change({ type: "position", id: "g", position: { x: -50, y: 0 } });
+  expect(at("in")).toEqual({ x: 25, y: 20 });
+});
+
+it("undoes a card deleted with the keyboard together with its arrow", async () => {
+  const user = await setup();
+  const { nodes = [], edges = [] } = flow();
+  const deleted = nodes.filter((node) => node.id === "in");
+  await act(async () => {
+    // React Flow removes nothing itself; the board does.
+    expect(await flow().onBeforeDelete?.({ nodes: deleted, edges })).toBe(
+      false,
+    );
+  });
+  expect(ids()).toEqual(["g", "out"]);
+  expect(flow().edges).toEqual([]);
+  await user.click(screen.getByRole("button", { name: "Undo" }));
+  expect(ids()).toEqual(["g", "in", "out"]);
+  expect(flow().edges).toHaveLength(1);
   expect(screen.getByRole("button", { name: "Undo" })).toBeDisabled();
 });
 
