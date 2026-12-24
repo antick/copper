@@ -128,6 +128,12 @@ light or dark theme, uses fonts bundled with Copper and makes no network request
 - **WHEN** the user adds shapes to the sketch library and closes the sketch or Copper
 - **THEN** every sketch still offers those shapes, and they are stored outside the Vault
 
+#### Scenario: Online libraries
+
+- **WHEN** the user opens the sketch library
+- **THEN** Copper offers no link to online libraries and no way to publish shapes, and sends no local
+  path to a website
+
 #### Scenario: Web embeds
 
 - **WHEN** the user drops a link to a video or another web page on a sketch
