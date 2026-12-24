@@ -153,6 +153,29 @@ it("saves a highlight with its comment to a new companion note", async () => {
   ).toBeInTheDocument();
 });
 
+it.each([
+  [
+    "Cancel",
+    (user: ReturnType<typeof userEvent.setup>) =>
+      user.click(screen.getByRole("button", { name: "Cancel" })),
+  ],
+  [
+    "Escape",
+    (user: ReturnType<typeof userEvent.setup>) => user.keyboard("{Escape}"),
+  ],
+])("drops a comment after %s", async (_name, cancel) => {
+  const { select, user } = await setup();
+  select([1, 0], [1, 7]);
+  await user.click(await screen.findByRole("button", { name: "Add comment…" }));
+  await user.type(screen.getByLabelText("Comment (optional)"), "Dropped");
+  await cancel(user);
+  select([2, 0], [2, 7]);
+  await user.click(await screen.findByRole("button", { name: "Highlight" }));
+  await waitFor(() => expect(mocks.save).toHaveBeenCalled());
+  expect(mocks.contents).toContain("> The cat");
+  expect(mocks.contents).not.toContain("Dropped");
+});
+
 it("keeps the selection open when the note can't be saved", async () => {
   mocks.note = "Library/paper.md";
   mocks.save.mockRejectedValue(new Error("Changed on disk"));

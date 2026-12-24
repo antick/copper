@@ -424,13 +424,24 @@ export function PdfReader({
     }, 0);
   }
 
+  function cancelComment() {
+    setComposing(false);
+    setComment("");
+    setPending(null);
+  }
+
   async function saveHighlight(event?: FormEvent) {
     event?.preventDefault();
     if (!pending || pending.error || saving) return;
     setSaving(true);
     try {
       const target = await companionNote(queryClient, vaultId, path);
-      const block = formatHighlight(pending, target, path, comment);
+      const block = formatHighlight(
+        pending,
+        target,
+        path,
+        composing ? comment : undefined,
+      );
       await changeNote(queryClient, vaultId, target, (contents) =>
         addHighlightToNote(contents, block),
       );
@@ -697,8 +708,7 @@ export function PdfReader({
                     void saveHighlight();
                   }
                   if (event.key === "Escape") {
-                    setComposing(false);
-                    setPending(null);
+                    cancelComment();
                   }
                 }}
               />
@@ -706,10 +716,7 @@ export function PdfReader({
                 <button
                   type="button"
                   className="copper-text-button"
-                  onClick={() => {
-                    setComposing(false);
-                    setPending(null);
-                  }}
+                  onClick={cancelComment}
                 >
                   Cancel
                 </button>
