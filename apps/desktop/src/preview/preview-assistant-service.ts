@@ -39,6 +39,7 @@ function state(): AssistantState {
     keys,
     chatgpt: [],
     secureStorage: true,
+    secretsLocked: false,
     ready: Boolean(
       provider && (provider.access !== "key" || keys.includes(provider.id)),
     ),
@@ -80,6 +81,9 @@ export async function dispatchPreviewAssistant(
       if (args.key) keys.push(id);
       return state();
     }
+    case "assistant_reset_secrets":
+      keys = [];
+      return state();
     case "assistant_models":
       return [
         { id: "preview-model", label: "Preview model" },

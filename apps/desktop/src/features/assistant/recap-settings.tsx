@@ -107,7 +107,7 @@ export function RecapSettings({
   return (
     <SettingsSection
       title="Journal recaps"
-      description="Writes a note that sums up your Journal entries, with links to each one. Recaps run while Copper and this Vault are open. A missed one runs the next time you open the Vault."
+      description="Writes a note that sums up your Journal entries since the previous recap, with links to each one. Recaps run while Copper and this Vault are open. A missed one runs the next time you open the Vault."
     >
       {!vaultId ? (
         <SettingsStatus>Open a Vault to set up its recaps.</SettingsStatus>

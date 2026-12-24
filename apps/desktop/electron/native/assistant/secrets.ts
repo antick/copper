@@ -32,6 +32,9 @@ export interface Secrets {
   };
 }
 
+export const LOCKED_SECRETS =
+  "Copper can’t read your saved keys and sign-ins. Unlock your system’s keychain and try again, or remove them in Settings → Assistant.";
+
 const empty = (): Secrets => ({ keys: {}, chatgpt: { accounts: [] } });
 
 /** Keys and sign-in tokens, encrypted as one file outside every Vault. */
@@ -49,8 +52,10 @@ export class SecretStore {
     return this.cipher.available();
   }
 
-  read(): Secrets {
-    if (!fs.existsSync(this.file) || !this.cipher.available()) return empty();
+  /** What is stored, or null when it exists but can't be read right now. */
+  load(): Secrets | null {
+    if (!fs.existsSync(this.file)) return empty();
+    if (!this.cipher.available()) return null;
     try {
       const { data } = JSON.parse(fs.readFileSync(this.file, "utf8")) as {
         data: string;
@@ -63,9 +68,18 @@ export class SecretStore {
         chatgpt: { ...raw.chatgpt, accounts: raw.chatgpt?.accounts ?? [] },
       };
     } catch {
-      // Another account or a reset keychain cannot read it; sign in again.
-      return empty();
+      // A locked keychain can pass; a reset one needs `reset`.
+      return null;
     }
+  }
+
+  read(): Secrets {
+    return this.load() ?? empty();
+  }
+
+  /** Forgets everything, for a keychain that will never read it again. */
+  reset(): void {
+    fs.rmSync(this.file, { force: true });
   }
 
   update(change: (secrets: Secrets) => void): void {
@@ -73,7 +87,9 @@ export class SecretStore {
       throw CopperError.invalid(
         "This computer has no secure storage available, so Copper won’t save keys or sign-ins. On Linux, install and unlock a keyring such as GNOME Keyring or KWallet. Ollama and Claude Code work without it.",
       );
-    const secrets = this.read();
+    const secrets = this.load();
+    // Starting from nothing here would erase every other key.
+    if (!secrets) throw CopperError.invalid(LOCKED_SECRETS);
     change(secrets);
     const data = this.cipher.encrypt(JSON.stringify(secrets));
     atomicWrite(

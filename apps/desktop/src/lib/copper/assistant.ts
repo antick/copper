@@ -20,6 +20,10 @@ export const saveConfig = (config: AssistantConfig) =>
 export const saveKey = (provider: AssistantProviderId, key: string) =>
   copperInvoke<AssistantState>("assistant_save_key", { provider, key });
 
+/** Removes every stored key and sign-in, also ones that can't be read. */
+export const resetSecrets = () =>
+  copperInvoke<AssistantState>("assistant_reset_secrets");
+
 export const models = (provider: AssistantProviderId) =>
   copperInvoke<AssistantModel[]>("assistant_models", { provider });
 

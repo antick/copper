@@ -12,7 +12,6 @@ import {
   entriesIn,
   entrySources,
   findRecap,
-  periodEnding,
   periodFromKey,
   type RecapPeriod,
   recapNote,
@@ -79,19 +78,20 @@ export class RoutineRunner {
   }
 
   /**
-   * Runs a routine on request. A period that failed comes first. Otherwise it
-   * covers the period ending today, as an early recap when the schedule has
-   * yet to cover it, so the scheduled one still includes the whole period.
+   * Runs a routine on request: first a period that failed, then one that is
+   * due but not written yet, and otherwise an early recap of everything since
+   * the last scheduled run, which the next one still covers in full.
    */
   runNow(routine: AssistantRoutine): Promise<string | null> {
     const now = this.host.now();
-    const failed = routine.failedPeriod
-      ? periodFromKey(routine.cadence, routine.failedPeriod)
-      : null;
-    if (failed) return this.run(routine, failed, false);
-    const today = periodEnding(routine.cadence, now);
-    const covered = duePeriod(routine, now)?.key === today.key;
-    return this.run(routine, covered ? today : earlyPeriod(today, now), false);
+    const due = duePeriod(routine, now);
+    const period =
+      (routine.failedPeriod
+        ? periodFromKey(routine, routine.failedPeriod)
+        : null) ??
+      (due && routine.lastPeriod !== due.key ? due : null) ??
+      earlyPeriod(routine, now);
+    return this.run(routine, period, false);
   }
 
   private async run(
@@ -111,7 +111,9 @@ export class RoutineRunner {
       this.host.update(routine.id, {
         lastStatus,
         lastMessage,
-        ...(scheduled ? { lastPeriod: period.key } : {}),
+        ...(scheduled || duePeriod(routine, this.host.now())?.key === period.key
+          ? { lastPeriod: period.key }
+          : {}),
         ...(routine.failedPeriod === period.key
           ? { failedPeriod: undefined }
           : {}),

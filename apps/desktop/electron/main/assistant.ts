@@ -10,13 +10,13 @@ import {
   type AssistantRoutine,
   type AssistantState,
   assistantProvider,
-  safeAssistantText,
   usesSecureStorage,
 } from "../../shared/assistant";
 import { ChatGptSession } from "../native/assistant/chatgpt";
 import { claudeChat, claudeStatus } from "../native/assistant/claude-code";
 import {
   loadAssistantConfig,
+  normalizeAssistantConfig,
   saveAssistantConfig,
 } from "../native/assistant/config";
 import { fetchPageText } from "../native/assistant/page-text";
@@ -28,7 +28,8 @@ import {
   listModels,
 } from "../native/assistant/providers";
 import { RoutineRunner } from "../native/assistant/routines";
-import { SecretStore } from "../native/assistant/secrets";
+import { safeAssistantText } from "../native/assistant/safe-text";
+import { LOCKED_SECRETS, SecretStore } from "../native/assistant/secrets";
 import { CopperError } from "../native/errors";
 import { indexPathFor } from "../native/index/db";
 import { appState } from "./state";
@@ -78,7 +79,8 @@ function state(): AssistantState {
   // Reading secure storage can open a keychain prompt, so a Vault opened with
   // the assistant off, or with a provider that has no key, never touches it.
   const secure = usesSecureStorage(id);
-  const { keys } = secure ? secrets().read() : { keys: {} };
+  const stored = secure ? secrets().load() : null;
+  const keys = stored?.keys ?? {};
   const accounts = id === "chatgpt" ? session().accounts() : [];
   const access = assistantProvider(id)?.access;
   const connected =
@@ -94,6 +96,7 @@ function state(): AssistantState {
     keys: id && id in keys ? [id] : [],
     chatgpt: accounts,
     secureStorage: !secure || secrets().available(),
+    secretsLocked: secure && stored === null,
     // Claude Code picks its own model when none is chosen.
     ready: Boolean(
       id && connected && (id === "claude-code" || modelFor(settings, id)),
@@ -104,12 +107,10 @@ function state(): AssistantState {
 async function connect(id: AssistantProviderId): Promise<Connection> {
   const settings = config();
   const provider = assistantProvider(id);
+  const stored = usesSecureStorage(id) ? secrets().load() : undefined;
+  if (stored === null) throw assistantError("auth", LOCKED_SECRETS);
   const key =
-    id === "chatgpt"
-      ? await session().accessToken()
-      : usesSecureStorage(id)
-        ? secrets().read().keys[id]
-        : undefined;
+    id === "chatgpt" ? await session().accessToken() : stored?.keys[id];
   if (provider?.access === "key" && !key)
     throw assistantError("auth", `Add a ${provider.label} key in Settings.`);
   const baseUrl =
@@ -240,6 +241,7 @@ export const ASSISTANT_COMMANDS = new Set([
   "assistant_state",
   "assistant_save_config",
   "assistant_save_key",
+  "assistant_reset_secrets",
   "assistant_models",
   "assistant_test",
   "assistant_claude_status",
@@ -264,13 +266,18 @@ export async function handleAssistant(
     case "assistant_state":
       return state();
     case "assistant_save_config": {
-      const before = config();
-      const next = saveAssistantConfig(appState.configDir, args.config);
-      // A key belongs to the server it was entered for.
-      if (before.customUrl !== next.customUrl && secrets().read().keys.custom)
-        secrets().update(({ keys }) => {
-          delete keys.custom;
-        });
+      const next = normalizeAssistantConfig(args.config);
+      // A key belongs to the server it was entered for. Remove it first, so a
+      // key that can't be reached never ends up at another address.
+      if (config().customUrl !== next.customUrl) {
+        const stored = secrets().load();
+        if (!stored) throw CopperError.invalid(LOCKED_SECRETS);
+        if (stored.keys.custom)
+          secrets().update(({ keys }) => {
+            delete keys.custom;
+          });
+      }
+      saveAssistantConfig(appState.configDir, next);
       return state();
     }
     case "assistant_save_key": {
@@ -284,6 +291,9 @@ export async function handleAssistant(
       });
       return state();
     }
+    case "assistant_reset_secrets":
+      secrets().reset();
+      return state();
     case "assistant_models": {
       const id = provider();
       if (id === "claude-code")

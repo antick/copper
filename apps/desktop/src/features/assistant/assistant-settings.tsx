@@ -266,8 +266,58 @@ function KeyRow({ provider, state }: Pick<RowProps, "provider" | "state">) {
           <a href={provider.keyUrl}>Get a {provider.label} key</a>
         </p>
       ) : null}
-      {state.secureStorage ? null : <NoSecureStorage />}
+      <StorageProblem state={state} action={action} />
       <Message of={action} />
+    </>
+  );
+}
+
+function StorageProblem({
+  state,
+  action,
+}: {
+  state: AssistantState;
+  action: ReturnType<typeof useAction>;
+}) {
+  return (
+    <>
+      {state.secureStorage ? null : <NoSecureStorage />}
+      {state.secretsLocked ? (
+        <SettingsRow
+          label="Saved keys can’t be read"
+          description="Unlock your system’s keychain, then check again. If it was reset, remove the saved keys and sign-ins and add them again."
+          control={
+            <div className="copper-assistant-inline">
+              <SettingsButton
+                disabled={action.busy}
+                onClick={() =>
+                  void action.run(async () => ({
+                    state: await copper.assistant.state(),
+                  }))
+                }
+              >
+                Check again
+              </SettingsButton>
+              <SettingsButton
+                disabled={action.busy}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      "Remove every saved key and ChatGPT sign-in from this computer?",
+                    )
+                  )
+                    void action.run(async () => ({
+                      state: await copper.assistant.resetSecrets(),
+                      text: "Saved keys and sign-ins removed.",
+                    }));
+                }}
+              >
+                Remove saved keys
+              </SettingsButton>
+            </div>
+          }
+        />
+      ) : null}
     </>
   );
 }
@@ -402,7 +452,7 @@ function ChatGptRows({ state }: { state: AssistantState }) {
           <a href={CHATGPT_USAGE_URL}>Manage usage</a>
         </p>
       ) : null}
-      {state.secureStorage ? null : <NoSecureStorage />}
+      <StorageProblem state={state} action={action} />
       <Message of={action} />
       <SettingsDialog
         title="You’re using your ChatGPT plan"

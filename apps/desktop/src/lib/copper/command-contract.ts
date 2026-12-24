@@ -215,6 +215,7 @@ const commands: Record<string, Record<string, Rule>> = {
   assistant_state: {},
   assistant_save_config: { config: record },
   assistant_save_key: { provider: text, key: text },
+  assistant_reset_secrets: {},
   assistant_models: { provider: text },
   assistant_test: { provider: text },
   assistant_claude_status: {},

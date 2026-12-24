@@ -88,7 +88,7 @@ describe("scheduled recaps", () => {
     );
   });
 
-  it("covers the whole day even after an early recap", async () => {
+  it("covers the whole period even after an early recap", async () => {
     const { tick, runNow, notes, read, current } = setup();
     at(24, 12, 30);
     write("Morning");
@@ -108,14 +108,34 @@ describe("scheduled recaps", () => {
     expect(read("Daily recap 2026-12-24.md")).toContain("Entries: 2");
   });
 
-  it("does not write the finished day twice on request", async () => {
-    const { tick, runNow, generate } = setup();
+  it("includes an evening entry in the next recap, or in one on request", async () => {
+    const { tick, runNow, read } = setup();
     at(24, 17);
-    write("One");
+    write("Before");
     at(24, 18, 1);
     await tick();
+    at(24, 21);
+    write("Evening");
+    await expect(runNow()).resolves.toBe(
+      "Recaps/Daily recap 2026-12-24 at 2100.md",
+    );
+    at(25, 9);
+    write("Next morning");
+    at(25, 18, 1);
+    await tick();
+    expect(read("Daily recap 2026-12-24.md")).toContain("Entries: 1");
+    expect(read("Daily recap 2026-12-25.md")).toContain("Entries: 2");
+  });
+
+  it("writes a due recap on request only once", async () => {
+    const { runNow, generate, current, tick } = setup({ enabled: false });
+    at(24, 17);
+    write("One");
     at(24, 20);
     await expect(runNow()).resolves.toBe("Recaps/Daily recap 2026-12-24.md");
+    expect(current().lastPeriod).toBe("2026-12-24");
+    await expect(runNow()).resolves.toBeNull();
+    await tick();
     expect(generate).toHaveBeenCalledTimes(1);
   });
 

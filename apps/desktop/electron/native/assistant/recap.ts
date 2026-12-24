@@ -16,15 +16,47 @@ const pad = (value: number) => String(value).padStart(2, "0");
 export const dayKey = (date: Date) =>
   `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 
+const clock = (date: Date) =>
+  `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+const moment = (date: Date) => `${dayKey(date)} ${clock(date)}`;
+
+type Schedule = Pick<AssistantRoutine, "cadence" | "time" | "weekday">;
+
+/**
+ * The time between two scheduled runs. Every entry falls into exactly one
+ * period, also those written later on the day of a run.
+ */
 export interface RecapPeriod {
   /** Names the period: the day it ends, with the cadence. */
   key: string;
   label: string;
   /** Ends the file name, after "Daily recap" or "Weekly recap". */
   name: string;
-  /** First and last local day, inclusive. */
-  from: string;
-  to: string;
+  /** Start, inclusive, and end, exclusive. */
+  from: Date;
+  to: Date;
+}
+
+/** The routine's time on the day `days` after a date's. */
+function onDay({ time }: Schedule, date: Date, days = 0): Date {
+  const [hour = 0, minute = 0] = time.split(":").map(Number);
+  // Building it from parts keeps the local time across a clock change.
+  return new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate() + days,
+    hour,
+    minute,
+  );
+}
+
+/** The latest scheduled run at or before `now`. */
+function lastRun(schedule: Schedule, now: Date): Date {
+  let run = onDay(schedule, now);
+  if (run > now) run = onDay(schedule, run, -1);
+  return schedule.cadence === "weekly"
+    ? onDay(schedule, run, -((run.getDay() - schedule.weekday + 7) % 7))
+    : run;
 }
 
 /** The latest period that is due by `now`, or null before the first one. */
@@ -32,32 +64,20 @@ export function duePeriod(
   routine: AssistantRoutine,
   now: Date,
 ): RecapPeriod | null {
-  const [hour = 0, minute = 0] = routine.time.split(":").map(Number);
-  const due = new Date(now);
-  due.setHours(hour, minute, 0, 0);
-  if (due > now) due.setDate(due.getDate() - 1);
-  if (routine.cadence === "weekly")
-    due.setDate(due.getDate() - ((due.getDay() - routine.weekday + 7) % 7));
-  // Shifting days across a clock change can move the time; set it again.
-  due.setHours(hour, minute, 0, 0);
-  if (due < new Date(routine.created)) return null;
-  return periodEnding(routine.cadence, due);
+  const run = lastRun(routine, now);
+  return run < new Date(routine.created) ? null : periodEnding(routine, run);
 }
 
-export function periodEnding(
-  cadence: AssistantRoutine["cadence"],
-  end: Date,
-): RecapPeriod {
-  const to = dayKey(end);
-  if (cadence === "daily")
-    return { key: to, label: to, name: to, from: to, to };
-  const start = new Date(end);
-  start.setDate(start.getDate() - 6);
-  const from = dayKey(start);
+/** The period that ends with the run on a day. */
+export function periodEnding(schedule: Schedule, day: Date): RecapPeriod {
+  const weekly = schedule.cadence === "weekly";
+  const to = onDay(schedule, day);
+  const from = onDay(schedule, day, weekly ? -7 : -1);
+  const name = dayKey(to);
   return {
-    key: `week-${to}`,
-    label: `${from} to ${to}`,
-    name: to,
+    key: weekly ? `week-${name}` : name,
+    label: `${moment(from)} to ${moment(to)}`,
+    name,
     from,
     to,
   };
@@ -65,26 +85,28 @@ export function periodEnding(
 
 /** The period a saved key names, or null for anything else. */
 export function periodFromKey(
-  cadence: AssistantRoutine["cadence"],
+  schedule: Schedule,
   key: string,
 ): RecapPeriod | null {
   const day = /^(?:week-)?(\d{4})-(\d{2})-(\d{2})$/.exec(key);
   if (!day) return null;
   const period = periodEnding(
-    cadence,
+    schedule,
     new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3])),
   );
   return period.key === key ? period : null;
 }
 
-/** A recap asked for before its period is over, with a name of its own. */
-export function earlyPeriod(period: RecapPeriod, now: Date): RecapPeriod {
-  const time = `${pad(now.getHours())}${pad(now.getMinutes())}`;
+/** Everything since the last scheduled run, with a name of its own. */
+export function earlyPeriod(schedule: Schedule, now: Date): RecapPeriod {
+  const from = lastRun(schedule, now);
+  const name = `${dayKey(now)} at ${clock(now).replace(":", "")}`;
   return {
-    ...period,
-    key: `early-${period.key}-${time}`,
-    label: `${period.label}, so far`,
-    name: `${period.name} at ${time}`,
+    key: `early-${schedule.cadence}-${name.replace(" at ", "-")}`,
+    label: `${moment(from)} to ${moment(now)}`,
+    name,
+    from,
+    to: new Date(now.getTime() + 1),
   };
 }
 
@@ -94,15 +116,14 @@ export function entriesIn(
 ): JournalEntry[] {
   return entries
     .filter((entry) => {
-      const day = dayKey(new Date(entry.created));
-      return day >= period.from && day <= period.to;
+      const created = new Date(entry.created);
+      return created >= period.from && created < period.to;
     })
     .reverse();
 }
 
 export function entryTitle(entry: Pick<JournalEntry, "created">): string {
-  const date = new Date(entry.created);
-  return `${dayKey(date)} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return moment(new Date(entry.created));
 }
 
 export function entrySources(

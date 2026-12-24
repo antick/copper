@@ -1,5 +1,7 @@
 /** Assistant types and rules shared by the main process and the renderer. */
 
+import { mapOutsideInlineCode } from "./markdown-code";
+
 export const ASSISTANT_EVENT_CHANNEL = "assistant:event";
 export const CHATGPT_USAGE_URL = "https://chatgpt.com/settings/usage";
 
@@ -179,6 +181,8 @@ export interface AssistantState {
   chatgpt: ChatGptAccount[];
   /** False when the selected provider needs secure storage and has none. */
   secureStorage: boolean;
+  /** Keys or sign-ins are stored but can't be read, such as from a locked keychain. */
+  secretsLocked: boolean;
   /** The selected provider has everything it needs. */
   ready: boolean;
 }
@@ -186,7 +190,6 @@ export interface AssistantState {
 export interface ClaudeCodeStatus {
   installed: boolean;
   signedIn: boolean;
-  version?: string;
   /** What Claude Code itself reports, such as "max". */
   plan?: string;
   method?: string;
@@ -247,25 +250,19 @@ export interface AssistantEvent {
   path?: string;
 }
 
-/**
- * Model output can be steered by the content it read. Images and HTML could
- * load a remote address with Vault text in it, so both become plain text.
- */
-export function safeAssistantText(text: string): string {
-  return text.replace(/!+(?=\[)/g, "").replace(/<(?=[a-z/!?])/gi, "&lt;");
-}
-
 const CITATION =
   /\s?(?<!\\)((?:\[\d{1,4}(?:\s*,\s*\d{1,4})*\])+)(?!\(|:\s*http)/g;
 
 /**
  * Turns the `[1]` markers the model wrote into a Sources line per section.
  * Numbers that match no source are dropped, so a link is never invented.
+ * Code stays as it is, and so do numbers too high to cite, such as `[2024]`.
  */
 export function resolveCitations(
   markdown: string,
   links: readonly (string | null)[],
 ): string {
+  const highest = Math.max(999, links.length);
   const sections: { lines: string[]; cited: Set<number> }[] = [];
   let current = { lines: [] as string[], cited: new Set<number>() };
   let fence = "";
@@ -286,11 +283,14 @@ export function resolveCitations(
       current = { lines: [], cited: new Set() };
     }
     current.lines.push(
-      line.replace(CITATION, (_, numbers: string) => {
-        for (const value of numbers.match(/\d+/g) ?? [])
-          current.cited.add(Number(value));
-        return "";
-      }),
+      mapOutsideInlineCode(line, (text) =>
+        text.replace(CITATION, (whole, list: string) => {
+          const numbers = (list.match(/\d+/g) ?? []).map(Number);
+          if (numbers.some((number) => number > highest)) return whole;
+          for (const number of numbers) current.cited.add(number);
+          return "";
+        }),
+      ),
     );
   }
   sections.push(current);

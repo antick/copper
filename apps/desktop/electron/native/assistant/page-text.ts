@@ -195,7 +195,8 @@ const BREAKS =
  * make repeated searching take minutes.
  */
 export function htmlToText(html: string): { title: string; text: string } {
-  const lower = html.toLowerCase();
+  // Only A to Z: lowering other letters, such as İ, can change the length.
+  const lower = html.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
   // Closing tags that don't occur again, so they are searched for only once.
   const missing = new Set<string>();
   const closing = (name: string, from: number): number => {

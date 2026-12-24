@@ -91,6 +91,33 @@ describe("SecretStore", () => {
     expect(new SecretStore(dir, cipher()).read().keys.openai).toBe("sk-plain");
   });
 
+  it("never replaces keys it can't read, until they are removed", () => {
+    let locked = false;
+    const store = new SecretStore(dir, {
+      ...cipher(),
+      decrypt: (data) => {
+        if (locked) throw new Error("denied");
+        return cipher().decrypt(data);
+      },
+    });
+    const add = (id: "openai" | "groq") =>
+      store.update(({ keys }) => {
+        keys[id] = id;
+      });
+    expect(store.load()).not.toBeNull();
+    add("openai");
+    locked = true;
+    expect(store.load()).toBeNull();
+    expect(() => add("groq")).toThrow("Unlock your system’s keychain");
+    locked = false;
+    expect(store.read().keys).toEqual({ openai: "openai" });
+    locked = true;
+    store.reset();
+    add("groq");
+    locked = false;
+    expect(store.read().keys).toEqual({ groq: "groq" });
+  });
+
   it("refuses to save without secure storage", () => {
     const store = new SecretStore(dir, cipher(false));
     expect(() => store.update(() => undefined)).toThrow("no secure storage");

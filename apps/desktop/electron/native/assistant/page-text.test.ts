@@ -117,6 +117,14 @@ it("skips code and navigation, and survives tags that never close", () => {
   expect(page).toEqual({ title: "T", text: "A bold word\nEnd rest" });
 });
 
+it("keeps its place after letters that change length in lowercase", () => {
+  expect(
+    htmlToText(
+      "<TITLE>İstanbul</TITLE><p>İİİİ metin</p><script>x=1</script><nav>menü</nav><p>Son</p>",
+    ),
+  ).toEqual({ title: "İstanbul", text: "İİİİ metin\nSon" });
+});
+
 it("reads a page built to be slow in linear time", () => {
   for (const piece of ["<nav ", "<nav>", "<!--", "<title>", "<", "</script"]) {
     const html = piece.repeat(Math.ceil((3 * 1024 * 1024) / piece.length));

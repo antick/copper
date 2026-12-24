@@ -3,6 +3,7 @@ import {
   SUMMARY_TEMPLATES,
   type SummaryTemplate,
 } from "../../../shared/assistant";
+import { mapOutsideFences } from "../../../shared/markdown-code";
 import { linkTarget, relativePath } from "../../../shared/vault-links";
 
 /** Markdown the assistant adds to notes, and the text it reads from them. */
@@ -37,7 +38,9 @@ export function summaryBlock(
 ): string {
   const label = SUMMARY_TEMPLATES.find((item) => item.id === template)?.label;
   // Keep the answer's own headings below the summary's heading.
-  const body = text.replace(/^(#{1,2})\s/gm, "### ");
+  const body = mapOutsideFences(text, (part) =>
+    part.replace(/^(#{1,2})\s/gm, "### "),
+  );
   return `## Summary: ${label}\n\n*Written by AI (${model}).*\n\n${body}`;
 }
 

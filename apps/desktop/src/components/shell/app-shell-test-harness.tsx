@@ -76,6 +76,7 @@ vi.mock("@/lib/copper", () => ({
         keys: [],
         chatgpt: [],
         secureStorage: true,
+        secretsLocked: false,
         ready: false,
       }),
       subscribe: () => () => undefined,
