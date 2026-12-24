@@ -36,3 +36,20 @@ describe("resolvePreloadScript", () => {
     expect(() => resolvePreloadScript(mainDir)).toThrow(/preload script/);
   });
 });
+
+it("keeps CommonJS globals out of the main process", () => {
+  // The build adds a __dirname shim after the last import it finds. A bundled
+  // package with "import" in a comment moves it there, and no window opens.
+  const folder = path.resolve(import.meta.dirname, "..");
+  const files = fs
+    .readdirSync(folder, { recursive: true, encoding: "utf8" })
+    .filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts"));
+  expect(files.length).toBeGreaterThan(20);
+  expect(
+    files.filter((file) =>
+      /\b__(dirname|filename)\b/.test(
+        fs.readFileSync(path.join(folder, file), "utf8"),
+      ),
+    ),
+  ).toEqual([]);
+});

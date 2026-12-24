@@ -82,7 +82,7 @@ export function installViewer(
       const dev = isPackagedApp()
         ? undefined
         : process.env.ELECTRON_RENDERER_URL;
-      location = rendererLocation(__dirname, dev);
+      location = rendererLocation(import.meta.dirname, dev);
       win = new BrowserWindow({
         width: 900,
         height: 820,
@@ -92,7 +92,7 @@ export function installViewer(
         webPreferences: {
           partition: "persist:copper-reader",
           additionalArguments: ["--copper-viewer"],
-          preload: resolvePreloadScript(__dirname),
+          preload: resolvePreloadScript(import.meta.dirname),
           sandbox: true,
           contextIsolation: true,
           nodeIntegration: false,
