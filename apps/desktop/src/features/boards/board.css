@@ -83,7 +83,9 @@
 }
 
 .copper-board-status {
-  border-radius: 999px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  border-radius: 12px;
   background: color-mix(in srgb, var(--elevated-bg) 85%, transparent);
   color: var(--text-tertiary);
   font-size: 11px;
@@ -356,6 +358,11 @@
   font-size: 12px;
   padding: 4px 4px 4px 12px;
   transform: translateX(-50%);
+  flex-wrap: wrap;
+}
+
+.copper-board-conflict button {
+  white-space: nowrap;
 }
 
 .copper-board-picker {

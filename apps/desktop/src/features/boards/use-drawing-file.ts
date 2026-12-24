@@ -1,5 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  clearDocumentDraft,
+  documentDraftKey,
+  keepDocumentDraft,
+  readDocumentDraft,
+} from "@/features/editor/document-drafts";
 import { fileKeys } from "@/features/editor/file-keys";
 import { copper } from "@/lib/copper";
 import type { FlushDocumentsDetail } from "@/lib/copper/events";
@@ -14,77 +20,133 @@ export type DrawingSaveState =
   | "conflict"
   | "error";
 
+interface Loaded {
+  contents: string;
+  /** Changes when the view must start over from new contents. */
+  generation: number;
+}
+
 /**
  * Loads a board or sketch file and saves changes 600 ms after the last edit,
- * checked against the revision that was read. A conflict stops saving until
- * the user reloads the file or keeps the current drawing.
+ * checked against the revision that was read. Unsaved contents live in the
+ * same draft store as notes, so closing the view, a failed save or a restart
+ * never loses them, and renames wait until they are saved. A conflict stops
+ * saving until the user reloads the file or keeps the current drawing. When
+ * the file changes elsewhere and nothing is unsaved, the view reloads.
  */
 export function useDrawingFile(vaultId: string, path: string) {
   const queryClient = useQueryClient();
+  const key = documentDraftKey(vaultId, path);
   const query = useQuery({
     queryKey: fileKeys.detail(vaultId, path),
     queryFn: () => copper.files.read(vaultId, path),
-    // The view owns the contents once loaded; refetching would reset it.
-    staleTime: Number.POSITIVE_INFINITY,
+    refetchOnMount: "always",
     refetchOnWindowFocus: false,
   });
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
   const hash = useRef<string | undefined>(undefined);
-  const pending = useRef<string | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const inFlight = useRef<Promise<void>>(Promise.resolve());
+  const saving = useRef(false);
   const blocked = useRef(false);
+  const mounted = useRef(true);
   const [state, setState] = useState<DrawingSaveState>("saved");
   const [error, setError] = useState<string | null>(null);
-  // Bumped when the file is reloaded so the view starts over from disk.
-  const [generation, setGeneration] = useState(0);
-
-  useEffect(() => {
-    if (query.data && hash.current === undefined) {
-      hash.current = query.data[1].hash;
-    }
-  }, [query.data]);
 
   const write = useCallback(
     (overwrite = false): Promise<void> => {
-      const contents = pending.current;
-      if (contents === null || (blocked.current && !overwrite)) {
-        return inFlight.current;
-      }
-      pending.current = null;
-      setState("saving");
       const run = inFlight.current.then(async () => {
+        const draft = readDocumentDraft(key);
+        if (!draft || (blocked.current && !overwrite)) return;
+        saving.current = true;
+        if (mounted.current) setState("saving");
         try {
           const revision = await copper.files.save(
             vaultId,
             path,
-            contents,
-            overwrite ? undefined : hash.current,
+            draft.contents,
+            overwrite ? undefined : draft.baseHash,
           );
           hash.current = revision.hash;
           blocked.current = false;
+          clearDocumentDraft(key, draft.contents);
+          const newer = readDocumentDraft(key);
+          if (newer)
+            keepDocumentDraft(key, { ...newer, baseHash: revision.hash });
+          // A read that started before this save must not replace it.
+          await queryClient.cancelQueries({
+            queryKey: fileKeys.detail(vaultId, path),
+          });
           queryClient.setQueryData(fileKeys.detail(vaultId, path), [
-            contents,
+            draft.contents,
             revision,
           ]);
+          if (!mounted.current) return;
           setError(null);
-          setState(pending.current === null ? "saved" : "pending");
+          setState(newer ? "pending" : "saved");
         } catch (cause) {
-          // Keep the unsaved contents so nothing is lost.
-          pending.current ??= contents;
-          if ((cause as { code?: string }).code === DOCUMENT_CONFLICT_CODE) {
-            blocked.current = true;
-            setState("conflict");
-          } else {
-            setState("error");
-            setError(cause instanceof Error ? cause.message : String(cause));
-          }
+          // The draft keeps the unsaved contents.
+          const conflict =
+            (cause as { code?: string }).code === DOCUMENT_CONFLICT_CODE;
+          if (conflict) blocked.current = true;
+          if (!mounted.current) return;
+          setState(conflict ? "conflict" : "error");
+          setError(
+            conflict
+              ? null
+              : cause instanceof Error
+                ? cause.message
+                : String(cause),
+          );
         }
       });
-      inFlight.current = run;
-      return run;
+      const settled = run.finally(() => {
+        saving.current = false;
+      });
+      inFlight.current = settled;
+      return settled;
     },
-    [path, queryClient, vaultId],
+    [key, path, queryClient, vaultId],
   );
+
+  const schedule = useCallback(() => {
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(
+      () => void write(),
+      DRAWING_SAVE_DELAY_MS,
+    );
+  }, [write]);
+
+  // First load, or a change on disk while nothing here is unsaved.
+  const disk = query.data;
+  const settled = !query.isFetching;
+  const failed = query.isError;
+  useEffect(() => {
+    if (!disk || !settled) return;
+    const [contents, revision] = disk;
+    const draft = readDocumentDraft(key);
+    if (hash.current === undefined) {
+      // Older cached contents must not hide that the file can't be read.
+      if (failed) return;
+      hash.current = revision.hash;
+      setLoaded({ contents: draft?.contents ?? contents, generation: 0 });
+      if (!draft) return;
+      if (draft.baseHash === revision.hash) {
+        setState("pending");
+        schedule();
+      } else {
+        blocked.current = true;
+        setState("conflict");
+      }
+      return;
+    }
+    if (revision.hash === hash.current || draft || saving.current) return;
+    hash.current = revision.hash;
+    setLoaded((current) => ({
+      contents,
+      generation: (current?.generation ?? 0) + 1,
+    }));
+  }, [disk, settled, failed, key, schedule]);
 
   const flush = useCallback(() => {
     window.clearTimeout(timer.current);
@@ -94,16 +156,15 @@ export function useDrawingFile(vaultId: string, path: string) {
   /** Records new contents and schedules a save. */
   const change = useCallback(
     (contents: string) => {
-      pending.current = contents;
+      keepDocumentDraft(key, {
+        contents,
+        baseHash: readDocumentDraft(key)?.baseHash ?? hash.current ?? "",
+      });
       if (blocked.current) return;
-      setState("pending");
-      window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(
-        () => void write(),
-        DRAWING_SAVE_DELAY_MS,
-      );
+      if (mounted.current) setState("pending");
+      schedule();
     },
-    [write],
+    [key, schedule],
   );
 
   /** After a conflict: overwrite the file with the current drawing. */
@@ -112,38 +173,59 @@ export function useDrawingFile(vaultId: string, path: string) {
   /** After a conflict: drop the current drawing and load the file again. */
   const reload = useCallback(async () => {
     window.clearTimeout(timer.current);
-    pending.current = null;
+    // Read first, so a failed read doesn't discard the drawing.
+    const [contents, revision] = await copper.files.read(vaultId, path);
+    clearDocumentDraft(key);
     blocked.current = false;
-    hash.current = undefined;
+    hash.current = revision.hash;
+    queryClient.setQueryData(fileKeys.detail(vaultId, path), [
+      contents,
+      revision,
+    ]);
+    setError(null);
     setState("saved");
-    await query.refetch();
-    setGeneration((value) => value + 1);
-  }, [query]);
+    setLoaded((current) => ({
+      contents,
+      generation: (current?.generation ?? 0) + 1,
+    }));
+  }, [key, path, queryClient, vaultId]);
 
   useEffect(() => {
+    mounted.current = true;
     const flushAll = (event: Event) => {
       const detail = (event as CustomEvent<FlushDocumentsDetail>).detail;
       if (detail.vaultId !== undefined && detail.vaultId !== vaultId) return;
+      // A draft that stays behind makes flushOpenDocuments fail.
       detail.enqueue(flush());
     };
     window.addEventListener("copper:flush-documents", flushAll);
     return () => {
       window.removeEventListener("copper:flush-documents", flushAll);
+      mounted.current = false;
       // Closing the view saves what is left.
       void flush();
     };
   }, [flush, vaultId]);
 
   return {
-    contents: query.data?.[0],
-    loadError: query.error,
-    loading: query.isPending,
-    generation,
+    contents: loaded?.contents,
+    /** Unsaved contents of a file that can't be opened any more. */
+    orphan: !loaded && failed ? readDocumentDraft(key)?.contents : undefined,
+    discardOrphan: () => {
+      clearDocumentDraft(key);
+      void query.refetch();
+    },
+    loadError: loaded ? null : query.error,
+    loading: !loaded && !query.isError,
+    generation: loaded?.generation ?? 0,
     state,
     error,
     change,
     flush,
     keepMine,
-    reload,
+    reload: () =>
+      reload().catch((cause: unknown) =>
+        setError(cause instanceof Error ? cause.message : String(cause)),
+      ),
   };
 }

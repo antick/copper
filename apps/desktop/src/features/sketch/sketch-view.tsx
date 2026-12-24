@@ -3,6 +3,7 @@ import "@excalidraw/excalidraw/index.css";
 import { useEffect, useMemo, useRef } from "react";
 import { useDocumentTheme } from "@/features/boards/use-document-theme";
 import { useDrawingFile } from "@/features/boards/use-drawing-file";
+import { UnavailableDocumentDraft } from "@/features/editor/unavailable-document-draft";
 import {
   parseSketch,
   SketchParseError,
@@ -45,6 +46,17 @@ export function SketchView({
       <div className="copper-image-state" role="status">
         Opening sketch…
       </div>
+    );
+  }
+  if (file.orphan !== undefined) {
+    return (
+      <UnavailableDocumentDraft
+        contents={file.orphan}
+        message={
+          file.loadError instanceof Error ? file.loadError.message : undefined
+        }
+        onDiscard={file.discardOrphan}
+      />
     );
   }
   if (file.loadError || !parsed || "error" in parsed) {
@@ -93,7 +105,7 @@ export function SketchView({
           </button>
         </div>
       ) : null}
-      {file.state === "error" && file.error ? (
+      {file.error ? (
         <div className="copper-sketch-status" role="status">
           Couldn’t save: {file.error}
         </div>
@@ -141,14 +153,19 @@ function SketchCanvas({
   const serializeRef = useRef(serialize);
   serializeRef.current = serialize;
 
-  useEffect(
-    () => () => {
-      // Closing the sketch keeps the last change.
+  useEffect(() => {
+    const handOver = () => {
       window.clearTimeout(timer.current);
       serializeRef.current();
-    },
-    [],
-  );
+    };
+    // Child effects run first, so the file hook then saves this change too.
+    window.addEventListener("copper:flush-documents", handOver);
+    return () => {
+      window.removeEventListener("copper:flush-documents", handOver);
+      // Closing the sketch keeps the last change.
+      handOver();
+    };
+  }, []);
 
   return (
     <Excalidraw

@@ -30,6 +30,7 @@ import {
   Undo2,
 } from "lucide-react";
 import {
+  memo,
   type PointerEvent as ReactPointerEvent,
   useCallback,
   useMemo,
@@ -72,6 +73,7 @@ import {
   type DrawingSaveState,
   useDrawingFile,
 } from "@/features/boards/use-drawing-file";
+import { UnavailableDocumentDraft } from "@/features/editor/unavailable-document-draft";
 import { useFileNameDialog } from "@/features/file-tree/file-name-dialog";
 import { useVaultTree } from "@/features/file-tree/queries";
 import { collectSupportedFilePaths } from "@/features/file-tree/types";
@@ -99,6 +101,16 @@ const SAVE_LABELS: Record<DrawingSaveState, string> = {
   conflict: "Changed on disk",
   error: "Couldn’t save",
 };
+
+/** Outlining a stroke is costly, so only a stroke that changed is redrawn. */
+const StrokeShape = memo(function StrokeShape({ stroke }: { stroke: Stroke }) {
+  return (
+    <path
+      d={strokePath(stroke)}
+      fill={colorValue(stroke.color) ?? "var(--board-ink)"}
+    />
+  );
+});
 
 export function BoardView({
   vaultId,
@@ -129,6 +141,17 @@ export function BoardView({
       <div className="copper-image-state" role="status">
         Opening board…
       </div>
+    );
+  }
+  if (file.orphan !== undefined) {
+    return (
+      <UnavailableDocumentDraft
+        contents={file.orphan}
+        message={
+          file.loadError instanceof Error ? file.loadError.message : undefined
+        }
+        onDiscard={file.discardOrphan}
+      />
     );
   }
   if (file.loadError || !parsed || "error" in parsed) {
@@ -702,11 +725,7 @@ function BoardCanvas({
           <ViewportPortal>
             <svg className="copper-board-strokes" aria-hidden="true">
               {[...strokes, ...(drawing ? [drawing] : [])].map((stroke) => (
-                <path
-                  key={stroke.id}
-                  d={strokePath(stroke)}
-                  fill={colorValue(stroke.color) ?? "var(--board-ink)"}
-                />
+                <StrokeShape key={stroke.id} stroke={stroke} />
               ))}
             </svg>
           </ViewportPortal>

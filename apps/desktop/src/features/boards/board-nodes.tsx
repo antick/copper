@@ -1,11 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import {
-  Handle,
-  type NodeProps,
-  NodeResizer,
-  Position,
-  useReactFlow,
-} from "@xyflow/react";
+import { Handle, type NodeProps, NodeResizer, Position } from "@xyflow/react";
 import { BookOpen, FileText, Globe, Image as ImageIcon } from "lucide-react";
 import {
   createContext,
@@ -349,16 +343,3 @@ export const boardNodeTypes = {
   group: GroupCard,
   unknown: UnknownCard,
 };
-
-/** Used by the view to center new cards. */
-export function useViewportCenter() {
-  const flow = useReactFlow();
-  return (element: HTMLElement | null) => {
-    const rect = element?.getBoundingClientRect();
-    if (!rect) return { x: 0, y: 0 };
-    return flow.screenToFlowPosition({
-      x: rect.left + rect.width / 2,
-      y: rect.top + rect.height / 2,
-    });
-  };
-}

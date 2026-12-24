@@ -6,6 +6,13 @@ import {
   DRAWING_SAVE_DELAY_MS,
   useDrawingFile,
 } from "@/features/boards/use-drawing-file";
+import {
+  clearDocumentDraft,
+  documentDraftKey,
+  keepDocumentDraft,
+  readDocumentDraft,
+} from "@/features/editor/document-drafts";
+import { fileKeys } from "@/features/editor/file-keys";
 import { flushOpenDocuments } from "@/lib/copper/events";
 
 const mocks = vi.hoisted(() => ({ read: vi.fn(), save: vi.fn() }));
@@ -25,7 +32,12 @@ const revision = (hash: string) => ({
   hash,
 });
 
+const draftKey = documentDraftKey("v", "b.canvas");
+const conflict = () =>
+  Object.assign(new Error("changed"), { code: "conflict" });
+
 beforeEach(() => {
+  clearDocumentDraft(draftKey);
   mocks.read
     .mockReset()
     .mockResolvedValue(['{"nodes":[],"edges":[]}', revision("h1")]);
@@ -39,7 +51,10 @@ function setup() {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
-  return renderHook(() => useDrawingFile("v", "b.canvas"), { wrapper });
+  return {
+    client,
+    ...renderHook(() => useDrawingFile("v", "b.canvas"), { wrapper }),
+  };
 }
 
 it("saves after the delay against the revision it read", async () => {
@@ -86,4 +101,92 @@ it("saves pending changes when the app flushes open documents", async () => {
   act(() => result.current.change("flushed"));
   await act(() => flushOpenDocuments("v"));
   expect(mocks.save).toHaveBeenCalledWith("v", "b.canvas", "flushed", "h1");
+});
+
+it("keeps unsaved changes when a save fails, and blocks a rename", async () => {
+  mocks.save.mockRejectedValue(new Error("Disk full"));
+  const { result, unmount } = setup();
+  await waitFor(() => expect(result.current.contents).toBeDefined());
+  act(() => result.current.change("mine"));
+  await act(() => expect(flushOpenDocuments("v")).rejects.toThrow());
+  expect(result.current).toMatchObject({ state: "error", error: "Disk full" });
+  unmount();
+  await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(2));
+  expect(readDocumentDraft(draftKey)).toEqual({
+    contents: "mine",
+    baseHash: "h1",
+  });
+
+  mocks.save.mockResolvedValue(revision("h2"));
+  const next = setup();
+  await waitFor(() => expect(next.result.current.contents).toBe("mine"));
+  await act(() => next.result.current.flush());
+  expect(mocks.save).toHaveBeenLastCalledWith("v", "b.canvas", "mine", "h1");
+  expect(readDocumentDraft(draftKey)).toBeUndefined();
+});
+
+it("keeps a conflicting drawing when the view closes", async () => {
+  mocks.save.mockRejectedValue(conflict());
+  const first = setup();
+  await waitFor(() => expect(first.result.current.contents).toBeDefined());
+  act(() => first.result.current.change("mine"));
+  await act(() => first.result.current.flush());
+  expect(first.result.current.state).toBe("conflict");
+  first.unmount();
+
+  mocks.read.mockResolvedValue(["theirs", revision("h9")]);
+  const { result } = setup();
+  await waitFor(() => expect(result.current.state).toBe("conflict"));
+  expect(result.current.contents).toBe("mine");
+  mocks.read.mockRejectedValueOnce(new Error("Gone"));
+  await act(() => result.current.reload());
+  expect(result.current).toMatchObject({ contents: "mine", error: "Gone" });
+  await act(() => result.current.reload());
+  expect(result.current).toMatchObject({ contents: "theirs", state: "saved" });
+  expect(readDocumentDraft(draftKey)).toBeUndefined();
+});
+
+it("starts over when the file changes elsewhere and nothing is unsaved", async () => {
+  const { result, client } = setup();
+  await waitFor(() => expect(result.current.contents).toBeDefined());
+  const changeOnDisk = async (contents: string, hash: string) => {
+    mocks.read.mockResolvedValue([contents, revision(hash)]);
+    await act(() =>
+      client.invalidateQueries({ queryKey: fileKeys.detail("v", "b.canvas") }),
+    );
+  };
+  await changeOnDisk("renamed card", "h5");
+  await waitFor(() => expect(result.current.contents).toBe("renamed card"));
+  expect(result.current.generation).toBe(1);
+  act(() => result.current.change("next"));
+  await changeOnDisk("other", "h6");
+  // Unsaved work stays, and its save is checked against what it was based on.
+  expect(result.current).toMatchObject({
+    contents: "renamed card",
+    generation: 1,
+  });
+  await act(() => result.current.flush());
+  expect(mocks.save).toHaveBeenCalledWith("v", "b.canvas", "next", "h5");
+});
+
+it("does not start over from its own save", async () => {
+  const { result, client } = setup();
+  await waitFor(() => expect(result.current.contents).toBeDefined());
+  act(() => result.current.change("mine"));
+  await act(() => result.current.flush());
+  mocks.read.mockResolvedValue(["mine", revision("h2")]);
+  await act(() =>
+    client.invalidateQueries({ queryKey: fileKeys.detail("v", "b.canvas") }),
+  );
+  expect(result.current.generation).toBe(0);
+});
+
+it("still shows unsaved contents when the file is gone", async () => {
+  keepDocumentDraft(draftKey, { contents: "mine", baseHash: "h1" });
+  mocks.read.mockRejectedValue(new Error("Not found"));
+  const { result } = setup();
+  await waitFor(() => expect(result.current.orphan).toBe("mine"));
+  act(() => result.current.discardOrphan());
+  await waitFor(() => expect(result.current.orphan).toBeUndefined());
+  expect(result.current.loadError).toBeInstanceOf(Error);
 });
