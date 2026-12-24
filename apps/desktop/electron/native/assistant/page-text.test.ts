@@ -125,8 +125,29 @@ it("keeps its place after letters that change length in lowercase", () => {
   ).toEqual({ title: "İstanbul", text: "İİİİ metin\nSon" });
 });
 
+it("reads pages wrapped in a form or a custom element", () => {
+  expect(
+    htmlToText(
+      "<form><p>Minutes</p><select><option>May</select><button>Go</button></form>",
+    ).text,
+  ).toBe("Minutes");
+  expect(
+    htmlToText(
+      "<template-page><nav><nav-item>Menu</nav-item> More</nav><p>Story</p></template-page>",
+    ).text,
+  ).toBe("Story");
+});
+
 it("reads a page built to be slow in linear time", () => {
-  for (const piece of ["<nav ", "<nav>", "<!--", "<title>", "<", "</script"]) {
+  for (const piece of [
+    "<nav ",
+    "<nav>",
+    "<nav></nav-",
+    "<!--",
+    "<title>",
+    "<",
+    "</script",
+  ]) {
     const html = piece.repeat(Math.ceil((3 * 1024 * 1024) / piece.length));
     const start = performance.now();
     htmlToText(html);

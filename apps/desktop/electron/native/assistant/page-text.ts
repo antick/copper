@@ -184,7 +184,10 @@ const SKIPPED = new Set([
   "svg",
   "nav",
   "footer",
-  "form",
+  // Not forms themselves: some sites put the whole page in one.
+  "select",
+  "textarea",
+  "button",
 ]);
 const BREAKS =
   /^(br|\/(p|div|li|ul|ol|h[1-6]|tr|table|section|article|header|main|blockquote))$/;
@@ -201,7 +204,10 @@ export function htmlToText(html: string): { title: string; text: string } {
   const missing = new Set<string>();
   const closing = (name: string, from: number): number => {
     if (missing.has(name)) return -1;
-    const at = lower.indexOf(`</${name}`, from);
+    let at = lower.indexOf(`</${name}`, from);
+    // `</nav-item>` does not close `<nav>`.
+    while (at >= 0 && /[a-z\d-]/.test(lower[at + name.length + 2] ?? ""))
+      at = lower.indexOf(`</${name}`, at + 1);
     if (at < 0) missing.add(name);
     return at;
   };
@@ -224,7 +230,7 @@ export function htmlToText(html: string): { title: string; text: string } {
     const end = html.indexOf(">", open);
     if (end < 0) break;
     const name =
-      /^\/?[a-z][a-z\d]*/.exec(lower.slice(open + 1, open + 20))?.[0] ?? "";
+      /^\/?[a-z][a-z\d-]*/.exec(lower.slice(open + 1, open + 20))?.[0] ?? "";
     at = end + 1;
     if (name === "title" || SKIPPED.has(name)) {
       const close = closing(name, at);
