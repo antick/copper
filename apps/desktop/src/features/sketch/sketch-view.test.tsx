@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
@@ -10,6 +12,7 @@ import { flushOpenDocuments } from "@/lib/copper/events";
 
 const mocks = vi.hoisted(() => ({
   change: undefined as ((...args: unknown[]) => void) | undefined,
+  returnUrl: "",
   openLink: undefined as ((...args: unknown[]) => void) | undefined,
   sketches: [] as {
     items: Promise<unknown[]>;
@@ -30,11 +33,13 @@ vi.mock("@excalidraw/excalidraw", async () => {
       initialData: { elements: unknown[]; libraryItems: Promise<unknown[]> };
       excalidrawAPI: (api: unknown) => void;
       onLibraryChange: (items: unknown[]) => void;
+      libraryReturnUrl: string;
       onChange: (...args: unknown[]) => void;
       onLinkOpen: (...args: unknown[]) => void;
     }) => {
       mocks.change = props.onChange;
       mocks.openLink = props.onLinkOpen;
+      mocks.returnUrl = props.libraryReturnUrl;
       // Excalidraw reports the scene once it has loaded.
       useEffect(() => {
         const sketch = {
@@ -175,6 +180,28 @@ it("keeps library shapes, and shows them in every open sketch", async () => {
   // The other sketch can change it afterwards.
   await act(async () => second?.change([]));
   expect(mocks.saveShapes).toHaveBeenLastCalledWith([]);
+});
+
+it("gives Excalidraw no local path, and hides what needs a website", async () => {
+  await setup();
+  expect(mocks.returnUrl).toBe("https://excalidraw.com/");
+  // An Excalidraw update that renames these would show the controls again.
+  const dist = "node_modules/@excalidraw/excalidraw/dist/prod";
+  const code = fs
+    .readdirSync(dist)
+    .filter((file) => file.endsWith(".js"))
+    .map((file) => fs.readFileSync(path.join(dist, file), "utf8"))
+    .join("\n");
+  const css = fs.readFileSync("src/features/sketch/sketch.css", "utf8");
+  for (const name of [
+    "toolbar-embeddable",
+    "toolbar-laser",
+    "lib-dropdown--remove",
+    "library-menu-browse-button",
+  ]) {
+    expect(css).toContain(name);
+    expect(code).toContain(`"${name}"`);
+  }
 });
 
 it("never replaces library shapes it could not read", async () => {

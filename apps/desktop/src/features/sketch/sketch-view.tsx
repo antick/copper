@@ -205,6 +205,9 @@ function SketchCanvas({
         onLibraryChange={library.onLibraryChange}
         // An embed is a web page in a frame, and Copper blocks those.
         validateEmbeddable={false}
+        // Its library link is hidden. Without this it would hold the path of
+        // this app's own page, which can contain the user's name.
+        libraryReturnUrl="https://excalidraw.com/"
         langCode="en"
         UIOptions={{
           canvasActions: {

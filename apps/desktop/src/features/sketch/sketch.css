@@ -9,9 +9,20 @@
   --ui-font: inherit;
 }
 
-/* Web embeds can't load here. The Mermaid item shares this test id. */
+/*
+ * Controls that need a website: web embeds (the Mermaid item shares that test
+ * id), publishing library shapes, and the public libraries. The long selectors
+ * outrank Excalidraw's own menu styles.
+ */
 .copper-sketch
-[data-testid="toolbar-embeddable"]:has(+ [data-testid="toolbar-laser"]) {
+  .excalidraw
+  .dropdown-menu
+  [data-testid="toolbar-embeddable"]:has(+ [data-testid="toolbar-laser"]),
+.copper-sketch
+  .excalidraw
+  .dropdown-menu
+  .dropdown-menu-item[data-testid="lib-dropdown--remove"],
+.copper-sketch .excalidraw .library-menu-browse-button {
   display: none;
 }
 
