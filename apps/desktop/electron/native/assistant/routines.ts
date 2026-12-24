@@ -80,7 +80,7 @@ export class RoutineRunner {
   /**
    * Runs a routine on request: first a period that failed, then one that is
    * due but not written yet, and otherwise an early recap of everything since
-   * the last scheduled run, which the next one still covers in full.
+   * the last one, which the next scheduled recap still covers in full.
    */
   runNow(routine: AssistantRoutine): Promise<string | null> {
     const now = this.host.now();
@@ -114,9 +114,10 @@ export class RoutineRunner {
         ...(scheduled || duePeriod(routine, this.host.now())?.key === period.key
           ? { lastPeriod: period.key }
           : {}),
-        ...(routine.failedPeriod === period.key
-          ? { failedPeriod: undefined }
-          : {}),
+        // It starts where the last recap ended, so an earlier failure is in it.
+        ...(period.early
+          ? {}
+          : { coveredTo: period.to.toISOString(), failedPeriod: undefined }),
       });
       this.host.finished(routine, path, scheduled);
     };
@@ -163,6 +164,8 @@ export class RoutineRunner {
   ): void {
     const message = error instanceof Error ? error.message : String(error);
     let change: Partial<AssistantRoutine> = { lastMessage: message };
+    // Remembers where a first recap began, so the next one starts there too.
+    const coveredTo = routine.coveredTo ?? period.from.toISOString();
     if (scheduled) {
       const previous = this.retries.get(routine.id);
       const tries = previous?.period === period.key ? previous.tries : 0;
@@ -184,6 +187,11 @@ export class RoutineRunner {
           lastMessage: `${message} Use Run now to write the recap for ${period.label}.`,
           lastPeriod: period.key,
           failedPeriod: period.key,
+          coveredTo,
+          // Too much text would fail again and again, so start over from here.
+          ...((error as { code?: string }).code === "assistant_input"
+            ? { coveredTo: period.to.toISOString() }
+            : {}),
         };
       }
     }

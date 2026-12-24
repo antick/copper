@@ -1,6 +1,6 @@
 /** Assistant types and rules shared by the main process and the renderer. */
 
-import { mapOutsideInlineCode } from "./markdown-code";
+import { fenceTracker, mapOutsideInlineCode } from "./markdown-code";
 
 export const ASSISTANT_EVENT_CHANNEL = "assistant:event";
 export const CHATGPT_USAGE_URL = "https://chatgpt.com/settings/usage";
@@ -148,6 +148,11 @@ export interface AssistantRoutine {
   created: string;
   /** The last period that finished, failed or had nothing to recap. */
   lastPeriod?: string;
+  /**
+   * End of the last period that was written or had no entries. The next recap
+   * starts here, so runs that failed or were missed leave no gap.
+   */
+  coveredTo?: string;
   /** A scheduled period that gave up. "Run now" writes it first. */
   failedPeriod?: string;
   lastStatus?: "done" | "empty" | "failed";
@@ -265,16 +270,9 @@ export function resolveCitations(
   const highest = Math.max(999, links.length);
   const sections: { lines: string[]; cited: Set<number> }[] = [];
   let current = { lines: [] as string[], cited: new Set<number>() };
-  let fence = "";
+  const inFence = fenceTracker();
   for (const line of markdown.trim().split("\n")) {
-    const marker = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
-    if (marker && !fence) fence = marker[0] ?? "";
-    else if (marker?.startsWith(fence) && fence) {
-      fence = "";
-      current.lines.push(line);
-      continue;
-    }
-    if (fence) {
+    if (inFence(line)) {
       current.lines.push(line);
       continue;
     }

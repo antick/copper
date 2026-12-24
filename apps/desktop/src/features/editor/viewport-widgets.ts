@@ -1,3 +1,4 @@
+import { ensureSyntaxTree } from "@codemirror/language";
 import { type Range, RangeSetBuilder } from "@codemirror/state";
 import type { EditorView, ViewUpdate } from "@codemirror/view";
 import { Decoration, type DecorationSet, ViewPlugin } from "@codemirror/view";
@@ -24,12 +25,22 @@ function buildViewportDecorations(view: EditorView): DecorationSet {
     const from = Math.max(0, visible.from - LOOKAHEAD);
     const to = Math.min(docLength, visible.to + LOOKAHEAD);
     const text = view.state.sliceDoc(from, to);
+    const tree = ensureSyntaxTree(view.state, to, 50);
+    // Code shows its characters. It never offers to load an image.
+    const inCode = (pos: number) => {
+      for (let node = tree?.resolveInner(pos, 1); node; ) {
+        if (node.name === "InlineCode") return true;
+        if (!node.parent) break;
+        node = node.parent;
+      }
+      return isPosInFence(view.state.doc, pos, fences);
+    };
 
     IMAGE_RE.lastIndex = 0;
     for (const match of text.matchAll(IMAGE_RE)) {
       const start = from + (match.index ?? 0);
       const end = start + match[0].length;
-      if (isPosInFence(view.state.doc, start, fences)) {
+      if (inCode(start)) {
         continue;
       }
       ranges.push(

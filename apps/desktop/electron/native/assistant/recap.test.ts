@@ -7,7 +7,10 @@ import {
   parseSuggestions,
   resolveCitations,
 } from "../../../shared/assistant";
-import { summaryBlock } from "../../../src/features/assistant/note-insertions";
+import {
+  summaryBlock,
+  webLinks,
+} from "../../../src/features/assistant/note-insertions";
 import { indexVault } from "../index/indexer";
 import type { JournalEntry } from "../journal/service";
 import { buildPrompt, MAX_SOURCE_CHARACTERS } from "./prompts";
@@ -31,6 +34,7 @@ const routine = (over: Partial<AssistantRoutine> = {}): AssistantRoutine => ({
   folder: "Recaps",
   enabled: true,
   created: new Date(2026, 11, 1).toISOString(),
+  lastPeriod: "2026-12-01",
   ...over,
 });
 const at = (day: number, hour: number, minute = 0) =>
@@ -51,6 +55,16 @@ describe("duePeriod", () => {
     });
     expect(duePeriod(weekly, at(25, 17))?.key).toBe("week-2026-12-18");
     expect(duePeriod(weekly, at(28, 9))?.key).toBe("week-2026-12-25");
+  });
+
+  it("starts the first one early enough when its runs were missed", () => {
+    const first = (created: Date) =>
+      duePeriod(
+        routine({ created: created.toISOString(), lastPeriod: undefined }),
+        at(28, 9),
+      )?.from;
+    expect(first(at(24, 12))).toEqual(at(24, 12));
+    expect(first(at(27, 12))).toEqual(at(26, 18));
   });
 
   it("never covers a time before the routine was made", () => {
@@ -149,6 +163,17 @@ describe("citations", () => {
       ]),
     ).toBe("Read `args[0]` and ``a`[1]``, from [2024].\n\nSources: [[a]]");
   });
+});
+
+it("ends a code block only at a fence as long as its opening one", () => {
+  const block = "````md\n```js\na[1]\n```\n# b[1]\n````";
+  expect(resolveCitations(`${block}\nEnd [1].`, ["[[a]]"])).toBe(
+    `${block}\nEnd.\n\nSources: [[a]]`,
+  );
+  expect(summaryBlock("overview", block, "m")).toContain(block);
+  expect(webLinks("```\n```js\nhttps://a.test\n```\nhttps://b.test")).toEqual([
+    "https://b.test",
+  ]);
 });
 
 it("removes images and HTML from model output", () => {

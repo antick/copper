@@ -127,6 +127,28 @@ describe("scheduled recaps", () => {
     expect(read("Daily recap 2026-12-25.md")).toContain("Entries: 2");
   });
 
+  it("leaves no gap after days when Copper was closed", async () => {
+    const { tick, read } = setup();
+    at(24, 17);
+    write("Before");
+    at(24, 18, 1);
+    await tick();
+    at(24, 20);
+    write("Evening before the days off");
+    at(28, 9);
+    write("Back");
+    await tick();
+    at(28, 18, 1);
+    await tick();
+    expect(read("Daily recap 2026-12-24.md")).toContain("Entries: 1");
+    // The run at 9:00 writes the missed one; the evening adds the new entry.
+    expect(read("Daily recap 2026-12-27.md")).toContain(
+      "# Recap 2026-12-24 18:00 to 2026-12-27 18:00",
+    );
+    expect(read("Daily recap 2026-12-27.md")).toContain("Entries: 1");
+    expect(read("Daily recap 2026-12-28.md")).toContain("Entries: 1");
+  });
+
   it("writes a due recap on request only once", async () => {
     const { runNow, generate, current, tick } = setup({ enabled: false });
     at(24, 17);
@@ -204,6 +226,37 @@ describe("failed recaps", () => {
     await expect(runNow()).resolves.toBe("Recaps/Daily recap 2026-12-24.md");
     expect(notes()).toEqual(["Daily recap 2026-12-24.md"]);
     expect(current().failedPeriod).toBeUndefined();
+  });
+
+  it("includes a failed day in the next recap", async () => {
+    const { tick, read, generate, current } = setup();
+    at(24, 17);
+    write("One");
+    at(24, 18);
+    generate.mockRejectedValueOnce(fails("assistant_auth"));
+    await tick();
+    expect(current().failedPeriod).toBe("2026-12-24");
+    at(25, 9);
+    write("Two");
+    at(25, 18);
+    await tick();
+    expect(read("Daily recap 2026-12-25.md")).toContain("Entries: 2");
+    expect(current().failedPeriod).toBeUndefined();
+  });
+
+  it("starts over when there is too much text", async () => {
+    const { tick, notes, generate } = setup();
+    at(24, 17);
+    write("Huge");
+    at(24, 18);
+    generate.mockRejectedValueOnce(fails("assistant_input"));
+    await tick();
+    at(25, 9);
+    write("Small");
+    at(25, 18);
+    await tick();
+    expect(notes()).toEqual(["Daily recap 2026-12-25.md"]);
+    expect(generate.mock.lastCall?.[0].prompt).not.toContain("Huge");
   });
 
   it("does not retry a problem only the user can fix", async () => {

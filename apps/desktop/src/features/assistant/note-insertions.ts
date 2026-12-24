@@ -3,7 +3,7 @@ import {
   SUMMARY_TEMPLATES,
   type SummaryTemplate,
 } from "../../../shared/assistant";
-import { mapOutsideFences } from "../../../shared/markdown-code";
+import { fenceTracker, mapOutsideFences } from "../../../shared/markdown-code";
 import { linkTarget, relativePath } from "../../../shared/vault-links";
 
 /** Markdown the assistant adds to notes, and the text it reads from them. */
@@ -58,19 +58,6 @@ export function explanationBlock(
   return `${quoted}\n\n${source ? `From ${source}. ` : ""}*Explained by AI (${model}):*\n\n${text}`;
 }
 
-interface CodeState {
-  fence: string;
-}
-
-function inFence(state: CodeState, line: string): boolean {
-  const marker = /^\s*(?:>\s*)*(`{3,}|~{3,})/.exec(line)?.[1];
-  if (!marker) return state.fence !== "";
-  if (!state.fence) state.fence = marker;
-  else if (marker[0] === state.fence[0] && marker.length >= state.fence.length)
-    state.fence = "";
-  return true;
-}
-
 const URL_PATTERN = /https?:\/\/[^\s<>"'`|\\\]]+/g;
 
 function urlsIn(line: string): string[] {
@@ -87,10 +74,10 @@ function urlsIn(line: string): string[] {
 
 /** Web links in a note, in order and without duplicates or code. */
 export function webLinks(markdown: string): string[] {
-  const state: CodeState = { fence: "" };
+  const inFence = fenceTracker();
   const links = withoutFrontmatter(markdown)
     .split("\n")
-    .flatMap((line) => (inFence(state, line) ? [] : urlsIn(line)));
+    .flatMap((line) => (inFence(line) ? [] : urlsIn(line)));
   return [...new Set(links)];
 }
 
@@ -106,9 +93,9 @@ export function insertBelowLink(
 ): string | null {
   const offset = markdown.length - withoutFrontmatter(markdown).length;
   const lines = markdown.slice(offset).split("\n");
-  const state: CodeState = { fence: "" };
+  const inFence = fenceTracker();
   const at = lines.findIndex(
-    (line) => !inFence(state, line) && urlsIn(line).includes(url),
+    (line) => !inFence(line) && urlsIn(line).includes(url),
   );
   if (at < 0) return null;
   const item = /^(\s*)([-*+]|\d+[.)])\s+/.exec(lines[at] ?? "");
