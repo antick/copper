@@ -81,6 +81,11 @@ selection and in-document search, without modifying the PDF file.
 - **WHEN** the user opens a PDF from the file tree, search or a link in a note
 - **THEN** a reader tab shows the document and remembers the last page per file across restarts
 
+#### Scenario: Renamed PDF keeps its page
+
+- **WHEN** a PDF or a folder with it is renamed or moved in Copper
+- **THEN** the reader stays at the last page read
+
 #### Scenario: Unreadable PDF
 
 - **WHEN** the PDF is encrypted, damaged or removed while open

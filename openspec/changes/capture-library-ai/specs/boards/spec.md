@@ -123,6 +123,16 @@ light or dark theme, uses fonts bundled with Copper and makes no network request
 - **WHEN** the user clicks the link icon of a shape with a web link
 - **THEN** the link opens in the browser
 
+#### Scenario: Shape library
+
+- **WHEN** the user adds shapes to the sketch library and closes the sketch or Copper
+- **THEN** every sketch still offers those shapes, and they are stored outside the Vault
+
+#### Scenario: Web embeds
+
+- **WHEN** the user drops a link to a video or another web page on a sketch
+- **THEN** Copper creates no embedded page, because sketches load nothing from the network
+
 ### Requirement: Drawing saves
 
 The system SHALL save board and sketch changes with a debounced, revision-checked save, and undo
