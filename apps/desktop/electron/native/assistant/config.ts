@@ -79,6 +79,7 @@ function routine(value: unknown): AssistantRoutine | null {
     enabled: raw.enabled !== false,
     created: text("created"),
     ...(text("lastPeriod") ? { lastPeriod: text("lastPeriod") } : {}),
+    ...(text("failedPeriod") ? { failedPeriod: text("failedPeriod") } : {}),
     ...(status === "done" || status === "empty" || status === "failed"
       ? { lastStatus: status }
       : {}),

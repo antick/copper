@@ -121,7 +121,6 @@ export function AppShell({
   const [settingsPage, setSettingsPage] = useState<SettingsPath>();
   const [revealedEntry, setRevealedEntry] = useState<string>();
   const assistant = useAssistant();
-  useAssistantSetup(vaultId);
   const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>("notes");
   const [taskTabs, dispatchTaskTabs] = useReducer(
     taskTabsReducer,
@@ -145,6 +144,7 @@ export function AppShell({
   const archiveNotes = useNoteList(vaultId, "Archive", "");
   const vaultTree = useVaultTree(vaultId);
   const selectedPath = session.activePath;
+  useAssistantSetup(vaultId, selectedPath);
   const selectedNode = findFileNode(vaultTree.data, selectedPath);
   const activeFileKind = fileKindForPath(selectedPath, selectedNode?.fileKind);
   const activeIsArchived = Boolean(
@@ -647,10 +647,14 @@ export function AppShell({
             {children}
           </NotesWorkspace>
         )}
-        {vaultId &&
-        !settingsOpen &&
-        (workspaceMode === "notes" || workspaceMode === "journal") ? (
+        {vaultId ? (
+          // Hidden rather than removed, so an answer is still there when the
+          // user comes back and nothing is sent twice.
           <AssistantPanel
+            hidden={
+              settingsOpen ||
+              (workspaceMode !== "notes" && workspaceMode !== "journal")
+            }
             vaultId={vaultId}
             onOpenPath={openLinkedPath}
             onMoveNote={noteActions.moveFile}
@@ -680,7 +684,7 @@ export function AppShell({
           workspaceMode === "notes" &&
           (activeIsMarkdown || activeFileKind === "pdf") &&
           commandOpen &&
-          selectedText()
+          selectedText(selectedPath)
             ? []
             : (["assistant-explain"] as const)),
           ...(assistant.ready && workspaceMode === "notes" && activeIsMarkdown

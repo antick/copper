@@ -8,6 +8,10 @@
   color: var(--text-primary);
 }
 
+.copper-assistant[hidden] {
+  display: none;
+}
+
 .copper-assistant > header {
   display: flex;
   height: var(--header-height);

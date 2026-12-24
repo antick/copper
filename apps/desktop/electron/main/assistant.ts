@@ -11,6 +11,7 @@ import {
   type AssistantState,
   assistantProvider,
   safeAssistantText,
+  usesSecureStorage,
 } from "../../shared/assistant";
 import { ChatGptSession } from "../native/assistant/chatgpt";
 import { claudeChat, claudeStatus } from "../native/assistant/claude-code";
@@ -26,21 +27,10 @@ import {
   chat,
   listModels,
 } from "../native/assistant/providers";
-import {
-  duePeriod,
-  entriesIn,
-  entrySources,
-  findRecap,
-  periodEnding,
-  recapNote,
-  recapPath,
-  writeRecap,
-} from "../native/assistant/recap";
+import { RoutineRunner } from "../native/assistant/routines";
 import { SecretStore } from "../native/assistant/secrets";
 import { CopperError } from "../native/errors";
 import { indexPathFor } from "../native/index/db";
-import { indexFilePath, indexVault } from "../native/index/indexer";
-import { listJournalEntries } from "../native/journal/service";
 import { appState } from "./state";
 
 const TICK_MS = 60_000;
@@ -51,7 +41,6 @@ let store: SecretStore | null = null;
 let chatgpt: ChatGptSession | null = null;
 let emit: (event: AssistantEvent) => void = () => undefined;
 const running = new Map<string, AbortController>();
-const activeRoutines = new Set<string>();
 
 // Electron's fetch uses the system's proxy and certificates.
 const appFetch = ((input: RequestInfo, init?: RequestInit) =>
@@ -85,9 +74,12 @@ function modelFor(settings: AssistantConfig, id: AssistantProviderId): string {
 
 function state(): AssistantState {
   const settings = config();
-  const { keys } = secrets().read();
-  const accounts = session().accounts();
   const id = settings.provider;
+  // Reading secure storage can open a keychain prompt, so a Vault opened with
+  // the assistant off, or with a provider that has no key, never touches it.
+  const secure = usesSecureStorage(id);
+  const { keys } = secure ? secrets().read() : { keys: {} };
+  const accounts = id === "chatgpt" ? session().accounts() : [];
   const access = assistantProvider(id)?.access;
   const connected =
     id === "chatgpt"
@@ -95,13 +87,13 @@ function state(): AssistantState {
       : id === "custom"
         ? settings.customUrl !== ""
         : access === "key"
-          ? Boolean(id && keys[id])
+          ? Boolean(id && id in keys)
           : id !== null;
   return {
     config: settings,
-    keys: Object.keys(keys) as AssistantProviderId[],
+    keys: id && id in keys ? [id] : [],
     chatgpt: accounts,
-    secureStorage: secrets().available(),
+    secureStorage: !secure || secrets().available(),
     // Claude Code picks its own model when none is chosen.
     ready: Boolean(
       id && connected && (id === "claude-code" || modelFor(settings, id)),
@@ -115,7 +107,9 @@ async function connect(id: AssistantProviderId): Promise<Connection> {
   const key =
     id === "chatgpt"
       ? await session().accessToken()
-      : secrets().read().keys[id];
+      : usesSecureStorage(id)
+        ? secrets().read().keys[id]
+        : undefined;
   if (provider?.access === "key" && !key)
     throw assistantError("auth", `Add a ${provider.label} key in Settings.`);
   const baseUrl =
@@ -211,96 +205,31 @@ function updateRoutine(id: string, change: Partial<AssistantRoutine>): void {
   });
 }
 
-/**
- * Runs one routine. On schedule it covers the period that is due; on request
- * it covers the period ending today. Either way it never writes a second
- * recap for a period.
- */
-async function runRoutine(
-  routine: AssistantRoutine,
-  manual: boolean,
-): Promise<string | null> {
-  if (activeRoutines.has(routine.id))
-    throw CopperError.invalid("This recap is already running");
-  const now = new Date();
-  const period = manual
-    ? periodEnding(routine.cadence, now)
-    : duePeriod(routine, now);
-  if (!period) return null;
-  activeRoutines.add(routine.id);
-  const finish = (
-    lastStatus: AssistantRoutine["lastStatus"],
-    lastMessage: string,
-    path?: string,
-  ) => {
-    updateRoutine(routine.id, {
-      // Running early must not use up the scheduled time.
-      ...(manual ? {} : { lastPeriod: period.key }),
-      lastStatus,
-      lastMessage,
-    });
-    emit({ type: "routine", vaultId: routine.vaultId, path });
-  };
-  try {
-    const root = vaultRoot(routine.vaultId);
-    const db = indexPathFor(appState.dataDir, routine.vaultId);
-    indexVault(db, root);
-    const path = recapPath(routine, period);
-    const existing = findRecap(root, db, path, period);
-    if (existing) {
-      finish("done", `Already written: ${existing}`);
-      if (manual) return existing;
-      return null;
-    }
-    const sources = entrySources(entriesIn(listJournalEntries(db), period));
-    if (!sources.length) {
-      finish("empty", `No Journal entries for ${period.label}`);
-      return null;
-    }
-    const answer = await generate(
+const routines = new RoutineRunner({
+  now: () => new Date(),
+  routines: () => config().routines,
+  update: updateRoutine,
+  vault: (vaultId) => ({
+    root: vaultRoot(vaultId),
+    db: indexPathFor(appState.dataDir, vaultId),
+  }),
+  generate: async (prompt) =>
+    generate(
       selected(),
-      buildPrompt("recap", sources, { period: period.label }),
+      prompt,
       AbortSignal.timeout(ROUTINE_TIMEOUT_MS),
       () => undefined,
-    );
-    // The Vault can close, or another copy of the note appear, meanwhile.
-    vaultRoot(routine.vaultId);
-    const written = writeRecap(
-      root,
-      path,
-      recapNote(path, period, sources, answer.text, answer.model),
-    );
-    indexFilePath(db, root, written);
-    finish("done", `Wrote ${written}`, written);
-    if (!manual && Notification.isSupported())
-      new Notification({ title: "Recap ready", body: written }).show();
-    return written;
-  } catch (error) {
-    finish("failed", error instanceof Error ? error.message : String(error));
-    throw error;
-  } finally {
-    activeRoutines.delete(routine.id);
-  }
-}
-
-/** Runs routines that are due in the open Vault. A failure waits for the user. */
-async function tick(): Promise<void> {
-  for (const routine of config().routines) {
-    if (!routine.enabled || activeRoutines.has(routine.id)) continue;
-    try {
-      vaultRoot(routine.vaultId);
-    } catch {
-      continue;
-    }
-    const period = duePeriod(routine, new Date());
-    if (!period || routine.lastPeriod === period.key) continue;
-    await runRoutine(routine, false).catch(() => undefined);
-  }
-}
+    ),
+  finished: (routine, path, scheduled) => {
+    emit({ type: "routine", vaultId: routine.vaultId, path });
+    if (path && scheduled && Notification.isSupported())
+      new Notification({ title: "Recap ready", body: path }).show();
+  },
+});
 
 export function startAssistant(send: (event: AssistantEvent) => void): void {
   emit = send;
-  const timer = setInterval(() => void tick(), TICK_MS);
+  const timer = setInterval(() => void routines.tick(), TICK_MS);
   app.once("before-quit", () => {
     clearInterval(timer);
     for (const controller of running.values()) controller.abort();
@@ -405,7 +334,8 @@ export async function handleAssistant(
         ]);
         return {
           ...(await generate(id, prompt, signal, onText)),
-          title: page.title,
+          // The page chose this text, and it can end up in a note.
+          title: safeAssistantText(page.title),
         };
       });
     }
@@ -415,7 +345,7 @@ export async function handleAssistant(
     case "assistant_run_routine": {
       const routine = config().routines.find((item) => item.id === args.id);
       if (!routine) throw CopperError.notFound("The recap no longer exists");
-      const path = await runRoutine(routine, true);
+      const path = await routines.runNow(routine);
       return { path, state: state() };
     }
     default:

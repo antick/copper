@@ -74,7 +74,10 @@ interface PanelProps {
   onOpenSettings: () => void;
 }
 
-export function AssistantPanel(props: PanelProps) {
+export function AssistantPanel({
+  hidden = false,
+  ...props
+}: PanelProps & { hidden?: boolean }) {
   const { target, request } = useAssistant();
   const heading = useRef<HTMLHeadingElement>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: each request moves focus to its panel
@@ -98,6 +101,7 @@ export function AssistantPanel(props: PanelProps) {
     <aside
       className="copper-assistant"
       aria-label="Assistant"
+      hidden={hidden}
       onKeyDown={(event) => {
         if (event.key === "Escape" && !event.defaultPrevented) closeAssistant();
       }}

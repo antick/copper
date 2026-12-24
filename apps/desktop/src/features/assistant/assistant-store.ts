@@ -62,6 +62,8 @@ export function closeAssistant() {
 
 interface TrackedSelection {
   text: string;
+  /** The file the text was selected in. */
+  path: string;
   page?: number;
 }
 let selection: TrackedSelection | null = null;
@@ -70,24 +72,27 @@ let selection: TrackedSelection | null = null;
  * Remembers the last text selected in an editor, reader or PDF, because
  * opening the command palette moves focus away from it.
  */
-export function trackSelection() {
+export function trackSelection(activePath: () => string | undefined) {
   const onChange = () => {
     const current = window.getSelection();
     const node = current?.anchorNode;
     const element = node instanceof Element ? node : node?.parentElement;
     if (!element?.closest(".copper-pane-editor .copper-scroll")) return;
     const text = current?.toString().trim() ?? "";
+    const path = activePath();
     const page = Number(
       element.closest<HTMLElement>(".page[data-page-number]")?.dataset
         .pageNumber,
     );
-    selection = text ? { text, ...(page ? { page } : {}) } : null;
+    selection = text && path ? { text, path, ...(page ? { page } : {}) } : null;
   };
   document.addEventListener("selectionchange", onChange);
-  return () => document.removeEventListener("selectionchange", onChange);
+  return () => {
+    document.removeEventListener("selectionchange", onChange);
+    selection = null;
+  };
 }
 
-export const selectedText = () => selection;
-export const forgetSelection = () => {
-  selection = null;
-};
+/** The remembered selection, only while its own file is the active one. */
+export const selectedText = (activePath: string | undefined) =>
+  selection && selection.path === activePath ? selection : null;

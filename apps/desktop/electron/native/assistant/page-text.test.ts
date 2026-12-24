@@ -109,3 +109,20 @@ it("keeps paragraphs and decodes entities", () => {
     htmlToText("<nav>Menu</nav><h1>One</h1><p>Two&nbsp;&#8364;</p>").text,
   ).toBe("One\nTwo €");
 });
+
+it("skips code and navigation, and survives tags that never close", () => {
+  const page = htmlToText(
+    "<head><title>T</title><style>p{}</style></head><!-- no --><SCRIPT>if(a<b)x()</SCRIPT ><p>A <b>bold</b> word</p><svg><title>icon</title></svg><p>End<nav>rest",
+  );
+  expect(page).toEqual({ title: "T", text: "A bold word\nEnd rest" });
+});
+
+it("reads a page built to be slow in linear time", () => {
+  for (const piece of ["<nav ", "<nav>", "<!--", "<title>", "<", "</script"]) {
+    const html = piece.repeat(Math.ceil((3 * 1024 * 1024) / piece.length));
+    const start = performance.now();
+    htmlToText(html);
+    // The old pattern search needed over a second for 80 KB.
+    expect(performance.now() - start, piece).toBeLessThan(3_000);
+  }
+});

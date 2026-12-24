@@ -188,7 +188,7 @@ export function useAppShellCommands({
           openAssistant({ kind: "links", path: session.activePath });
       }),
       registerCommand("assistant-explain", () => {
-        const selection = selectedText();
+        const selection = selectedText(session.activePath);
         if (session.activePath && selection)
           openAssistant({
             kind: "explain",

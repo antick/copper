@@ -122,6 +122,11 @@ export const ASSISTANT_PROVIDERS: readonly AssistantProviderInfo[] = [
 
 export const DEFAULT_OLLAMA_URL = "http://localhost:11434";
 
+/** Whether a provider keeps a key or sign-in in the system's secure storage. */
+export function usesSecureStorage(id: AssistantProviderId | null): boolean {
+  return id !== null && id !== "claude-code" && id !== "ollama";
+}
+
 export function assistantProvider(
   id: unknown,
 ): AssistantProviderInfo | undefined {
@@ -141,6 +146,8 @@ export interface AssistantRoutine {
   created: string;
   /** The last period that finished, failed or had nothing to recap. */
   lastPeriod?: string;
+  /** A scheduled period that gave up. "Run now" writes it first. */
+  failedPeriod?: string;
   lastStatus?: "done" | "empty" | "failed";
   lastMessage?: string;
 }
@@ -164,9 +171,13 @@ export interface ChatGptAccount {
 
 export interface AssistantState {
   config: AssistantConfig;
-  /** Providers with a stored key. The keys themselves never leave main. */
+  /**
+   * The selected provider, when its key is stored. Keys never leave main, and
+   * secure storage is read only for a provider that uses it.
+   */
   keys: AssistantProviderId[];
   chatgpt: ChatGptAccount[];
+  /** False when the selected provider needs secure storage and has none. */
   secureStorage: boolean;
   /** The selected provider has everything it needs. */
   ready: boolean;

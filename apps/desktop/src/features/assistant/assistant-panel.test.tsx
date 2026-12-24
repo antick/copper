@@ -79,6 +79,36 @@ beforeEach(() => {
 });
 
 describe("AssistantPanel", () => {
+  it("keeps its answer while hidden and does not ask again", async () => {
+    mock.run.mockResolvedValueOnce(answer("An answer"));
+    const panel = (hidden: boolean) => (
+      <QueryClientProvider client={client}>
+        <TooltipProvider>
+          <AssistantPanel
+            hidden={hidden}
+            vaultId="v"
+            onOpenPath={vi.fn()}
+            onMoveNote={onMoveNote}
+            onOpenSettings={vi.fn()}
+          />
+        </TooltipProvider>
+      </QueryClientProvider>
+    );
+    const client = new QueryClient();
+    const { rerender } = render(panel(false));
+    act(() => openAssistant({ kind: "explain", path: "a.md", quote: "Q" }));
+    await screen.findByText("An answer");
+    rerender(panel(true));
+    expect(
+      screen.queryByRole("complementary", { name: "Assistant" }),
+    ).not.toBeInTheDocument();
+    rerender(panel(false));
+    expect(
+      screen.getByRole("complementary", { name: "Assistant" }),
+    ).toHaveTextContent("An answer");
+    expect(mock.run).toHaveBeenCalledTimes(1);
+  });
+
   it("leaves the note alone on failure, and adds the summary on request", async () => {
     mock.run.mockRejectedValueOnce(
       Object.assign(new Error("Limit reached."), {

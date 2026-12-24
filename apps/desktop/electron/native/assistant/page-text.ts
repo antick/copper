@@ -176,27 +176,73 @@ function decodeEntities(text: string): string {
   });
 }
 
-/** Readable text of an HTML page. The result is sent to a model, never shown. */
+const SKIPPED = new Set([
+  "script",
+  "style",
+  "noscript",
+  "template",
+  "svg",
+  "nav",
+  "footer",
+  "form",
+]);
+const BREAKS =
+  /^(br|\/(p|div|li|ul|ol|h[1-6]|tr|table|section|article|header|main|blockquote))$/;
+
+/**
+ * Readable text of an HTML page. The result is sent to a model, never shown.
+ * It reads the page once from start to end, because a page can be written to
+ * make repeated searching take minutes.
+ */
 export function htmlToText(html: string): { title: string; text: string } {
-  const title = decodeEntities(
-    /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? "",
-  )
-    .replace(/\s+/g, " ")
-    .trim();
-  const text = decodeEntities(
-    html
-      .replace(/<!--[\s\S]*?-->/g, " ")
-      .replace(
-        /<(script|style|noscript|template|svg|nav|footer|form|head)\b[\s\S]*?<\/\1\s*>/gi,
-        " ",
-      )
-      .replace(/<(br|\/(p|div|li|h[1-6]|tr|section|article))\b[^>]*>/gi, "\n")
-      .replace(/<[^>]*>/g, " "),
-  )
-    .replace(/[^\S\n]+/g, " ")
-    .replace(/ ?\n[ \n]*/g, "\n")
-    .trim();
-  return { title, text };
+  const lower = html.toLowerCase();
+  // Closing tags that don't occur again, so they are searched for only once.
+  const missing = new Set<string>();
+  const closing = (name: string, from: number): number => {
+    if (missing.has(name)) return -1;
+    const at = lower.indexOf(`</${name}`, from);
+    if (at < 0) missing.add(name);
+    return at;
+  };
+  const text: string[] = [];
+  let title = "";
+  let at = 0;
+  while (at < html.length) {
+    const open = html.indexOf("<", at);
+    if (open < 0) {
+      text.push(html.slice(at));
+      break;
+    }
+    text.push(html.slice(at, open));
+    if (html.startsWith("<!--", open)) {
+      const end = html.indexOf("-->", open + 4);
+      if (end < 0) break;
+      at = end + 3;
+      continue;
+    }
+    const end = html.indexOf(">", open);
+    if (end < 0) break;
+    const name =
+      /^\/?[a-z][a-z\d]*/.exec(lower.slice(open + 1, open + 20))?.[0] ?? "";
+    at = end + 1;
+    if (name === "title" || SKIPPED.has(name)) {
+      const close = closing(name, at);
+      if (close >= 0) {
+        if (name === "title") title ||= html.slice(at, close);
+        at = close;
+        continue;
+      }
+    }
+    text.push(BREAKS.test(name) ? "\n" : " ");
+  }
+  return {
+    title: decodeEntities(title).replace(/\s+/g, " ").trim(),
+    text: decodeEntities(text.join(""))
+      .split("\n")
+      .map((line) => line.replace(/\s+/g, " ").trim())
+      .filter(Boolean)
+      .join("\n"),
+  };
 }
 
 /** Downloads a public web page and returns its text. */

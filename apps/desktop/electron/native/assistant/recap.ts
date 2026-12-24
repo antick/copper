@@ -20,6 +20,8 @@ export interface RecapPeriod {
   /** Names the period: the day it ends, with the cadence. */
   key: string;
   label: string;
+  /** Ends the file name, after "Daily recap" or "Weekly recap". */
+  name: string;
   /** First and last local day, inclusive. */
   from: string;
   to: string;
@@ -47,11 +49,43 @@ export function periodEnding(
   end: Date,
 ): RecapPeriod {
   const to = dayKey(end);
-  if (cadence === "daily") return { key: to, label: to, from: to, to };
+  if (cadence === "daily")
+    return { key: to, label: to, name: to, from: to, to };
   const start = new Date(end);
   start.setDate(start.getDate() - 6);
   const from = dayKey(start);
-  return { key: `week-${to}`, label: `${from} to ${to}`, from, to };
+  return {
+    key: `week-${to}`,
+    label: `${from} to ${to}`,
+    name: to,
+    from,
+    to,
+  };
+}
+
+/** The period a saved key names, or null for anything else. */
+export function periodFromKey(
+  cadence: AssistantRoutine["cadence"],
+  key: string,
+): RecapPeriod | null {
+  const day = /^(?:week-)?(\d{4})-(\d{2})-(\d{2})$/.exec(key);
+  if (!day) return null;
+  const period = periodEnding(
+    cadence,
+    new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3])),
+  );
+  return period.key === key ? period : null;
+}
+
+/** A recap asked for before its period is over, with a name of its own. */
+export function earlyPeriod(period: RecapPeriod, now: Date): RecapPeriod {
+  const time = `${pad(now.getHours())}${pad(now.getMinutes())}`;
+  return {
+    ...period,
+    key: `early-${period.key}-${time}`,
+    label: `${period.label}, so far`,
+    name: `${period.name} at ${time}`,
+  };
 }
 
 export function entriesIn(
@@ -83,12 +117,12 @@ export function entrySources(
 
 export function recapPath(
   routine: Pick<AssistantRoutine, "cadence" | "folder">,
-  period: RecapPeriod,
+  period: Pick<RecapPeriod, "name">,
 ): string {
   const name =
     routine.cadence === "weekly"
-      ? `Weekly recap ${period.to}`
-      : `Daily recap ${period.to}`;
+      ? `Weekly recap ${period.name}`
+      : `Daily recap ${period.name}`;
   return `${routine.folder}/${name}.md`;
 }
 
@@ -137,7 +171,7 @@ export function recapNote(
   );
   return `---
 type: recap
-period: ${period.key}
+period: ${JSON.stringify(period.key)}
 generated: ${JSON.stringify(model)}
 ---
 

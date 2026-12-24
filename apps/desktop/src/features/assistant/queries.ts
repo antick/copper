@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import {
+  closeAssistant,
   setAssistantReady,
   trackSelection,
 } from "@/features/assistant/assistant-store";
@@ -25,11 +26,24 @@ export function useSetAssistantState() {
 }
 
 /** Keeps assistant actions in step with the settings while a Vault is open. */
-export function useAssistantSetup(vaultId?: string) {
+export function useAssistantSetup(vaultId?: string, activePath?: string) {
   const queryClient = useQueryClient();
   const ready = useAssistantState().data?.ready ?? false;
-  useEffect(() => setAssistantReady(ready), [ready]);
-  useEffect(() => trackSelection(), []);
+  useEffect(() => {
+    setAssistantReady(ready);
+    // Turning the assistant off, or losing its connection, ends its work.
+    if (!ready) closeAssistant();
+  }, [ready]);
+  const path = useRef(activePath);
+  path.current = activePath;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each Vault starts without the last one's panel and selection
+  useEffect(() => {
+    const stop = trackSelection(() => path.current);
+    return () => {
+      stop();
+      closeAssistant();
+    };
+  }, [vaultId]);
   useEffect(
     () =>
       copper.assistant.subscribe((event) => {

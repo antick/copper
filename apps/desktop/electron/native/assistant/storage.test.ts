@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { usesSecureStorage } from "../../../shared/assistant";
 import { loadAssistantConfig, saveAssistantConfig, serverUrl } from "./config";
 import { SecretStore } from "./secrets";
 
@@ -62,6 +63,13 @@ describe("assistant config", () => {
     ])
       expect(() => serverUrl(value)).toThrow();
   });
+});
+
+it("reads secure storage only for providers that use it", () => {
+  for (const id of [null, "claude-code", "ollama"] as const)
+    expect(usesSecureStorage(id)).toBe(false);
+  for (const id of ["chatgpt", "openai", "custom"] as const)
+    expect(usesSecureStorage(id)).toBe(true);
 });
 
 describe("SecretStore", () => {

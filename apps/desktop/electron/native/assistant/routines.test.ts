@@ -1,0 +1,204 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { AssistantRoutine } from "../../../shared/assistant";
+import { CopperError } from "../errors";
+import { createJournalEntry } from "../journal/service";
+import { RETRY_DELAYS_MS, RoutineRunner } from "./routines";
+
+let root = "";
+let db = "";
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  root = fs.mkdtempSync(path.join(os.tmpdir(), "copper-routines-"));
+  db = path.join(root, ".index.sqlite");
+});
+afterEach(() => {
+  vi.useRealTimers();
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+const at = (day: number, hour: number, minute = 0) =>
+  vi.setSystemTime(new Date(2026, 11, day, hour, minute));
+
+function setup(over: Partial<AssistantRoutine> = {}) {
+  let routine: AssistantRoutine = {
+    id: "r",
+    vaultId: "a".repeat(64),
+    cadence: "daily",
+    time: "18:00",
+    weekday: 5,
+    folder: "Recaps",
+    enabled: true,
+    created: new Date(2026, 11, 1).toISOString(),
+    lastPeriod: "2026-12-23",
+    ...over,
+  };
+  const generate = vi.fn(async (prompt: { prompt: string }) => ({
+    text: `Entries: ${prompt.prompt.match(/<source /g)?.length} [1]`,
+    model: "m",
+    provider: "ollama" as const,
+  }));
+  const host = {
+    now: () => new Date(),
+    routines: () => [routine],
+    update: (_id: string, change: Partial<AssistantRoutine>) => {
+      routine = { ...routine, ...change };
+    },
+    vault: vi.fn(() => ({ root, db })),
+    generate,
+    finished: vi.fn(),
+  };
+  const runner = new RoutineRunner(host);
+  return {
+    host,
+    generate,
+    runner,
+    current: () => routine,
+    tick: () => runner.tick(),
+    runNow: () => runner.runNow(routine),
+    notes: () =>
+      fs.existsSync(path.join(root, "Recaps"))
+        ? fs.readdirSync(path.join(root, "Recaps")).sort()
+        : [],
+    read: (name: string) =>
+      fs.readFileSync(path.join(root, "Recaps", name), "utf8"),
+  };
+}
+const write = (body: string) => createJournalEntry(root, db, body);
+const fails = (code: string) => new CopperError(code, "Nope.");
+
+describe("scheduled recaps", () => {
+  it("writes one note when due, and nothing before or again", async () => {
+    const { tick, notes, host, generate } = setup();
+    at(24, 12);
+    write("Morning");
+    await tick();
+    expect(notes()).toEqual([]);
+    at(24, 18, 1);
+    await tick();
+    await tick();
+    expect(notes()).toEqual(["Daily recap 2026-12-24.md"]);
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(host.finished).toHaveBeenCalledWith(
+      expect.anything(),
+      "Recaps/Daily recap 2026-12-24.md",
+      true,
+    );
+  });
+
+  it("covers the whole day even after an early recap", async () => {
+    const { tick, runNow, notes, read, current } = setup();
+    at(24, 12, 30);
+    write("Morning");
+    await expect(runNow()).resolves.toBe(
+      "Recaps/Daily recap 2026-12-24 at 1230.md",
+    );
+    expect(current().lastPeriod).toBe("2026-12-23");
+    at(24, 16);
+    write("Afternoon");
+    at(24, 18, 1);
+    await tick();
+    expect(notes()).toEqual([
+      "Daily recap 2026-12-24 at 1230.md",
+      "Daily recap 2026-12-24.md",
+    ]);
+    expect(read("Daily recap 2026-12-24 at 1230.md")).toContain("Entries: 1");
+    expect(read("Daily recap 2026-12-24.md")).toContain("Entries: 2");
+  });
+
+  it("does not write the finished day twice on request", async () => {
+    const { tick, runNow, generate } = setup();
+    at(24, 17);
+    write("One");
+    at(24, 18, 1);
+    await tick();
+    at(24, 20);
+    await expect(runNow()).resolves.toBe("Recaps/Daily recap 2026-12-24.md");
+    expect(generate).toHaveBeenCalledTimes(1);
+  });
+
+  it("skips a day without entries and a closed Vault", async () => {
+    const { tick, host, generate, current } = setup();
+    at(24, 18, 1);
+    host.vault.mockImplementationOnce(() => {
+      throw new Error("closed");
+    });
+    await tick();
+    expect(current().lastPeriod).toBe("2026-12-23");
+    await tick();
+    expect(current()).toMatchObject({
+      lastPeriod: "2026-12-24",
+      lastStatus: "empty",
+    });
+    expect(generate).not.toHaveBeenCalled();
+  });
+});
+
+describe("failed recaps", () => {
+  it("waits longer before each try, then succeeds", async () => {
+    const { tick, notes, generate, current } = setup();
+    at(24, 17);
+    write("One");
+    at(24, 18);
+    generate.mockRejectedValue(fails("assistant_network"));
+    await tick();
+    expect(current()).toMatchObject({
+      lastStatus: "failed",
+      lastPeriod: "2026-12-23",
+      lastMessage: "Nope. Copper will try again in 5 minutes.",
+    });
+    at(24, 18, 4);
+    await tick();
+    expect(generate).toHaveBeenCalledTimes(1);
+    at(24, 18, 5);
+    await tick();
+    expect(generate).toHaveBeenCalledTimes(2);
+    generate.mockResolvedValue({ text: "Ok", model: "m", provider: "ollama" });
+    at(24, 18, 20);
+    await tick();
+    expect(notes()).toEqual(["Daily recap 2026-12-24.md"]);
+    expect(current()).toMatchObject({ lastStatus: "done" });
+  });
+
+  it("gives up after the last try, and Run now writes that day later", async () => {
+    const { tick, runNow, notes, generate, current } = setup();
+    at(24, 17);
+    write("One");
+    at(24, 18);
+    generate.mockRejectedValue(fails("assistant_limit"));
+    await tick();
+    for (const delay of RETRY_DELAYS_MS) {
+      vi.setSystemTime(Date.now() + delay);
+      await tick();
+    }
+    expect(generate).toHaveBeenCalledTimes(1 + RETRY_DELAYS_MS.length);
+    expect(current()).toMatchObject({ failedPeriod: "2026-12-24" });
+    at(24, 23);
+    await tick();
+    expect(generate).toHaveBeenCalledTimes(1 + RETRY_DELAYS_MS.length);
+
+    at(25, 9);
+    generate.mockResolvedValue({ text: "Ok", model: "m", provider: "ollama" });
+    await expect(runNow()).resolves.toBe("Recaps/Daily recap 2026-12-24.md");
+    expect(notes()).toEqual(["Daily recap 2026-12-24.md"]);
+    expect(current().failedPeriod).toBeUndefined();
+  });
+
+  it("does not retry a problem only the user can fix", async () => {
+    const { tick, generate, current } = setup();
+    at(24, 17);
+    write("One");
+    at(24, 18);
+    generate.mockRejectedValue(fails("assistant_auth"));
+    await tick();
+    at(24, 19);
+    await tick();
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(current()).toMatchObject({
+      lastPeriod: "2026-12-24",
+      failedPeriod: "2026-12-24",
+    });
+  });
+});

@@ -73,7 +73,10 @@ export function httpError(status: number, body: string): CopperError {
     return assistantError("limit", `The provider’s limit was reached${suffix}`);
   return assistantError(
     "provider",
-    `The provider answered with ${status}${suffix}`,
+    // Without a status, the error came after the answer had started.
+    status
+      ? `The provider answered with ${status}${suffix}`
+      : `The provider stopped with an error${suffix}`,
   );
 }
 

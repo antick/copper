@@ -132,6 +132,15 @@ describe("Responses API", () => {
     await expect(run()).rejects.toMatchObject({ code: "assistant_plan_limit" });
   });
 
+  it("explains an error that arrives partway without a made-up status", async () => {
+    const { run } = setup("openai", () =>
+      stream(events({ type: "error", error: { message: "Overloaded" } })),
+    );
+    await expect(run()).rejects.toThrow(
+      "The provider stopped with an error: Overloaded",
+    );
+  });
+
   it("rejects a stream that stops before it completes", async () => {
     const { run } = setup("openai", () =>
       stream(events({ type: "response.output_text.delta", delta: "Do" })),
