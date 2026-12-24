@@ -13,7 +13,7 @@ off, Copper shows no AI actions and makes no AI requests.
 - **Recap** your Journal daily or weekly. Recaps run while Copper and the Vault are open, and a
   missed one runs the next time you open the Vault. If a recap fails for a temporary reason, Copper
   tries again up to three times, and **Run now** writes the recap that failed.
-  Each recap covers the entries since the previous one.
+  Each recap covers the entries since the previous one, also after days when Copper was closed.
 
 Everything it writes is plain Markdown marked as AI text. A result is added to a note only when you
 choose to, except recaps, which create a new note at the time you set.

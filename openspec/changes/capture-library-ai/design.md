@@ -205,9 +205,11 @@ inventing them.
 Routines are stored with the assistant settings in app data (time, cadence, scope, output folder). A scheduler in the main
 process checks every minute and at launch, and writes a recap only if no recap for that period
 exists, found by `type: recap` and `period` frontmatter. Missed routines run once at next launch.
-A period runs from one scheduled time to the next, so an entry written after a recap is in the next
-one. Run now writes a failed or missing period first. Otherwise it covers the time since the last
-scheduled run under its own key and name (`early-<cadence>-<day>-HHMM`), so it never stands in for
+A period runs from the end of the last completed one (`coveredTo`) to a scheduled time, so entries
+written after a recap, or before runs that were missed or failed, are in the next one. The first
+recap covers one day or week. Only text that is too long moves `coveredTo` past a failure, because
+it would fail again. Run now writes a failed or missing period first. Otherwise it covers the time
+since the last recap under its own key and name (`early-<cadence>-<day>-HHMM`), so it never stands in for
 the full recap. Network, provider and limit errors are retried after 5, 15 and
 60 minutes; other errors need the user. The failed period is stored, and Run now writes it first.
 This resolves the proposal's open question: no running when closed.

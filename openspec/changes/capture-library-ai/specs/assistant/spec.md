@@ -190,6 +190,16 @@ the Vault at a chosen time while Copper is running, and run a missed routine onc
 - **WHEN** an entry is written later on the day a recap ran
 - **THEN** the next scheduled recap includes it, because each one covers the time since the one before
 
+#### Scenario: Runs missed or failed
+
+- **WHEN** one or more scheduled recaps were missed or failed
+- **THEN** the next recap covers everything since the last one that was completed
+
+#### Scenario: Too much to recap
+
+- **WHEN** the entries are too long for one request
+- **THEN** the recap is marked as failed with the reason, and the next one starts after it
+
 #### Scenario: Provider not configured
 
 - **WHEN** a routine is due but the provider was removed

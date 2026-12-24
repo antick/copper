@@ -169,13 +169,16 @@ Copper’s full file tree intentionally opens a fixed set of local formats:
   `.php`, `.sh`, `.bash`, `.zsh`, `.fish`, `.sql`, `.graphql`, `.gql`, `.vue`,
   `.svelte`
 - **Read-only raster images:** `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.bmp`
+- **Read-only documents:** `.pdf` (highlights are saved in a companion note)
+- **Boards:** `.canvas` ([JSON Canvas](https://jsoncanvas.org))
+- **Sketches:** `.excalidraw`
 
 Extension matching is case-insensitive. An extensionless regular file is shown
 only when its complete contents are valid UTF-8, contain no NUL byte, and fit
-the size limit. Supported text is validated as UTF-8 when opened; image content
-must match its extension’s binary signature. Text and image reads are limited
-to **25 MiB** and canonically contained inside the active Vault. SVG, PDF,
-audio, video, executables, archives, office documents, non-UTF-8 text, hidden
+the size limit. Supported text is validated as UTF-8 when opened; image and PDF
+content must match its extension’s binary signature. Reads are limited to
+**25 MiB**, or **200 MiB** for a PDF, and canonically contained inside the active
+Vault. SVG, audio, video, executables, archives, office documents, non-UTF-8 text, hidden
 entries, and other arbitrary binaries are not opened.
 
 Opening, previewing, switching, or closing a supported file without an actual

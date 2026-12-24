@@ -35,6 +35,11 @@ Markdown note that records the item's source in frontmatter.
 - **THEN** Copper updates the note's `source`, its link to the PDF and its highlight links, and
   still finds the companion note
 
+#### Scenario: Several features need the note
+
+- **WHEN** the reader and the assistant both write about a PDF that has no note yet
+- **THEN** the first creates the note and the other uses the same one
+
 #### Scenario: Two PDFs with the same name
 
 - **WHEN** two folders hold different PDFs with the same file name
