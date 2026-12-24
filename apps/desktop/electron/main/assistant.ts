@@ -210,10 +210,15 @@ const routines = new RoutineRunner({
   now: () => new Date(),
   routines: () => config().routines,
   update: updateRoutine,
-  vault: (vaultId) => ({
-    root: vaultRoot(vaultId),
-    db: indexPathFor(appState.dataDir, vaultId),
-  }),
+  vault: (vaultId) => {
+    // Vaults used earlier stay open for late saves, but get no recaps.
+    if (!appState.vaults?.isShown(vaultId))
+      throw CopperError.notFound("Vault is not open");
+    return {
+      root: vaultRoot(vaultId),
+      db: indexPathFor(appState.dataDir, vaultId),
+    };
+  },
   generate: async (prompt) =>
     generate(
       selected(),

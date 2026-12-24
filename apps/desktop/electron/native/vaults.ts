@@ -22,6 +22,8 @@ export function vaultIdFor(canonical: string): string {
 export class VaultManager {
   private readonly grants = new Set<string>();
   private readonly open = new Map<string, VaultInfo>();
+  /** The Vault the window shows: the one opened last. */
+  private shown: string | null = null;
 
   constructor(private readonly configDir: string) {}
 
@@ -45,6 +47,7 @@ export class VaultManager {
       path: canonical,
     };
     this.open.set(info.id, info);
+    this.shown = info.id;
     this.pushRecent(info);
     return info;
   }
@@ -53,6 +56,11 @@ export class VaultManager {
     const info = this.open.get(vaultId);
     if (info) this.grants.delete(info.path);
     this.open.delete(vaultId);
+    if (this.shown === vaultId) this.shown = null;
+  }
+
+  isShown(vaultId: string): boolean {
+    return this.shown === vaultId;
   }
 
   get(vaultId: string): VaultInfo {

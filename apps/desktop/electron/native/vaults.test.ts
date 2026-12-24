@@ -30,6 +30,23 @@ describe("VaultManager", () => {
   });
 });
 
+it("knows which Vault the window shows", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "copper-vault-shown-"));
+  temps.push(root);
+  const manager = new VaultManager(path.join(root, "config"));
+  const [first, second] = ["first", "second"].map((name) => {
+    fs.mkdirSync(path.join(root, name));
+    manager.grantSelection(path.join(root, name));
+    return manager.openVault(path.join(root, name));
+  });
+  expect(manager.isShown(second.id)).toBe(true);
+  // Still reachable for a late save, but no longer shown.
+  expect(manager.get(first.id).id).toBe(first.id);
+  expect(manager.isShown(first.id)).toBe(false);
+  manager.close(second.id);
+  expect(manager.isShown(second.id)).toBe(false);
+});
+
 it("reopens a valid recent vault but rejects a root replaced by a link", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "copper-vault-grant-"));
   temps.push(root);

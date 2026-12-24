@@ -34,7 +34,7 @@ export interface RoutineHost {
   now: () => Date;
   routines: () => AssistantRoutine[];
   update: (id: string, change: Partial<AssistantRoutine>) => void;
-  /** The open Vault's folder and index. Throws when the Vault is closed. */
+  /** Folder and index of the Vault in the window. Throws for any other. */
   vault: (vaultId: string) => { root: string; db: string };
   generate: (prompt: Prompt) => Promise<AssistantResult>;
   /** Called after every run, with the note when one was written. */
@@ -137,8 +137,6 @@ export class RoutineRunner {
       const answer = await this.host.generate(
         buildPrompt("recap", sources, { period: period.label }),
       );
-      // The Vault can close, or another copy of the note appear, meanwhile.
-      this.host.vault(routine.vaultId);
       const path = recapPath(root, routine, period);
       const written = writeRecap(
         root,
