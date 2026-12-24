@@ -152,6 +152,8 @@ const commands: Record<string, Record<string, Rule>> = {
   list_backlinks: file,
   load_settings: {},
   save_settings: { settings },
+  load_sketch_library: {},
+  save_sketch_library: { items: list(record) },
   load_session: vault,
   focus_desktop: {
     theme: text,

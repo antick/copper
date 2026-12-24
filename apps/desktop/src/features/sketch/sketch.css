@@ -9,6 +9,16 @@
   --ui-font: inherit;
 }
 
+/* Web embeds can't load here. The Mermaid item shares this test id. */
+.copper-sketch
+[data-testid="toolbar-embeddable"]:has(+ [data-testid="toolbar-laser"]) {
+  display: none;
+}
+
+.copper-sketch-library-status.copper-sketch-status {
+  bottom: 56px;
+}
+
 .copper-sketch-conflict {
   top: 64px;
   z-index: 20;

@@ -57,6 +57,7 @@ import {
   saveSettings,
   type VaultSession,
 } from "../native/settings";
+import { loadSketchLibrary, saveSketchLibrary } from "../native/sketch-library";
 import {
   archiveProject,
   createProject,
@@ -300,6 +301,11 @@ export async function handleCommand(
       return loadSettings(appState.configDir);
     case "save_settings":
       saveSettings(appState.configDir, args.settings as CopperSettings);
+      return null;
+    case "load_sketch_library":
+      return loadSketchLibrary(appState.configDir);
+    case "save_sketch_library":
+      saveSketchLibrary(appState.configDir, args.items as unknown[]);
       return null;
     case "load_focus":
       return readFocus(vaultRoot(str("vaultId")));

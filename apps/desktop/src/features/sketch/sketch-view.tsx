@@ -10,6 +10,8 @@ import {
   type SketchScene,
 } from "@/features/sketch/sketch-file";
 
+import { useSketchLibrary } from "@/features/sketch/use-sketch-library";
+
 import "./sketch.css";
 
 /** Serializing large scenes is costly; wait for a pause in changes. */
@@ -147,6 +149,7 @@ function SketchCanvas({
   onRelease: () => void;
 }) {
   const theme = useDocumentTheme();
+  const library = useSketchLibrary();
   // Excalidraw writes a file its own way, so changes are measured against
   // what it writes for the loaded scene. Opening a sketch then saves nothing.
   const last = useRef<string | null>(null);
@@ -158,9 +161,10 @@ function SketchCanvas({
         elements: scene.elements,
         appState: scene.appState,
         files: scene.files,
+        libraryItems: library.libraryItems,
         scrollToContent: true,
       }) as InitialData,
-    [scene],
+    [scene, library.libraryItems],
   );
 
   const serialize = () => {
@@ -191,44 +195,58 @@ function SketchCanvas({
   }, []);
 
   return (
-    <Excalidraw
-      initialData={initialData}
-      theme={theme}
-      viewModeEnabled={readOnly}
-      onLinkOpen={openLink}
-      langCode="en"
-      UIOptions={{
-        canvasActions: {
-          loadScene: false,
-          saveToActiveFile: false,
-          export: false,
-          toggleTheme: false,
-          saveAsImage: true,
-          clearCanvas: true,
-          changeViewBackgroundColor: true,
-        },
-      }}
-      onChange={(...args) => {
-        if (last.current === null) {
-          last.current = sketchText(args);
-          return;
-        }
-        latest.current = args;
-        onHold();
-        window.clearTimeout(timer.current);
-        timer.current = window.setTimeout(
-          () => serializeRef.current(),
-          SERIALIZE_DELAY_MS,
-        );
-      }}
-    >
-      <MainMenu>
-        <MainMenu.DefaultItems.SaveAsImage />
-        <MainMenu.DefaultItems.ChangeCanvasBackground />
-        <MainMenu.DefaultItems.ClearCanvas />
-        <MainMenu.Separator />
-        <MainMenu.DefaultItems.Help />
-      </MainMenu>
-    </Excalidraw>
+    <>
+      <Excalidraw
+        initialData={initialData}
+        theme={theme}
+        viewModeEnabled={readOnly}
+        onLinkOpen={openLink}
+        excalidrawAPI={library.excalidrawAPI}
+        onLibraryChange={library.onLibraryChange}
+        // An embed is a web page in a frame, and Copper blocks those.
+        validateEmbeddable={false}
+        langCode="en"
+        UIOptions={{
+          canvasActions: {
+            loadScene: false,
+            saveToActiveFile: false,
+            export: false,
+            toggleTheme: false,
+            saveAsImage: true,
+            clearCanvas: true,
+            changeViewBackgroundColor: true,
+          },
+        }}
+        onChange={(...args) => {
+          if (last.current === null) {
+            last.current = sketchText(args);
+            return;
+          }
+          latest.current = args;
+          onHold();
+          window.clearTimeout(timer.current);
+          timer.current = window.setTimeout(
+            () => serializeRef.current(),
+            SERIALIZE_DELAY_MS,
+          );
+        }}
+      >
+        <MainMenu>
+          <MainMenu.DefaultItems.SaveAsImage />
+          <MainMenu.DefaultItems.ChangeCanvasBackground />
+          <MainMenu.DefaultItems.ClearCanvas />
+          <MainMenu.Separator />
+          <MainMenu.DefaultItems.Help />
+        </MainMenu>
+      </Excalidraw>
+      {library.error ? (
+        <div
+          className="copper-sketch-status copper-sketch-library-status"
+          role="status"
+        >
+          {library.error}
+        </div>
+      ) : null}
+    </>
   );
 }

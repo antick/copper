@@ -11,6 +11,13 @@ import { flushOpenDocuments } from "@/lib/copper/events";
 const mocks = vi.hoisted(() => ({
   change: undefined as ((...args: unknown[]) => void) | undefined,
   openLink: undefined as ((...args: unknown[]) => void) | undefined,
+  sketches: [] as {
+    items: Promise<unknown[]>;
+    updateLibrary: ReturnType<typeof vi.fn>;
+    change: (items: unknown[]) => void;
+  }[],
+  loadShapes: vi.fn(),
+  saveShapes: vi.fn(),
   read: vi.fn(),
   save: vi.fn(),
 }));
@@ -20,14 +27,28 @@ vi.mock("@excalidraw/excalidraw", async () => {
   const Item = () => null;
   return {
     Excalidraw: (props: {
-      initialData: { elements: unknown[] };
+      initialData: { elements: unknown[]; libraryItems: Promise<unknown[]> };
+      excalidrawAPI: (api: unknown) => void;
+      onLibraryChange: (items: unknown[]) => void;
       onChange: (...args: unknown[]) => void;
       onLinkOpen: (...args: unknown[]) => void;
     }) => {
       mocks.change = props.onChange;
       mocks.openLink = props.onLinkOpen;
       // Excalidraw reports the scene once it has loaded.
-      useEffect(() => props.onChange(props.initialData.elements, {}, {}), []);
+      useEffect(() => {
+        const sketch = {
+          items: props.initialData.libraryItems,
+          // Excalidraw reports a change it was given too.
+          updateLibrary: vi.fn(async ({ libraryItems }) =>
+            props.onLibraryChange(libraryItems),
+          ),
+          change: props.onLibraryChange,
+        };
+        mocks.sketches.push(sketch);
+        props.excalidrawAPI(sketch);
+        props.onChange(props.initialData.elements, {}, {});
+      }, []);
       return <div>Canvas</div>;
     },
     MainMenu: Object.assign(Item, {
@@ -44,7 +65,10 @@ vi.mock("@excalidraw/excalidraw", async () => {
   };
 });
 vi.mock("@/lib/copper", () => ({
-  copper: { files: { read: mocks.read, save: mocks.save } },
+  copper: {
+    files: { read: mocks.read, save: mocks.save },
+    sketchLibrary: { load: mocks.loadShapes, save: mocks.saveShapes },
+  },
 }));
 
 const revision = (hash: string) => ({ path: "s", size: 1, mtimeNs: 1, hash });
@@ -64,6 +88,9 @@ async function setup() {
 }
 
 beforeEach(() => {
+  mocks.sketches = [];
+  mocks.loadShapes.mockReset().mockResolvedValue([{ id: "old" }]);
+  mocks.saveShapes.mockReset().mockResolvedValue(undefined);
   localStorage.clear();
   clearDocumentDraft(documentDraftKey("v", "s.excalidraw"));
   mocks.read.mockReset().mockResolvedValue([drawn("a"), revision("h1")]);
@@ -127,6 +154,37 @@ it("saves nothing when a sketch from another app is only opened", async () => {
   await act(() => flushOpenDocuments("v"));
   expect(mocks.save).not.toHaveBeenCalled();
   expect(localStorage).toHaveLength(0);
+});
+
+it("keeps library shapes, and shows them in every open sketch", async () => {
+  await setup();
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <SketchView vaultId="v" path="other.excalidraw" />
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(mocks.sketches).toHaveLength(2));
+  const [first, second] = mocks.sketches;
+  await expect(first?.items).resolves.toEqual([{ id: "old" }]);
+  await expect(second?.items).resolves.toEqual([{ id: "old" }]);
+  const next = [{ id: "new" }, { id: "old" }];
+  await act(async () => first?.change(next));
+  expect(second?.updateLibrary).toHaveBeenCalledWith({ libraryItems: next });
+  expect(first?.updateLibrary).not.toHaveBeenCalled();
+  expect(mocks.saveShapes.mock.calls).toEqual([[next]]);
+  // The other sketch can change it afterwards.
+  await act(async () => second?.change([]));
+  expect(mocks.saveShapes).toHaveBeenLastCalledWith([]);
+});
+
+it("never replaces library shapes it could not read", async () => {
+  mocks.loadShapes.mockRejectedValue(new Error("Damaged"));
+  await setup();
+  expect(await screen.findByText(/load your saved shapes/)).toHaveTextContent(
+    "Damaged",
+  );
+  await act(async () => mocks.sketches[0]?.change([{ id: "new" }]));
+  expect(mocks.saveShapes).not.toHaveBeenCalled();
 });
 
 it("opens a shape's link in the browser, once", async () => {

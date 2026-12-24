@@ -319,6 +319,8 @@ function noteFromFile(path: string) {
   };
 }
 
+let previewShapes: unknown[] = [];
+
 function dispatch(cmd: string, args?: Record<string, unknown>): unknown {
   const payload = (args ?? {}) as Record<string, unknown>;
   const taskResult = dispatchPreviewTask(
@@ -343,6 +345,11 @@ function dispatch(cmd: string, args?: Record<string, unknown>): unknown {
     case "open_vault":
       return { id: DEMO_ID, name: "demo-vault", path: DEMO_PATH };
     case "close_vault":
+      return null;
+    case "load_sketch_library":
+      return previewShapes;
+    case "save_sketch_library":
+      previewShapes = payload.items as unknown[];
       return null;
     case "load_settings":
       return previewSettings;

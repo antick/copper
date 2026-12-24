@@ -8,6 +8,7 @@ import * as library from "@/lib/copper/library";
 import * as properties from "@/lib/copper/properties";
 import * as search from "@/lib/copper/search";
 import * as settings from "@/lib/copper/settings";
+import * as sketchLibrary from "@/lib/copper/sketch-library";
 import * as system from "@/lib/copper/system";
 import * as tasks from "@/lib/copper/tasks";
 import * as updates from "@/lib/copper/updates";
@@ -27,5 +28,6 @@ export const copper = {
   tasks,
   journal,
   library,
+  sketchLibrary,
   updates,
 };
