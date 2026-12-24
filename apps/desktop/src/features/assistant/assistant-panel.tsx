@@ -62,7 +62,11 @@ import {
   isArchivedPath,
   isHiddenTaskContent,
 } from "../../../shared/task-paths";
-import { linkTarget, relativePath } from "../../../shared/vault-links";
+import {
+  isArchivedNote,
+  linkTarget,
+  relativePath,
+} from "../../../shared/vault-links";
 import "./assistant.css";
 
 const isPdf = (path: string) => /\.pdf$/i.test(path);
@@ -716,9 +720,11 @@ function OrganizeView({
     setFailure(undefined);
     void start(async (requestId, signal) => {
       const current = path?.split("/").slice(0, -1).join("/");
-      const folders = path
-        ? folderPaths(treeData).filter((folder) => folder !== current)
-        : [];
+      // A note leaves Archive only through Restore, never by a move.
+      const folders =
+        path && !isArchivedNote(path)
+          ? folderPaths(treeData).filter((folder) => folder !== current)
+          : [];
       const tags =
         queryClient
           .getQueryData<SearchHit[]>(vaultKeys.notes(vaultId, "all"))

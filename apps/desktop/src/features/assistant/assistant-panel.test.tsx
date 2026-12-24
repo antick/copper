@@ -252,6 +252,18 @@ describe("AssistantPanel", () => {
     },
   );
 
+  it("suggests no folder for an archived note", async () => {
+    mock.run.mockResolvedValueOnce(
+      answer('{"tags":["new"],"folder":"Projects","steps":[]}'),
+    );
+    setup({ kind: "organize", path: "Archive/a.md" });
+    await screen.findByRole("button", { name: "Accept #new" });
+    expect(mock.run.mock.lastCall?.[0].folders).toEqual([]);
+    expect(
+      screen.queryByRole("button", { name: "Accept Projects" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("suggests again for a note that was moved", async () => {
     mock.run.mockResolvedValue(
       answer('{"tags":[],"folder":"Projects","steps":[]}'),
