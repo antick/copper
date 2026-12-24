@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { type Dispatch, useCallback, useState } from "react";
+import { renameAssistantPath } from "@/features/assistant/assistant-store";
 import {
   type DrawingKind,
   emptyDrawing,
@@ -99,6 +100,7 @@ export function useNoteWorkspaceActions({
         : path;
     updateSession({ type: "rename", from, to });
     setHistory((current) => current.map(rename));
+    renameAssistantPath(from, to);
   }
 
   function removeSessionPaths(path: string) {

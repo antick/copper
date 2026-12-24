@@ -54,6 +54,18 @@ export function openAssistant(target: AssistantTarget) {
   publish({ target, request: snapshot.request + 1 });
 }
 
+/** Follows a renamed file or folder, without asking the model again. */
+export function renameAssistantPath(from: string, to: string) {
+  const moved = (path: string) =>
+    path === from || path.startsWith(`${from}/`)
+      ? `${to}${path.slice(from.length)}`
+      : path;
+  if (selection) selection = { ...selection, path: moved(selection.path) };
+  const { target } = snapshot;
+  if (target && "path" in target && moved(target.path) !== target.path)
+    publish({ target: { ...target, path: moved(target.path) } });
+}
+
 export function closeAssistant() {
   publish({ target: null });
   if (opener?.isConnected) opener.focus();

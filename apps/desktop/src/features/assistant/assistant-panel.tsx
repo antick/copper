@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   type QueryClient,
   useQuery,
   useQueryClient,
@@ -360,15 +361,19 @@ function SummaryView({
     AssistantResult & { sources: AssistantSource[]; template: SummaryTemplate }
   >();
   const write = useWrite();
+  // The file can move after its text was read.
+  const sourcesNow = (sources: AssistantSource[]) =>
+    path ? sources.map((source) => ({ ...source, path })) : sources;
   // Preview links start from the likely note; saving makes its own.
   const home = path?.replace(/\.pdf$/i, ".md") ?? "Journal summary.md";
 
   function start() {
     write.reset();
-    void run.start(async (requestId) => {
+    void run.start(async (requestId, signal) => {
       const sources = path
         ? await readSources(vaultId, path)
         : [...(entries ?? [])].reverse().map(entrySource);
+      signal.throwIfAborted();
       const result = await copper.assistant.run({
         requestId,
         task: "summary",
@@ -385,7 +390,10 @@ function SummaryView({
     const block = (note: string) =>
       summaryBlock(
         result.template,
-        resolveCitations(result.text, sourceLinks(result.sources, note)),
+        resolveCitations(
+          result.text,
+          sourceLinks(sourcesNow(result.sources), note),
+        ),
         result.model,
       );
     if (path) {
@@ -463,7 +471,7 @@ function SummaryView({
             run.result
               ? resolveCitations(
                   run.text,
-                  sourceLinks(run.result.sources, home),
+                  sourceLinks(sourcesNow(run.result.sources), home),
                 )
               : run.text
           }
@@ -494,24 +502,21 @@ function ExplainView({
   const { status, text, result, error, code, start, cancel } =
     useAssistantRun<AssistantResult>();
   const write = useWrite();
+  const { path, quote } = target;
   const explain = useCallback(
     () =>
       void start((requestId) =>
         copper.assistant.run({
           requestId,
           task: "explain",
-          sources: [
-            {
-              title: fileName(target.path),
-              path: target.path,
-              text: target.quote,
-            },
-          ],
+          sources: [{ title: fileName(path), path, text: quote }],
         }),
       ),
-    [start, target],
+    [start, path, quote],
   );
-  useEffect(explain, [explain]);
+  // Runs once, not again when the file moves.
+  const firstRun = useRef(explain);
+  useEffect(() => firstRun.current(), []);
 
   async function insert(): Promise<string> {
     if (!result) throw new Error("There is no explanation to save.");
@@ -578,6 +583,8 @@ function LinksView({ path, ...props }: PanelProps & { path: string }) {
     queryKey: ["assistant-links", props.vaultId, path],
     queryFn: async () => webLinks(await readNote(props.vaultId, path)),
     gcTime: 0,
+    // Keeps the summaries on screen when the note moves.
+    placeholderData: keepPreviousData,
   });
   if (links.isPending)
     return <p className="copper-assistant-note">Finding links…</p>;
@@ -688,15 +695,14 @@ function folderPaths(node?: FileTreeNode): string[] {
 
 function OrganizeView({
   vaultId,
-  path: firstPath,
+  path,
   entry: firstEntry,
   onMoveNote,
   onOpenSettings,
 }: PanelProps & { path?: string; entry?: JournalEntry }) {
   const queryClient = useQueryClient();
   const tree = useVaultTree(vaultId);
-  // Accepting a suggestion changes the file, so later ones use the new state.
-  const [path, setPath] = useState(firstPath);
+  // Accepting a tag changes the entry, so later suggestions use the new one.
   const [entry, setEntry] = useState(firstEntry);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<ReadonlySet<string>>(new Set());
@@ -710,9 +716,9 @@ function OrganizeView({
   const suggest = useCallback(() => {
     setDone(new Set());
     setFailure(undefined);
-    void start(async (requestId) => {
-      const current = firstPath?.split("/").slice(0, -1).join("/");
-      const folders = firstPath
+    void start(async (requestId, signal) => {
+      const current = path?.split("/").slice(0, -1).join("/");
+      const folders = path
         ? folderPaths(treeData).filter((folder) => folder !== current)
         : [];
       const tags =
@@ -722,15 +728,16 @@ function OrganizeView({
       const request: AssistantRequest = {
         requestId,
         task: "organize",
-        sources: firstEntry
-          ? [entrySource(firstEntry)]
-          : await readSources(vaultId, firstPath ?? ""),
+        sources: entry
+          ? [entrySource(entry)]
+          : await readSources(vaultId, path ?? ""),
         folders,
         tags: [...new Set(tags)],
       };
+      signal.throwIfAborted();
       return { ...(await copper.assistant.run(request)), folders };
     });
-  }, [firstEntry, firstPath, queryClient, start, treeData, vaultId]);
+  }, [entry, path, queryClient, start, treeData, vaultId]);
   // Runs once when the folder list is there, not again when a move changes it.
   const firstRun = useRef(suggest);
   firstRun.current = suggest;
@@ -797,9 +804,7 @@ function OrganizeView({
 
   async function move(folder: string) {
     if (!path) return;
-    const next = `${folder}/${fileName(path)}`;
-    await onMoveNote(path, next);
-    setPath(next);
+    await onMoveNote(path, `${folder}/${fileName(path)}`);
   }
 
   async function createIssue(title: string) {

@@ -7,6 +7,7 @@ import { AssistantPanel } from "@/features/assistant/assistant-panel";
 import {
   closeAssistant,
   openAssistant,
+  renameAssistantPath,
 } from "@/features/assistant/assistant-store";
 import { vaultKeys } from "@/features/vault/queries";
 import type { AssistantEvent } from "../../../shared/assistant";
@@ -62,7 +63,10 @@ vi.mock("@/lib/copper", () => ({
 }));
 
 let queryClient: QueryClient;
-const onMoveNote = vi.fn(async () => undefined);
+// Like the app, which tells the panel about every rename.
+const onMoveNote = vi.fn(async (from: string, to: string) =>
+  renameAssistantPath(from, to),
+);
 function setup(target: Parameters<typeof openAssistant>[0]) {
   queryClient = new QueryClient();
   render(
@@ -220,5 +224,71 @@ describe("AssistantPanel", () => {
       title: "Call Sam",
       body: "From [a.md](../../../Projects/a.md)",
     });
+  });
+
+  it.each([
+    [
+      "Cancel",
+      (user: ReturnType<typeof userEvent.setup>) =>
+        user.click(screen.getByRole("button", { name: "Cancel" })),
+    ],
+    ["closing", async () => act(() => closeAssistant())],
+  ])(
+    "sends nothing after %s while the note is being read",
+    async (_name, stop) => {
+      let finish: (value: [string, { hash: string }]) => void = () => undefined;
+      mock.read.mockReturnValueOnce(
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+      );
+      const user = setup({ kind: "summary", path: "Notes/a.md" });
+      await user.click(screen.getByRole("button", { name: "Summarize" }));
+      await waitFor(() => expect(mock.read).toHaveBeenCalled());
+      await stop(user);
+      await act(async () => finish(["Private", { hash: "h" }]));
+      expect(mock.run).not.toHaveBeenCalled();
+    },
+  );
+
+  it("suggests again for a note that was moved", async () => {
+    mock.run.mockResolvedValue(
+      answer('{"tags":[],"folder":"Projects","steps":[]}'),
+    );
+    const user = setup({ kind: "organize", path: "Notes/a.md" });
+    await user.click(
+      await screen.findByRole("button", { name: "Accept Projects" }),
+    );
+    await screen.findByText("Added");
+    expect(mock.run).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole("button", { name: "Suggest again" }));
+    await waitFor(() => expect(mock.run).toHaveBeenCalledTimes(2));
+    expect(mock.read).toHaveBeenLastCalledWith("v", "Projects/a.md");
+  });
+
+  it("adds an answer to a file whose folder was renamed, without asking again", async () => {
+    mock.run.mockResolvedValueOnce(answer("A point [1]."));
+    const user = setup({ kind: "summary", path: "Notes/a.md" });
+    await user.click(screen.getByRole("button", { name: "Summarize" }));
+    await screen.findByText("A point.");
+    act(() => renameAssistantPath("Notes", "Work"));
+    await user.click(screen.getByRole("button", { name: "Add to note" }));
+    await screen.findByText("Added to a.md");
+    expect(mock.save.mock.lastCall).toEqual([
+      "v",
+      "Work/a.md",
+      expect.not.stringContaining("Sources:"),
+      "h",
+    ]);
+
+    mock.run.mockResolvedValueOnce(answer("Plain words"));
+    act(() =>
+      openAssistant({ kind: "explain", path: "Work/a.md", quote: "Q" }),
+    );
+    await screen.findByText("Plain words");
+    act(() => renameAssistantPath("Work/a.md", "Work/b.md"));
+    await user.click(screen.getByRole("button", { name: "Insert into note" }));
+    await screen.findByText("Added to b.md");
+    expect(mock.run).toHaveBeenCalledTimes(2);
   });
 });
