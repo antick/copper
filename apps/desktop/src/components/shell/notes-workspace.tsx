@@ -70,6 +70,7 @@ export function NotesWorkspace({
   livePreviewEnabled,
   describeFile,
   actions,
+  onOpenLink,
   updateSession,
   setNav,
   setFolder,
@@ -107,6 +108,8 @@ export function NotesWorkspace({
   livePreviewEnabled: boolean;
   describeFile: (path?: string) => FileDescription;
   actions: NoteWorkspaceActions;
+  /** Opens a link target from a note, which can be a Journal entry. */
+  onOpenLink?: (path: string) => void;
   updateSession: Dispatch<SessionAction>;
   setNav: Dispatch<SetStateAction<string>>;
   setFolder: Dispatch<SetStateAction<string>>;
@@ -302,7 +305,7 @@ export function NotesWorkspace({
                 reading={paneReading}
                 focused={focused}
                 onEdit={() => setPaneReading(false)}
-                onLink={actions.openPinned}
+                onLink={onOpenLink ?? actions.openPinned}
                 key={`${vaultId}:${path}:${file.kind}`}
                 vaultId={vaultId}
                 path={path}

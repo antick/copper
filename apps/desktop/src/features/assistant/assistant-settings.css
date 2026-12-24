@@ -1,0 +1,67 @@
+.copper-assistant-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.copper-assistant-inline .copper-settings-text {
+  min-width: 140px;
+  flex: 1;
+}
+
+.copper-assistant-inline a.copper-settings-action {
+  text-decoration: none;
+}
+
+.copper-settings-content :is(p, .copper-settings-status) a {
+  color: var(--accent);
+}
+
+.copper-settings-section-card > .copper-settings-status {
+  padding: 0 14px 10px;
+}
+
+.copper-settings-footnote.copper-assistant-privacy {
+  margin-bottom: 26px;
+}
+
+.copper-chatgpt-button {
+  min-height: 34px;
+  padding: 6px 16px;
+  border: 1px solid #0d0d0d;
+  border-radius: var(--radius-pill);
+  background: #0d0d0d;
+  color: #fff;
+  cursor: pointer;
+  font-weight: 560;
+}
+
+:root[data-theme="dark"] .copper-chatgpt-button {
+  border-color: #fff;
+  background: #fff;
+  color: #0d0d0d;
+}
+
+.copper-chatgpt-button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.copper-recap-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+.copper-recap-form label {
+  display: grid;
+  min-width: 104px;
+  flex: 1;
+  gap: 4px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}

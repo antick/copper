@@ -1,6 +1,11 @@
 import { EMPTY_SKETCH } from "@/features/boards/drawing-files";
 import { DEFAULT_ISSUE_ID_PREFIX } from "@/lib/copper/task-settings";
 import {
+  dispatchPreviewAssistant,
+  onPreviewAssistant,
+  PREVIEW_ASSISTANT_UNHANDLED,
+} from "@/preview/preview-assistant-service";
+import {
   dispatchPreviewJournal,
   PREVIEW_JOURNAL_UNHANDLED,
   seedPreviewJournal,
@@ -566,6 +571,13 @@ function dispatch(cmd: string, args?: Record<string, unknown>) {
 window.copperDesktop = {
   packaged: false,
   updatesSupported: false,
-  invoke: async (command, args) => dispatch(command, args) as never,
-  on: () => () => undefined,
+  invoke: async (command, args) => {
+    const assistant = await dispatchPreviewAssistant(command, args ?? {});
+    return (
+      assistant === PREVIEW_ASSISTANT_UNHANDLED
+        ? dispatch(command, args)
+        : assistant
+    ) as never;
+  },
+  on: onPreviewAssistant,
 };

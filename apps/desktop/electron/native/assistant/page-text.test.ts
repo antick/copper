@@ -1,0 +1,111 @@
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  fetchPageText,
+  htmlToText,
+  isPrivateAddress,
+  publicLookup,
+} from "./page-text";
+
+let base = "";
+const server = http.createServer((request, response) => {
+  const html = { "content-type": "text/html; charset=utf-8" };
+  switch (request.url) {
+    case "/page":
+      return response
+        .writeHead(200, html)
+        .end(
+          `<title>A &amp; B</title><script>evil()</script><p>${"Readable text. ".repeat(5)}</p>`,
+        );
+    case "/redirect":
+      return response.writeHead(302, { location: "/page" }).end();
+    case "/loop":
+      return response.writeHead(302, { location: "/loop" }).end();
+    case "/file":
+      return response.writeHead(302, { location: "file:///etc/passwd" }).end();
+    case "/big":
+      return response.writeHead(200, html).end("x".repeat(5_000));
+    case "/image":
+      return response.writeHead(200, { "content-type": "image/png" }).end("x");
+    case "/slow":
+      return undefined;
+    default:
+      return response.writeHead(404, html).end();
+  }
+});
+beforeAll(async () => {
+  await new Promise<void>((resolve) =>
+    server.listen(0, "127.0.0.1", () => resolve()),
+  );
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+afterAll(() => {
+  server.closeAllConnections();
+  server.close();
+});
+
+const open = (path: string, options = {}) =>
+  fetchPageText(base + path, { allowPrivate: true, ...options });
+
+describe("fetchPageText", () => {
+  it("follows redirects and returns the page's text", async () => {
+    const page = await open("/redirect");
+    expect(page.url).toBe(`${base}/page`);
+    expect(page.title).toBe("A & B");
+    expect(page.text).toContain("Readable text.");
+    expect(page.text).not.toContain("evil");
+  });
+
+  it("enforces each limit", async () => {
+    await expect(open("/loop")).rejects.toThrow("redirected too many");
+    await expect(open("/file")).rejects.toThrow("Only http and https");
+    await expect(open("/big", { maxBytes: 1_000 })).rejects.toThrow(
+      "too large",
+    );
+    await expect(open("/image")).rejects.toThrow("not a web page");
+    await expect(open("/missing")).rejects.toThrow("404");
+    await expect(open("/slow", { timeoutMs: 100 })).rejects.toThrow("too long");
+  });
+
+  it("never connects to a private address, by number or by name", async () => {
+    await expect(fetchPageText(`${base}/page`)).rejects.toThrow("private");
+    await expect(
+      fetchPageText(`${base.replace("127.0.0.1", "localhost")}/page`),
+    ).rejects.toThrow("private");
+    await expect(
+      new Promise((resolve, reject) =>
+        publicLookup("localhost", {}, (error, address) =>
+          error ? reject(error) : resolve(address),
+        ),
+      ),
+    ).rejects.toMatchObject({ code: "EPRIVATE" });
+  });
+});
+
+it("recognizes private addresses in every notation", () => {
+  for (const address of [
+    "127.0.0.1",
+    "10.1.2.3",
+    "172.31.0.1",
+    "192.168.0.1",
+    "169.254.169.254",
+    "100.64.0.1",
+    "0.0.0.0",
+    "::1",
+    "fd00::1",
+    "fe80::1",
+    "::ffff:127.0.0.1",
+    "::ffff:7f00:1",
+    "not-an-ip",
+  ])
+    expect(isPrivateAddress(address), address).toBe(true);
+  for (const address of ["8.8.8.8", "172.32.0.1", "2606:4700::1111"])
+    expect(isPrivateAddress(address), address).toBe(false);
+});
+
+it("keeps paragraphs and decodes entities", () => {
+  expect(
+    htmlToText("<nav>Menu</nav><h1>One</h1><p>Two&nbsp;&#8364;</p>").text,
+  ).toBe("One\nTwo €");
+});

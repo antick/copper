@@ -7,6 +7,7 @@ import {
   LayoutPanelLeft,
   Palette,
   Search,
+  Sparkles,
   TextCursorInput,
   X,
 } from "lucide-react";
@@ -21,6 +22,7 @@ export const SETTINGS_NAV = [
   { to: "/settings/files", label: "Files & Links", icon: FileText },
   { to: "/settings/workspace", label: "Workspace", icon: LayoutPanelLeft },
   { to: "/settings/search", label: "Search & Indexing", icon: Search },
+  { to: "/settings/assistant", label: "Assistant", icon: Sparkles },
   { to: "/settings/hotkeys", label: "Hotkeys", icon: Keyboard },
   { to: "/settings/advanced", label: "About & Diagnostics", icon: Info },
 ] as const;

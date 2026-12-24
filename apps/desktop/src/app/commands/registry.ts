@@ -35,7 +35,12 @@ export type CommandId =
   | "open-to-side"
   | "focus-other-pane"
   | "close-editor-pane"
-  | "close-split";
+  | "close-split"
+  | "assistant-summarize"
+  | "assistant-explain"
+  | "assistant-organize"
+  | "assistant-links"
+  | "assistant-settings";
 
 export interface CommandDefinition {
   id: CommandId;
@@ -223,6 +228,31 @@ export const commandDefinitions: CommandDefinition[] = [
   {
     id: "close-split",
     label: "Close split",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "assistant-summarize",
+    label: "Summarize with AI",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "assistant-explain",
+    label: "Explain selection with AI",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "assistant-organize",
+    label: "Suggest tags, folder and issues with AI",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "assistant-links",
+    label: "Summarize web links with AI",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "assistant-settings",
+    label: "AI assistant settings",
     shortcut: { mac: "", default: "" },
   },
 ];

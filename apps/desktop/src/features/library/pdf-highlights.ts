@@ -1,3 +1,5 @@
+import { linkTarget, relativePath } from "../../../shared/vault-links";
+
 /**
  * Highlights live only in a PDF's companion note, as Markdown:
  *
@@ -8,6 +10,8 @@
  *
  * `&n=2` after the page marks the second occurrence of the text on that page.
  */
+
+export { linkTarget, relativePath };
 
 export interface PdfHighlight {
   quote: string;
@@ -40,30 +44,6 @@ export function resolveVaultPath(
     } else parts.push(part);
   }
   return parts.join("/");
-}
-
-/** Relative path from a note to a file, for a Markdown link. */
-export function relativePath(fromNote: string, to: string): string {
-  const from = segments(dirname(fromNote));
-  const target = segments(to);
-  let common = 0;
-  while (
-    common < from.length &&
-    common < target.length - 1 &&
-    from[common] === target[common]
-  ) {
-    common += 1;
-  }
-  return [...from.slice(common).map(() => ".."), ...target.slice(common)].join(
-    "/",
-  );
-}
-
-/** Encodes a path for a Markdown link target without angle brackets. */
-export function linkTarget(path: string): string {
-  return encodeURI(path).replace(/[()]/g, (character) =>
-    character === "(" ? "%28" : "%29",
-  );
 }
 
 /** Collapses whitespace so a quote fits on one Markdown line. */
@@ -144,7 +124,7 @@ export function parseHighlights(
       if (target && hash > 0 && !found) {
         let file: string;
         try {
-          file = decodeURI(target.slice(0, hash));
+          file = decodeURIComponent(target.slice(0, hash));
         } catch {
           file = target.slice(0, hash);
         }

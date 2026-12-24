@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from "electron";
+import { ASSISTANT_EVENT_CHANNEL } from "../../shared/assistant";
 import { validateInvocation } from "../../src/lib/copper/command-contract";
 import { safeExternalUrl } from "../../src/lib/safe-url";
 import { UPDATE_EVENT_CHANNEL } from "../../src/lib/updates/config";
@@ -19,6 +20,7 @@ const allowedSubscribe = new Set([
   "vault://fs",
   "workspace:open",
   "focus:action",
+  ASSISTANT_EVENT_CHANNEL,
   UPDATE_EVENT_CHANNEL,
 ]);
 

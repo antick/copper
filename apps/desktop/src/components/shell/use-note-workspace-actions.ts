@@ -139,8 +139,11 @@ export function useNoteWorkspaceActions({
 
   async function renameFileTo(path: string, name: string, title = false) {
     if (!vaultId) return;
-    const nextPath = renamedPath(path, name, { title });
-    if (path === nextPath) return;
+    await moveFile(path, renamedPath(path, name, { title }));
+  }
+
+  async function moveFile(path: string, nextPath: string) {
+    if (!vaultId || path === nextPath) return;
     await flushActiveDocument();
     await copper.files.rename(vaultId, path, nextPath);
     await copper.search.removeIndexed(vaultId, path);
@@ -285,6 +288,7 @@ export function useNoteWorkspaceActions({
     openLibraryNote,
     nameDialog,
     renameFileTo,
+    moveFile,
     historyIndex,
     historyLength: history.length,
     restoreHistory,

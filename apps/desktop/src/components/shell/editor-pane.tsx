@@ -13,6 +13,7 @@ import {
   PanelRight,
   PanelRightClose,
   Pencil,
+  Sparkles,
   SquareKanban,
   Star,
   Trash2,
@@ -27,6 +28,10 @@ import { focusEditorPane } from "@/components/shell/editor-pane-focus";
 import { WorkspaceTopBar } from "@/components/shell/workspace-top-bar";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
+import {
+  openAssistant,
+  useAssistantReady,
+} from "@/features/assistant/assistant-store";
 import type { NoteExportFormat } from "@/features/export/note-export";
 import type { NoteExportMessage } from "@/features/export/use-note-export";
 import type { SupportedFileKind } from "@/features/file-tree/types";
@@ -167,6 +172,7 @@ export function EditorPane({
   onDismissExportMessage?: () => void;
 }) {
   const markdown = fileKind === "markdown";
+  const assistantReady = useAssistantReady();
   const [typographyOpen, setTypographyOpen] = useState(false);
   const menuTrigger = useRef<HTMLButtonElement>(null);
   // Moving a note to the other pane must not return focus to this pane.
@@ -327,6 +333,43 @@ export function EditorPane({
                       <PanelRightClose size={14} strokeWidth={1.75} />
                       Close split
                     </DropdownMenu.Item>
+                  ) : null}
+                  {assistantReady &&
+                  path &&
+                  (markdown || fileKind === "pdf") ? (
+                    <>
+                      <DropdownMenu.Item
+                        className="copper-menu-item copper-menu-item-with-icon"
+                        onSelect={() =>
+                          openAssistant({ kind: "summary", path })
+                        }
+                      >
+                        <Sparkles size={14} strokeWidth={1.75} />
+                        Summarize…
+                      </DropdownMenu.Item>
+                      {markdown ? (
+                        <>
+                          <DropdownMenu.Item
+                            className="copper-menu-item copper-menu-item-with-icon"
+                            onSelect={() =>
+                              openAssistant({ kind: "organize", path })
+                            }
+                          >
+                            <Sparkles size={14} strokeWidth={1.75} />
+                            Suggest tags, folder and issues…
+                          </DropdownMenu.Item>
+                          <DropdownMenu.Item
+                            className="copper-menu-item copper-menu-item-with-icon"
+                            onSelect={() =>
+                              openAssistant({ kind: "links", path })
+                            }
+                          >
+                            <Sparkles size={14} strokeWidth={1.75} />
+                            Summarize web links…
+                          </DropdownMenu.Item>
+                        </>
+                      ) : null}
+                    </>
                   ) : null}
                   {onOpenInTasks ? (
                     <DropdownMenu.Item

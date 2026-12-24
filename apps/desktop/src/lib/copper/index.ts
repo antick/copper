@@ -1,3 +1,4 @@
+import * as assistant from "@/lib/copper/assistant";
 import * as backlinks from "@/lib/copper/backlinks";
 import * as events from "@/lib/copper/events";
 import * as files from "@/lib/copper/files";
@@ -13,6 +14,7 @@ import * as updates from "@/lib/copper/updates";
 import * as vaults from "@/lib/copper/vaults";
 
 export const copper = {
+  assistant,
   system,
   vaults,
   files,

@@ -64,6 +64,22 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
 
 vi.mock("@/lib/copper", () => ({
   copper: {
+    assistant: {
+      state: async () => ({
+        config: {
+          provider: null,
+          models: {},
+          ollamaUrl: "http://localhost:11434",
+          customUrl: "",
+          routines: [],
+        },
+        keys: [],
+        chatgpt: [],
+        secureStorage: true,
+        ready: false,
+      }),
+      subscribe: () => () => undefined,
+    },
     system: {
       appInfo: async () => ({
         name: "Copper",

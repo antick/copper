@@ -5,6 +5,10 @@ import {
   runCommand,
 } from "@/app/commands/registry";
 import { focusEditorPane } from "@/components/shell/editor-pane-focus";
+import {
+  openAssistant,
+  selectedText,
+} from "@/features/assistant/assistant-store";
 import { requestNoteExport } from "@/features/export/use-note-export";
 import {
   cycleTab,
@@ -39,6 +43,7 @@ export function useAppShellCommands({
   onNewDrawing,
   onRenameFile,
   onOpenVault,
+  onOpenAssistantSettings,
 }: {
   session: SessionState;
   taskTabs: TaskTabsState;
@@ -56,6 +61,7 @@ export function useAppShellCommands({
   onNewDrawing: (kind: "canvas" | "sketch") => void;
   onRenameFile?: () => void;
   onOpenVault: () => void;
+  onOpenAssistantSettings: () => void;
 }) {
   useEffect(() => {
     const openTasks = (event: string) => {
@@ -165,6 +171,31 @@ export function useAppShellCommands({
         if (workspaceMode !== "notes" || !session.split) return;
         updateSession({ type: "close-pane" });
         focusEditorPane();
+      }),
+      registerCommand("assistant-settings", onOpenAssistantSettings),
+      registerCommand("assistant-summarize", () => {
+        if (workspaceMode === "journal")
+          dispatchTaskEvent("copper:summarize-journal");
+        else if (session.activePath)
+          openAssistant({ kind: "summary", path: session.activePath });
+      }),
+      registerCommand("assistant-organize", () => {
+        if (session.activePath)
+          openAssistant({ kind: "organize", path: session.activePath });
+      }),
+      registerCommand("assistant-links", () => {
+        if (session.activePath)
+          openAssistant({ kind: "links", path: session.activePath });
+      }),
+      registerCommand("assistant-explain", () => {
+        const selection = selectedText();
+        if (session.activePath && selection)
+          openAssistant({
+            kind: "explain",
+            path: session.activePath,
+            quote: selection.text,
+            page: selection.page,
+          });
       }),
       registerCommand("close-split", () => {
         if (workspaceMode === "notes") updateSession({ type: "close-split" });

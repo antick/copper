@@ -7,6 +7,7 @@ import {
   Minus,
   MoveHorizontal,
   Plus,
+  Sparkles,
 } from "lucide-react";
 import * as pdfjs from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
@@ -27,6 +28,10 @@ import {
   useState,
 } from "react";
 import { IconButton } from "@/components/ui/icon-button";
+import {
+  openAssistant,
+  useAssistantReady,
+} from "@/features/assistant/assistant-store";
 import { fileKeys } from "@/features/editor/file-keys";
 import { changeNote } from "@/features/library/change-note";
 import {
@@ -116,6 +121,7 @@ export function PdfReader({
   const findId = useId();
   const commentId = useId();
   const [document, setDocument] = useState<pdfjs.PDFDocumentProxy | null>(null);
+  const assistantReady = useAssistantReady();
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [pageInput, setPageInput] = useState("1");
@@ -609,6 +615,17 @@ export function PdfReader({
             <FileText size={14} aria-hidden="true" />
             {notePath ? "Open note" : "Create note"}
           </button>
+          {assistantReady ? (
+            <button
+              type="button"
+              className="copper-text-button"
+              disabled={!document}
+              onClick={() => openAssistant({ kind: "summary", path })}
+            >
+              <Sparkles size={14} aria-hidden="true" />
+              Summarize
+            </button>
+          ) : null}
         </div>
       </div>
       <div className="copper-pdf-body">
@@ -724,6 +741,24 @@ export function PdfReader({
               >
                 Add comment…
               </button>
+              {assistantReady ? (
+                <button
+                  type="button"
+                  className="copper-text-button"
+                  onClick={() => {
+                    openAssistant({
+                      kind: "explain",
+                      path,
+                      quote: pending.quote,
+                      page: pending.page,
+                    });
+                    setPending(null);
+                  }}
+                >
+                  <Sparkles size={14} aria-hidden="true" />
+                  Explain
+                </button>
+              ) : null}
             </div>
           )}
         </div>

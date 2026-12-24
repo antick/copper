@@ -3,12 +3,19 @@ import { validateInvocation } from "../../src/lib/copper/command-contract";
 import { UPDATE_EVENT_CHANNEL } from "../../src/lib/updates/config";
 import { toCopperError } from "../native/errors";
 import { VaultManager } from "../native/vaults";
+import {
+  ASSISTANT_COMMANDS,
+  ASSISTANT_EVENT_CHANNEL,
+  handleAssistant,
+  startAssistant,
+} from "./assistant";
 import { applyNativeBrand, brandIconPath } from "./brand";
 import { focusDesktop, miniAction } from "./focus";
 import { handleCommand } from "./handlers";
 import { APP_IDENTITY, userDataPath } from "./identity";
 import { installApplicationMenu } from "./menu";
 import { exportNote, type NoteExportFormat } from "./note-export";
+import { passwordStore } from "./password-store";
 import { assertTrustedSender, openExternalLink } from "./security";
 import { appState } from "./state";
 import {
@@ -26,6 +33,12 @@ app.setPath(
   "userData",
   userDataPath(app.getPath("appData"), process.env.COPPER_USER_DATA_DIR),
 );
+const keyring = passwordStore(
+  process.platform,
+  process.env.XDG_CURRENT_DESKTOP,
+);
+if (keyring && !app.commandLine.hasSwitch("password-store"))
+  app.commandLine.appendSwitch("password-store", keyring);
 if (process.platform === "win32") {
   app.setAppUserModelId(APP_IDENTITY.appId);
 }
@@ -63,6 +76,8 @@ ipcMain.handle(
         await installUpdate();
         return null;
       }
+      if (ASSISTANT_COMMANDS.has(command))
+        return await handleAssistant(command, payload);
       return await handleCommand(command, payload);
     } catch (error) {
       const copper = toCopperError(error);
@@ -106,6 +121,10 @@ if (primary)
     });
     installApplicationMenu();
     viewer.start();
+    startAssistant((event) => {
+      if (main && !main.isDestroyed() && !main.webContents.isDestroyed())
+        main.webContents.send(ASSISTANT_EVENT_CHANNEL, event);
+    });
     onUpdateEvent((payload) => {
       for (const target of BrowserWindow.getAllWindows()) {
         if (!target.isDestroyed() && !target.webContents.isDestroyed()) {

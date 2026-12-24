@@ -8,6 +8,13 @@ import { useAppShellCommands } from "@/components/shell/use-app-shell-commands";
 import { useNoteWorkspaceActions } from "@/components/shell/use-note-workspace-actions";
 import { CommandMenu } from "@/components/ui/command-menu";
 import { VaultSearchDialog } from "@/components/ui/vault-search-dialog";
+import { AssistantPanel } from "@/features/assistant/assistant-panel";
+import {
+  closeAssistant,
+  selectedText,
+  useAssistant,
+} from "@/features/assistant/assistant-store";
+import { useAssistantSetup } from "@/features/assistant/queries";
 import { useVaultTree } from "@/features/file-tree/queries";
 import {
   collectSupportedFilePaths,
@@ -36,6 +43,7 @@ import {
   savedSearchNav,
   useSavedSearches,
 } from "@/features/search/use-saved-searches";
+import type { SettingsPath } from "@/features/settings/settings-layout";
 import { SettingsOverlay } from "@/features/settings/settings-overlay";
 import {
   useSaveSettings,
@@ -57,6 +65,10 @@ import { guessPlatform } from "@/lib/copper/platform";
 import type { SavedSearch } from "@/lib/copper/saved-searches";
 import type { WorkspaceMode } from "@/lib/copper/settings";
 import type { IssueColumnId } from "@/lib/copper/task-settings";
+import {
+  isArchivedJournalPath,
+  isJournalSourcePath,
+} from "../../../shared/journal";
 import { isTaskSourcePath } from "../../../shared/task-paths";
 
 export { uniqueNotePath } from "@/components/shell/use-note-workspace-actions";
@@ -106,6 +118,10 @@ export function AppShell({
   const [vaultSearchOpen, setVaultSearchOpen] = useState(false);
   const [vaultSearchQuery, setVaultSearchQuery] = useState<string>();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsPage, setSettingsPage] = useState<SettingsPath>();
+  const [revealedEntry, setRevealedEntry] = useState<string>();
+  const assistant = useAssistant();
+  useAssistantSetup(vaultId);
   const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>("notes");
   const [taskTabs, dispatchTaskTabs] = useReducer(
     taskTabsReducer,
@@ -365,6 +381,7 @@ export function AppShell({
     onNewDrawing: (kind) => void noteActions.createDrawing(kind),
     onRenameFile: canRenameFile ? noteActions.renameActiveFile : undefined,
     onOpenVault: () => void navigate({ to: "/welcome" }),
+    onOpenAssistantSettings: openAssistantSettings,
   });
 
   const favoriteNotes = favoriteHits(session.favorites, allNotes.data ?? []);
@@ -376,6 +393,43 @@ export function AppShell({
         ? folder || "Folder"
         : (activeSavedSearch?.name ?? "All Notes");
 
+  function openAssistantSettings() {
+    setSettingsPage("/settings/assistant");
+    setSettingsOpen(true);
+  }
+
+  /** Opens a file link, or shows a Journal entry in Journal. */
+  function openLinkedPath(path: string) {
+    if (!isJournalSourcePath(path)) {
+      noteActions.openPinned(path);
+      return;
+    }
+    setSettingsOpen(false);
+    setWorkspaceMode("journal");
+    dispatchJournalView({
+      type: "navigate",
+      target: {
+        kind: "view",
+        view: isArchivedJournalPath(path) ? "archived" : "all",
+      },
+    });
+    setRevealedEntry(path);
+  }
+
+  // The assistant takes the Properties pane's place while it is open.
+  const assistantOpen =
+    assistant.target !== null && workspaceMode === "notes" && !settingsOpen;
+  const notesSession = assistantOpen
+    ? { ...session, rightCollapsed: true }
+    : session;
+  function updateNotesSession(action: Parameters<typeof sessionReducer>[1]) {
+    if (action.type === "toggle-right" && assistantOpen) {
+      closeAssistant();
+      if (!session.rightCollapsed) return;
+    }
+    updateSession(action);
+  }
+
   function showFocus() {
     setSettingsOpen(false);
     setWorkspaceMode("focus");
@@ -384,7 +438,7 @@ export function AppShell({
     <div
       className="copper-shell"
       data-left-collapsed={session.leftCollapsed}
-      data-right-collapsed={session.rightCollapsed || !activeIsMarkdown}
+      data-right-collapsed={notesSession.rightCollapsed || !activeIsMarkdown}
       data-platform={appInfo.data?.platform ?? guessPlatform()}
       data-navigation-layout={settings.navigationLayout}
       data-workspace-mode={workspaceMode}
@@ -416,7 +470,14 @@ export function AppShell({
           onOpenSettings={() => setSettingsOpen(true)}
         />
         {settingsOpen ? (
-          <SettingsOverlay open onClose={() => setSettingsOpen(false)} />
+          <SettingsOverlay
+            open
+            initialPage={settingsPage}
+            onClose={() => {
+              setSettingsOpen(false);
+              setSettingsPage(undefined);
+            }}
+          />
         ) : workspaceMode === "focus" && vaultId ? (
           <FocusWorkspace
             vaultId={vaultId}
@@ -457,6 +518,8 @@ export function AppShell({
               return path;
             }}
             onOpenNotePath={noteActions.openPinned}
+            revealPath={revealedEntry}
+            onRevealed={() => setRevealedEntry(undefined)}
             onOpenIssue={(id) => {
               setWorkspaceMode("tasks");
               dispatchTaskTabs({
@@ -495,7 +558,7 @@ export function AppShell({
             vaultId={vaultId}
             vaultName={vaultName}
             platform={appInfo.data?.platform ?? guessPlatform()}
-            session={session}
+            session={notesSession}
             settings={settings}
             nav={nav}
             folder={folder}
@@ -525,7 +588,8 @@ export function AppShell({
               archived: Boolean(path && isArchivedPath(path)),
             })}
             actions={noteActions}
-            updateSession={updateSession}
+            onOpenLink={openLinkedPath}
+            updateSession={updateNotesSession}
             setNav={setNav}
             setFolder={setFolder}
             setSearchInput={setSearchInput}
@@ -583,6 +647,16 @@ export function AppShell({
             {children}
           </NotesWorkspace>
         )}
+        {vaultId &&
+        !settingsOpen &&
+        (workspaceMode === "notes" || workspaceMode === "journal") ? (
+          <AssistantPanel
+            vaultId={vaultId}
+            onOpenPath={openLinkedPath}
+            onMoveNote={noteActions.moveFile}
+            onOpenSettings={openAssistantSettings}
+          />
+        ) : null}
       </div>
       <StatusBar vaultId={vaultId} />
       <CommandMenu
@@ -596,6 +670,22 @@ export function AppShell({
           (session.split || session.tabs.length > 1)
             ? []
             : (["open-to-side"] as const)),
+          ...(assistant.ready &&
+          ((workspaceMode === "notes" &&
+            (activeIsMarkdown || activeFileKind === "pdf")) ||
+            workspaceMode === "journal")
+            ? []
+            : (["assistant-summarize"] as const)),
+          ...(assistant.ready &&
+          workspaceMode === "notes" &&
+          (activeIsMarkdown || activeFileKind === "pdf") &&
+          commandOpen &&
+          selectedText()
+            ? []
+            : (["assistant-explain"] as const)),
+          ...(assistant.ready && workspaceMode === "notes" && activeIsMarkdown
+            ? []
+            : (["assistant-organize", "assistant-links"] as const)),
           ...(workspaceMode === "notes" && session.split
             ? []
             : ([
