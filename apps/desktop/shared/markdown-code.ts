@@ -8,7 +8,7 @@
 export function fenceTracker(): (line: string) => boolean {
   let open = "";
   return (line) => {
-    const match = /^\s*(?:>\s*)*(`{3,}|~{3,})(.*)$/.exec(line);
+    const match = /^\s*(?:>\s*)*(`{3,}|~{3,})(.*?)\r?$/.exec(line);
     const [, marker = "", rest = ""] = match ?? [];
     if (open) {
       if (marker.startsWith(open) && !rest.trim()) open = "";

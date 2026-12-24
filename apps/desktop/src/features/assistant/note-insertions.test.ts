@@ -66,6 +66,18 @@ https://a.test/x_(y)`;
     ]);
   });
 
+  it("leaves code alone in a note with Windows line endings", () => {
+    const windows =
+      "```sh\ncurl https://code.test\n```\n\nSee https://code.test\n\nEnd\n".replace(
+        /\n/g,
+        "\r\n",
+      );
+    expect(webLinks(windows.split("See")[0] ?? "")).toEqual([]);
+    expect(insertBelowLink(windows, "https://code.test", "C", "Sum.")).toMatch(
+      /^```sh\r\ncurl https:\/\/code\.test\r\n```\r\n\r\nSee https:\/\/code\.test\r\n\n> \*\*C/,
+    );
+  });
+
   it("inserts below the whole paragraph", () => {
     const next = insertBelowLink(note, "https://b.test/page", "B", "About\nb.");
     expect(next).toContain(
