@@ -32,6 +32,7 @@ import type { SavedSearch } from "@/lib/copper/saved-searches";
 import type { SearchHit } from "@/lib/copper/search";
 import type { CopperSettings } from "@/lib/copper/settings";
 import { isMacPlatform } from "@/lib/platform";
+import { isJournalSourcePath } from "../../../shared/journal";
 
 type SaveStatus = "saved" | "dirty" | "saving" | "error";
 
@@ -286,7 +287,9 @@ export function NotesWorkspace({
                 vaultId={vaultId}
                 path={path}
                 onOpenFile={(target) =>
-                  updateSession({ type: "open-to-side", path: target })
+                  onOpenLink && isJournalSourcePath(target)
+                    ? onOpenLink(target)
+                    : updateSession({ type: "open-to-side", path: target })
                 }
               />
             ) : file.kind === "sketch" ? (

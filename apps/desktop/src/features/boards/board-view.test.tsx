@@ -267,3 +267,20 @@ it("starts writing on a new card, but not again after undo and redo", async () =
   await user.click(screen.getByRole("button", { name: "Redo" }));
   expect(screen.queryByLabelText("Card text")).not.toBeInTheDocument();
 });
+
+it("follows a link in a card with Enter instead of opening the card", async () => {
+  mocks.read.mockResolvedValueOnce([
+    JSON.stringify({
+      nodes: [{ ...card("in", 0, 0), text: "[Plan](plan.md)" }],
+      edges: [],
+    }),
+    revision("1"),
+  ]);
+  const user = await setup();
+  const opened = vi.fn();
+  screen.getByRole("link", { name: "Plan" }).addEventListener("click", opened);
+  screen.getByRole("link", { name: "Plan" }).focus();
+  await user.keyboard("{Enter}");
+  expect(opened).toHaveBeenCalledTimes(1);
+  expect(screen.queryByLabelText("Card text")).not.toBeInTheDocument();
+});

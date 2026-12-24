@@ -38,11 +38,6 @@ import { useVaultTree } from "@/features/file-tree/queries";
 import type { FileTreeNode } from "@/features/file-tree/types";
 import { journalNotePath } from "@/features/journal/journal-notes";
 import { changeNote } from "@/features/library/change-note";
-import { resolveVaultPath } from "@/features/library/pdf-highlights";
-import {
-  pdfPageLink,
-  requestPdfPage,
-} from "@/features/library/pdf-page-requests";
 import { vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 import { flushOpenDocuments } from "@/lib/copper/events";
@@ -234,41 +229,6 @@ function Running({ label, onCancel }: { label: string; onCancel: () => void }) {
       >
         Cancel
       </button>
-    </div>
-  );
-}
-
-/** An answer whose relative links open from the note they were made for. */
-function Answer({
-  text,
-  notePath,
-  vaultId,
-  onOpenPath,
-}: {
-  text: string;
-  notePath: string;
-  vaultId: string;
-  onOpenPath: (path: string) => void;
-}) {
-  return (
-    <div
-      onClick={(event) => {
-        const link = (event.target as Element).closest("a[href]");
-        const href = link?.getAttribute("href") ?? "";
-        if (!href || /^[a-z][a-z\d+.-]*:/i.test(href)) return;
-        event.preventDefault();
-        const folder = notePath.split("/").slice(0, -1).join("/");
-        const path = resolveVaultPath(
-          folder,
-          decodeURIComponent(href.split("#")[0] ?? ""),
-        );
-        if (!path) return;
-        const page = pdfPageLink(href);
-        if (page) requestPdfPage({ vaultId, path, page: page.page });
-        onOpenPath(path);
-      }}
-    >
-      <MarkdownBlock source={text} className="copper-assistant-answer" />
     </div>
   );
 }
@@ -497,8 +457,9 @@ function SummaryView({
         />
       ) : null}
       {run.text ? (
-        <Answer
-          text={
+        <MarkdownBlock
+          className="copper-assistant-answer"
+          source={
             run.result
               ? resolveCitations(
                   run.text,
@@ -506,7 +467,7 @@ function SummaryView({
                 )
               : run.text
           }
-          notePath={home}
+          path={home}
           vaultId={vaultId}
           onOpenPath={onOpenPath}
         />
@@ -572,9 +533,10 @@ function ExplainView({
     <>
       <blockquote className="copper-assistant-quote">{target.quote}</blockquote>
       {text ? (
-        <Answer
-          text={text}
-          notePath={target.path}
+        <MarkdownBlock
+          className="copper-assistant-answer"
+          source={text}
+          path={target.path}
           vaultId={vaultId}
           onOpenPath={onOpenPath}
         />

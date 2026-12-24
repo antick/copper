@@ -175,6 +175,7 @@ export function BoardView({
     <ReactFlowProvider key={file.generation}>
       <BoardCanvas
         vaultId={vaultId}
+        path={path}
         initial={parsed.document}
         onChange={file.change}
         saveState={file.state}
@@ -189,6 +190,7 @@ export function BoardView({
 
 function BoardCanvas({
   vaultId,
+  path,
   initial,
   onChange,
   saveState,
@@ -198,6 +200,7 @@ function BoardCanvas({
   onOpenFile,
 }: {
   vaultId: string;
+  path: string;
   initial: CanvasDocument;
   onChange: (contents: string) => void;
   saveState: DrawingSaveState;
@@ -597,6 +600,7 @@ function BoardCanvas({
   >(
     () => ({
       vaultId,
+      boardPath: path,
       readOnly,
       updateCard: (id, fields, live) => {
         setNodes(
@@ -633,7 +637,17 @@ function BoardCanvas({
           )
           ?.focus(),
     }),
-    [editing, commit, onOpenFile, readOnly, send, setEdges, setNodes, vaultId],
+    [
+      editing,
+      commit,
+      onOpenFile,
+      path,
+      readOnly,
+      send,
+      setEdges,
+      setNodes,
+      vaultId,
+    ],
   );
 
   function boardPoint(event: ReactPointerEvent) {
@@ -701,6 +715,8 @@ function BoardCanvas({
   const onKeyDown = (event: React.KeyboardEvent) => {
     const target = event.target as HTMLElement;
     if (target.closest("input, textarea")) return;
+    // Enter on a link in a card follows that link.
+    if (event.key === "Enter" && target.closest("a[href]")) return;
     const item = target.closest<HTMLElement>(
       ".react-flow__node, .react-flow__edge",
     );

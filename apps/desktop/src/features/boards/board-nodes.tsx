@@ -26,6 +26,8 @@ import { copper } from "@/lib/copper";
 
 export interface BoardActions {
   vaultId: string;
+  /** The board's own file, where relative links in its cards start. */
+  boardPath: string;
   readOnly: boolean;
   /** Replaces a card's fields. A live edit is saved without an undo step. */
   updateCard: (
@@ -137,7 +139,8 @@ function shapeClass(shape: CopperShape | undefined) {
 export function TextCard({ id, data, selected }: NodeProps<BoardNode>) {
   const card = data.card as TextNode;
   const actions = useBoardActions();
-  const { updateCard, readOnly, focusItem } = actions;
+  const { updateCard, readOnly, focusItem, vaultId, boardPath, openFile } =
+    actions;
   const text = useLiveText(card.text ?? "", (value, live) =>
     updateCard(id, { text: value }, live),
   );
@@ -182,6 +185,9 @@ export function TextCard({ id, data, selected }: NodeProps<BoardNode>) {
             <MarkdownBlock
               className="copper-board-markdown"
               source={card.text}
+              vaultId={vaultId}
+              path={boardPath}
+              onOpenPath={openFile}
             />
           ) : (
             <span className="copper-board-placeholder">
@@ -199,7 +205,7 @@ function fileName(path: string) {
 }
 
 function NotePreview({ path }: { path: string }) {
-  const { vaultId } = useBoardActions();
+  const { vaultId, openFile } = useBoardActions();
   const query = useQuery({
     queryKey: ["file", vaultId, path],
     queryFn: () => copper.files.read(vaultId, path),
@@ -212,6 +218,9 @@ function NotePreview({ path }: { path: string }) {
       <MarkdownBlock
         className="copper-board-markdown"
         source={body.slice(0, 1200)}
+        vaultId={vaultId}
+        path={path}
+        onOpenPath={openFile}
       />
     </div>
   );
