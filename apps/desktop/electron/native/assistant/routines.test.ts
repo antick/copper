@@ -302,4 +302,20 @@ describe("failed recaps", () => {
       failedPeriod: "2026-12-24",
     });
   });
+
+  it("skips a recap that was turned off while another was running", async () => {
+    const { host, current } = setup();
+    let list = [current(), { ...current(), id: "second" }];
+    at(24, 12);
+    write("Morning");
+    at(24, 18, 1);
+    const generate = vi.fn(async () => {
+      list = list.map((item) =>
+        item.id === "second" ? { ...item, enabled: false } : item,
+      );
+      return { text: "Text", model: "m", provider: "ollama" as const };
+    });
+    await new RoutineRunner({ ...host, routines: () => list, generate }).tick();
+    expect(generate).toHaveBeenCalledTimes(1);
+  });
 });

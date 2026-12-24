@@ -61,8 +61,10 @@ export class RoutineRunner {
 
   /** Runs every routine that is due in an open Vault. */
   async tick(): Promise<void> {
-    for (const routine of this.host.routines()) {
-      if (!routine.enabled || this.active.has(routine.id)) continue;
+    for (const { id } of this.host.routines()) {
+      // Read again: it can change or go away while another one runs.
+      const routine = this.host.routines().find((item) => item.id === id);
+      if (!routine?.enabled || this.active.has(routine.id)) continue;
       try {
         this.host.vault(routine.vaultId);
       } catch {
