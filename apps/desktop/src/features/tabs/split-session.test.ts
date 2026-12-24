@@ -46,6 +46,23 @@ describe("split editor session", () => {
     expect(run(state, { type: "open-to-side" })).toEqual(state);
   });
 
+  it("opens a file that is not open yet, beside the current one", () => {
+    let state = run(
+      emptySession,
+      { type: "open-preview", path: "paper.pdf" },
+      { type: "open-to-side", path: "paper.md" },
+    );
+    expect(layout(state)).toEqual(["paper.pdf", "*paper.md"]);
+    // Asked for again from the first pane, it only gets the focus.
+    state = run(
+      state,
+      { type: "focus-pane", index: 0 },
+      { type: "open-to-side", path: "paper.md" },
+    );
+    expect(layout(state)).toEqual(["paper.pdf", "*paper.md"]);
+    expect(state.activePath).toBe("paper.md");
+  });
+
   it("adds panes up to the limit, then moves notes to the neighbouring pane", () => {
     let state = open("a.md", "b.md", "c.md", "d.md", "e.md");
     state = run(
