@@ -7,6 +7,10 @@ import {
   renderShell,
   resetAppShellMocks,
 } from "@/components/shell/app-shell-test-harness";
+import {
+  NOTE_RESTORED_EVENT,
+  type NoteRestored,
+} from "@/features/library/companion-note";
 import { flushOpenDocuments } from "@/lib/copper/events";
 
 const mocks = getAppShellMocks();
@@ -232,6 +236,31 @@ it("archives the context-menu target and keeps another note active", async () =>
     ),
   );
   expect(screen.getByRole("heading", { name: "copper" })).toBeVisible();
+});
+
+it("keeps the tab of an archived note that a PDF brought back", async () => {
+  const user = userEvent.setup();
+  renderShell();
+  await user.click(await screen.findByText("Copper MVP"));
+  await user.click(screen.getByRole("button", { name: "More file actions" }));
+  await user.click(screen.getByRole("menuitem", { name: "Archive" }));
+  await user.click(
+    await screen.findByRole("button", { name: "More file actions" }),
+  );
+  await screen.findByRole("menuitem", { name: "Restore from Archive" });
+  await user.keyboard("{Escape}");
+  act(() => {
+    window.dispatchEvent(
+      new CustomEvent<NoteRestored>(NOTE_RESTORED_EVENT, {
+        detail: {
+          vaultId: "demo",
+          from: "Archive/Inbox/copper.md",
+          to: "Inbox/copper-2.md",
+        },
+      }),
+    );
+  });
+  expect(await screen.findByRole("tab")).toHaveTextContent("copper-2.md");
 });
 
 it("provides the shared actions on pinned notes", async () => {

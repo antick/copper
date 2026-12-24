@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { NOTE_RESTORED_EVENT } from "@/features/library/companion-note";
 import { requestPdfPage } from "@/features/library/pdf-page-requests";
 import { PdfReader } from "@/features/library/pdf-reader";
 
@@ -111,9 +112,11 @@ beforeEach(() => {
   mocks.note = null;
   mocks.open = undefined;
   mocks.contents = "# Paper\n";
-  mocks.createNote
-    .mockReset()
-    .mockResolvedValue({ notePath: "Library/paper.md" });
+  mocks.createNote.mockReset().mockImplementation(async () => {
+    const restoredFrom = mocks.note ?? undefined;
+    mocks.note = "Library/paper.md";
+    return { notePath: mocks.note, restoredFrom };
+  });
   mocks.save.mockReset().mockImplementation(async (_vault, _path, next) => {
     mocks.contents = next;
     return { hash: "h2" };
@@ -163,6 +166,30 @@ it("keeps the selection open when the note can't be saved", async () => {
   );
   expect(mocks.createNote).not.toHaveBeenCalled();
   expect(screen.getByRole("button", { name: "Highlight" })).toBeEnabled();
+});
+
+it("shows an archived note's highlights and restores it to add one", async () => {
+  mocks.note = "Archive/Library/paper.md";
+  mocks.contents =
+    "# Paper\n\n## Highlights\n\n> cat ran\n> [p. 1](paper.pdf#page=1)\n";
+  const restored = vi.fn();
+  window.addEventListener(NOTE_RESTORED_EVENT, restored, { once: true });
+  const { select, user } = await setup();
+  await screen.findByRole("button", { name: "Highlights (1)" });
+  expect(screen.getByRole("button", { name: "Restore note" })).toBeEnabled();
+  select([1, 0], [1, 7]);
+  await user.click(await screen.findByRole("button", { name: "Highlight" }));
+  await screen.findByRole("button", { name: "Highlights (2)" });
+  expect(screen.getByRole("status")).toHaveTextContent(
+    "Highlight saved to paper.md, which was restored from Archive",
+  );
+  expect(mocks.save.mock.lastCall?.[1]).toBe("Library/paper.md");
+  expect(restored.mock.lastCall?.[0].detail).toEqual({
+    vaultId: "v",
+    from: "Archive/Library/paper.md",
+    to: "Library/paper.md",
+  });
+  expect(screen.getByRole("button", { name: "Open note" })).toBeEnabled();
 });
 
 it("refuses a selection across pages", async () => {

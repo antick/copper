@@ -1,5 +1,19 @@
 /** Path helpers for Markdown links between Vault files. */
 
+import { ARCHIVE_DIR } from "./task-paths";
+
+export function isArchivedNote(path: string): boolean {
+  return path.startsWith(`${ARCHIVE_DIR}/`);
+}
+
+/**
+ * Where a note belongs when it is not archived. Archiving keeps a note's
+ * relative links as they are, so they lead from this place.
+ */
+export function unarchivedPath(path: string): string {
+  return isArchivedNote(path) ? path.slice(ARCHIVE_DIR.length + 1) : path;
+}
+
 function segments(path: string): string[] {
   return path.split("/").filter((part) => part && part !== ".");
 }

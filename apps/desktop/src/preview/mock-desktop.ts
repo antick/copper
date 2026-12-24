@@ -26,6 +26,7 @@ import {
   TASK_ARCHIVE_DIR,
   TASKS_DIR,
 } from "../../shared/task-paths";
+import { isArchivedNote } from "../../shared/vault-links";
 import SAMPLE_PDF from "../../tests/fixtures/library/sample.pdf?raw";
 
 const PREVIEW_BOARD =
@@ -318,7 +319,7 @@ function noteFromFile(path: string) {
   };
 }
 
-function dispatch(cmd: string, args?: Record<string, unknown>) {
+function dispatch(cmd: string, args?: Record<string, unknown>): unknown {
   const payload = (args ?? {}) as Record<string, unknown>;
   const taskResult = dispatchPreviewTask(
     cmd,
@@ -482,17 +483,23 @@ function dispatch(cmd: string, args?: Record<string, unknown>) {
       return null;
     case "find_library_note": {
       const source = String(payload.path ?? "");
-      for (const [path, contents] of previewFiles) {
-        if (
-          contents.includes("type: library-item") &&
-          contents.includes(`source: "${source}"`)
+      const notes = [...previewFiles]
+        .filter(
+          ([, contents]) =>
+            contents.includes("type: library-item") &&
+            contents.includes(`source: "${source}"`),
         )
-          return path;
-      }
-      return null;
+        .map(([path]) => path);
+      return notes.find((path) => !isArchivedNote(path)) ?? notes[0] ?? null;
     }
     case "create_library_note": {
       const pdfPath = String(payload.path ?? "");
+      const found = dispatch("find_library_note", { path: pdfPath });
+      if (typeof found === "string") {
+        if (!isArchivedNote(found)) return { pdfPath, notePath: found };
+        const restored = dispatch("restore_file", { path: found });
+        return { pdfPath, notePath: restored, restoredFrom: found };
+      }
       const notePath = pdfPath.replace(/\.pdf$/i, ".md");
       const name = pdfPath.split("/").at(-1) ?? pdfPath;
       previewFiles.set(

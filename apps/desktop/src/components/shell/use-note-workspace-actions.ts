@@ -1,5 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { type Dispatch, useCallback, useState } from "react";
+import {
+  type Dispatch,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useState,
+} from "react";
 import { renameAssistantPath } from "@/features/assistant/assistant-store";
 import {
   type DrawingKind,
@@ -16,6 +22,11 @@ import {
   collectSupportedFilePaths,
   type FileTreeNode,
 } from "@/features/file-tree/types";
+import {
+  companionNote,
+  NOTE_RESTORED_EVENT,
+  type NoteRestored,
+} from "@/features/library/companion-note";
 import { useSettings } from "@/features/settings/settings-provider";
 import type {
   SessionAction,
@@ -102,6 +113,16 @@ export function useNoteWorkspaceActions({
     setHistory((current) => current.map(rename));
     renameAssistantPath(from, to);
   }
+
+  const followRestored = useEffectEvent((event: Event) => {
+    const { detail } = event as CustomEvent<NoteRestored>;
+    if (detail.vaultId === vaultId) renameSessionPaths(detail.from, detail.to);
+  });
+  useEffect(() => {
+    const listener = (event: Event) => followRestored(event);
+    window.addEventListener(NOTE_RESTORED_EVENT, listener);
+    return () => window.removeEventListener(NOTE_RESTORED_EVENT, listener);
+  }, []);
 
   function removeSessionPaths(path: string) {
     updateSession({ type: "remove", path });
@@ -268,20 +289,11 @@ export function useNoteWorkspaceActions({
     }
   }
 
-  /** Opens the companion note of a PDF beside it, creating the note if needed. */
+  /** Opens the companion note of a PDF beside it, creating or restoring it if needed. */
   async function openLibraryNote(pdfPath: string) {
     if (!vaultId) return;
     try {
-      let notePath = await copper.library.findNote(vaultId, pdfPath);
-      if (!notePath) {
-        notePath = (await copper.library.createNote(vaultId, pdfPath)).notePath;
-        await copper.search.indexFile(vaultId, notePath);
-        await refreshVaultData();
-      }
-      queryClient.setQueryData(
-        vaultKeys.libraryNote(vaultId, pdfPath),
-        notePath,
-      );
+      const notePath = await companionNote(queryClient, vaultId, pdfPath);
       updateSession({ type: "open-to-side", path: notePath });
     } catch (error) {
       window.alert(operationError("Couldn’t open the library note", error));

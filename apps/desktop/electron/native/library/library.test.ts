@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { parseHighlights } from "../../../src/features/library/pdf-highlights";
+import { archiveFile } from "../files/service";
 import { indexVault } from "../index/indexer";
 import {
   createCompanionNote,
@@ -242,6 +243,45 @@ describe("followLibraryRename", () => {
     const before = fs.statSync(path.join(root, "paper.md")).mtimeMs;
     openLibraryNote(root, dbPath, "B/new.pdf");
     expect(fs.statSync(path.join(root, "paper.md")).mtimeMs).toBe(before);
+  });
+
+  it("finds an archived note, follows renames and restores it", () => {
+    const { root, dbPath, rename, read } = setup();
+    const archived = archiveFile(root, "A/paper.md");
+    indexVault(dbPath, root);
+    expect(openLibraryNote(root, dbPath, "A/paper.pdf")).toBe(archived);
+    rename("A/paper.pdf", "B/new.pdf");
+    expect(openLibraryNote(root, dbPath, "B/new.pdf")).toBe(archived);
+    expect(read(archived)).toContain("[Open PDF](../B/new.pdf)");
+
+    // Its old name was taken since.
+    fs.writeFileSync(path.join(root, "A/paper.md"), "mine");
+    const ensure = () => ensureCompanionNote(root, dbPath, "B/new.pdf", "x");
+    expect(ensure()).toEqual({
+      pdfPath: "B/new.pdf",
+      notePath: "A/paper-2.md",
+      restoredFrom: archived,
+    });
+    expect(fs.existsSync(path.join(root, archived))).toBe(false);
+    expect(read("A/paper.md")).toBe("mine");
+    expect(
+      parseHighlights(read("A/paper-2.md"), "A/paper-2.md", "B/new.pdf"),
+    ).toHaveLength(1);
+    expect(ensure()).toEqual({
+      pdfPath: "B/new.pdf",
+      notePath: "A/paper-2.md",
+    });
+  });
+
+  it("prefers a note that is not archived", () => {
+    const { root, dbPath } = setup();
+    archiveFile(root, "A/paper.md");
+    createCompanionNote(root, "A/paper.pdf", "2026-12-24");
+    indexVault(dbPath, root);
+    expect(ensureCompanionNote(root, dbPath, "A/paper.pdf", "x")).toEqual({
+      pdfPath: "A/paper.pdf",
+      notePath: "A/paper.md",
+    });
   });
 
   it("leaves another paper's note alone when the names match", () => {

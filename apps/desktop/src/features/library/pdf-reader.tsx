@@ -34,6 +34,7 @@ import {
 } from "@/features/assistant/assistant-store";
 import { fileKeys } from "@/features/editor/file-keys";
 import { changeNote } from "@/features/library/change-note";
+import { companionNote } from "@/features/library/companion-note";
 import {
   clearHighlightGroups,
   setHighlightGroup,
@@ -55,6 +56,7 @@ import {
 import { indexTextLayer } from "@/features/library/text-layer-index";
 import { vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
+import { isArchivedNote, unarchivedPath } from "../../../shared/vault-links";
 
 import "./pdf-reader.css";
 
@@ -143,6 +145,7 @@ export function PdfReader({
     queryFn: () => copper.library.findNote(vaultId, path),
   });
   const notePath = noteQuery.data ?? null;
+  const archived = Boolean(notePath && isArchivedNote(notePath));
   const noteContents = useQuery({
     queryKey: notePath
       ? fileKeys.detail(vaultId, notePath)
@@ -153,7 +156,7 @@ export function PdfReader({
   const highlights = useMemo(
     () =>
       notePath && noteContents.data
-        ? parseHighlights(noteContents.data[0], notePath, path)
+        ? parseHighlights(noteContents.data[0], unarchivedPath(notePath), path)
         : [],
     [noteContents.data, notePath, path],
   );
@@ -426,11 +429,7 @@ export function PdfReader({
     if (!pending || pending.error || saving) return;
     setSaving(true);
     try {
-      let target = notePath;
-      if (!target) {
-        target = (await copper.library.createNote(vaultId, path)).notePath;
-        queryClient.setQueryData(vaultKeys.libraryNote(vaultId, path), target);
-      }
+      const target = await companionNote(queryClient, vaultId, path);
       const block = formatHighlight(pending, target, path, comment);
       await changeNote(queryClient, vaultId, target, (contents) =>
         addHighlightToNote(contents, block),
@@ -439,7 +438,9 @@ export function PdfReader({
       setPending(null);
       setComposing(false);
       setComment("");
-      setStatus(`Highlight saved to ${target.split("/").at(-1)}`);
+      setStatus(
+        `Highlight saved to ${target.split("/").at(-1)}${archived ? ", which was restored from Archive" : ""}`,
+      );
     } catch (reason) {
       setStatus(
         reason instanceof Error
@@ -453,15 +454,10 @@ export function PdfReader({
 
   async function openNote() {
     try {
-      let target = notePath;
-      if (!target) {
-        target = (await copper.library.createNote(vaultId, path)).notePath;
-        queryClient.setQueryData(vaultKeys.libraryNote(vaultId, path), target);
-      }
-      onOpenNote?.(target);
+      onOpenNote?.(await companionNote(queryClient, vaultId, path));
     } catch (reason) {
       setStatus(
-        reason instanceof Error ? reason.message : "Couldn’t create the note.",
+        reason instanceof Error ? reason.message : "Couldn’t open the note.",
       );
     }
   }
@@ -616,7 +612,7 @@ export function PdfReader({
             onClick={() => void openNote()}
           >
             <FileText size={14} aria-hidden="true" />
-            {notePath ? "Open note" : "Create note"}
+            {archived ? "Restore note" : notePath ? "Open note" : "Create note"}
           </button>
           {assistantReady ? (
             <button

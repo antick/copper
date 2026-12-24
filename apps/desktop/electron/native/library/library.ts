@@ -1,9 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import {
+  isArchivedNote,
   linkTarget,
   relativePath,
   relinkFile,
+  unarchivedPath,
 } from "../../../shared/vault-links";
 import { validateAttachmentFolder } from "../../../src/lib/copper/attachment-folder";
 import { MAX_PDF_FILE_SIZE } from "../constants";
@@ -12,7 +14,7 @@ import { validatePdfSignature } from "../files/classification";
 import { updateProperties } from "../files/properties";
 import { readFile, saveFile } from "../files/service";
 import { openIndex } from "../index/db";
-import { indexFilePath } from "../index/indexer";
+import { indexFilePath, removeIndexedPath } from "../index/indexer";
 import { resolveInVault, toPosix } from "../path";
 
 export const LIBRARY_ITEM_TYPE = "library-item";
@@ -20,6 +22,8 @@ export const LIBRARY_ITEM_TYPE = "library-item";
 export interface LibraryItem {
   pdfPath: string;
   notePath: string;
+  /** Where the note was in Archive, when asking for it restored it. */
+  restoredFrom?: string;
 }
 
 function exists(absolute: string): boolean {
@@ -125,7 +129,8 @@ export function importPdf(
 
 /**
  * The companion note of a PDF in the Vault, written beside it when there is
- * none. A PDF has one note, however many parts of the app ask for it.
+ * none. A PDF has one note, however many parts of the app ask for it, so an
+ * archived note is restored instead of starting a second one.
  */
 export function ensureCompanionNote(
   root: string,
@@ -135,10 +140,35 @@ export function ensureCompanionNote(
 ): LibraryItem {
   const pdfPath = toPosix(path.relative(root, resolveInVault(root, pdfInput)));
   const notePath = openLibraryNote(root, dbPath, pdfPath);
+  if (notePath && isArchivedNote(notePath)) {
+    const restored = restoreCompanionNote(root, notePath);
+    removeIndexedPath(dbPath, notePath);
+    indexFilePath(dbPath, root, restored);
+    return { pdfPath, notePath: restored, restoredFrom: notePath };
+  }
   if (notePath) return { pdfPath, notePath };
   const item = createCompanionNote(root, pdfPath, added);
   indexFilePath(dbPath, root, item.notePath);
   return item;
+}
+
+/**
+ * Moves a note from Archive back to its folder, where its relative links work.
+ * It gets a numeric suffix when another file took its name.
+ */
+function restoreCompanionNote(root: string, archived: string): string {
+  const { dir, name, ext } = path.posix.parse(unarchivedPath(archived));
+  for (let n = 1; ; n += 1) {
+    const target = path.posix.join(
+      dir,
+      `${name}${n === 1 ? "" : `-${n}`}${ext}`,
+    );
+    const absolute = resolveInVault(root, target);
+    if (exists(absolute)) continue;
+    fs.mkdirSync(path.dirname(absolute), { recursive: true });
+    fs.renameSync(resolveInVault(root, archived), absolute);
+    return target;
+  }
 }
 
 /** Writes a new companion note beside a PDF that is already in the Vault. */
@@ -179,7 +209,6 @@ function libraryNotes(dbPath: string): LibraryRow[] {
          WHERE json_valid(frontmatter_json)
            AND path NOT LIKE '.copper/%'
            AND json_extract(frontmatter_json, '$.type') = ?
-           AND path NOT LIKE 'Archive/%'
          ORDER BY path`,
       )
       .all(LIBRARY_ITEM_TYPE) as { path: string; source: unknown }[];
@@ -203,22 +232,30 @@ function inVault(root: string, relative: string): boolean {
  * Finds the companion note for a PDF: first by exact `source`, then by a
  * note with the same PDF file name whose own PDF is gone, which means the PDF
  * moved outside Copper. A note whose PDF still exists belongs to that PDF.
+ * An archived note counts only when no other note matches.
  */
 function libraryNoteRow(
   root: string,
   dbPath: string,
   pdfPath: string,
 ): LibraryRow | null {
-  const rows = libraryNotes(dbPath);
-  const exact = rows.find((row) => row.source === pdfPath);
-  if (exact) return exact;
   const name = path.posix.basename(pdfPath).toLowerCase();
-  const orphans = rows.filter(
+  // The index can still list a note that was just moved or deleted.
+  const rows = libraryNotes(dbPath).filter(
     (row) =>
       path.posix.basename(row.source).toLowerCase() === name &&
-      !inVault(root, row.source),
+      inVault(root, row.path),
   );
-  return orphans.length === 1 ? (orphans[0] ?? null) : null;
+  for (const archived of [false, true]) {
+    const group = rows.filter((row) => isArchivedNote(row.path) === archived);
+    const exact = group.find((row) => row.source === pdfPath);
+    if (exact) return exact;
+    const orphans = group.filter((row) => !inVault(root, row.source));
+    if (orphans.length === 1) return orphans[0] ?? null;
+    // Several notes could be the one, so an archived one is no better guess.
+    if (orphans.length > 1) return null;
+  }
+  return null;
 }
 
 /** Points a companion note's `source` and its links at its PDF. */
@@ -232,7 +269,11 @@ function repoint(
   if (source.from !== source.to)
     updateProperties(root, note.to, { source: source.to });
   const [contents, revision] = readFile(root, note.to);
-  const next = relinkFile(contents, note, { from: isPdf, to: source.to });
+  const next = relinkFile(
+    contents,
+    { from: unarchivedPath(note.from), to: unarchivedPath(note.to) },
+    { from: isPdf, to: source.to },
+  );
   if (next !== contents) saveFile(root, note.to, next, revision.hash);
   else if (source.from === source.to && note.from === note.to) return;
   indexFilePath(dbPath, root, note.to);
@@ -241,7 +282,8 @@ function repoint(
 /**
  * Finds a PDF's companion note and repairs it when the PDF or the note was
  * moved outside Copper: links to a file of the PDF's name that is no longer
- * there lead to the PDF again, so its highlights show.
+ * there lead to the PDF again, so its highlights show. The path is in Archive
+ * when the only note is archived.
  */
 export function openLibraryNote(
   root: string,
@@ -249,7 +291,7 @@ export function openLibraryNote(
   pdfPath: string,
 ): string | null {
   const row = libraryNoteRow(root, dbPath, pdfPath);
-  if (!row || !inVault(root, row.path)) return null;
+  if (!row) return null;
   const name = path.posix.basename(pdfPath).toLowerCase();
   const isLost = (found: string | null, target: string) =>
     path.posix.basename(target).toLowerCase() === name &&

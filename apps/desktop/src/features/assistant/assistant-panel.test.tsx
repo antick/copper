@@ -52,6 +52,7 @@ vi.mock("@/lib/copper", () => ({
       update: mock.updateProperties,
     },
     library: {
+      findNote: async () => null,
       createNote: async () => ({
         pdfPath: "Library/paper.pdf",
         notePath: "Library/paper.md",

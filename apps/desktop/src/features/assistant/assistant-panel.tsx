@@ -39,6 +39,7 @@ import { useVaultTree } from "@/features/file-tree/queries";
 import type { FileTreeNode } from "@/features/file-tree/types";
 import { journalNotePath } from "@/features/journal/journal-notes";
 import { changeNote } from "@/features/library/change-note";
+import { companionNote } from "@/features/library/companion-note";
 import { vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 import { flushOpenDocuments } from "@/lib/copper/events";
@@ -307,10 +308,7 @@ async function noteFor(
   path: string,
 ): Promise<string> {
   if (!isPdf(path)) return path;
-  const { notePath } = await copper.library.createNote(vaultId, path);
-  // An open reader shows and extends the same note.
-  queryClient.setQueryData(vaultKeys.libraryNote(vaultId, path), notePath);
-  return notePath;
+  return companionNote(queryClient, vaultId, path);
 }
 
 async function readNote(vaultId: string, path: string): Promise<string> {
