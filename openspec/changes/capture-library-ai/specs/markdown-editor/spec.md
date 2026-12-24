@@ -59,6 +59,11 @@ thematic break. Frontmatter never moves and nothing moves above it.
 - **THEN** the whole block swaps places with the next top-level block and the blank lines between
   blocks stay in place
 
+#### Scenario: Blocks without a blank line between them
+
+- **WHEN** a move puts two blocks next to each other that Markdown would read as one
+- **THEN** Copper adds a blank line between them
+
 #### Scenario: No neighbor in that direction
 
 - **WHEN** the block is already first or last among its siblings

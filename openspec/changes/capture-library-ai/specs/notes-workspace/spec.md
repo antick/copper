@@ -34,6 +34,11 @@ in the note list; otherwise it SHALL open Vault search with the saved query.
 - **WHEN** a folder holds a note, a PDF and a board
 - **THEN** its count is 3 and images or code files are not counted
 
+#### Scenario: Very many results
+
+- **WHEN** a saved query has more matches than a search returns
+- **THEN** its count shows the limit with a plus sign
+
 #### Scenario: Results change
 
 - **WHEN** a note starts matching the saved query

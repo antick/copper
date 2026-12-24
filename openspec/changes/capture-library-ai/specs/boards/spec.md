@@ -58,6 +58,17 @@ images and web links, and move, resize, recolor and delete them.
 - **WHEN** the user double-clicks a text card or sticky note
 - **THEN** its Markdown text can be edited in place and is shown formatted afterwards
 
+#### Scenario: Use the keyboard
+
+- **WHEN** a card, group or arrow has the focus and the user presses Enter
+- **THEN** it opens for writing, or a file or link card opens its target, and the focus returns to it
+  after Escape or the end of the edit
+
+#### Scenario: New text card
+
+- **WHEN** the user adds a text card, sticky note or shape
+- **THEN** it is ready to type in
+
 #### Scenario: Referenced file renamed
 
 - **WHEN** a file on a board is renamed through Copper
