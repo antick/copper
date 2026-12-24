@@ -98,6 +98,34 @@ describe("block moves", () => {
     );
   });
 
+  it.each([
+    ["Shop|ping:\n- milk\n- eggs\n", "- milk\n- eggs\n\nShop|ping:\n"],
+    ["te|xt\n> quote\n", "> quote\n\nte|xt\n"],
+    ["# A\nte|xt\n<div>\nx\n</div>\n", "# A\n<div>\nx\n</div>\n\nte|xt\n"],
+    // Headings and code need no blank line.
+    ["te|xt\n```\ncode\n```\n", "```\ncode\n```\nte|xt\n"],
+  ])("keeps blocks apart that had one line break: %j", (before, after) => {
+    const view = editor(before);
+    moveBlockDown(view);
+    expect(text(view)).toBe(after);
+    moveBlockUp(view);
+    expect(view.state.doc.toString().replace("\n\n", "\n")).toBe(
+      before.replace("|", ""),
+    );
+  });
+
+  it("keeps a moved block apart from what was around it", () => {
+    const view = editor("above\n```\ncode\n```\nmo|ved\n# Heading\n");
+    moveBlockUp(view);
+    expect(text(view)).toBe("above\n\nmo|ved\n```\ncode\n```\n# Heading\n");
+  });
+
+  it("keeps an underlined heading apart from the list above it", () => {
+    const view = editor("- a\n# One\nTw|o\n===\n");
+    moveBlockUp(view);
+    expect(text(view)).toBe("- a\n\nTw|o\n===\n# One\n");
+  });
+
   it("never moves a block into the frontmatter", () => {
     const view = editor("---\ntype: a\n---\n\nfir|st\n\nsecond\n");
     expect(moveBlockUp(view)).toBe(true);

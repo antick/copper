@@ -20,6 +20,8 @@ export interface MovableBlock {
   siblings: BlockRange[];
   /** Sibling list items whose numbers stay in order after a move. */
   ordered: boolean;
+  /** The siblings are items of one list, not blocks of their own. */
+  list?: boolean;
 }
 
 const HEADING = /^(?:ATXHeading([1-6])|SetextHeading([12]))$/;
@@ -72,6 +74,7 @@ function listItemBlock(state: EditorState, item: SyntaxNode): MovableBlock {
     index: items.findIndex((node) => node.from === item.from),
     siblings: items.map((node) => lineRange(state.doc, node.from, node.to)),
     ordered: list?.name === "OrderedList",
+    list: true,
   };
 }
 
@@ -162,9 +165,29 @@ function renumberItem(text: string, number: string): string {
   return [`${space}${number}${end}${first}`, ...lines].join("\n");
 }
 
+const HEADING_LINE = /^ {0,3}#{1,6}(?:\s|$)/;
+const FENCE_LINE = /^ {0,3}(?:`{3,}|~{3,})/;
+
+/**
+ * Whether two blocks stay apart with only a line break between them. A
+ * paragraph below a list, for one, would become part of its last item.
+ */
+function standApart(upper: string, lower: string): boolean {
+  // HTML goes on until a blank line, whatever comes next.
+  const tail = upper.split(/\n\s*\n/).at(-1) ?? "";
+  if (/^\s*</m.test(tail)) return false;
+  return (
+    HEADING_LINE.test(lower) ||
+    FENCE_LINE.test(lower) ||
+    FENCE_LINE.test(upper) ||
+    (HEADING_LINE.test(upper) && !upper.includes("\n"))
+  );
+}
+
 /**
  * Moves sibling `from` to index `to`. Separators between positions stay in
- * place, so blank-line spacing does not drift. Returns the change and where
+ * place, so blank-line spacing does not drift, but blocks that would merge get
+ * a blank line. Returns the change and where
  * the moved block starts afterwards, with its new text.
  */
 export function reorderBlocks(
@@ -189,6 +212,20 @@ export function reorderBlocks(
   const order = [...texts];
   const [moved] = order.splice(index - low, 1);
   order.splice(to - low, 0, moved);
+  // Extra break for new neighbours that have only one between them.
+  const extra = (gap: string, upper: string, lower: string) =>
+    !block.list && gap.split("\n").length === 2 && !standApart(upper, lower)
+      ? "\n"
+      : "";
+  const textOf = (range?: BlockRange) =>
+    range && doc.sliceString(range.from, range.to);
+  // What stands around the moved blocks, which may be no sibling of theirs.
+  const first = doc.lineAt(siblings[low].from).number;
+  const last = doc.lineAt(siblings[high].to).number;
+  const above = first > 1 ? doc.line(first - 1).text : "";
+  const below = last < doc.lines ? doc.line(last + 1).text : "";
+  const position = texts.map((_, k) => low + k);
+  position.splice(to - low, 0, ...position.splice(index - low, 1));
   if (block.ordered) {
     // Numbers belong to positions, so the list still counts in order.
     const numbers = texts.map((text) => ORDERED_MARK.exec(text)?.[2]);
@@ -198,11 +235,21 @@ export function reorderBlocks(
       }
     }
   }
-  let insert = "";
+  let insert = above.trim()
+    ? extra("\n", textOf(siblings[low - 1]) ?? above, order[0])
+    : "";
   let start = siblings[low].from;
   for (let k = 0; k < order.length; k += 1) {
     if (k === to - low) start = siblings[low].from + insert.length;
-    insert += order[k] + (gaps[k] ?? "");
+    insert += order[k];
+    if (k === order.length - 1) break;
+    if (position[k + 1] !== position[k] + 1)
+      insert += extra(gaps[k], order[k], order[k + 1]);
+    insert += gaps[k];
+  }
+  if (below.trim()) {
+    const next = textOf(siblings[high + 1]) ?? below;
+    insert += extra("\n", order[order.length - 1], next);
   }
   return {
     change: { from: siblings[low].from, to: siblings[high].to, insert },
