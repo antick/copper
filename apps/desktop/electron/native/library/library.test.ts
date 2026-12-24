@@ -7,9 +7,9 @@ import { indexVault } from "../index/indexer";
 import {
   createCompanionNote,
   ensureCompanionNote,
-  findLibraryNote,
   followLibraryRename,
   importPdf,
+  openLibraryNote,
 } from "./library";
 
 const temps: string[] = [];
@@ -116,7 +116,7 @@ describe("library import", () => {
   });
 });
 
-describe("findLibraryNote", () => {
+describe("openLibraryNote", () => {
   it("finds the note by source, then by file name after a move", () => {
     const root = tmp("copper-lib-");
     const dbPath = path.join(tmp("copper-db-"), "index.sqlite");
@@ -132,7 +132,7 @@ describe("findLibraryNote", () => {
       path.join(root, "Notes/x.md"),
     );
     indexVault(dbPath, root);
-    const find = (pdf: string) => findLibraryNote(root, dbPath, pdf);
+    const find = (pdf: string) => openLibraryNote(root, dbPath, pdf);
     expect(find("Library/Inbox/x.pdf")).toBe("Notes/x.md");
     // The note's own PDF still exists, so another x.pdf is a different paper.
     expect(find("Elsewhere/x.pdf")).toBeNull();
@@ -165,7 +165,7 @@ describe("followLibraryRename", () => {
     expect(fs.readFileSync(path.join(root, item.notePath), "utf8")).toContain(
       "source: Library/new.pdf",
     );
-    expect(findLibraryNote(root, dbPath, "Library/new.pdf")).toBe(
+    expect(openLibraryNote(root, dbPath, "Library/new.pdf")).toBe(
       item.notePath,
     );
   });
@@ -217,6 +217,31 @@ describe("followLibraryRename", () => {
     expect(note).toContain("source: C/paper.pdf");
     expect(note).toContain("[Open PDF](paper.pdf)");
     expect(parseHighlights(note, "C/paper.md", "C/paper.pdf")).toHaveLength(1);
+  });
+
+  it("repairs links after a move outside Copper, then follows renames", () => {
+    const { root, dbPath, rename, read } = setup();
+    fs.renameSync(
+      path.join(root, "A/paper.pdf"),
+      path.join(root, "B/paper.pdf"),
+    );
+    expect(openLibraryNote(root, dbPath, "B/paper.pdf")).toBe("A/paper.md");
+    const shown = (note: string, pdf: string) =>
+      parseHighlights(read(note), note, pdf);
+    expect(shown("A/paper.md", "B/paper.pdf")).toHaveLength(1);
+    expect(read("A/paper.md")).toContain("[other](more.pdf)");
+    rename("B/paper.pdf", "B/new.pdf");
+    expect(openLibraryNote(root, dbPath, "B/new.pdf")).toBe("A/paper.md");
+    expect(shown("A/paper.md", "B/new.pdf")).toHaveLength(1);
+
+    // The note moves, and its relative links with it.
+    fs.renameSync(path.join(root, "A/paper.md"), path.join(root, "paper.md"));
+    indexVault(dbPath, root);
+    expect(openLibraryNote(root, dbPath, "B/new.pdf")).toBe("paper.md");
+    expect(shown("paper.md", "B/new.pdf")).toHaveLength(1);
+    const before = fs.statSync(path.join(root, "paper.md")).mtimeMs;
+    openLibraryNote(root, dbPath, "B/new.pdf");
+    expect(fs.statSync(path.join(root, "paper.md")).mtimeMs).toBe(before);
   });
 
   it("leaves another paper's note alone when the names match", () => {

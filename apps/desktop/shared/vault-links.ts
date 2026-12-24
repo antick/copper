@@ -48,12 +48,20 @@ const LINK_TARGET = /(\]\()(<[^>\n]+>|[^)\s]+)/g;
 /**
  * Updates a note's Markdown links to one file after the note, the file or
  * both moved. Fragments such as `#page=3` and all other links stay the same.
+ * `file.from` can also be a check on the path a link leads to, which is null
+ * when it leaves the Vault, and on the link's own text.
  */
 export function relinkFile(
   markdown: string,
   note: { from: string; to: string },
-  file: { from: string; to: string },
+  file: {
+    from: string | ((path: string | null, target: string) => boolean);
+    to: string;
+  },
 ): string {
+  const { from } = file;
+  const matches =
+    typeof from === "string" ? (path: unknown) => path === from : from;
   const folder = segments(note.from).slice(0, -1).join("/");
   return markdown.replace(LINK_TARGET, (whole, open: string, raw: string) => {
     const target = raw.replace(/^<|>$/g, "");
@@ -66,7 +74,7 @@ export function relinkFile(
     } catch {
       decoded = encoded;
     }
-    if (resolveVaultPath(folder, decoded) !== file.from) return whole;
+    if (!matches(resolveVaultPath(folder, decoded), decoded)) return whole;
     const fragment = hash < 0 ? "" : target.slice(hash);
     return `${open}${linkTarget(relativePath(note.to, file.to))}${fragment}`;
   });

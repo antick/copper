@@ -134,8 +134,8 @@ export function ensureCompanionNote(
   added: string,
 ): LibraryItem {
   const pdfPath = toPosix(path.relative(root, resolveInVault(root, pdfInput)));
-  const notePath = findLibraryNote(root, dbPath, pdfPath);
-  if (notePath && inVault(root, notePath)) return { pdfPath, notePath };
+  const notePath = openLibraryNote(root, dbPath, pdfPath);
+  if (notePath) return { pdfPath, notePath };
   const item = createCompanionNote(root, pdfPath, added);
   indexFilePath(dbPath, root, item.notePath);
   return item;
@@ -204,21 +204,65 @@ function inVault(root: string, relative: string): boolean {
  * note with the same PDF file name whose own PDF is gone, which means the PDF
  * moved outside Copper. A note whose PDF still exists belongs to that PDF.
  */
-export function findLibraryNote(
+function libraryNoteRow(
   root: string,
   dbPath: string,
   pdfPath: string,
-): string | null {
+): LibraryRow | null {
   const rows = libraryNotes(dbPath);
   const exact = rows.find((row) => row.source === pdfPath);
-  if (exact) return exact.path;
+  if (exact) return exact;
   const name = path.posix.basename(pdfPath).toLowerCase();
   const orphans = rows.filter(
     (row) =>
       path.posix.basename(row.source).toLowerCase() === name &&
       !inVault(root, row.source),
   );
-  return orphans.length === 1 ? (orphans[0]?.path ?? null) : null;
+  return orphans.length === 1 ? (orphans[0] ?? null) : null;
+}
+
+/** Points a companion note's `source` and its links at its PDF. */
+function repoint(
+  root: string,
+  dbPath: string,
+  note: { from: string; to: string },
+  source: { from: string; to: string },
+  isPdf: Parameters<typeof relinkFile>[2]["from"] = source.from,
+): void {
+  if (source.from !== source.to)
+    updateProperties(root, note.to, { source: source.to });
+  const [contents, revision] = readFile(root, note.to);
+  const next = relinkFile(contents, note, { from: isPdf, to: source.to });
+  if (next !== contents) saveFile(root, note.to, next, revision.hash);
+  else if (source.from === source.to && note.from === note.to) return;
+  indexFilePath(dbPath, root, note.to);
+}
+
+/**
+ * Finds a PDF's companion note and repairs it when the PDF or the note was
+ * moved outside Copper: links to a file of the PDF's name that is no longer
+ * there lead to the PDF again, so its highlights show.
+ */
+export function openLibraryNote(
+  root: string,
+  dbPath: string,
+  pdfPath: string,
+): string | null {
+  const row = libraryNoteRow(root, dbPath, pdfPath);
+  if (!row || !inVault(root, row.path)) return null;
+  const name = path.posix.basename(pdfPath).toLowerCase();
+  const isLost = (found: string | null, target: string) =>
+    path.posix.basename(target).toLowerCase() === name &&
+    (found === null || !inVault(root, found));
+  if (inVault(root, pdfPath)) {
+    try {
+      const note = { from: row.path, to: row.path };
+      repoint(root, dbPath, note, { from: row.source, to: pdfPath }, isLost);
+    } catch {
+      // A note that can't be changed right now can still be opened.
+    }
+  }
+  return row.path;
 }
 
 /**
@@ -251,12 +295,7 @@ export function followLibraryRename(
     const pdf = { from: row.source, to: moved(row.source) };
     if (note.from === note.to && pdf.from === pdf.to) continue;
     try {
-      if (pdf.from !== pdf.to)
-        updateProperties(root, note.to, { source: pdf.to });
-      const [contents, revision] = readFile(root, note.to);
-      const next = relinkFile(contents, note, pdf);
-      if (next !== contents) saveFile(root, note.to, next, revision.hash);
-      indexFilePath(dbPath, root, note.to);
+      repoint(root, dbPath, note, pdf);
     } catch {
       // Broken frontmatter or a missing note must not block the others.
     }

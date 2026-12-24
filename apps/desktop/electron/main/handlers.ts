@@ -42,9 +42,9 @@ import {
 } from "../native/journal/service";
 import {
   ensureCompanionNote,
-  findLibraryNote,
   followLibraryRename,
   importPdf,
+  openLibraryNote,
 } from "../native/library/library";
 import { parseFrontmatter } from "../native/markdown/frontmatter";
 import { resolveInVault } from "../native/path";
@@ -252,7 +252,7 @@ export async function handleCommand(
       return null;
     }
     case "find_library_note":
-      return findLibraryNote(
+      return openLibraryNote(
         vaultRoot(str("vaultId")),
         dbPath(str("vaultId")),
         str("path"),
