@@ -95,6 +95,26 @@ it("stops on a conflict and can keep the current drawing", async () => {
   expect(result.current.state).toBe("saved");
 });
 
+it("keeps the choice open when keeping the drawing fails", async () => {
+  mocks.save
+    .mockRejectedValueOnce(conflict())
+    .mockRejectedValueOnce(new Error("Disk full"));
+  const { result } = setup();
+  await waitFor(() => expect(result.current.contents).toBeDefined());
+  act(() => result.current.change("mine"));
+  await act(() => result.current.flush());
+  await act(() => result.current.keepMine());
+  expect(result.current).toMatchObject({
+    state: "conflict",
+    error: "Disk full",
+  });
+  await act(() => result.current.keepMine());
+  expect(result.current).toMatchObject({ state: "saved", error: null });
+  act(() => result.current.change("more"));
+  await act(() => result.current.flush());
+  expect(mocks.save).toHaveBeenLastCalledWith("v", "b.canvas", "more", "h2");
+});
+
 it("saves pending changes when the app flushes open documents", async () => {
   const { result } = setup();
   await waitFor(() => expect(result.current.contents).toBeDefined());

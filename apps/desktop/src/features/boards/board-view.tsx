@@ -920,7 +920,10 @@ function BoardCanvas({
         </ReactFlow>
         {saveState === "conflict" ? (
           <div className="copper-board-conflict" role="alert">
-            <span>This board changed on disk. Editing is paused.</span>
+            <span>
+              This board changed on disk. Editing is paused.
+              {saveError ? ` That didn’t work: ${saveError}` : ""}
+            </span>
             <button
               type="button"
               className="copper-text-button"

@@ -91,7 +91,8 @@ export function useDrawingFile(vaultId: string, path: string) {
             (cause as { code?: string }).code === DOCUMENT_CONFLICT_CODE;
           if (conflict) blocked.current = true;
           if (!mounted.current) return;
-          setState(conflict ? "conflict" : "error");
+          // Keeping the drawing can fail too, and then the choice stays open.
+          setState(blocked.current ? "conflict" : "error");
           setError(
             conflict
               ? null

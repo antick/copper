@@ -304,8 +304,13 @@ it("ignores undo and redo keys while a conflict pauses editing", async () => {
     await user.keyboard(`{Control>}${keys}{/Control}`);
   expect(ids()).toEqual(before);
 
-  mocks.save.mockResolvedValue(revision("h3"));
+  mocks.save.mockRejectedValueOnce(new Error("Disk full"));
   await user.click(keep);
+  await waitFor(() =>
+    expect(screen.getByRole("alert")).toHaveTextContent("Disk full"),
+  );
+  mocks.save.mockResolvedValue(revision("h3"));
+  await user.click(screen.getByRole("button", { name: "Keep my board" }));
   await waitFor(() => expect(saved().nodes).toHaveLength(before?.length ?? 0));
   act(() => screen.getByTestId("out").focus());
   await user.keyboard("{Control>}z{/Control}");

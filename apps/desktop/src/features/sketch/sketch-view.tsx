@@ -89,7 +89,10 @@ export function SketchView({
           className="copper-board-conflict copper-sketch-conflict"
           role="alert"
         >
-          <span>This sketch changed on disk. Editing is paused.</span>
+          <span>
+            This sketch changed on disk. Editing is paused.
+            {file.error ? ` That didn’t work: ${file.error}` : ""}
+          </span>
           <button
             type="button"
             className="copper-text-button"
@@ -106,7 +109,7 @@ export function SketchView({
           </button>
         </div>
       ) : null}
-      {file.error ? (
+      {file.error && file.state !== "conflict" ? (
         <div className="copper-sketch-status" role="status">
           Couldn’t save: {file.error}
         </div>
