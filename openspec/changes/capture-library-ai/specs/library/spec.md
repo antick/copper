@@ -32,7 +32,18 @@ Markdown note that records the item's source in frontmatter.
 #### Scenario: Companion note found again
 
 - **WHEN** the PDF or its note is renamed or moved inside the Vault
-- **THEN** Copper finds the companion note through its `source` frontmatter after reindexing
+- **THEN** Copper updates the note's `source`, its link to the PDF and its highlight links, and
+  still finds the companion note
+
+#### Scenario: Two PDFs with the same name
+
+- **WHEN** two folders hold different PDFs with the same file name
+- **THEN** each PDF uses only its own companion note, and renaming one leaves the other's note alone
+
+#### Scenario: PDF too large
+
+- **WHEN** the user adds a PDF larger than 200 MiB, the most the reader can open
+- **THEN** Copper says so and copies nothing
 
 ### Requirement: Library inbox
 

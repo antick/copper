@@ -9,14 +9,14 @@
 - Enable the global timer shortcut separately for each Vault on each device. Focus history lives in `.copper/focus.json`.
 - Turn on an optional AI assistant in Settings → Assistant. Connect your ChatGPT plan, your Claude plan through your own Claude Code, an API key (Anthropic, OpenAI, OpenRouter, DeepSeek, Gemini, Mistral, Groq or xAI), Ollama, or any OpenAI-compatible server. Keys are encrypted with your system's secure storage. See [docs/assistant.md](docs/assistant.md) for what is sent and where.
 - Summarize notes, PDFs and Journal entries with five templates and links to the pages or entries used, explain selected text, get tag, folder and issue suggestions to accept one by one, and summarize web links in a note.
-- Schedule daily or weekly Journal recaps, written as notes with links to each entry.
+- Schedule daily or weekly Journal recaps, written as notes with links to each entry. A recap that fails for a temporary reason is tried again.
 - Links to Journal entries in a note open the entry in Journal.
-- Draw on boards: **New board** creates a JSON Canvas (`.canvas`) file with text cards, sticky notes, shapes, cards for Vault notes, PDFs, images and web links, labelled arrows, groups that move their cards, and pen strokes. Double-click a file card to open it beside the board. Boards open in other JSON Canvas apps, and renaming a file in Copper updates the boards that show it.
+- Draw on boards: **New board** creates a JSON Canvas (`.canvas`) file with text cards, sticky notes, shapes, cards for Vault notes, PDFs, images and web links, labelled arrows, groups that move their cards, and pen strokes. Double-click a file card to open it beside the board. Boards open in other JSON Canvas apps, and renaming a file in Copper updates the boards that show it. Unsaved board and sketch changes are kept as drafts, like notes.
 - Sketch freely with **New sketch**, which opens an embedded Excalidraw editor saved as an `.excalidraw` file. Its fonts ship with Copper, so sketches work offline and make no network requests.
 - Add PDFs to a Library with **Add PDF to Library…**. Copper copies the PDF into `Library/Inbox` (editable in Settings → Files & Links) and creates a companion note beside it. PDFs in the Vault now show in the file tree and open in a reader with page navigation, zoom and find.
 - Open links from the editor with `⌘`-click or `Ctrl`-click: Markdown links to Vault files, `[[wiki links]]`, PDF page links and web links. A plain click still places the cursor.
 - PDFs now appear in the note list with the notes of their folder.
-- Highlight text in a PDF, optionally with a comment. Highlights are saved in the companion note as quotes with a `file.pdf#page=N` link, which opens the reader at that page from reading mode. The reader's Highlights list jumps to each one and marks any whose text is no longer on its page.
+- Highlight text in a PDF, optionally with a comment. Highlights are saved in the companion note as quotes with a `file.pdf#page=N` link, which opens the reader at that page from reading mode. The reader's Highlights list jumps to each one and marks any whose text is no longer on its page. Renaming or moving the PDF, its note or their folder keeps these links working.
 - Folders in the file tree show how many notes, PDFs, boards and sketches they hold, nested folders included, and the counts update as files change.
 - Save a Vault search as a list with **Save as list**. Saved searches appear in the Notes sidebar with their current result count. Open one to see its matching notes, and pin, rename, reorder by dragging or delete it. Lists are remembered per Vault and never change your notes.
 - Move whole Markdown blocks with `Alt+↑` and `Alt+↓`: a list item with its nested items, a heading with its section, or a paragraph, code block, table or quote. Numbered lists keep counting in order. In live preview, drag a block by the handle beside it.
@@ -25,6 +25,10 @@
 
 - Journal entries sit on a timeline: a rail with a dot per entry, pill-shaped day labels, timestamps in small monospace capitals and rounder cards. The rail follows every light and dark theme and turns solid when the system asks for more contrast.
 - Invalid frontmatter now shows the line and reason in the editor and the Properties panel, and live preview keeps the broken block visible until it is fixed.
+
+### Fixed
+
+- Offer to reload or keep your version when a note, Journal entry or drawing changed on disk. The desktop app lost the reason for the failed save and showed only a message.
 
 ## 0.3.0 — 2026-12-20
 

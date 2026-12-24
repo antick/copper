@@ -205,6 +205,9 @@ inventing them.
 Routines are stored with the assistant settings in app data (time, cadence, scope, output folder). A scheduler in the main
 process checks every minute and at launch, and writes a recap only if no recap for that period
 exists, found by `type: recap` and `period` frontmatter. Missed routines run once at next launch.
+Run now before the period ends writes under its own key and name (`early-<period>-HHMM`), so it
+never stands in for the full recap. Network, provider and limit errors are retried after 5, 15 and
+60 minutes; other errors need the user. The failed period is stored, and Run now writes it first.
 This resolves the proposal's open question: no running when closed.
 
 ### Saved searches in session state
@@ -247,7 +250,13 @@ follows Copper's light or dark mode, and menu items that load or save outside th
 
 Both views share a debounced autosave hook: it saves 600 ms after the last change with the hash of
 the revision it read, saves at once when the view closes, and on a conflict stops saving and offers
-to reload the file or keep the current drawing (which then overwrites). Undo and redo stay inside
+to reload the file or keep the current drawing (which then overwrites). Unsaved contents live in the
+same draft store as notes, with the hash they are based on, so a failed save, a conflict or a
+restart never drops them, and flushing before a rename fails while a draft remains. When the file
+changes on disk and nothing is unsaved, the view starts over from the new contents. Electron's
+context bridge drops custom fields of an Error, so the preload script rejects with plain
+`{ code, message }` data and `copperInvoke` rebuilds the Error; `pnpm test:startup` checks this in the
+built app. Undo and redo stay inside
 each view: React Flow changes go through a small history stack, Excalidraw keeps its own.
 
 ### Design refinements through tokens

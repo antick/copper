@@ -180,6 +180,33 @@ the Vault at a chosen time while Copper is running, and run a missed routine onc
 - **WHEN** a routine is due but the provider was removed
 - **THEN** the routine is skipped, marked as failed in settings, and no note is written
 
+#### Scenario: Recap before the day is over
+
+- **WHEN** the user runs a routine before its period has ended
+- **THEN** Copper writes a separate recap named with the time, and the scheduled recap still covers
+  the whole period
+
+#### Scenario: Temporary failure
+
+- **WHEN** a due recap fails because of the network, the provider or a usage limit
+- **THEN** Copper tries again after 5, 15 and 60 minutes, then marks it as failed, and Run now
+  writes the recap for the period that failed
+
+### Requirement: Assistant panel scope
+
+The system SHALL keep the panel's answer while another workspace or Settings is shown, and SHALL
+drop the panel and the remembered selection when the Vault changes.
+
+#### Scenario: Return to the panel
+
+- **WHEN** the user opens Settings or Tasks and comes back
+- **THEN** the same answer is shown and nothing is sent to the provider again
+
+#### Scenario: Selection from another file
+
+- **WHEN** text was selected in one file and another file is now active
+- **THEN** Explain is not offered for the earlier selection
+
 ### Requirement: Link summaries
 
 The system SHALL summarize the content of a web link in a note on request and store the summary in

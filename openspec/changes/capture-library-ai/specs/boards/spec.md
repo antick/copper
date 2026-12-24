@@ -110,3 +110,19 @@ and redo SHALL work inside each view.
 
 - **WHEN** the file changes on disk while the user edits it
 - **THEN** Copper keeps the user's changes, reports the conflict and does not overwrite the file
+
+#### Scenario: External change without unsaved edits
+
+- **WHEN** an open board or sketch changes on disk, or through a rename, and nothing is unsaved
+- **THEN** the view shows the new contents
+
+#### Scenario: Drawing closed before it could be saved
+
+- **WHEN** a save fails or conflicts and the view or Copper is closed
+- **THEN** the unsaved drawing is kept as a draft and offered when the file is opened again, even if
+  the file can no longer be read
+
+#### Scenario: Rename with unsaved edits
+
+- **WHEN** an open drawing has edits that can't be saved and the user renames a file
+- **THEN** the rename does not start and the edits are kept

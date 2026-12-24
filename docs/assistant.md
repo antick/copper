@@ -11,7 +11,8 @@ off, Copper shows no AI actions and makes no AI requests.
 - **Suggest** tags, a folder and next-step issues. Nothing changes until you accept a suggestion.
 - **Summarize web links** in a note. Copper downloads the page you pick, never one you didn't.
 - **Recap** your Journal daily or weekly. Recaps run while Copper and the Vault are open, and a
-  missed one runs the next time you open the Vault.
+  missed one runs the next time you open the Vault. If a recap fails for a temporary reason, Copper
+  tries again up to three times, and **Run now** writes the recap that failed.
 
 Everything it writes is plain Markdown marked as AI text. A result is added to a note only when you
 choose to, except recaps, which create a new note at the time you set.
