@@ -169,6 +169,33 @@ it("starts over when the file changes elsewhere and nothing is unsaved", async (
   expect(mocks.save).toHaveBeenCalledWith("v", "b.canvas", "next", "h5");
 });
 
+it("turns a change on disk into a conflict while an edit is on its way", async () => {
+  const { result, client } = setup();
+  await waitFor(() => expect(result.current.contents).toBeDefined());
+  const changeOnDisk = async (contents: string, hash: string) => {
+    mocks.read.mockResolvedValue([contents, revision(hash)]);
+    await act(() =>
+      client.invalidateQueries({ queryKey: fileKeys.detail("v", "b.canvas") }),
+    );
+    // Let the view receive the new contents.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+  };
+  act(() => result.current.hold());
+  await changeOnDisk("theirs", "h5");
+  expect(result.current.generation).toBe(0);
+  // Nothing was edited after all, so the new contents can be shown.
+  act(() => result.current.release());
+  expect(result.current).toMatchObject({ contents: "theirs", generation: 1 });
+
+  act(() => result.current.hold());
+  await changeOnDisk("theirs again", "h6");
+  act(() => result.current.change("mine"));
+  mocks.save.mockRejectedValue(conflict());
+  await act(() => result.current.flush());
+  expect(mocks.save).toHaveBeenCalledWith("v", "b.canvas", "mine", "h5");
+  expect(result.current.state).toBe("conflict");
+});
+
 it("does not start over from its own save", async () => {
   const { result, client } = setup();
   await waitFor(() => expect(result.current.contents).toBeDefined());

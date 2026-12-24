@@ -79,9 +79,10 @@ export function SketchView({
       <SketchCanvas
         key={file.generation}
         scene={parsed.scene}
-        initialText={file.contents ?? ""}
         readOnly={file.state === "conflict"}
         onChange={file.change}
+        onHold={file.hold}
+        onRelease={file.release}
       />
       {file.state === "conflict" ? (
         <div
@@ -114,19 +115,29 @@ export function SketchView({
   );
 }
 
+function sketchText([elements, appState, files]: Parameters<OnChange>) {
+  return `${serializeAsJSON(elements, appState, files, "local")}\n`;
+}
+
 function SketchCanvas({
   scene,
-  initialText,
   readOnly,
   onChange,
+  onHold,
+  onRelease,
 }: {
   scene: SketchScene;
-  initialText: string;
   readOnly: boolean;
   onChange: (contents: string) => void;
+  /** An edit is waiting to be serialized. */
+  onHold: () => void;
+  /** The waiting change turned out not to touch the file. */
+  onRelease: () => void;
 }) {
   const theme = useDocumentTheme();
-  const last = useRef(initialText);
+  // Excalidraw writes a file its own way, so changes are measured against
+  // what it writes for the loaded scene. Opening a sketch then saves nothing.
+  const last = useRef<string | null>(null);
   const latest = useRef<Parameters<OnChange> | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const initialData = useMemo(
@@ -143,10 +154,10 @@ function SketchCanvas({
   const serialize = () => {
     const args = latest.current;
     if (!args) return;
-    const [elements, appState, files] = args;
-    const text = `${serializeAsJSON(elements, appState, files, "local")}\n`;
+    latest.current = null;
+    const text = sketchText(args);
     // Selection and scrolling change app state but not the saved file.
-    if (text === last.current) return;
+    if (text === last.current) return onRelease();
     last.current = text;
     onChange(text);
   };
@@ -185,7 +196,12 @@ function SketchCanvas({
         },
       }}
       onChange={(...args) => {
+        if (last.current === null) {
+          last.current = sketchText(args);
+          return;
+        }
         latest.current = args;
+        onHold();
         window.clearTimeout(timer.current);
         timer.current = window.setTimeout(
           () => serializeRef.current(),

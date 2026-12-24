@@ -4,12 +4,14 @@ import userEvent from "@testing-library/user-event";
 import {
   type NodeChange,
   NodeChangeset,
+  type NodeProps,
   type ReactFlowProps,
 } from "@xyflow/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { BoardEdge, BoardNode } from "@/features/boards/board-flow";
 import { BoardView } from "@/features/boards/board-view";
+import { flushOpenDocuments } from "@/lib/copper/events";
 
 type FlowProps = ReactFlowProps<BoardNode, BoardEdge>;
 const mocks = vi.hoisted(() => ({
@@ -23,8 +25,23 @@ vi.mock("@xyflow/react", async (original) => ({
   ...(await original<typeof import("@xyflow/react")>()),
   ReactFlow: (props: FlowProps) => {
     mocks.flow.current = props;
-    return <div>{props.children}</div>;
+    return (
+      <div>
+        {props.nodes?.map((node) => {
+          const Card = props.nodeTypes?.[node.type ?? ""];
+          return Card ? (
+            <Card
+              key={node.id}
+              {...({ ...node, selected: false } as unknown as NodeProps)}
+            />
+          ) : null;
+        })}
+        {props.children}
+      </div>
+    );
   },
+  Handle: () => null,
+  NodeResizer: () => null,
   Background: () => null,
   Controls: () => null,
   MiniMap: () => null,
@@ -148,5 +165,38 @@ it("moves the cards inside a group with it, as one undo step", async () => {
     { x: 0, y: 0 },
     { x: 20, y: 20 },
   ]);
+  expect(screen.getByRole("button", { name: "Undo" })).toBeDisabled();
+});
+
+it("saves card text while it is typed, as one undo step", async () => {
+  const user = await setup();
+  await user.dblClick(screen.getByText("in"));
+  const field = screen.getByLabelText("Card text");
+  await user.clear(field);
+  await user.type(field, "Long text");
+  await act(() => flushOpenDocuments("v"));
+  const text = () =>
+    saved().nodes.find((node: { id: string }) => node.id === "in").text;
+  expect(text()).toBe("Long text");
+  // Still open, and saving did not interrupt the edit.
+  await user.type(field, "!");
+  expect(field).toHaveValue("Long text!");
+  expect(field).toHaveFocus();
+
+  await user.click(screen.getByRole("button", { name: "Undo" }));
+  await act(() => flushOpenDocuments("v"));
+  expect(text()).toBe("in");
+  expect(screen.getByRole("button", { name: "Undo" })).toBeDisabled();
+});
+
+it("restores a group label on Escape, on disk too", async () => {
+  const user = await setup();
+  await user.dblClick(screen.getByText("Group"));
+  await user.type(screen.getByLabelText("Group label"), "Plan");
+  await act(() => flushOpenDocuments("v"));
+  expect(saved().nodes[0].label).toBe("Plan");
+  await user.keyboard("{Escape}");
+  await act(() => flushOpenDocuments("v"));
+  expect(saved().nodes[0]).not.toHaveProperty("label");
   expect(screen.getByRole("button", { name: "Undo" })).toBeDisabled();
 });

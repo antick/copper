@@ -4,13 +4,14 @@ import {
   type EdgeProps,
   getBezierPath,
 } from "@xyflow/react";
-import { useContext, useState } from "react";
+import { useContext } from "react";
 import type { BoardEdge as BoardEdgeModel } from "@/features/boards/board-flow";
 import { BoardActionsContext } from "@/features/boards/board-nodes";
 import { colorValue } from "@/features/boards/json-canvas";
+import { useLiveText } from "@/features/boards/use-live-text";
 
 export interface BoardEdgeActions {
-  updateEdgeLabel: (id: string, label: string) => void;
+  updateEdgeLabel: (id: string, label: string, live?: boolean) => void;
 }
 
 export function BoardEdge({
@@ -30,8 +31,6 @@ export function BoardEdge({
   const actions = useContext(BoardActionsContext) as
     | (BoardEdgeActions & { readOnly: boolean })
     | null;
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(typeof label === "string" ? label : "");
   const [path, labelX, labelY] = getBezierPath({
     sourceX,
     sourceY,
@@ -43,10 +42,9 @@ export function BoardEdge({
   const edge = data?.edge;
   const stroke = colorValue(edge?.color) ?? "var(--board-edge)";
   const text = typeof label === "string" ? label : "";
-  function commit() {
-    setEditing(false);
-    if (draft !== text) actions?.updateEdgeLabel(id, draft.trim());
-  }
+  const edit = useLiveText(text, (value, live) =>
+    actions?.updateEdgeLabel(id, value.trim(), live),
+  );
   return (
     <>
       <BaseEdge
@@ -64,21 +62,19 @@ export function BoardEdge({
             transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
           }}
           onDoubleClick={() => {
-            if (actions?.readOnly) return;
-            setDraft(text);
-            setEditing(true);
+            if (!actions?.readOnly && !edit.editing) edit.start();
           }}
         >
-          {editing ? (
+          {edit.editing ? (
             <input
               aria-label="Arrow label"
               autoFocus
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              onBlur={commit}
+              value={edit.draft}
+              onChange={(event) => edit.change(event.target.value)}
+              onBlur={edit.commit}
               onKeyDown={(event) => {
-                if (event.key === "Enter") commit();
-                if (event.key === "Escape") setEditing(false);
+                if (event.key === "Enter") edit.commit();
+                if (event.key === "Escape") edit.cancel();
                 event.stopPropagation();
               }}
             />

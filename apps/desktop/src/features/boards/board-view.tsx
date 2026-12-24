@@ -216,7 +216,10 @@ function BoardCanvas({
   const nodesRef = useRef(nodes);
   const edgesRef = useRef(edges);
   const strokesRef = useRef(strokes);
+  /** The board at the last undo step. */
   const saved = useRef(serializeCanvas(initial));
+  /** The board last handed over for saving. */
+  const sent = useRef(saved.current);
   const past = useRef<string[]>([]);
   const future = useRef<string[]>([]);
   const [historySize, setHistorySize] = useState({ past: 0, future: 0 });
@@ -251,20 +254,29 @@ function BoardCanvas({
     setStrokesState(next);
   }, []);
 
-  /** Saves the current board and records an undo step. */
-  const commit = useCallback(() => {
+  /** Saves the current board without an undo step. */
+  const send = useCallback(() => {
     const text = serializeCanvas({
       ...toCanvasDocument(base.current, nodesRef.current, edgesRef.current),
       copperStrokes: strokesRef.current,
     });
+    if (text !== sent.current) {
+      sent.current = text;
+      onChange(text);
+    }
+    return text;
+  }, [onChange]);
+
+  /** Saves the current board and records an undo step. */
+  const commit = useCallback(() => {
+    const text = send();
     if (text === saved.current) return;
     past.current.push(saved.current);
     if (past.current.length > 200) past.current.shift();
     future.current = [];
     saved.current = text;
     setHistorySize({ past: past.current.length, future: 0 });
-    onChange(text);
-  }, [onChange]);
+  }, [send]);
 
   const restore = useCallback(
     (text: string) => {
@@ -274,6 +286,7 @@ function BoardCanvas({
       setEdges(toFlowEdges(document));
       setStrokes(document.copperStrokes ?? []);
       saved.current = text;
+      sent.current = text;
       setHistorySize({
         past: past.current.length,
         future: future.current.length,
@@ -524,12 +537,14 @@ function BoardCanvas({
   };
 
   const actions = useMemo<
-    BoardActions & { updateEdgeLabel: (id: string, label: string) => void }
+    BoardActions & {
+      updateEdgeLabel: (id: string, label: string, live?: boolean) => void;
+    }
   >(
     () => ({
       vaultId,
       readOnly,
-      updateCard: (id, fields) => {
+      updateCard: (id, fields, live) => {
         setNodes(
           nodesRef.current.map((node) => {
             if (node.id !== id) return node;
@@ -541,20 +556,22 @@ function BoardCanvas({
             return { ...node, data: { card: card as CanvasNode } };
           }),
         );
-        commit();
+        if (live) send();
+        else commit();
       },
-      updateEdgeLabel: (id, label) => {
+      updateEdgeLabel: (id, label, live) => {
         setEdges(
           edgesRef.current.map((edge) =>
             edge.id === id ? { ...edge, label } : edge,
           ),
         );
-        commit();
+        if (live) send();
+        else commit();
       },
       openFile: (file) => onOpenFile?.(file),
       openLink: (url) => void window.copperDesktop?.openExternal?.(url),
     }),
-    [commit, onOpenFile, readOnly, setEdges, setNodes, vaultId],
+    [commit, onOpenFile, readOnly, send, setEdges, setNodes, vaultId],
   );
 
   function boardPoint(event: ReactPointerEvent) {

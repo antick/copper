@@ -49,6 +49,7 @@ export function useDrawingFile(vaultId: string, path: string) {
   const inFlight = useRef<Promise<void>>(Promise.resolve());
   const saving = useRef(false);
   const blocked = useRef(false);
+  const held = useRef(false);
   const mounted = useRef(true);
   const [state, setState] = useState<DrawingSaveState>("saved");
   const [error, setError] = useState<string | null>(null);
@@ -121,7 +122,7 @@ export function useDrawingFile(vaultId: string, path: string) {
   const disk = query.data;
   const settled = !query.isFetching;
   const failed = query.isError;
-  useEffect(() => {
+  const adopt = useCallback(() => {
     if (!disk || !settled) return;
     const [contents, revision] = disk;
     const draft = readDocumentDraft(key);
@@ -141,12 +142,29 @@ export function useDrawingFile(vaultId: string, path: string) {
       return;
     }
     if (revision.hash === hash.current || draft || saving.current) return;
+    if (held.current) return;
     hash.current = revision.hash;
     setLoaded((current) => ({
       contents,
       generation: (current?.generation ?? 0) + 1,
     }));
   }, [disk, settled, failed, key, schedule]);
+  const adoptRef = useRef(adopt);
+  adoptRef.current = adopt;
+  useEffect(adopt, [adopt]);
+
+  /**
+   * Says that an edit is on its way to `change`, so a change on disk becomes
+   * a conflict instead of replacing it. `release` ends that without an edit.
+   */
+  const hold = useCallback(() => {
+    held.current = true;
+  }, []);
+  const release = useCallback(() => {
+    if (!held.current) return;
+    held.current = false;
+    adoptRef.current();
+  }, []);
 
   const flush = useCallback(() => {
     window.clearTimeout(timer.current);
@@ -156,6 +174,7 @@ export function useDrawingFile(vaultId: string, path: string) {
   /** Records new contents and schedules a save. */
   const change = useCallback(
     (contents: string) => {
+      held.current = false;
       keepDocumentDraft(key, {
         contents,
         baseHash: readDocumentDraft(key)?.baseHash ?? hash.current ?? "",
@@ -221,6 +240,8 @@ export function useDrawingFile(vaultId: string, path: string) {
     state,
     error,
     change,
+    hold,
+    release,
     flush,
     keepMine,
     reload: () =>

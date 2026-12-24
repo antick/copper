@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { withoutFrontmatter } from "@/features/assistant/note-insertions";
 import type { BoardNode } from "@/features/boards/board-flow";
 import {
   type CopperShape,
@@ -19,14 +20,19 @@ import {
   type TextNode,
 } from "@/features/boards/json-canvas";
 import { MarkdownBlock } from "@/features/boards/markdown-block";
+import { useLiveText } from "@/features/boards/use-live-text";
 import { loadVaultImage } from "@/features/editor/load-vault-image";
 import { copper } from "@/lib/copper";
 
 export interface BoardActions {
   vaultId: string;
   readOnly: boolean;
-  /** Replaces a card's fields and records an undo step. */
-  updateCard: (id: string, fields: Record<string, unknown>) => void;
+  /** Replaces a card's fields. A live edit is saved without an undo step. */
+  updateCard: (
+    id: string,
+    fields: Record<string, unknown>,
+    live?: boolean,
+  ) => void;
   openFile: (path: string) => void;
   openLink: (url: string) => void;
 }
@@ -111,43 +117,37 @@ function shapeClass(shape: CopperShape | undefined) {
 export function TextCard({ id, data, selected }: NodeProps<BoardNode>) {
   const card = data.card as TextNode;
   const { updateCard, readOnly } = useBoardActions();
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(card.text ?? "");
+  const text = useLiveText(card.text ?? "", (value, live) =>
+    updateCard(id, { text: value }, live),
+  );
+  const { editing } = text;
   const field = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
-    if (!editing) setDraft(card.text ?? "");
-  }, [card.text, editing]);
   useEffect(() => {
     if (editing) field.current?.focus();
   }, [editing]);
-  function commit() {
-    setEditing(false);
-    if (draft !== card.text) updateCard(id, { text: draft });
-  }
   return (
     <CardFrame
       selected={selected}
       color={card.color}
       className={shapeClass(card.copperShape)}
-      onDoubleClick={() => !readOnly && setEditing(true)}
+      onDoubleClick={() => !readOnly && !editing && text.start()}
     >
       {editing ? (
         <textarea
           ref={field}
           className="copper-board-text-field nodrag nowheel"
           aria-label="Card text"
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          onBlur={commit}
+          value={text.draft}
+          onChange={(event) => text.change(event.target.value)}
+          onBlur={text.commit}
           onKeyDown={(event) => {
             if (event.key === "Escape") {
-              setDraft(card.text ?? "");
-              setEditing(false);
+              text.cancel();
             } else if (
               event.key === "Enter" &&
               (event.metaKey || event.ctrlKey)
             ) {
-              commit();
+              text.commit();
             }
             event.stopPropagation();
           }}
@@ -182,9 +182,7 @@ function NotePreview({ path }: { path: string }) {
   });
   if (query.isError)
     return <span className="copper-board-placeholder">File not found</span>;
-  const body = (query.data?.[0] ?? "")
-    .replace(/^---\n[\s\S]*?\n---\n?/, "")
-    .trim();
+  const body = withoutFrontmatter(query.data?.[0] ?? "").trim();
   return (
     <div className="copper-board-file-preview">
       <MarkdownBlock
@@ -281,16 +279,9 @@ export function LinkCard({ data, selected }: NodeProps<BoardNode>) {
 export function GroupCard({ id, data, selected }: NodeProps<BoardNode>) {
   const card = data.card as GroupNode;
   const { updateCard, readOnly } = useBoardActions();
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(card.label ?? "");
-  useEffect(() => {
-    if (!editing) setDraft(card.label ?? "");
-  }, [card.label, editing]);
-  function commit() {
-    setEditing(false);
-    if (draft !== (card.label ?? ""))
-      updateCard(id, { label: draft || undefined });
-  }
+  const label = useLiveText(card.label ?? "", (value, live) =>
+    updateCard(id, { label: value || undefined }, live),
+  );
   return (
     <CardFrame
       selected={selected}
@@ -299,17 +290,17 @@ export function GroupCard({ id, data, selected }: NodeProps<BoardNode>) {
       minWidth={120}
       minHeight={80}
     >
-      {editing ? (
+      {label.editing ? (
         <input
           className="copper-board-group-field nodrag"
           aria-label="Group label"
           autoFocus
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          onBlur={commit}
+          value={label.draft}
+          onChange={(event) => label.change(event.target.value)}
+          onBlur={label.commit}
           onKeyDown={(event) => {
-            if (event.key === "Enter") commit();
-            if (event.key === "Escape") setEditing(false);
+            if (event.key === "Enter") label.commit();
+            if (event.key === "Escape") label.cancel();
             event.stopPropagation();
           }}
         />
@@ -317,7 +308,7 @@ export function GroupCard({ id, data, selected }: NodeProps<BoardNode>) {
         <button
           type="button"
           className="copper-board-group-label"
-          onDoubleClick={() => !readOnly && setEditing(true)}
+          onDoubleClick={() => !readOnly && label.start()}
         >
           {card.label || "Group"}
         </button>

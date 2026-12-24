@@ -1,6 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
+import {
+  clearDocumentDraft,
+  documentDraftKey,
+} from "@/features/editor/document-drafts";
 import { SketchView } from "@/features/sketch/sketch-view";
 import { flushOpenDocuments } from "@/lib/copper/events";
 
@@ -10,11 +14,17 @@ const mocks = vi.hoisted(() => ({
   save: vi.fn(),
 }));
 // Excalidraw needs a real canvas; the view only uses its change callback.
-vi.mock("@excalidraw/excalidraw", () => {
+vi.mock("@excalidraw/excalidraw", async () => {
+  const { useEffect } = await import("react");
   const Item = () => null;
   return {
-    Excalidraw: (props: { onChange: (...args: unknown[]) => void }) => {
+    Excalidraw: (props: {
+      initialData: { elements: unknown[] };
+      onChange: (...args: unknown[]) => void;
+    }) => {
       mocks.change = props.onChange;
+      // Excalidraw reports the scene once it has loaded.
+      useEffect(() => props.onChange(props.initialData.elements, {}, {}), []);
       return <div>Canvas</div>;
     },
     MainMenu: Object.assign(Item, {
@@ -40,17 +50,19 @@ const drawn = (id: string) =>
 const draw = (id: string) => act(() => mocks.change?.([{ id }], {}, {}));
 
 async function setup() {
+  const client = new QueryClient();
   const view = render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <SketchView vaultId="v" path="s.excalidraw" />
     </QueryClientProvider>,
   );
   await screen.findByText("Canvas");
-  return view;
+  return { client, ...view };
 }
 
 beforeEach(() => {
   localStorage.clear();
+  clearDocumentDraft(documentDraftKey("v", "s.excalidraw"));
   mocks.read.mockReset().mockResolvedValue([drawn("a"), revision("h1")]);
   mocks.save.mockReset().mockResolvedValue(revision("h2"));
 });
@@ -95,4 +107,39 @@ it("says why a sketch was not saved", async () => {
   draw("b");
   await act(() => expect(flushOpenDocuments("v")).rejects.toThrow());
   expect(screen.getByRole("status")).toHaveTextContent("Disk full");
+});
+
+it("saves nothing when a sketch from another app is only opened", async () => {
+  mocks.read.mockResolvedValue([
+    JSON.stringify(
+      { type: "excalidraw", source: "https://elsewhere", elements: [] },
+      null,
+      4,
+    ),
+    revision("h1"),
+  ]);
+  const { unmount } = await setup();
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  unmount();
+  await act(() => flushOpenDocuments("v"));
+  expect(mocks.save).not.toHaveBeenCalled();
+  expect(localStorage).toHaveLength(0);
+});
+
+it("never replaces a change on disk that arrives during a stroke", async () => {
+  const { client } = await setup();
+  draw("mine");
+  mocks.read.mockResolvedValue([drawn("theirs"), revision("h9")]);
+  mocks.save.mockRejectedValue(
+    Object.assign(new Error("changed"), { code: "conflict" }),
+  );
+  await act(() => client.invalidateQueries());
+  await screen.findByText(/changed on disk/, {}, { timeout: 2000 });
+  // Checked against the version the stroke was drawn on.
+  expect(mocks.save).toHaveBeenCalledWith(
+    "v",
+    "s.excalidraw",
+    drawn("mine"),
+    "h1",
+  );
 });
