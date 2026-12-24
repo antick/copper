@@ -7,7 +7,7 @@ import {
   relinkFile,
   unarchivedPath,
 } from "../../../shared/vault-links";
-import { validateAttachmentFolder } from "../../../src/lib/copper/attachment-folder";
+import { validateNoteFolder } from "../../../src/lib/copper/attachment-folder";
 import { MAX_PDF_FILE_SIZE } from "../constants";
 import { CopperError } from "../errors";
 import { validatePdfSignature } from "../files/classification";
@@ -98,7 +98,7 @@ export function importPdf(
     fs.closeSync(fd);
   }
   validatePdfSignature(head);
-  const validation = validateAttachmentFolder(libraryFolder);
+  const validation = validateNoteFolder(libraryFolder);
   if (!validation.valid) throw CopperError.invalid(validation.message);
   const folder = validation.folder;
   const directory = resolveInVault(root, folder);

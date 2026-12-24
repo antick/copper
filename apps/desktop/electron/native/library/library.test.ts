@@ -75,6 +75,9 @@ describe("library import", () => {
     expect(() =>
       importPdf(root, "../outside", externalPdf(), "2026-12-23"),
     ).toThrow();
+    expect(() =>
+      importPdf(root, "Archive/PDFs", externalPdf(), "2026-12-23"),
+    ).toThrow("outside Archive");
     expect(fs.readdirSync(root)).toEqual([]);
   });
 

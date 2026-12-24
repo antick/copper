@@ -37,6 +37,7 @@ describe("assistant config", () => {
         routine,
         { ...routine, id: "r2", time: "25:00" },
         { ...routine, id: "r3", folder: "../outside" },
+        { ...routine, id: "r4", folder: "Archive/Recaps" },
       ],
     });
     expect(loadAssistantConfig(dir)).toMatchObject({

@@ -10,7 +10,7 @@ import {
   SettingsTextField,
 } from "@/features/settings/settings-controls";
 import { copper } from "@/lib/copper";
-import { validateAttachmentFolder } from "@/lib/copper/attachment-folder";
+import { validateNoteFolder } from "@/lib/copper/attachment-folder";
 import type {
   AssistantConfig,
   AssistantRoutine,
@@ -56,7 +56,7 @@ export function RecapSettings({
     });
 
   async function add() {
-    const checked = validateAttachmentFolder(folder);
+    const checked = validateNoteFolder(folder);
     if (!checked.valid) {
       setMessage({ text: checked.message, error: true });
       return;

@@ -1,3 +1,5 @@
+import { ARCHIVE_DIR } from "../../../shared/task-paths";
+
 export const DEFAULT_ATTACHMENT_FOLDER = "attachments";
 export const DEFAULT_LIBRARY_FOLDER = "Library/Inbox";
 
@@ -16,6 +18,9 @@ const INVALID_PORTABLE_NAME_MESSAGE =
   "Folder names cannot end with a space or period on all supported systems.";
 const RESERVED_NAME_MESSAGE =
   "Folder names cannot use Windows-reserved device names.";
+
+const ARCHIVE_FOLDER_MESSAGE =
+  "Choose a folder outside Archive, which is reserved for archived notes.";
 
 const WINDOWS_RESERVED_NAME =
   /^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\..*)?$/i;
@@ -74,8 +79,20 @@ export function normalizeAttachmentFolder(input: unknown): string {
   return result.valid ? result.folder : DEFAULT_ATTACHMENT_FOLDER;
 }
 
-/** The library folder follows the same rules as the attachment folder. */
-export function normalizeLibraryFolder(input: unknown): string {
+/**
+ * Checks a folder that Copper writes notes to. It follows the rules of the
+ * attachment folder, and can't be in Archive, where no note can be created.
+ */
+export function validateNoteFolder(input: unknown): AttachmentFolderValidation {
   const result = validateAttachmentFolder(input);
+  // Some systems treat "archive" and "Archive" as one folder.
+  return result.valid &&
+    result.folder.split("/")[0]?.toLowerCase() === ARCHIVE_DIR.toLowerCase()
+    ? { valid: false, message: ARCHIVE_FOLDER_MESSAGE }
+    : result;
+}
+
+export function normalizeLibraryFolder(input: unknown): string {
+  const result = validateNoteFolder(input);
   return result.valid ? result.folder : DEFAULT_LIBRARY_FOLDER;
 }

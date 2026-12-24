@@ -11,7 +11,10 @@ import {
   useSaveSettings,
   useSettings,
 } from "@/features/settings/settings-provider";
-import { validateAttachmentFolder } from "@/lib/copper/attachment-folder";
+import {
+  validateAttachmentFolder,
+  validateNoteFolder,
+} from "@/lib/copper/attachment-folder";
 
 export const Route = createFileRoute("/settings/files")({
   component: FilesSettings,
@@ -75,7 +78,11 @@ function FolderSettingRow({
 
   function commit() {
     if (save.isPending) return;
-    const result = validateAttachmentFolder(draft);
+    const validate =
+      setting === "libraryFolder"
+        ? validateNoteFolder
+        : validateAttachmentFolder;
+    const result = validate(draft);
     if (!result.valid) {
       setError(result.message);
       return;

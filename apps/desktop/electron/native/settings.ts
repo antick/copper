@@ -6,6 +6,7 @@ import {
   normalizeAttachmentFolder,
   normalizeLibraryFolder,
   validateAttachmentFolder,
+  validateNoteFolder,
 } from "../../src/lib/copper/attachment-folder";
 import {
   DEFAULT_EDITOR_TYPOGRAPHY,
@@ -309,9 +310,12 @@ export function saveSettings(
   configDir: string,
   settings: Partial<CopperSettings>,
 ): void {
-  for (const folder of [settings.attachmentFolder, settings.libraryFolder]) {
+  for (const [folder, validate] of [
+    [settings.attachmentFolder, validateAttachmentFolder],
+    [settings.libraryFolder, validateNoteFolder],
+  ] as const) {
     if (folder === undefined) continue;
-    const validation = validateAttachmentFolder(folder);
+    const validation = validate(folder);
     if (!validation.valid) {
       throw CopperError.invalid(validation.message);
     }

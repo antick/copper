@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { validateAttachmentFolder } from "./attachment-folder";
+import {
+  normalizeLibraryFolder,
+  validateAttachmentFolder,
+  validateNoteFolder,
+} from "./attachment-folder";
 
 describe("attachment folder validation", () => {
   it.each([
@@ -11,6 +15,17 @@ describe("attachment folder validation", () => {
     const result = validateAttachmentFolder(folder);
     expect(result.valid).toBe(false);
     if (!result.valid) expect(result.message).toBeTruthy();
+  });
+
+  it("keeps notes out of Archive, but not out of similar names", () => {
+    for (const folder of ["Archive", "Archive/Recaps", "./archive\\PDFs"])
+      expect(validateNoteFolder(folder)).toMatchObject({
+        valid: false,
+        message: expect.stringContaining("outside Archive"),
+      });
+    for (const folder of ["Archives", "Work/Archive"])
+      expect(validateNoteFolder(folder)).toEqual({ valid: true, folder });
+    expect(normalizeLibraryFolder("Archive")).toBe("Library/Inbox");
   });
 
   it("keeps nested folder names with spaces and normalizes separators", () => {

@@ -7,7 +7,7 @@ import {
   assistantProvider,
   DEFAULT_OLLAMA_URL,
 } from "../../../shared/assistant";
-import { validateAttachmentFolder } from "../../../src/lib/copper/attachment-folder";
+import { validateNoteFolder } from "../../../src/lib/copper/attachment-folder";
 import { atomicWrite } from "../atomic-write";
 import { CopperError } from "../errors";
 import { isPrivateAddress } from "./page-text";
@@ -57,7 +57,7 @@ function routine(value: unknown): AssistantRoutine | null {
   const raw = value as Record<string, unknown>;
   const text = (key: string) =>
     typeof raw[key] === "string" ? (raw[key] as string) : "";
-  const folder = validateAttachmentFolder(text("folder"));
+  const folder = validateNoteFolder(text("folder"));
   if (
     !text("id") ||
     !/^[a-f0-9]{64}$/.test(text("vaultId")) ||
