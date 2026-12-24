@@ -43,7 +43,17 @@ export function resolveVaultPath(
   return parts.join("/");
 }
 
-const LINK_TARGET = /(\]\()(<[^>\n]+>|[^)\s]+)/g;
+/**
+ * Regular expression source for where a Markdown link leads: any text in angle
+ * brackets, or text without spaces whose brackets come in pairs.
+ */
+export const LINK_DESTINATION = String.raw`<[^<>\n]+>|(?:\\.|[^\s()\\]|\([^\s()]*\))+`;
+const LINK_TARGET = new RegExp(String.raw`(\]\()(${LINK_DESTINATION})`, "g");
+
+/** A link destination without the angle brackets around it. */
+export function bareDestination(raw: string): string {
+  return raw.replace(/^<|>$/g, "");
+}
 
 /**
  * Updates a note's Markdown links to one file after the note, the file or
@@ -64,7 +74,7 @@ export function relinkFile(
     typeof from === "string" ? (path: unknown) => path === from : from;
   const folder = segments(note.from).slice(0, -1).join("/");
   return markdown.replace(LINK_TARGET, (whole, open: string, raw: string) => {
-    const target = raw.replace(/^<|>$/g, "");
+    const target = bareDestination(raw);
     if (/^([a-z][a-z\d+.-]*:|[#/])/i.test(target)) return whole;
     const hash = target.indexOf("#");
     const encoded = hash < 0 ? target : target.slice(0, hash);

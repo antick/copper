@@ -33,3 +33,15 @@ describe("linkAt", () => {
     expect(linkAt("[mail](mailto:a@b.c)", 2)).toBeNull();
   });
 });
+
+it("finds links with spaces or brackets in the name", () => {
+  expect(linkAt("[x](<My file.pdf#page=2>)", 5)).toEqual({
+    kind: "path",
+    target: "My file.pdf#page=2",
+  });
+  expect(linkAt("([x](notes_(old).md) y)", 5)).toEqual({
+    kind: "path",
+    target: "notes_(old).md",
+  });
+  expect(linkAt('[x](a.md "Title")', 5)?.target).toBe("a.md");
+});

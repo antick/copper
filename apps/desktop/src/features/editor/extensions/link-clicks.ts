@@ -3,13 +3,20 @@ import {
   fenceBlocksOf,
   isPosInFence,
 } from "@/features/editor/extensions/fence-blocks";
+import {
+  bareDestination,
+  LINK_DESTINATION,
+} from "../../../../shared/vault-links";
 
 export type EditorLink =
   | { kind: "url"; target: string }
   | { kind: "path"; target: string }
   | { kind: "wiki"; target: string };
 
-const MARKDOWN_LINK = /(!?)\[([^\]]*)\]\(<?([^)>\s]+)>?(?:\s+"[^"]*")?\)/g;
+const MARKDOWN_LINK = new RegExp(
+  String.raw`(!?)\[([^\]]*)\]\((${LINK_DESTINATION})(?:\s+"[^"]*")?\)`,
+  "g",
+);
 const WIKI_LINK = /(!?)\[\[([^\]]+)\]\]/g;
 const BARE_URL = /https?:\/\/[^\s<>()[\]]+[^\s<>()[\].,;:!?'"]/g;
 
@@ -22,7 +29,7 @@ export function linkAt(line: string, column: number): EditorLink | null {
   for (const match of line.matchAll(MARKDOWN_LINK)) {
     if (!inside(match)) continue;
     if (match[1]) return null;
-    const href = match[3] ?? "";
+    const href = bareDestination(match[3] ?? "");
     if (/^[a-z][a-z0-9+.-]*:/i.test(href)) {
       return /^https?:/i.test(href) ? { kind: "url", target: href } : null;
     }

@@ -1,4 +1,6 @@
 import {
+  bareDestination,
+  LINK_DESTINATION,
   linkTarget,
   relativePath,
   resolveVaultPath,
@@ -79,7 +81,7 @@ export function addHighlightToNote(markdown: string, block: string): string {
     : `${section}\n\n${block}\n`;
 }
 
-const PAGE_LINK = /\[[^\]]*\]\(<?([^)\s>]+)>?\)/;
+const PAGE_LINK = new RegExp(String.raw`\[[^\]]*\]\((${LINK_DESTINATION})\)`);
 
 /** Highlights in a companion note that point at `pdfPath`. */
 export function parseHighlights(
@@ -104,7 +106,7 @@ export function parseHighlights(
     let found: { page: number; occurrence: number } | null = null;
     for (const line of block) {
       const match = PAGE_LINK.exec(line);
-      const target = match?.[1];
+      const target = match?.[1] && bareDestination(match[1]);
       const hash = target?.indexOf("#") ?? -1;
       if (target && hash > 0 && !found) {
         let file: string;

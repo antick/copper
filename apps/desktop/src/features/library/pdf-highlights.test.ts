@@ -8,6 +8,7 @@ import {
   relativePath,
   resolveVaultPath,
 } from "@/features/library/pdf-highlights";
+import { relinkFile } from "../../../shared/vault-links";
 
 const NOTE = "Library/Inbox/Deep Paper.md";
 const PDF = "Library/Inbox/Deep Paper (v2).pdf";
@@ -101,4 +102,20 @@ describe("quote matching", () => {
       occurrenceAt(page, "quick brown fox", page.lastIndexOf("quick")),
     ).toBe(2);
   });
+});
+
+it("reads and updates links with spaces or brackets in the name", () => {
+  for (const [link, file] of [
+    ["<My file.pdf#page=3>", "My file.pdf"],
+    ["a_(b).pdf#page=3", "a_(b).pdf"],
+  ]) {
+    const note = `> Quote\n> [p. 3](${link})\n`;
+    expect(parseHighlights(note, "n.md", file)).toHaveLength(1);
+    const moved = relinkFile(
+      note,
+      { from: "n.md", to: "n.md" },
+      { from: file, to: "new.pdf" },
+    );
+    expect(moved).toContain("(new.pdf#page=3)");
+  }
 });
