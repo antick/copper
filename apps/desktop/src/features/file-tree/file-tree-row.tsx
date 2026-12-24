@@ -39,9 +39,20 @@ export const FileTreeRow = forwardRef<
     onSelect: () => void;
     onToggle: () => void;
     onPinFile?: () => void;
+    /** Notes, PDFs, boards and sketches inside a folder, nested included. */
+    noteCount?: number;
   } & HTMLAttributes<HTMLDivElement>
 >(function FileTreeRow(
-  { row, selected, focused, onSelect, onToggle, onPinFile, ...props },
+  {
+    row,
+    selected,
+    focused,
+    onSelect,
+    onToggle,
+    onPinFile,
+    noteCount,
+    ...props
+  },
   ref,
 ) {
   const isFolder = row.node.kind === "directory";
@@ -79,6 +90,11 @@ export const FileTreeRow = forwardRef<
       aria-selected={selected}
       aria-expanded={hasChildren ? row.expanded : undefined}
       aria-label={row.node.name}
+      aria-description={
+        isFolder && noteCount
+          ? `${noteCount} ${noteCount === 1 ? "item" : "items"}`
+          : undefined
+      }
       aria-level={row.depth + 1}
       tabIndex={focused ? 0 : -1}
       className="copper-tree-row"
@@ -111,6 +127,11 @@ export const FileTreeRow = forwardRef<
       {!isFolder && row.node.typeLabel ? (
         <span className="copper-tree-type" aria-hidden="true">
           {row.node.typeLabel}
+        </span>
+      ) : null}
+      {isFolder && noteCount ? (
+        <span className="copper-tree-count" aria-hidden="true">
+          {noteCount}
         </span>
       ) : null}
     </div>

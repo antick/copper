@@ -392,6 +392,15 @@ textarea,
   letter-spacing: 0.04em;
 }
 
+.copper-tree-count {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding-right: 2px;
+  color: var(--text-tertiary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
 .copper-nav-count {
   margin-left: auto;
   font-size: 11px;

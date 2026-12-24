@@ -5,6 +5,7 @@ import { childPath, renamedPath } from "@/features/file-tree/file-names";
 import { FileTreeContextMenu } from "@/features/file-tree/file-tree-menu";
 import { FileTreeRow } from "@/features/file-tree/file-tree-row";
 import { flattenVisibleTree } from "@/features/file-tree/flatten-visible-tree";
+import { folderNoteCounts } from "@/features/file-tree/folder-counts";
 import { useFileMutations } from "@/features/file-tree/mutations";
 import type { FileTreeNode, VisibleTreeRow } from "@/features/file-tree/types";
 
@@ -60,6 +61,8 @@ export function FileTree({
     () => flattenVisibleTree(tree, expanded, mode === "tree"),
     [tree, expanded, mode],
   );
+
+  const noteCounts = useMemo(() => folderNoteCounts(tree), [tree]);
 
   const virtualizer = useVirtualizer({
     count: rows.length,
@@ -230,6 +233,7 @@ export function FileTree({
           }}
           onToggle={() => toggle(row.node.path)}
           onPinFile={() => onPinFile?.(row.node.path)}
+          noteCount={noteCounts.get(row.node.path)}
         />
       </FileTreeContextMenu>
     );
