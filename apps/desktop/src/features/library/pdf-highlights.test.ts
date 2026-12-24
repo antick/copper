@@ -53,6 +53,18 @@ describe("highlight blocks", () => {
     );
   });
 
+  it("keeps a comment that looks like a heading with its highlight", () => {
+    const at = (page: number) => ({ quote: `q${page}`, page, occurrence: 1 });
+    const comment = "# Idea\n#tag\n```sh\n# list\nls\n```";
+    const first = formatHighlight(at(1), NOTE, PDF, comment);
+    expect(first).toContain("\n\n\\# Idea\n#tag\n```sh\n# list\nls\n```");
+    const second = formatHighlight(at(2), NOTE, PDF);
+    const note = addHighlightToNote("# Paper\n", first);
+    expect(addHighlightToNote(note, second)).toBe(
+      `# Paper\n\n## Highlights\n\n${first}\n\n${second}\n`,
+    );
+  });
+
   it("parses highlights that point at this PDF only", () => {
     const note = [
       "# Paper",

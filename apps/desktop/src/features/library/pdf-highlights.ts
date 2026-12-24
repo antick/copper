@@ -1,3 +1,4 @@
+import { fenceTracker, mapOutsideFences } from "../../../shared/markdown-code";
 import {
   bareDestination,
   LINK_DESTINATION,
@@ -52,7 +53,10 @@ export function formatHighlight(
     `> ${normalizeQuote(highlight.quote)}`,
     `> [p. ${highlight.page}](${target}#${fragment})`,
   ];
-  const note = comment?.trim();
+  // A line such as "# Idea" is text, not a heading that ends the section.
+  const note = mapOutsideFences(comment?.trim() ?? "", (text) =>
+    text.replace(/^( {0,3})(?=#{1,6}(?:\s|$))/gm, "$1\\"),
+  );
   return note ? `${lines.join("\n")}\n\n${note}` : lines.join("\n");
 }
 
@@ -68,8 +72,10 @@ export function addHighlightToNote(markdown: string, block: string): string {
     return `${body}${body ? "\n\n" : ""}${HIGHLIGHTS_HEADING}\n\n${block}\n`;
   }
   let end = lines.length;
+  const inFence = fenceTracker();
   for (let index = start + 1; index < lines.length; index += 1) {
-    if (/^#{1,2}\s/.test(lines[index] ?? "")) {
+    const line = lines[index] ?? "";
+    if (!inFence(line) && /^#{1,2}\s/.test(line)) {
       end = index;
       break;
     }
