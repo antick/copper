@@ -168,6 +168,11 @@ for a note, and SHALL apply a suggestion only when the user accepts it.
 - **WHEN** the user accepts a suggested tag for a Journal entry
 - **THEN** the tag is added to the entry text through the normal revision-checked save
 
+#### Scenario: Archived note
+
+- **WHEN** the user asks for suggestions for an archived note
+- **THEN** tags and issues can be suggested, but no destination folder
+
 #### Scenario: Suggest an issue
 
 - **WHEN** the user accepts a suggested next step
@@ -268,6 +273,11 @@ the note that contains the link.
 - **WHEN** the user chooses Summarize on a web link in a note
 - **THEN** Copper fetches the page in the main process and shows a short summary, and Insert below
   link adds it to the note with the source URL
+
+#### Scenario: Link in a code block
+
+- **WHEN** a link appears only inside a code block, whatever the note's line endings are
+- **THEN** Copper does not offer to summarize it
 
 #### Scenario: Private address
 

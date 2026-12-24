@@ -129,6 +129,11 @@ and redo SHALL work inside each view.
 - **THEN** Copper keeps the user's changes, reports the conflict and does not overwrite the file,
   and nothing on a board can be edited, undone or redone until the user resolves it
 
+#### Scenario: Keeping the drawing fails
+
+- **WHEN** the user keeps their drawing after an external change and that save fails
+- **THEN** Copper shows the reason and offers the same choice again
+
 #### Scenario: External change without unsaved edits
 
 - **WHEN** an open board or sketch changes on disk, or through a rename, and nothing is unsaved
