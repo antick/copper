@@ -284,3 +284,30 @@ it("follows a link in a card with Enter instead of opening the card", async () =
   expect(opened).toHaveBeenCalledTimes(1);
   expect(screen.queryByLabelText("Card text")).not.toBeInTheDocument();
 });
+
+it("ignores undo and redo keys while a conflict pauses editing", async () => {
+  mocks.save.mockRejectedValue(
+    Object.assign(new Error("changed"), { code: "conflict" }),
+  );
+  const user = await setup();
+  await user.click(screen.getByRole("button", { name: "Sticky note" }));
+  await user.click(screen.getByRole("button", { name: "Text card" }));
+  await user.click(screen.getByRole("button", { name: "Undo" }));
+  const before = ids();
+  const keep = await screen.findByRole(
+    "button",
+    { name: "Keep my board" },
+    { timeout: 2000 },
+  );
+  act(() => screen.getByTestId("out").focus());
+  for (const keys of ["z", "{Shift>}z{/Shift}", "y"])
+    await user.keyboard(`{Control>}${keys}{/Control}`);
+  expect(ids()).toEqual(before);
+
+  mocks.save.mockResolvedValue(revision("h3"));
+  await user.click(keep);
+  await waitFor(() => expect(saved().nodes).toHaveLength(before?.length ?? 0));
+  act(() => screen.getByTestId("out").focus());
+  await user.keyboard("{Control>}z{/Control}");
+  expect(ids()).toHaveLength((before?.length ?? 0) - 1);
+});

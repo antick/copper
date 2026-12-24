@@ -728,11 +728,12 @@ function BoardCanvas({
     const mod = event.metaKey || event.ctrlKey;
     if (mod && event.key.toLowerCase() === "z") {
       event.preventDefault();
+      if (readOnly) return;
       if (event.shiftKey) redo();
       else undo();
     } else if (mod && event.key.toLowerCase() === "y") {
       event.preventDefault();
-      redo();
+      if (!readOnly) redo();
     } else if (!mod && event.key === "Escape") {
       setTool("select");
     }
