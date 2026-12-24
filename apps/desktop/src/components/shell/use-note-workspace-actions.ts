@@ -20,7 +20,7 @@ import type {
   SessionAction,
   SessionState,
 } from "@/features/tabs/session-reducer";
-import { vaultKeys } from "@/features/vault/queries";
+import { refreshAfterRename, vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 import { flushOpenDocuments } from "@/lib/copper/events";
 import type { SearchHit } from "@/lib/copper/search";
@@ -152,6 +152,7 @@ export function useNoteWorkspaceActions({
     queryClient.removeQueries({ queryKey: ["file", vaultId, path] });
     renameSessionPaths(path, nextPath);
     await refreshVaultData();
+    await refreshAfterRename(queryClient, vaultId, path);
   }
 
   function renameActiveFile(
@@ -253,7 +254,7 @@ export function useNoteWorkspaceActions({
       if (!item) return;
       await copper.search.indexFile(vaultId, item.notePath);
       queryClient.setQueryData(
-        ["library-note", vaultId, item.pdfPath],
+        vaultKeys.libraryNote(vaultId, item.pdfPath),
         item.notePath,
       );
       await refreshVaultData();
@@ -275,7 +276,10 @@ export function useNoteWorkspaceActions({
         await copper.search.indexFile(vaultId, notePath);
         await refreshVaultData();
       }
-      queryClient.setQueryData(["library-note", vaultId, pdfPath], notePath);
+      queryClient.setQueryData(
+        vaultKeys.libraryNote(vaultId, pdfPath),
+        notePath,
+      );
       updateSession({ type: "open-to-side", path: notePath });
     } catch (error) {
       window.alert(operationError("Couldn’t open the library note", error));

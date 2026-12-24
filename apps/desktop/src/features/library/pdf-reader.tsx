@@ -53,6 +53,7 @@ import {
   takePdfPage,
 } from "@/features/library/pdf-page-requests";
 import { indexTextLayer } from "@/features/library/text-layer-index";
+import { vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 
 import "./pdf-reader.css";
@@ -138,7 +139,7 @@ export function PdfReader({
   const filename = path.split("/").at(-1) ?? path;
 
   const noteQuery = useQuery({
-    queryKey: ["library-note", vaultId, path],
+    queryKey: vaultKeys.libraryNote(vaultId, path),
     queryFn: () => copper.library.findNote(vaultId, path),
   });
   const notePath = noteQuery.data ?? null;
@@ -324,9 +325,11 @@ export function PdfReader({
     function onRequest(event: Event) {
       const detail = (event as CustomEvent<PdfPageRequest>).detail;
       if (detail.vaultId !== vaultId || detail.path !== path) return;
-      const page = takePdfPage(vaultId, path);
       const viewer = pdfViewer.current;
-      if (page && viewer && page <= viewer.pagesCount) {
+      // Still loading: `pagesinit` takes the request when there are pages.
+      if (!viewer?.pagesCount) return;
+      const page = takePdfPage(vaultId, path);
+      if (page && page <= viewer.pagesCount) {
         viewer.currentPageNumber = page;
       }
     }
@@ -426,7 +429,7 @@ export function PdfReader({
       let target = notePath;
       if (!target) {
         target = (await copper.library.createNote(vaultId, path)).notePath;
-        queryClient.setQueryData(["library-note", vaultId, path], target);
+        queryClient.setQueryData(vaultKeys.libraryNote(vaultId, path), target);
       }
       const block = formatHighlight(pending, target, path, comment);
       await changeNote(queryClient, vaultId, target, (contents) =>
@@ -453,7 +456,7 @@ export function PdfReader({
       let target = notePath;
       if (!target) {
         target = (await copper.library.createNote(vaultId, path)).notePath;
-        queryClient.setQueryData(["library-note", vaultId, path], target);
+        queryClient.setQueryData(vaultKeys.libraryNote(vaultId, path), target);
       }
       onOpenNote?.(target);
     } catch (reason) {

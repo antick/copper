@@ -86,6 +86,10 @@ export async function invalidateVaultNoteQueries(vaultId: string) {
     queryClient.invalidateQueries({
       queryKey: ["vault", vaultId, "notes"],
     }),
+    // A companion note can appear, move or go away outside the reader.
+    queryClient.invalidateQueries({
+      queryKey: ["vault", vaultId, "library-note"],
+    }),
   ]);
 }
 

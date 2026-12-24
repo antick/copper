@@ -348,7 +348,7 @@ async function noteFor(
   if (!isPdf(path)) return path;
   const { notePath } = await copper.library.createNote(vaultId, path);
   // An open reader shows and extends the same note.
-  queryClient.setQueryData(["library-note", vaultId, path], notePath);
+  queryClient.setQueryData(vaultKeys.libraryNote(vaultId, path), notePath);
   return notePath;
 }
 

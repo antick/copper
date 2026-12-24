@@ -1,6 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { SupportedFileKind } from "@/features/file-tree/types";
-import { invalidateIndexedViews, vaultKeys } from "@/features/vault/queries";
+import {
+  invalidateIndexedViews,
+  refreshAfterRename,
+  vaultKeys,
+} from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 
 export interface FileMutationTarget {
@@ -63,6 +67,7 @@ export function useFileMutations(vaultId: string | undefined) {
     }: { from: string; to: string } & Omit<FileMutationTarget, "path">) =>
       copper.files.rename(vaultId ?? "", from, to),
     onSuccess: async (_result, { from, to, kind, fileKind }) => {
+      if (vaultId) void refreshAfterRename(queryClient, vaultId, from);
       if (kind === "file") {
         await updateIndexForMove(from, to, fileKind === "markdown");
       } else if (vaultId) {

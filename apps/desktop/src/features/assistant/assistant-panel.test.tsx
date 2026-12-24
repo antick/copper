@@ -8,6 +8,7 @@ import {
   closeAssistant,
   openAssistant,
 } from "@/features/assistant/assistant-store";
+import { vaultKeys } from "@/features/vault/queries";
 import type { AssistantEvent } from "../../../shared/assistant";
 
 const mock = vi.hoisted(() => ({
@@ -185,7 +186,7 @@ describe("AssistantPanel", () => {
       page: 2,
     });
     // The reader looked before there was a note.
-    const key = ["library-note", "v", "Library/paper.pdf"];
+    const key = vaultKeys.libraryNote("v", "Library/paper.pdf");
     queryClient.setQueryData(key, null);
     await user.click(
       await screen.findByRole("button", { name: "Insert into note" }),

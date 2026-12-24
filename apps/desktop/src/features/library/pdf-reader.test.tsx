@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { requestPdfPage } from "@/features/library/pdf-page-requests";
 import { PdfReader } from "@/features/library/pdf-reader";
 
 const mocks = vi.hoisted(() => ({
@@ -10,6 +11,8 @@ const mocks = vi.hoisted(() => ({
   contents: "",
   createNote: vi.fn(),
   save: vi.fn(),
+  open: undefined as Promise<void> | undefined,
+  viewer: undefined as { currentPageNumber: number } | undefined,
 }));
 const PAGE = "The cat sat. The cat ran.";
 // pdf.js needs a real canvas, so the page and its text layer are drawn here.
@@ -17,19 +20,24 @@ vi.mock("pdfjs-dist/build/pdf.worker.min.mjs?url", () => ({ default: "" }));
 vi.mock("pdfjs-dist", () => ({
   GlobalWorkerOptions: {},
   getDocument: () => ({
-    promise: Promise.resolve({
+    promise: Promise.resolve(mocks.open).then(() => ({
       numPages: 2,
       getPage: async () => ({
         getTextContent: async () => ({ items: [{ str: PAGE }] }),
       }),
-    }),
+    })),
     destroy: async () => undefined,
   }),
 }));
 vi.mock("pdfjs-dist/web/pdf_viewer.mjs", () => ({
   EventBus: class {
-    on() {}
-    dispatch() {}
+    handlers = new Map<string, (event: unknown) => void>();
+    on(name: string, handler: (event: unknown) => void) {
+      this.handlers.set(name, handler);
+    }
+    dispatch(name: string, event: unknown) {
+      this.handlers.get(name)?.(event);
+    }
   },
   PDFFindController: class {},
   PDFLinkService: class {
@@ -38,16 +46,26 @@ vi.mock("pdfjs-dist/web/pdf_viewer.mjs", () => ({
   },
   PDFViewer: class {
     viewer: HTMLElement;
-    constructor(options: { viewer: HTMLElement }) {
+    bus: { dispatch: (name: string, event: unknown) => void };
+    pagesCount = 0;
+    currentPageNumber = 1;
+    constructor(options: {
+      viewer: HTMLElement;
+      eventBus: { dispatch: (name: string, event: unknown) => void };
+    }) {
       this.viewer = options.viewer;
+      this.bus = options.eventBus;
+      mocks.viewer = this;
     }
     setDocument() {
+      this.pagesCount = 2;
       this.viewer.innerHTML = [1, 2]
         .map(
           (page) =>
             `<div class="page" data-page-number="${page}"><div class="textLayer"><span>${PAGE}</span></div></div>`,
         )
         .join("");
+      this.bus.dispatch("pagesinit", {});
     }
   },
 }));
@@ -91,6 +109,7 @@ async function setup() {
 beforeEach(() => {
   localStorage.clear();
   mocks.note = null;
+  mocks.open = undefined;
   mocks.contents = "# Paper\n";
   mocks.createNote
     .mockReset()
@@ -152,4 +171,20 @@ it("refuses a selection across pages", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "Select text on one page",
   );
+});
+
+it("opens at a page asked for while the PDF is still loading", async () => {
+  let finish: () => void = () => undefined;
+  mocks.open = new Promise((resolve) => {
+    finish = resolve;
+  });
+  const ready = setup();
+  await screen.findByText("Opening paper.pdf…");
+  requestPdfPage({ vaultId: "v", path: "Library/paper.pdf", page: 2 });
+  expect(mocks.viewer?.currentPageNumber).toBe(1);
+  finish();
+  await ready;
+  expect(mocks.viewer?.currentPageNumber).toBe(2);
+  requestPdfPage({ vaultId: "v", path: "Library/paper.pdf", page: 1 });
+  expect(mocks.viewer?.currentPageNumber).toBe(1);
 });
