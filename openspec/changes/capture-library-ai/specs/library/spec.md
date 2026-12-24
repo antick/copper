@@ -40,6 +40,13 @@ Markdown note that records the item's source in frontmatter.
 - **WHEN** the PDF or its note is moved with another app and the PDF keeps its name
 - **THEN** opening the PDF finds the note, repairs its `source` and links, and shows its highlights
 
+#### Scenario: Companion note archived
+
+- **WHEN** a PDF's only companion note is in Archive
+- **THEN** the reader still shows its highlights and offers Restore note, and restoring it, adding a
+  highlight or adding an AI answer moves that note back instead of creating a second one, with a
+  numeric suffix when its old name is taken
+
 #### Scenario: Several features need the note
 
 - **WHEN** the reader and the assistant both write about a PDF that has no note yet

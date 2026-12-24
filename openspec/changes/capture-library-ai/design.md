@@ -103,7 +103,7 @@ In the editor, Cmd+click (macOS) or Ctrl+click opens Markdown, wiki, page and ht
 click still places the cursor. Web links go through a preload `openExternal` method that reuses the
 existing `copper:open-external` check. The reader's highlight list also marks highlights that are
 not found on their page. Renaming
-a PDF through Copper updates its companion note's `source`.
+a PDF through Copper updates its companion note's `source`, also when that note is in Archive.
 
 ### Network fetches in the main process
 Link summaries use one module with Electron `net`. Limits: http and https only, no private or

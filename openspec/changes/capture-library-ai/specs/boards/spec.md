@@ -126,7 +126,8 @@ and redo SHALL work inside each view.
 #### Scenario: External change
 
 - **WHEN** the file changes on disk while the user edits it
-- **THEN** Copper keeps the user's changes, reports the conflict and does not overwrite the file
+- **THEN** Copper keeps the user's changes, reports the conflict and does not overwrite the file,
+  and nothing on a board can be edited, undone or redone until the user resolves it
 
 #### Scenario: External change without unsaved edits
 
