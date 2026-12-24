@@ -681,6 +681,7 @@ function BoardCanvas({
           elevateNodesOnSelect={false}
           connectionMode={ConnectionMode.Loose}
           forceColorMode={theme}
+          proOptions={{ hideAttribution: true }}
           fitView
           fitViewOptions={{ padding: 0.2, maxZoom: 1 }}
           minZoom={0.1}
