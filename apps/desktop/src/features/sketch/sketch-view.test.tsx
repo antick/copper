@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import {
   clearDocumentDraft,
   documentDraftKey,
@@ -10,6 +10,7 @@ import { flushOpenDocuments } from "@/lib/copper/events";
 
 const mocks = vi.hoisted(() => ({
   change: undefined as ((...args: unknown[]) => void) | undefined,
+  openLink: undefined as ((...args: unknown[]) => void) | undefined,
   read: vi.fn(),
   save: vi.fn(),
 }));
@@ -21,8 +22,10 @@ vi.mock("@excalidraw/excalidraw", async () => {
     Excalidraw: (props: {
       initialData: { elements: unknown[] };
       onChange: (...args: unknown[]) => void;
+      onLinkOpen: (...args: unknown[]) => void;
     }) => {
       mocks.change = props.onChange;
+      mocks.openLink = props.onLinkOpen;
       // Excalidraw reports the scene once it has loaded.
       useEffect(() => props.onChange(props.initialData.elements, {}, {}), []);
       return <div>Canvas</div>;
@@ -126,15 +129,43 @@ it("saves nothing when a sketch from another app is only opened", async () => {
   expect(localStorage).toHaveLength(0);
 });
 
+it("opens a shape's link in the browser, once", async () => {
+  const openExternal = vi.fn();
+  window.copperDesktop = {
+    openExternal,
+  } as unknown as typeof window.copperDesktop;
+  await setup();
+  const open = (nativeEvent: Event) => {
+    const event = new CustomEvent("excalidraw-link", {
+      detail: { nativeEvent },
+      cancelable: true,
+    });
+    mocks.openLink?.({ link: "https://a.test" }, event);
+    // Otherwise Excalidraw opens a window, which Copper blocks.
+    expect(event.defaultPrevented).toBe(true);
+  };
+  open(new Event("pointerup"));
+  expect(openExternal.mock.calls).toEqual([["https://a.test"]]);
+  // A click on the link's text, which the preload script handled.
+  const click = new Event("click", { cancelable: true });
+  click.preventDefault();
+  open(click);
+  expect(openExternal).toHaveBeenCalledTimes(1);
+});
+
 it("never replaces a change on disk that arrives during a stroke", async () => {
   const { client } = await setup();
+  // Set delays, so a busy computer can't make this run out of time.
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  onTestFinished(() => void vi.useRealTimers());
   draw("mine");
   mocks.read.mockResolvedValue([drawn("theirs"), revision("h9")]);
   mocks.save.mockRejectedValue(
     Object.assign(new Error("changed"), { code: "conflict" }),
   );
   await act(() => client.invalidateQueries());
-  await screen.findByText(/changed on disk/, {}, { timeout: 2000 });
+  await act(() => vi.advanceTimersByTimeAsync(1_000));
+  expect(screen.getByText(/changed on disk/)).toBeInTheDocument();
   // Checked against the version the stroke was drawn on.
   expect(mocks.save).toHaveBeenCalledWith(
     "v",

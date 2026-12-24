@@ -18,6 +18,15 @@ const SERIALIZE_DELAY_MS = 250;
 type ExcalidrawProps = Parameters<typeof Excalidraw>[0];
 type InitialData = NonNullable<ExcalidrawProps["initialData"]>;
 type OnChange = NonNullable<ExcalidrawProps["onChange"]>;
+type OnLinkOpen = NonNullable<ExcalidrawProps["onLinkOpen"]>;
+
+/** Opens web links in the browser. Excalidraw's own new window is blocked. */
+const openLink: OnLinkOpen = (element, event) => {
+  event.preventDefault();
+  // The preload script already opened a link that is a real anchor.
+  if (event.detail.nativeEvent.defaultPrevented || !element.link) return;
+  void window.copperDesktop?.openExternal?.(element.link);
+};
 
 export function SketchView({
   vaultId,
@@ -186,6 +195,7 @@ function SketchCanvas({
       initialData={initialData}
       theme={theme}
       viewModeEnabled={readOnly}
+      onLinkOpen={openLink}
       langCode="en"
       UIOptions={{
         canvasActions: {
