@@ -21,6 +21,7 @@ import { CopperError } from "../errors";
 import { validateTextBytes } from "../files/classification";
 import { parseFrontmatter } from "../markdown/frontmatter";
 import { parseWikiLink } from "../markdown/links";
+import { firstImage } from "../note-image";
 import { isInsideRoot, resolveInVault, toPosix } from "../path";
 import { migrateTaskStorage } from "../tasks/storage";
 import { fallbackTaskId } from "../tasks/task-identity";
@@ -139,6 +140,7 @@ function handleFileError(
 
 function writeFileIndex(
   db: Database.Database,
+  vaultRoot: string,
   absolute: string,
   relative: string,
 ): void {
@@ -197,8 +199,8 @@ function writeFileIndex(
   const now = Math.floor(Date.now() / 1000);
   deletePath(db, relative);
   db.prepare(
-    `INSERT INTO files (path, parent_path, name, extension, size_bytes, mtime_ns, content_hash, title, frontmatter_json, indexed_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO files (path, parent_path, name, extension, size_bytes, mtime_ns, content_hash, title, frontmatter_json, image, indexed_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     relative,
     parent === "." ? "" : parent,
@@ -209,6 +211,9 @@ function writeFileIndex(
     hash,
     title,
     frontmatterJson,
+    isCopperPath(relative)
+      ? null
+      : firstImage(vaultRoot, relative, parsed.body),
     now,
   );
   db.prepare("INSERT INTO fts_notes (path, title, body) VALUES (?, ?, ?)").run(
@@ -483,7 +488,7 @@ function indexDir(
         continue;
       }
     }
-    writeFileIndex(db, absolute, relative);
+    writeFileIndex(db, root, absolute, relative);
     indexed += 1;
   }
   return indexed;
@@ -560,7 +565,7 @@ export function indexFilePath(
           isMarkdownPath(actual.absolute) &&
           shouldIndexFile(actual.relative)
         ) {
-          writeFileIndex(db, actual.absolute, actual.relative);
+          writeFileIndex(db, vaultRoot, actual.absolute, actual.relative);
         } else {
           deletePath(db, actual.relative);
         }

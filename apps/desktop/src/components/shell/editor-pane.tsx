@@ -37,6 +37,7 @@ import {
   useAssistantReady,
 } from "@/features/assistant/assistant-store";
 import { setQuietMode } from "@/features/editor/quiet-mode";
+import { useTitleInNote } from "@/features/editor/use-title-in-note";
 import type { NoteExportFormat } from "@/features/export/note-export";
 import type { NoteExportMessage } from "@/features/export/use-note-export";
 import type { SupportedFileKind } from "@/features/file-tree/types";
@@ -187,6 +188,7 @@ export function EditorPane({
   const markdown = fileKind === "markdown";
   const assistantReady = useAssistantReady();
   const [typographyOpen, setTypographyOpen] = useState(false);
+  const titleInNote = useTitleInNote(vaultId, markdown ? path : undefined);
   const menuTrigger = useRef<HTMLButtonElement>(null);
   // Moving a note to the other pane must not return focus to this pane.
   const movedToSide = useRef(false);
@@ -572,6 +574,7 @@ export function EditorPane({
             buttonRef={titleButton}
             folderStyles={folderStyles}
             onOpenFolder={onOpenFolder}
+            compact={titleInNote}
           />
         ) : null}
         {children ?? (

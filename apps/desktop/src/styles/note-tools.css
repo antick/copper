@@ -523,3 +523,17 @@
 .copper-mention-all {
   margin-right: 12px;
 }
+
+.copper-document-title[data-compact] .copper-document-folders {
+  margin: 0;
+}
+
+.copper-document-title[data-compact] .copper-document-folders::after {
+  margin-left: 6px;
+  color: var(--text-tertiary);
+  content: "›";
+}
+
+.copper-document-title[data-compact] .copper-title-heading {
+  min-width: 0;
+}

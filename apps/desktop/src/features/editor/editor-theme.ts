@@ -236,6 +236,20 @@ export const copperEditorTheme = EditorView.theme({
     accentColor: "var(--accent)",
     marginRight: "8px",
   },
+  ".cm-copper-field": {
+    display: "inline-block",
+    borderRadius: "5px",
+    backgroundColor: "var(--hover-bg)",
+    color: "var(--text-secondary)",
+    padding: "0 6px",
+    fontSize: "0.82em",
+    lineHeight: "1.6",
+  },
+  ".cm-copper-field[data-value='urgent'], .cm-copper-field[data-value='high']":
+    {
+      backgroundColor: "var(--pill-orange-bg)",
+      color: "var(--pill-orange-fg)",
+    },
   ".cm-copper-bullet": { color: "var(--text-tertiary)" },
   ".cm-line.cm-copper-quote": {
     borderLeft: "3px solid var(--border-strong, var(--border-subtle))",

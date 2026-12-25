@@ -24,6 +24,8 @@ export interface SearchHit {
   snippet: string;
   tags: string[];
   mtimeNs: number;
+  /** Vault path of the first image in the note. */
+  image?: string;
 }
 
 function ftsQuery(query: string): string {
@@ -99,14 +101,17 @@ export function searchNotes(
     }
     return parts.map(([filePath, title, snippet]) => {
       const mtime = db
-        .prepare("SELECT mtime_ns FROM files WHERE path = ?")
-        .get(filePath) as { mtime_ns: number } | undefined;
+        .prepare("SELECT mtime_ns, image FROM files WHERE path = ?")
+        .get(filePath) as
+        | { mtime_ns: number; image: string | null }
+        | undefined;
       return {
         path: filePath,
         title,
         snippet,
         tags: tagsFor(db, filePath),
         mtimeNs: mtime?.mtime_ns ?? 0,
+        ...(mtime?.image ? { image: mtime.image } : {}),
       };
     });
   } finally {
@@ -154,7 +159,7 @@ export function notesInFolder(
     }
     const rows = db
       .prepare(
-        `SELECT f.path, f.title, COALESCE(substr(n.body, 1, 140), '') as snippet, f.mtime_ns
+        `SELECT f.path, f.title, COALESCE(substr(n.body, 1, 240), '') as snippet, f.mtime_ns, f.image
          FROM files f
          LEFT JOIN fts_notes n ON n.path = f.path
          WHERE ${sql} AND ${visibleNotes("f.path")}${visibleFolders(hidden, "f.path")}
@@ -166,6 +171,7 @@ export function notesInFolder(
       title: string;
       snippet: string;
       mtime_ns: number;
+      image: string | null;
     }>;
     return rows.map((row) => ({
       path: row.path,
@@ -173,6 +179,7 @@ export function notesInFolder(
       snippet: row.snippet,
       tags: tagsFor(db, row.path),
       mtimeNs: row.mtime_ns,
+      ...(row.image ? { image: row.image } : {}),
     }));
   } finally {
     db.close();

@@ -10,7 +10,7 @@
 
 .copper-panes-tasks {
   grid-template-columns: var(--tasks-nav-width) 1px minmax(0, 1fr);
-  background: var(--editor-bg);
+  background: var(--pane-bg);
 }
 
 .copper-shell[data-left-collapsed="true"] .copper-panes-tasks {
@@ -18,7 +18,7 @@
 }
 
 .copper-pane-tasks-nav {
-  background: var(--list-bg);
+  background: var(--pane-bg);
 }
 
 .copper-task-main {
@@ -258,6 +258,88 @@
   border-color: var(--border-strong);
   background: var(--hover-bg);
   color: var(--text-primary);
+}
+
+.copper-task-toolbar-button {
+  border-color: transparent;
+  background: transparent;
+}
+
+.copper-task-toolbar-button:hover,
+.copper-task-toolbar-button[data-state="open"] {
+  border-color: transparent;
+}
+
+.copper-task-toolbar-button[data-active] {
+  color: var(--accent);
+}
+
+.copper-task-display-menu {
+  max-height: min(560px, var(--radix-dropdown-menu-content-available-height));
+  overflow-y: auto;
+}
+
+.copper-status-mark {
+  flex: none;
+  color: var(--text-tertiary);
+}
+
+.copper-status-mark[data-category="started"] {
+  color: var(--warning);
+}
+
+.copper-status-mark[data-status="in_review"] {
+  color: var(--pill-blue-fg);
+}
+
+.copper-status-mark[data-category="completed"] {
+  color: var(--success);
+}
+
+.copper-status-mark-cut {
+  stroke: var(--elevated-bg);
+}
+
+.copper-quick-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 2px 0 8px;
+  list-style: none;
+}
+
+.copper-quick-values li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 6px;
+  background: var(--selected-bg);
+  color: var(--text-primary);
+  padding: 2px 4px 2px 7px;
+  font-size: 12px;
+}
+
+.copper-quick-values button {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-secondary);
+  padding: 0;
+  place-items: center;
+}
+
+.copper-quick-values button:hover {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.copper-capture .copper-quick-values {
+  flex: 1;
+  padding: 0;
 }
 
 .copper-task-menu,

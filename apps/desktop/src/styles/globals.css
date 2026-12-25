@@ -109,17 +109,6 @@ textarea,
   background: var(--pane-bg);
 }
 
-.copper-activity-rail::after {
-  content: "";
-  position: absolute;
-  top: var(--header-height);
-  right: 0;
-  bottom: 0;
-  width: 1px;
-  background: var(--border-subtle);
-  pointer-events: none;
-}
-
 .copper-activity-rail-header {
   width: 100%;
   height: var(--header-height);
@@ -218,14 +207,63 @@ textarea,
   line-height: 1.25;
 }
 
+.copper-document-title[data-compact] {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding-top: 20px;
+  padding-bottom: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
 .copper-pane-editor .copper-editor-document {
   flex: 1;
   min-height: 0;
   height: auto;
 }
 
+.copper-pane-list,
 .copper-pane-list .copper-header-row {
   background: var(--list-bg);
+}
+
+/* The sidebar is part of the window, and the work lies on one sheet over it. */
+:is(.copper-panes, .copper-panes-journal) {
+  background: var(--pane-bg);
+}
+
+.copper-pane-left > .copper-header-row {
+  border-bottom-color: transparent;
+}
+
+.copper-workspace > div > aside:first-child + .copper-resizer,
+.copper-workspace > div > aside:first-child + .copper-resizer::before {
+  background: transparent;
+}
+
+.copper-workspace
+  > div
+  > aside:first-child
+  + .copper-resizer:is(:hover, :focus-visible) {
+  background: var(--border-strong);
+}
+
+.copper-workspace > div > aside:first-child + .copper-resizer + *,
+.copper-workspace
+  > :is(.copper-panes, .copper-panes-journal)
+  > :first-child:not(aside) {
+  overflow: hidden;
+  border-left: 1px solid var(--border-subtle);
+  border-bottom-left-radius: 12px;
+}
+
+.copper-workspace
+  > :is(.copper-panes, .copper-panes-journal)
+  > :last-child:not(:first-child) {
+  border-bottom-right-radius: 12px;
 }
 
 .copper-shell[data-right-collapsed="true"] .copper-pane-properties {
@@ -484,7 +522,6 @@ textarea,
   align-items: center;
   gap: 8px;
   padding: 0 10px;
-  border-top: 1px solid var(--border-subtle);
   background: var(--pane-bg);
   color: var(--text-secondary);
   font-size: var(--font-size-meta);
@@ -821,51 +858,80 @@ textarea,
 }
 
 .copper-note-row {
-  display: grid;
-  grid-template-columns: 8px minmax(0, 1fr);
-  gap: 8px;
+  position: relative;
+  display: flex;
+  gap: 12px;
   min-height: 92px;
-  padding: 11px 14px 10px;
+  width: calc(100% - 12px);
+  margin: 0 6px;
+  padding: 11px 10px;
   border: 0;
-  border-bottom: 1px solid var(--border-subtle);
-  border-radius: 0;
-  background: var(--list-bg);
-  box-shadow: none;
+  border-radius: 8px;
+  background: transparent;
   color: var(--text-primary);
   text-align: left;
   cursor: default;
   outline-offset: -2px;
 }
 
+.copper-note-row::after {
+  position: absolute;
+  right: 10px;
+  bottom: 0;
+  left: 10px;
+  height: 1px;
+  background: var(--border-subtle);
+  content: "";
+}
+
 .copper-note-row[data-selected="true"] {
   background: var(--selected-bg);
-  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.copper-note-row[data-selected="true"]::after {
+  background: transparent;
 }
 
 .copper-note-row:hover:not([data-selected="true"]) {
   background: var(--hover-bg);
 }
 
-.copper-note-dot {
-  width: 7px;
-  height: 7px;
-  margin-top: 6px;
-  border-radius: 999px;
-  background: var(--warning);
-}
-
 .copper-note-body {
   min-width: 0;
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 4px;
 }
 
 .copper-note-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-weight: 650;
   font-size: 13px;
   letter-spacing: -0.01em;
   line-height: 1.3;
+}
+
+.copper-note-title > span {
+  overflow: hidden;
+  flex: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.copper-note-ring {
+  flex: none;
+  stroke: var(--accent);
+}
+
+.copper-note-ring circle:first-of-type {
+  stroke: color-mix(in srgb, var(--text-tertiary) 45%, transparent);
+}
+
+.copper-note-ring[data-done] {
+  stroke: var(--success);
 }
 
 .copper-note-snippet {
@@ -876,24 +942,55 @@ textarea,
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
 }
 
+/* Tags that don't fit wrap to a second line, which stays out of sight. */
 .copper-note-meta {
   display: flex;
+  min-width: 0;
+  max-height: 18px;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  color: var(--text-tertiary);
+  margin-top: auto;
+  overflow: hidden;
+  color: var(--text-secondary);
   font-size: 11px;
+  white-space: nowrap;
 }
 
 .copper-note-time {
-  margin-left: auto;
   flex-shrink: 0;
 }
 
-[aria-current="true"] > .copper-note-body .copper-note-time {
-  color: var(--text-secondary);
+.copper-note-folder {
+  overflow: hidden;
+  max-width: 50%;
+  text-overflow: ellipsis;
+}
+
+.copper-note-meta .copper-chip {
+  overflow: hidden;
+  max-width: 96px;
+  flex-shrink: 0;
+  text-overflow: ellipsis;
+}
+
+.copper-note-thumbnail {
+  width: 52px;
+  height: 52px;
+  flex: none;
+  align-self: center;
+  overflow: hidden;
+  border-radius: 7px;
+  background: var(--hover-bg);
+}
+
+.copper-note-thumbnail img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .copper-chip {

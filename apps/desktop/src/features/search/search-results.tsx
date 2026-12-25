@@ -4,11 +4,18 @@ import {
   NoteContextMenu,
   type NoteFileActions,
 } from "@/features/file-tree/note-context-menu";
+import {
+  type TodoProgress,
+  useTodoProgress,
+} from "@/features/note-todos/queries";
+import { NoteThumbnail } from "@/features/search/note-thumbnail";
+import { plainSnippet } from "@/features/search/plain-snippet";
 import type { SearchHit } from "@/lib/copper/search";
 import { formatRelativeTime } from "@/lib/format-time";
 import { pillTone } from "@/lib/pills";
 
 const VIRTUALIZE_AFTER = 80;
+const SHOWN_TAGS = 2;
 
 export function SearchResults({
   notes,
@@ -17,6 +24,7 @@ export function SearchResults({
   onPin,
   emptyLabel = "No notes in this view.",
   fileActions,
+  vaultId,
 }: {
   notes: SearchHit[];
   selectedPath?: string;
@@ -24,7 +32,10 @@ export function SearchResults({
   onPin?: (path: string) => void;
   emptyLabel?: string;
   fileActions?: NoteFileActions;
+  /** Shows images and to-do progress of the notes. */
+  vaultId?: string;
 }) {
+  const progress = useTodoProgress(vaultId);
   const parentRef = useRef<HTMLDivElement>(null);
   const virtualizer = useVirtualizer({
     count: notes.length,
@@ -49,6 +60,8 @@ export function SearchResults({
               onOpen={onOpen}
               onPin={onPin}
               fileActions={fileActions}
+              vaultId={vaultId}
+              progress={progress.get(note.path)}
             />
           ))}
         </div>
@@ -82,6 +95,8 @@ export function SearchResults({
                   onOpen={onOpen}
                   onPin={onPin}
                   fileActions={fileActions}
+                  vaultId={vaultId}
+                  progress={progress.get(note.path)}
                 />
               </div>
             </div>
@@ -98,13 +113,18 @@ function NoteRow({
   onOpen,
   onPin,
   fileActions,
+  vaultId,
+  progress,
 }: {
   note: SearchHit;
   selected: boolean;
   onOpen: (path: string) => void;
   onPin?: (path: string) => void;
   fileActions?: NoteFileActions;
+  vaultId?: string;
+  progress?: TodoProgress;
 }) {
+  const folder = note.path.split("/").slice(0, -1).join("/");
   return (
     <NoteContextMenu path={note.path} actions={fileActions} onPin={onPin}>
       <button
@@ -121,12 +141,22 @@ function NoteRow({
           }
         }}
       >
-        <span className="copper-note-dot" aria-hidden="true" />
         <div className="copper-note-body">
-          <div className="copper-note-title">{note.title || note.path}</div>
-          <div className="copper-note-snippet">{note.snippet || note.path}</div>
+          <div className="copper-note-title">
+            <span>{note.title || note.path}</span>
+            {progress ? <TodoRing {...progress} /> : null}
+          </div>
+          <div className="copper-note-snippet">
+            {plainSnippet(note.snippet, note.title) || folder || note.path}
+          </div>
           <div className="copper-note-meta">
-            {note.tags.map((tag) => {
+            <span className="copper-note-time">
+              {formatRelativeTime(note.mtimeNs)}
+            </span>
+            {folder ? (
+              <span className="copper-note-folder">{folder}</span>
+            ) : null}
+            {note.tags.slice(0, SHOWN_TAGS).map((tag) => {
               const tone = pillTone(tag);
               return (
                 <span
@@ -138,12 +168,45 @@ function NoteRow({
                 </span>
               );
             })}
-            <span className="copper-note-time">
-              {formatRelativeTime(note.mtimeNs)}
-            </span>
+            {note.tags.length > SHOWN_TAGS ? (
+              <span>+{note.tags.length - SHOWN_TAGS}</span>
+            ) : null}
           </div>
         </div>
+        {vaultId && note.image ? (
+          <NoteThumbnail vaultId={vaultId} path={note.image} />
+        ) : null}
       </button>
     </NoteContextMenu>
+  );
+}
+
+const RING = 2 * Math.PI * 5;
+
+/** How many of a note's to-dos are done. */
+function TodoRing({ done, total }: TodoProgress) {
+  const label = `${done} of ${total} to-dos done`;
+  return (
+    <svg
+      className="copper-note-ring"
+      data-done={done === total || undefined}
+      width="14"
+      height="14"
+      viewBox="0 0 14 14"
+      fill="none"
+      strokeWidth="2"
+      role="img"
+      aria-label={label}
+    >
+      <title>{label}</title>
+      <circle cx="7" cy="7" r="5" />
+      <circle
+        cx="7"
+        cy="7"
+        r="5"
+        transform="rotate(-90 7 7)"
+        strokeDasharray={`${(RING * done) / total} ${RING}`}
+      />
+    </svg>
   );
 }

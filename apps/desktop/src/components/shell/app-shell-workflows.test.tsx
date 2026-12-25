@@ -254,7 +254,9 @@ describe("AppShell workspace workflows", () => {
     const user = userEvent.setup();
     renderShell();
 
-    const projects = await screen.findByText("Projects");
+    const projects = await within(
+      await screen.findByLabelText("Vault navigation"),
+    ).findByText("Projects");
     await user.click(projects);
     expect(screen.getByLabelText("Note list")).toHaveAccessibleName(
       "Note list",
@@ -301,7 +303,11 @@ describe("AppShell workspace workflows", () => {
     const user = userEvent.setup();
     renderShell();
 
-    await user.click(await screen.findByText("Projects"));
+    await user.click(
+      await within(await screen.findByLabelText("Vault navigation")).findByText(
+        "Projects",
+      ),
+    );
 
     await user.click(screen.getByRole("button", { name: "Add to Vault" }));
     await user.click(screen.getByRole("menuitem", { name: "New note" }));

@@ -7,6 +7,8 @@ export interface SearchHit {
   snippet: string;
   tags: string[];
   mtimeNs: number;
+  /** Vault path of the first image in the note. */
+  image?: string;
 }
 
 export function query(

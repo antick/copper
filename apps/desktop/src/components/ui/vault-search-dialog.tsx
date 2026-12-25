@@ -93,6 +93,7 @@ export function VaultSearchDialog({
               </p>
             ) : (
               <SearchResults
+                vaultId={vaultId}
                 notes={results.data ?? []}
                 selectedPath={selectedPath}
                 onOpen={onOpen}

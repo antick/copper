@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS files (
   content_hash TEXT,
   title TEXT,
   frontmatter_json TEXT,
+  image TEXT,
   indexed_at INTEGER NOT NULL
 );
 
