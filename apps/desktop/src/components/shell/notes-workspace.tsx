@@ -45,6 +45,7 @@ import type { SearchHit } from "@/lib/copper/search";
 import type { CopperSettings } from "@/lib/copper/settings";
 import { isMacPlatform } from "@/lib/platform";
 import { isJournalSourcePath } from "../../../shared/journal";
+import type { PropertyScalar } from "../../../shared/moved-value";
 
 type SaveStatus = "saved" | "dirty" | "saving" | "error";
 
@@ -95,7 +96,7 @@ export function NotesWorkspace({
   onOpenInTasks,
   view,
   onChangeView,
-  onUpdateProperty,
+  onMoveNote,
   onNewInView,
   onNewFromTemplate,
   onClipPage,
@@ -144,8 +145,11 @@ export function NotesWorkspace({
   /** The saved search that fills the workspace as a table or board. */
   view?: { search: SavedSearch; notes?: NoteRecord[] };
   onChangeView?: (search: SavedSearch, view: NoteView) => void;
-  onUpdateProperty?: (path: string, name: string, value: string) => void;
-  onNewInView?: (search: SavedSearch, values: Record<string, string>) => void;
+  onMoveNote?: (path: string, name: string, value: PropertyScalar) => void;
+  onNewInView?: (
+    search: SavedSearch,
+    values: Record<string, PropertyScalar>,
+  ) => void;
   onNewFromTemplate?: () => void;
   onClipPage?: () => void;
   onNewView?: () => void;
@@ -449,9 +453,7 @@ export function NotesWorkspace({
             onOpen={actions.openPreview}
             onPin={actions.openPinned}
             onNewNote={(values) => onNewInView?.(view.search, values)}
-            onUpdateProperty={(path, name, value) =>
-              onUpdateProperty?.(path, name, value)
-            }
+            onMoveNote={(path, name, value) => onMoveNote?.(path, name, value)}
             fileActions={fileActions}
           />
         </div>

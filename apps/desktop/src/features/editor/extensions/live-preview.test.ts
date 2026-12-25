@@ -38,6 +38,21 @@ describe("live preview markers", () => {
     parent.remove();
   });
 
+  it.each([
+    ["**https://a.com/x_y**", "https://a.com/x_y"],
+    ["`https://a.com`", "https://a.com"],
+    ["*see https://a.com/x*, then", "see https://a.com/x, then"],
+    ["~~https://a.com~~.", "https://a.com."],
+    ["(**https://a.com/x**)", "(https://a.com/x)"],
+  ])("hides the marks around the address in %s", (doc, shown) => {
+    const parent = document.createElement("div");
+    document.body.append(parent);
+    const view = createCopperEditor({ parent, doc: `\n${doc}` });
+    expect(view.contentDOM.textContent).toBe(shown);
+    view.destroy();
+    parent.remove();
+  });
+
   it("keeps a heading's size right after the properties, and names tasks", () => {
     const parent = document.createElement("div");
     document.body.append(parent);

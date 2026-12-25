@@ -27,7 +27,6 @@ const VAULT_COMMANDS = new Set([
   "binary_file_metadata",
   "create_journal_entry",
   "read_binary_file",
-  "resolve_path",
   "save_pasted_image",
   "suggest_links",
 ]);

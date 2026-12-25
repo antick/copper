@@ -1,3 +1,6 @@
+import { localDay } from "../../../shared/local-day";
+import type { PropertyScalar } from "../../../shared/moved-value";
+
 export type PropertyValue = string | number | boolean | string[];
 
 /** A note with the frontmatter values that lists can show and filter. */
@@ -89,11 +92,7 @@ export function noteFolder(path: string): string {
   return path.split("/").slice(0, -1).join("/");
 }
 
-const dayOf = (mtimeNs: number) => {
-  const date = new Date(mtimeNs / 1_000_000);
-  const two = (part: number) => String(part).padStart(2, "0");
-  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
-};
+const dayOf = (mtimeNs: number) => localDay(new Date(mtimeNs / 1_000_000));
 
 /** The values of a field, as text. A list has one for each item. */
 export function noteValues(note: NoteRecord, property: string): string[] {
@@ -219,6 +218,20 @@ export function groupNotes(
 /** Whether moving a card to another column can change the note's property. */
 export function canGroupChange(property: string): boolean {
   return !(NOTE_FIELDS as readonly string[]).includes(property);
+}
+
+/** A column's value as its notes write it, so a number stays a number. */
+export function columnValue(
+  notes: readonly NoteRecord[],
+  property: string,
+  value: string,
+): PropertyScalar {
+  for (const note of notes) {
+    const own = note.properties[property];
+    if (!Array.isArray(own) && String(own ?? "") === value && value)
+      return own as PropertyScalar;
+  }
+  return value;
 }
 
 export interface PropertyUse {

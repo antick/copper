@@ -1,3 +1,4 @@
+import { movedValue, type PropertyScalar } from "../../../shared/moved-value";
 import { parseFrontmatter, writeFrontmatter } from "../markdown/frontmatter";
 import { readFile, saveFile } from "./service";
 
@@ -23,4 +24,16 @@ export function updateProperties(
     next,
     next === source ? revision : saveFile(root, path, next, revision.hash),
   ] as const;
+}
+
+/** Changes a property the way dropping its card in a board column does. */
+export function moveProperty(
+  root: string,
+  path: string,
+  name: string,
+  value: PropertyScalar,
+) {
+  const { values } = parseFrontmatter(readFile(root, path)[0]);
+  const current = Object.hasOwn(values, name) ? values[name] : undefined;
+  return updateProperties(root, path, { [name]: movedValue(current, value) });
 }

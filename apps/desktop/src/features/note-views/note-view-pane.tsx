@@ -7,6 +7,7 @@ import { NoteTable } from "@/features/note-views/note-table";
 import { usePropertyUses } from "@/features/note-views/queries";
 import {
   canGroupChange,
+  columnValue,
   DEFAULT_GROUP,
   NOTE_FIELDS,
   type NoteRecord,
@@ -14,6 +15,7 @@ import {
   type NoteViewMode,
 } from "@/lib/copper/note-views";
 import type { SavedSearch } from "@/lib/copper/saved-searches";
+import type { PropertyScalar } from "../../../shared/moved-value";
 import "./note-views.css";
 
 const MODES = [
@@ -64,7 +66,7 @@ export function NoteViewPane({
   onOpen,
   onPin,
   onNewNote,
-  onUpdateProperty,
+  onMoveNote,
   fileActions,
 }: {
   vaultId?: string;
@@ -75,8 +77,9 @@ export function NoteViewPane({
   onOpen: (path: string) => void;
   onPin: (path: string) => void;
   /** Creates a note that belongs in the view, in a board column if given. */
-  onNewNote: (values: Record<string, string>) => void;
-  onUpdateProperty: (path: string, name: string, value: string) => void;
+  onNewNote: (values: Record<string, PropertyScalar>) => void;
+  /** Moves a note to the column with this value. */
+  onMoveNote: (path: string, name: string, value: PropertyScalar) => void;
   fileActions?: NoteFileActions;
 }) {
   const uses = usePropertyUses(vaultId);
@@ -133,9 +136,15 @@ export function NoteViewPane({
           movable={canGroupChange(groupBy)}
           onOpen={onOpen}
           onPin={onPin}
-          onMove={(path, value) => onUpdateProperty(path, groupBy, value)}
+          onMove={(path, value) =>
+            onMoveNote(path, groupBy, columnValue(notes, groupBy, value))
+          }
           onNewNote={(value) =>
-            onNewNote(canGroupChange(groupBy) ? { [groupBy]: value } : {})
+            onNewNote(
+              canGroupChange(groupBy)
+                ? { [groupBy]: columnValue(notes, groupBy, value) }
+                : {},
+            )
           }
           fileActions={fileActions}
         />

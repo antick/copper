@@ -25,7 +25,7 @@
 - Links now follow a renamed or moved note, PDF, image or folder in every note, Journal entries and issues included. A message says how many notes changed and offers **Undo**.
 - Type `[[` to pick a note, one of its other names (`aliases`) or a heading. Links such as `[[Note#Heading]]` open at the heading.
 - Start notes from templates. Notes in the `Templates` folder show in the `/` menu and in **New note from template…**, with `{{title}}`, `{{date}}`, `{{time}}` and `{{date:FORMAT}}` filled in. Templates stay out of All Notes and of views that don't ask for them.
-- Show notes as a table or a board. **New view…** or the switch on a saved search adds filters, columns, sorting and grouping by any property. Dragging a card changes that property in the note.
+- Show notes as a table or a board. **New view…** or the switch on a saved search adds filters, columns, sorting and grouping by any property. Dragging a card changes that property in the note. In a list, only the first value changes.
 - **Quiet writing** hides everything but your note, fades all but the current sentence or paragraph and keeps the cursor centered. `Esc` leaves it.
 - **Rewrite with AI…** changes selected text by your instruction. The old and new text show side by side in the note, and nothing changes until you accept.
 - Paste screenshots and copied images into a note. They are saved in your attachments folder.
@@ -54,6 +54,8 @@
 - A heading directly below a note's properties shows at its full size.
 - In a small window, the note keeps enough room for its text and its top bar buttons.
 - Web addresses in notes show their underscores.
+- A rename rebuilds a damaged search index first, so links still follow, and says when it couldn't check them.
+- Hidden folders stay hidden, and templates keep working, when a folder above them is renamed.
 - **New note from template…** starts in the name field when you open it from the **+** menu.
 - Checkboxes in notes have names for screen readers.
 - Reading mode no longer shows a note's properties as a heading.

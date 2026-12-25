@@ -1,6 +1,7 @@
 import type { JournalEntry } from "@/lib/copper/journal";
 import type { JournalTarget, JournalView } from "@/lib/copper/settings";
 import { expandJournalTag, journalTagMatches } from "../../../shared/journal";
+import { localDay } from "../../../shared/local-day";
 
 export const JOURNAL_VIEW_LABELS: Record<JournalView, string> = {
   all: "All entries",
@@ -22,10 +23,7 @@ export function journalTargetLabel(target: JournalTarget) {
 /** Local calendar day, `YYYY-MM-DD`. */
 export function localDayKey(value: string | Date): string {
   const date = typeof value === "string" ? new Date(value) : value;
-  if (Number.isNaN(date.getTime())) return "";
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${date.getFullYear()}-${month}-${day}`;
+  return Number.isNaN(date.getTime()) ? "" : localDay(date);
 }
 
 function addDays(date: Date, days: number) {

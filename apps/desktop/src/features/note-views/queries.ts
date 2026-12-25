@@ -19,6 +19,7 @@ import {
 } from "@/lib/copper/note-views";
 import type { SavedSearch } from "@/lib/copper/saved-searches";
 import type { SearchHit } from "@/lib/copper/search";
+import type { PropertyScalar } from "../../../shared/moved-value";
 
 /** Notes with their properties. They refresh with the note lists. */
 export function useNoteRecords(
@@ -75,15 +76,25 @@ export function useSavedSearchNotes(
 }
 
 /** Changes a note's frontmatter and refreshes what shows it. */
-export async function updateNoteProperties(
+export const updateNoteProperties = (
   queryClient: QueryClient,
   vaultId: string,
   path: string,
   values: Record<string, unknown>,
+) =>
+  changeNote(queryClient, vaultId, path, () =>
+    copper.properties.update(vaultId, path, values),
+  );
+
+async function changeNote(
+  queryClient: QueryClient,
+  vaultId: string,
+  path: string,
+  write: () => ReturnType<typeof copper.properties.update>,
 ) {
   await withDocumentWriteLock(vaultId, path, async () => {
     await flushOpenDocuments(vaultId);
-    const payload = await copper.properties.update(vaultId, path, values);
+    const payload = await write();
     queryClient.setQueryData(fileKeys.detail(vaultId, path), payload);
     return payload;
   });
@@ -96,10 +107,13 @@ export async function updateNoteProperties(
   ]);
 }
 
-export function useUpdateNoteProperties(vaultId: string | undefined) {
+/** Moves a note to another column of a board. */
+export function useMoveNote(vaultId: string | undefined) {
   const queryClient = useQueryClient();
-  return (path: string, values: Record<string, unknown>) =>
+  return (path: string, name: string, value: PropertyScalar) =>
     vaultId
-      ? updateNoteProperties(queryClient, vaultId, path, values)
+      ? changeNote(queryClient, vaultId, path, () =>
+          copper.properties.move(vaultId, path, name, value),
+        )
       : Promise.resolve();
 }

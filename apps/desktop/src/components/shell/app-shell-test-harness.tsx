@@ -4,6 +4,7 @@ import { vi } from "vitest";
 import { AppShell, uniqueNotePath } from "@/components/shell/app-shell";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SettingsProvider } from "@/features/settings/settings-provider";
+import type { RenameResult } from "@/lib/copper/files";
 import type { GitStatus } from "@/lib/copper/git";
 import type { JournalEntry } from "@/lib/copper/journal";
 
@@ -23,11 +24,13 @@ const mocks = vi.hoisted(() => ({
   gitStatus: { kind: "not_git" } as GitStatus,
   createFile: vi.fn(async () => undefined),
   createFolder: vi.fn(async (path: string) => path),
-  renameFile: vi.fn(async (_vaultId: string, _from: string, to: string) => ({
-    path: to,
-    updated: [] as string[],
-    failed: 0,
-  })),
+  renameFile: vi.fn(
+    async (
+      _vaultId: string,
+      _from: string,
+      to: string,
+    ): Promise<RenameResult> => ({ path: to, updated: [], failed: 0 }),
+  ),
   saveFile: vi.fn(async () => ({
     path: "Inbox/copper.md",
     hash: "revision",
@@ -56,6 +59,7 @@ const mocks = vi.hoisted(() => ({
   trashFile: vi.fn(async () => undefined),
   stayOnTop: vi.fn(async (on?: boolean) => on ?? false),
   updateProperties: vi.fn(async () => undefined),
+  moveNote: vi.fn(async () => undefined),
   exportNote: vi.fn(async (): Promise<"saved" | "canceled"> => "saved"),
 }));
 
@@ -264,6 +268,7 @@ vi.mock("@/lib/copper", () => ({
     properties: {
       read: async () => ({ raw: "", body: "", values: {} }),
       update: mocks.updateProperties,
+      move: mocks.moveNote,
     },
     backlinks: {
       list: async () => [],

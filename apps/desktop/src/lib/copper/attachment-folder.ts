@@ -119,3 +119,24 @@ export function isHiddenPath(path: string, hidden: readonly string[]): boolean {
     (folder) => path === folder || path.startsWith(`${folder}/`),
   );
 }
+
+/**
+ * Follows a renamed folder in the settings for folders. The settings are the
+ * same for every Vault, so the old name of a hidden folder stays hidden too:
+ * another Vault can still have it.
+ */
+export function renameSettingFolders<
+  T extends { templatesFolder: string; hiddenFolders?: string[] },
+>(settings: T, from: string, to: string): T {
+  const renamed = (folder: string) =>
+    folder === from || folder.startsWith(`${from}/`)
+      ? `${to}${folder.slice(from.length)}`
+      : folder;
+  const hidden = settings.hiddenFolders ?? [];
+  const templatesFolder = renamed(settings.templatesFolder);
+  const hiddenFolders = [...new Set([...hidden, ...hidden.map(renamed)])];
+  return templatesFolder === settings.templatesFolder &&
+    hiddenFolders.length === hidden.length
+    ? settings
+    : { ...settings, templatesFolder, hiddenFolders };
+}

@@ -55,8 +55,9 @@ export const livePreviewDecorations = ViewPlugin.fromClass(
   { decorations: (value) => value.decorations },
 );
 
-/** An underscore in an address is part of it, not a mark. */
-const ADDRESS_RE = /(?<=\]\()[^)\s]+|https?:\/\/[^\s)>]+/g;
+/** An underscore in an address is part of it, not a mark. Marks after it are. */
+const ADDRESS_RE =
+  /(?<=\]\()[^)\s]+|https?:\/\/[^\s)>`]+?(?=[*_~`.,;:!?'"\]]*(?:[\s)>`]|$))/g;
 
 export function frontmatterEnd(doc: Text): number {
   if (doc.lines < 3) {

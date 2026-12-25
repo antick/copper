@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   normalizeLibraryFolder,
+  renameSettingFolders,
   validateAttachmentFolder,
   validateNoteFolder,
 } from "./attachment-folder";
@@ -54,4 +55,28 @@ describe("attachment folder validation", () => {
       expect(validateAttachmentFolder(folder)).toEqual({ valid: true, folder });
     },
   );
+});
+
+describe("folders in settings after a rename", () => {
+  const settings = {
+    templatesFolder: "Work/Templates",
+    hiddenFolders: ["Work/Private", "Old"],
+  };
+  it("follows a folder above them and keeps the old name hidden", () => {
+    expect(renameSettingFolders(settings, "Work", "Job")).toEqual({
+      templatesFolder: "Job/Templates",
+      hiddenFolders: ["Work/Private", "Old", "Job/Private"],
+    });
+    expect(renameSettingFolders(settings, "Old", "New").hiddenFolders).toEqual([
+      "Work/Private",
+      "Old",
+      "New",
+    ]);
+  });
+  it("saves nothing when no setting names the folder", () => {
+    expect(renameSettingFolders(settings, "Wor", "Job")).toBe(settings);
+    expect(renameSettingFolders(settings, "Trips/a.md", "Trips/b.md")).toBe(
+      settings,
+    );
+  });
 });

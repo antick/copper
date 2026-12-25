@@ -90,6 +90,8 @@ export interface RenameResult {
   updated: string[];
   /** Notes with links that could not be changed. */
   failed: number;
+  /** Links could not be looked for, so some may lead to the old name. */
+  unchecked?: boolean;
 }
 
 export function rename(

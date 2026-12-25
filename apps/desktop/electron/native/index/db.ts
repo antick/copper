@@ -11,6 +11,20 @@ function discardIndex(dbPath: string): void {
   }
 }
 
+/** Whether there is an index that `openIndex` would not start again. */
+export function isIndexReady(dbPath: string): boolean {
+  if (!fs.existsSync(dbPath)) return false;
+  let db: Database.Database | undefined;
+  try {
+    db = new Database(dbPath, { readonly: true });
+    return schemaVersion(db) === INDEX_SCHEMA_VERSION;
+  } catch {
+    return false;
+  } finally {
+    db?.close();
+  }
+}
+
 export function openIndex(dbPath: string): Database.Database {
   fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   if (fs.existsSync(dbPath)) {

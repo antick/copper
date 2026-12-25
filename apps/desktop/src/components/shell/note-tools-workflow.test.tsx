@@ -12,6 +12,7 @@ const mocks = getAppShellMocks();
 beforeEach(() => {
   resetAppShellMocks();
   mocks.updateProperties.mockClear();
+  mocks.moveNote.mockClear();
   showNotice(null);
 });
 
@@ -53,6 +54,25 @@ it("says how many links a rename changed and takes the rename back", async () =>
   expect(await screen.findByText("Renamed back to “copper.md”.")).toBeVisible();
 });
 
+it("says when a rename could not look for links", async () => {
+  const user = userEvent.setup();
+  mocks.renameFile.mockResolvedValueOnce({
+    path: "Inbox/Plan.md",
+    updated: [],
+    failed: 0,
+    unchecked: true,
+  });
+  renderShell();
+  await user.click(await screen.findByText("Copper MVP"));
+  await user.click(await screen.findByRole("button", { name: "Rename note" }));
+  const title = await screen.findByRole("textbox", { name: "Note title" });
+  await user.clear(title);
+  await user.type(title, "Plan{Enter}");
+  expect(
+    await screen.findByText(/couldn’t check the links in other notes/),
+  ).toBeVisible();
+});
+
 it("shows a saved view as a board and moves a note to another column", async () => {
   const user = userEvent.setup();
   session({
@@ -65,10 +85,11 @@ it("shows a saved view as a board and moves a note to another column", async () 
   await user.click(within(active).getByRole("button", { name: "Move Lisbon" }));
   await user.click(await screen.findByRole("menuitem", { name: "done" }));
   await waitFor(() =>
-    expect(mocks.updateProperties).toHaveBeenCalledWith(
+    expect(mocks.moveNote).toHaveBeenCalledWith(
       "demo",
       "Trips/Lisbon.md",
-      { status: "done" },
+      "status",
+      "done",
     ),
   );
 });

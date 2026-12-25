@@ -44,6 +44,9 @@ import type { SearchHit } from "@/lib/copper/search";
 import { fileName, fileStem } from "@/lib/paths";
 import type { WebClipResult } from "../../../shared/web-clip";
 
+const UNCHECKED =
+  "Copper couldn’t check the links in other notes, so some may still use the old name.";
+
 export function useNoteWorkspaceActions({
   vaultId,
   session,
@@ -192,8 +195,8 @@ export function useNoteWorkspaceActions({
 
   /** Says when a rename changed other notes, and offers to take it back. */
   function reportLinks(from: string, to: string, result: RenameResult) {
-    const { updated, failed } = result;
-    if (!updated.length && !failed) return;
+    const { updated, failed, unchecked } = result;
+    if (!updated.length && !failed && !unchecked) return;
     const count = (notes: number) =>
       `${notes} ${notes === 1 ? "note" : "notes"}`;
     showNotice({
@@ -201,6 +204,7 @@ export function useNoteWorkspaceActions({
         `Renamed to “${fileName(to)}”.`,
         updated.length ? `Updated links in ${count(updated.length)}.` : "",
         failed ? `Couldn’t update ${count(failed)}.` : "",
+        unchecked ? UNCHECKED : "",
       ]
         .filter(Boolean)
         .join(" "),
@@ -213,13 +217,15 @@ export function useNoteWorkspaceActions({
     if (!vaultId) return;
     try {
       await flushActiveDocument();
-      await copper.files.rename(vaultId, to, from);
+      const { unchecked } = await copper.files.rename(vaultId, to, from);
       await copper.search.indexVault(vaultId);
       queryClient.removeQueries({ queryKey: ["file", vaultId, to] });
       renameSessionPaths(to, from);
       await refreshVaultData();
       await refreshAfterRename(queryClient, vaultId, to);
-      showNotice({ text: `Renamed back to “${fileName(from)}”.` });
+      showNotice({
+        text: `Renamed back to “${fileName(from)}”.${unchecked ? ` ${UNCHECKED}` : ""}`,
+      });
     } catch (error) {
       window.alert(operationError("Couldn’t undo the rename", error));
     }

@@ -20,6 +20,7 @@ import {
 } from "@/preview/preview-task-service";
 import { PREVIEW_VAULT_TREE } from "@/preview/preview-vault-tree";
 import { parseFocus } from "../../shared/focus";
+import { movedValue, type PropertyScalar } from "../../shared/moved-value";
 import {
   isArchivedTaskPath,
   isTaskSourcePath,
@@ -600,6 +601,16 @@ function dispatch(cmd: string, args?: Record<string, unknown>): unknown {
     }
     case "read_properties":
       return frontmatterFor(String(payload.path ?? ""));
+    case "move_note_property": {
+      const name = String(payload.name);
+      const { values } = frontmatterFor(String(payload.path));
+      return dispatch("update_properties", {
+        ...payload,
+        values: {
+          [name]: movedValue(values[name], payload.value as PropertyScalar),
+        },
+      });
+    }
     case "update_properties": {
       const path = String(payload.path ?? "");
       const properties = frontmatterFor(path);

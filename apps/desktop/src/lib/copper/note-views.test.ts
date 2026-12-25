@@ -5,6 +5,7 @@ import {
 } from "@/lib/copper/folder-styles";
 import {
   applyNoteView,
+  columnValue,
   groupNotes,
   type NoteFilter,
   type NoteRecord,
@@ -164,4 +165,16 @@ it("follows renamed folders", () => {
     Travel: { icon: "compass", color: "red" },
     Tripsy: { color: "blue" },
   });
+});
+
+it("gives a column's value the type its notes use", () => {
+  const notes = [
+    note("a.md", { priority: 3, done: true, people: ["ann"] }),
+    note("b.md", { priority: "high" }),
+  ];
+  expect(columnValue(notes, "priority", "3")).toBe(3);
+  expect(columnValue(notes, "priority", "high")).toBe("high");
+  expect(columnValue(notes, "done", "true")).toBe(true);
+  expect(columnValue(notes, "people", "ann")).toBe("ann");
+  expect(columnValue(notes, "priority", "")).toBe("");
 });

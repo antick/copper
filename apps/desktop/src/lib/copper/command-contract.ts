@@ -201,6 +201,11 @@ const commands: Record<string, Record<string, Rule>> = {
     ...file,
     values: record,
   },
+  move_note_property: {
+    ...file,
+    name: text,
+    value: (value) => text(value) || number(value) || boolean(value),
+  },
   list_backlinks: file,
   load_settings: {},
   save_settings: { settings },

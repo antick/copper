@@ -38,8 +38,8 @@ import {
 import { JournalWorkspace } from "@/features/journal/journal-workspace";
 import { ClipPageDialog } from "@/features/library/clip-page-dialog";
 import {
+  useMoveNote,
   useSavedSearchNotes,
-  useUpdateNoteProperties,
 } from "@/features/note-views/queries";
 import {
   favoriteHits,
@@ -74,7 +74,10 @@ import {
 import { templatePaths } from "@/features/templates/template";
 import { invalidateIndexedViews } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
-import { normalizeHiddenFolders } from "@/lib/copper/attachment-folder";
+import {
+  normalizeHiddenFolders,
+  renameSettingFolders,
+} from "@/lib/copper/attachment-folder";
 import {
   type FolderStyles,
   normalizeFolderStyles,
@@ -89,6 +92,7 @@ import {
   isArchivedJournalPath,
   isJournalSourcePath,
 } from "../../../shared/journal";
+import type { PropertyScalar } from "../../../shared/moved-value";
 import { isTaskSourcePath } from "../../../shared/task-paths";
 
 export { uniqueNotePath } from "@/components/shell/use-note-workspace-actions";
@@ -219,7 +223,7 @@ export function AppShell({
     (activeSavedSearch.view || settings.navigationLayout === "tree")
       ? { search: activeSavedSearch, notes: savedSearchResults.records }
       : undefined;
-  const updateProperties = useUpdateNoteProperties(vaultId);
+  const moveNote = useMoveNote(vaultId);
 
   function changeView(search: SavedSearch, view: NoteView) {
     savedSearches.changeView(search.id, view);
@@ -227,7 +231,10 @@ export function AppShell({
   }
 
   /** Creates a note whose properties already match the view's filters. */
-  function createInView(search: SavedSearch, chosen: Record<string, string>) {
+  function createInView(
+    search: SavedSearch,
+    chosen: Record<string, PropertyScalar>,
+  ) {
     const filters = (search.filters ?? []).filter(
       ({ test, value }) => test === "is" && value.trim(),
     );
@@ -244,7 +251,9 @@ export function AppShell({
     };
     const lines = [
       ...Object.entries(values).flatMap(([name, value]) =>
-        value ? [`${JSON.stringify(name)}: ${JSON.stringify(value)}`] : [],
+        value !== ""
+          ? [`${JSON.stringify(name)}: ${JSON.stringify(value)}`]
+          : [],
       ),
       ...(tag ? [`tags: [${JSON.stringify(tag)}]`] : []),
     ];
@@ -265,8 +274,8 @@ export function AppShell({
     onPathRenamed: (from, to) => {
       setFolderStyles((current) => renameFolderStyles(current, from, to));
       savedSearches.renameFolder(from, to);
-      if (from === settings.templatesFolder)
-        saveSettings.mutate({ ...settings, templatesFolder: to });
+      const next = renameSettingFolders(settings, from, to);
+      if (next !== settings) saveSettings.mutate(next);
     },
   });
   const quiet = useQuietMode();
@@ -692,12 +701,11 @@ export function AppShell({
             onOpenSavedSearch={openSavedSearch}
             view={shownView}
             onChangeView={changeView}
-            onUpdateProperty={(path, name, value) =>
-              void updateProperties(path, { [name]: value }).catch(
-                (cause: unknown) =>
-                  showNotice({
-                    text: `Couldn’t change the note: ${cause instanceof Error ? cause.message : String(cause)}`,
-                  }),
+            onMoveNote={(path, name, value) =>
+              void moveNote(path, name, value).catch((cause: unknown) =>
+                showNotice({
+                  text: `Couldn’t change the note: ${cause instanceof Error ? cause.message : String(cause)}`,
+                }),
               )
             }
             onNewInView={createInView}

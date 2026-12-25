@@ -3,6 +3,7 @@ import { SettingsButton } from "@/features/settings/settings-controls";
 import { SettingsDialog } from "@/features/settings/settings-dialog";
 import { useSettings } from "@/features/settings/settings-provider";
 import { copper } from "@/lib/copper";
+import { localDay } from "../../../shared/local-day";
 import type { WebClipResult } from "../../../shared/web-clip";
 import "@/features/file-tree/file-name-dialog.css";
 
@@ -57,12 +58,7 @@ export function ClipPageDialog({
       if (canceled()) return;
       // The reader is large, so it loads when it is first needed.
       const { clipPage } = await import("@/features/library/clip-page");
-      const day = new Date();
-      const two = (part: number) => String(part).padStart(2, "0");
-      const note = clipPage(
-        page,
-        `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`,
-      );
+      const note = clipPage(page, localDay());
       if (canceled()) return;
       setStep("save");
       const saved = await copper.library.saveClip(vaultId, id, {

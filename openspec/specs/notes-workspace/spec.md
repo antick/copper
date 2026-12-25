@@ -267,6 +267,11 @@ be stored in the Vault session and never in Markdown.
 - **WHEN** the user creates a note in a view filtered to a folder and a status
 - **THEN** the note is created in that folder with that status
 
+#### Scenario: Card with a list, number or checkbox
+
+- **WHEN** a card moves on a board grouped by a property that holds one of these
+- **THEN** only the first value of a list changes, and a number or checkbox keeps its type
+
 ### Requirement: Folder looks and path
 
 The system SHALL let the user give a folder an icon and color, stored in the Vault session, and SHALL
@@ -286,3 +291,8 @@ suggestions without moving or changing files. Links to notes in them SHALL still
 
 - **WHEN** the user removes a folder from the hidden folders in Settings
 - **THEN** its notes are listed and found again
+
+#### Scenario: Folder above is renamed
+
+- **WHEN** a folder that contains a hidden folder is renamed in Copper
+- **THEN** the hidden folder stays hidden under its new path

@@ -1,10 +1,11 @@
 import { app, dialog, shell } from "electron";
+import { localDay } from "../../shared/local-day";
+import type { PropertyScalar } from "../../shared/moved-value";
 import type { WebClip } from "../../shared/web-clip";
 import { backlinksFor } from "../native/backlinks";
-import { followBoardRename } from "../native/boards";
 import { CopperError } from "../native/errors";
 import { importAttachment, savePastedImage } from "../native/files/attachments";
-import { updateProperties } from "../native/files/properties";
+import { moveProperty, updateProperties } from "../native/files/properties";
 import {
   archiveFile,
   binaryMetadata,
@@ -12,7 +13,6 @@ import {
   createFolder,
   readBinaryFile,
   readFile,
-  renamePath,
   restoreFile,
   saveFile,
   trashPath,
@@ -43,16 +43,15 @@ import {
 } from "../native/journal/service";
 import {
   ensureCompanionNote,
-  followLibraryRename,
   importPdf,
   openLibraryNote,
 } from "../native/library/library";
 import { saveWebClip } from "../native/library/web-clip";
 import { suggestLinks } from "../native/link-suggestions";
 import { parseFrontmatter } from "../native/markdown/frontmatter";
-import { followLinkRename, type LinkRename } from "../native/note-links";
 import { noteRecords } from "../native/note-records";
 import { resolveInVault } from "../native/path";
+import { renameWithLinks } from "../native/rename";
 import { notePathByTitle, notesInFolder, searchNotes } from "../native/search";
 import {
   type CopperSettings,
@@ -215,22 +214,13 @@ export async function handleCommand(
       );
     case "create_folder":
       return createFolder(vaultRoot(str("vaultId")), str("path"));
-    case "rename_path": {
-      const root = vaultRoot(str("vaultId"));
-      const renamed = renamePath(root, str("from"), str("to"));
-      const index = dbPath(str("vaultId"));
-      let links: LinkRename = { updated: [], failed: 0 };
-      try {
-        // Both read the index from before the rename, so refresh it last.
-        links = followLinkRename(root, index, str("from"), renamed);
-        followLibraryRename(root, index, str("from"), renamed);
-        if (links.updated.length) indexVault(index, root);
-      } catch {
-        // The file is already renamed. The next scan repairs the index.
-      }
-      followBoardRename(root, str("from"), renamed);
-      return { path: renamed, ...links };
-    }
+    case "rename_path":
+      return renameWithLinks(
+        vaultRoot(str("vaultId")),
+        dbPath(str("vaultId")),
+        str("from"),
+        str("to"),
+      );
     case "archive_file":
       return archiveFile(vaultRoot(str("vaultId")), str("path"));
     case "restore_file":
@@ -376,6 +366,13 @@ export async function handleCommand(
         vaultRoot(str("vaultId")),
         str("path"),
         args.values as Record<string, unknown>,
+      );
+    case "move_note_property":
+      return moveProperty(
+        vaultRoot(str("vaultId")),
+        str("path"),
+        str("name"),
+        args.value as PropertyScalar,
       );
     case "list_backlinks":
       vaultRoot(str("vaultId"));
@@ -625,7 +622,3 @@ export async function handleCommand(
 }
 
 /** Today's date in the local time zone, as YYYY-MM-DD. */
-function localDay(now = new Date()): string {
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}

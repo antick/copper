@@ -83,3 +83,8 @@ SHALL say how many notes changed and offer Undo.
 
 - **WHEN** one linking note can't be written
 - **THEN** the rename and the other links still go through and the message counts the failure
+
+#### Scenario: Links can't be checked
+
+- **WHEN** the search index is damaged or missing
+- **THEN** Copper builds it again before the rename, and says so when links still can't be checked

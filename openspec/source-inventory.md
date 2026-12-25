@@ -39,6 +39,7 @@ plans distinguishable from implementation evidence.
 - [Vault native tests](../apps/desktop/electron/native/vaults.test.ts)
 - [Links after a rename](../apps/desktop/electron/native/note-links.ts)
 - [Link rename tests](../apps/desktop/electron/native/note-links.test.ts)
+- [Rename with links](../apps/desktop/electron/native/rename.ts) and [tests](../apps/desktop/electron/native/rename.test.ts)
 
 ## Notes workspace
 
