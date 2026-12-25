@@ -48,12 +48,19 @@ import {
   quietWriting,
 } from "@/features/editor/extensions/quiet-writing";
 import { type Rewrite, rewrites } from "@/features/editor/extensions/rewrite";
+import { richPaste } from "@/features/editor/extensions/rich-paste";
 import { searchReplace } from "@/features/editor/extensions/search";
 import { tags } from "@/features/editor/extensions/tags";
 import { wikiLinks } from "@/features/editor/extensions/wiki-links";
 import { localImageLoader } from "@/features/editor/image-widget";
 import { markdownFormattingKeymap } from "@/features/editor/markdown-format";
 import { OUTLINE_EVENT } from "@/features/editor/outline-event";
+
+/** Keys of the editor library that Copper uses for its own commands. */
+const APP_KEYS = new Set(["Mod-/", "Shift-Mod-\\"]);
+const editorKeymap = defaultKeymap.filter(
+  ({ key }) => !key || !APP_KEYS.has(key),
+);
 
 const documentSync = Annotation.define<boolean>();
 
@@ -65,6 +72,8 @@ export interface CreateCopperEditorOptions {
   onDocChanged?: (contents: string) => void;
   loadImage?: (path: string) => Promise<string>;
   onDropPaths?: (paths: string[]) => void;
+  /** Images pasted from the clipboard. */
+  onPasteImages?: (images: File[]) => void;
   /** Cmd/Ctrl+click on a link. */
   onOpenLink?: (link: EditorLink) => void;
   /** What the `/` and `[[` menus offer besides Markdown blocks. */
@@ -84,6 +93,7 @@ export function createCopperEditor({
   mode = "markdown",
   onDocChanged,
   onDropPaths,
+  onPasteImages,
   onOpenLink,
   completions = {},
   onRewrite,
@@ -143,12 +153,13 @@ export function createCopperEditor({
       searchReplace(),
       performanceMode,
       markdown && onDropPaths ? dropFiles(onDropPaths) : [],
+      markdown ? richPaste(onPasteImages) : [],
       markdown && onRewrite ? rewrites(onRewrite) : [],
       markdown && onOpenLink ? linkClicks(onOpenLink) : [],
       keymap.of([
         ...(markdown ? markdownFormattingKeymap : []),
         ...(markdown ? blockMoveKeymap : []),
-        ...defaultKeymap,
+        ...editorKeymap,
         ...historyKeymap,
       ]),
       EditorView.updateListener.of((update) => {

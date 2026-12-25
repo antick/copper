@@ -137,7 +137,8 @@ const commands: Record<string, Record<string, Rule>> = {
   },
   app_info: {},
   edit_selection: {
-    action: (value) => ["cut", "copy", "paste"].includes(value as string),
+    action: (value) =>
+      ["cut", "copy", "paste", "paste-plain"].includes(value as string),
   },
   list_recent_vaults: {},
   pick_vault_folder: {},
@@ -156,6 +157,12 @@ const commands: Record<string, Record<string, Rule>> = {
   restore_file: file,
   trash_path: file,
   import_attachment: { ...vault, sourcePath: text, attachmentFolder: text },
+  save_pasted_image: {
+    ...vault,
+    attachmentFolder: text,
+    name: text,
+    data: text,
+  },
   add_pdf_to_library: { ...vault, libraryFolder: text },
   create_library_note: file,
   find_library_note: file,

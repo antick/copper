@@ -518,6 +518,16 @@ function dispatch(cmd: string, args?: Record<string, unknown>): unknown {
         size: bytes.length,
       };
     }
+    case "save_pasted_image": {
+      const path = `${payload.attachmentFolder}/${payload.name}.png`;
+      previewBinaryFiles.set(
+        path,
+        Uint8Array.from(atob(String(payload.data)), (character) =>
+          character.charCodeAt(0),
+        ),
+      );
+      return path;
+    }
     case "add_pdf_to_library":
       return null;
     case "open_pdf_externally":

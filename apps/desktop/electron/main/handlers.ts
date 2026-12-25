@@ -2,7 +2,7 @@ import { app, BrowserWindow, dialog, shell } from "electron";
 import { backlinksFor } from "../native/backlinks";
 import { followBoardRename } from "../native/boards";
 import { CopperError } from "../native/errors";
-import { importAttachment } from "../native/files/attachments";
+import { importAttachment, savePastedImage } from "../native/files/attachments";
 import { updateProperties } from "../native/files/properties";
 import {
   archiveFile,
@@ -135,6 +135,7 @@ export async function handleCommand(
       )?.webContents;
       if (args.action === "cut") contents?.cut();
       else if (args.action === "copy") contents?.copy();
+      else if (args.action === "paste-plain") contents?.pasteAndMatchStyle();
       else contents?.paste();
       return null;
     }
@@ -248,6 +249,13 @@ export async function handleCommand(
         str("sourcePath"),
       );
     }
+    case "save_pasted_image":
+      return savePastedImage(
+        vaultRoot(str("vaultId")),
+        str("attachmentFolder"),
+        str("name"),
+        str("data"),
+      );
     case "add_pdf_to_library": {
       const root = vaultRoot(str("vaultId"));
       const picked = await dialog.showOpenDialog({

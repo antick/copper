@@ -81,6 +81,11 @@ import {
   MISSING_DOCUMENT_MESSAGE,
 } from "../../../shared/document-save";
 
+import {
+  linkTarget,
+  relativePath as relativeLink,
+} from "../../../shared/vault-links";
+
 const Reader = lazy(() =>
   import("@/reader/reader").then((m) => ({ default: m.Reader })),
 );
@@ -350,6 +355,27 @@ export function CopperEditor({
         current.current.onInteraction?.();
         current.current.document.changed(contents);
       },
+      onPasteImages: (images) => {
+        void (async () => {
+          for (const image of images) {
+            const saved = await copper.files.savePastedImage(
+              vaultId,
+              current.current.settings.attachmentFolder,
+              image,
+            );
+            await waitForDocumentWrite(vaultId, path);
+            if (viewRef.current !== view) return;
+            view.dispatch(
+              view.state.replaceSelection(`![](${linkTarget(saved)})`),
+              { userEvent: "input.paste", scrollIntoView: true },
+            );
+          }
+        })().catch((cause: unknown) =>
+          showNotice({
+            text: `Couldn’t paste the image: ${messageOf(cause)}`,
+          }),
+        );
+      },
       onRewrite: setRewrite,
       completions: {
         path,
@@ -380,8 +406,8 @@ export function CopperEditor({
                   if (viewRef.current !== view) return;
                   const name = relative.split("/").at(-1) ?? relative;
                   const insert = IMAGE_EXT.test(relative)
-                    ? `![${name}](${relative})`
-                    : `[${name}](${relative})`;
+                    ? `![${name}](${linkTarget(relative)})`
+                    : `[${name}](${linkTarget(relativeLink(path, relative))})`;
                   view.dispatch({
                     changes: {
                       from: view.state.selection.main.head,

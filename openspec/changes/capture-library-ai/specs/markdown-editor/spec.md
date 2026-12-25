@@ -197,3 +197,47 @@ go to it.
 
 - **WHEN** a code block contains a line that starts with `#`
 - **THEN** the outline leaves it out
+
+### Requirement: Paste images
+
+The system SHALL save an image pasted into a note in the attachments folder under a free name and
+show it in the note. The file type SHALL follow the image's contents. Images over 20 MB and other
+formats SHALL be refused with the reason. When the clipboard also holds text, the text SHALL be
+pasted.
+
+#### Scenario: Paste a screenshot
+
+- **WHEN** the user pastes a copied screenshot
+- **THEN** a PNG file appears in the attachments folder and the note shows it at the cursor
+
+### Requirement: Paste formatted text
+
+The system SHALL paste formatted text as Markdown, with its headings, lists, links, tables, code and
+emphasis. Scripts, embedded data and links that are not web or mail addresses SHALL be left out.
+Code blocks, inline code and properties SHALL take plain text, and so SHALL Paste as plain text.
+
+#### Scenario: Copied from a web page
+
+- **WHEN** the user pastes a heading, a link and a table copied from a page
+- **THEN** the note contains them as Markdown and nothing is downloaded
+
+#### Scenario: Plain text
+
+- **WHEN** the user pastes the same content with Ctrl+Shift+V
+- **THEN** only its text is pasted
+
+### Requirement: Formatting shortcuts
+
+The system SHALL offer keys for bold, italic, strikethrough, code, links, three heading levels,
+lists, tasks and quotes in the Markdown editor, list them in Settings, and remove a format when its
+key is used again. A key the editor used SHALL NOT also run an app command.
+
+#### Scenario: Bold does not touch the sidebar
+
+- **WHEN** the user presses Ctrl+B in the editor
+- **THEN** the text becomes bold and the left sidebar stays as it is
+
+#### Scenario: Link or command palette
+
+- **WHEN** the user presses Ctrl+K in the editor
+- **THEN** selected text becomes a link, and without a selection the command palette opens

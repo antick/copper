@@ -11,6 +11,8 @@ export function appInfo(): Promise<AppInfo> {
 }
 
 /** Cuts, copies or pastes in the field that has focus, like the shortcuts. */
-export function editSelection(action: "cut" | "copy" | "paste") {
+export function editSelection(
+  action: "cut" | "copy" | "paste" | "paste-plain",
+) {
   return copperInvoke<null>("edit_selection", { action });
 }

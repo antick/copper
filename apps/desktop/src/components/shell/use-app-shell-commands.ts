@@ -220,6 +220,8 @@ export function useAppShellCommands({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      // The editor used the key, such as Ctrl+B for bold text.
+      if (event.defaultPrevented) return;
       const command = commandFromKeyboard(event);
       if (!command || command === "search-in-file") return;
       event.preventDefault();

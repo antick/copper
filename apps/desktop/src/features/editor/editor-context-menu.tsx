@@ -4,6 +4,7 @@ import {
   Bold,
   ChevronRight,
   Clipboard,
+  ClipboardType,
   Copy,
   Heading,
   Link,
@@ -24,29 +25,32 @@ import {
 import { startRewrite } from "@/features/editor/extensions/rewrite";
 import {
   applyMarkdownFormat,
+  keyLabel,
   type LineKind,
   type MarkdownFormat,
+  PASTE_PLAIN_KEY,
   turnLinesInto,
 } from "@/features/editor/markdown-format";
 import { copper } from "@/lib/copper";
 import { guessPlatform } from "@/lib/copper/platform";
 import { isMacPlatform } from "@/lib/platform";
 
-const FORMATS: { id: MarkdownFormat; label: string }[] = [
-  { id: "bold", label: "Bold" },
-  { id: "italic", label: "Italic" },
-  { id: "code", label: "Code" },
-  { id: "link", label: "Link" },
+const FORMATS: { id: MarkdownFormat; label: string; keys: string }[] = [
+  { id: "bold", label: "Bold", keys: "Mod-b" },
+  { id: "italic", label: "Italic", keys: "Mod-i" },
+  { id: "strike", label: "Strikethrough", keys: "Mod-Shift-x" },
+  { id: "code", label: "Code", keys: "Mod-e" },
+  { id: "link", label: "Link", keys: "Mod-k" },
 ];
-const KINDS: { id: LineKind; label: string }[] = [
+const KINDS: { id: LineKind; label: string; keys?: string }[] = [
   { id: "text", label: "Text" },
-  { id: "heading1", label: "Heading 1" },
-  { id: "heading2", label: "Heading 2" },
-  { id: "heading3", label: "Heading 3" },
-  { id: "list", label: "Bullet list" },
-  { id: "ordered", label: "Numbered list" },
-  { id: "task", label: "Task" },
-  { id: "quote", label: "Quote" },
+  { id: "heading1", label: "Heading 1", keys: "Mod-1" },
+  { id: "heading2", label: "Heading 2", keys: "Mod-2" },
+  { id: "heading3", label: "Heading 3", keys: "Mod-3" },
+  { id: "list", label: "Bullet list", keys: "Mod-Shift-8" },
+  { id: "ordered", label: "Numbered list", keys: "Mod-Shift-7" },
+  { id: "task", label: "Task", keys: "Mod-Shift-9" },
+  { id: "quote", label: "Quote", keys: "Mod-Shift-." },
 ];
 
 function Item({
@@ -131,7 +135,6 @@ export function EditorContextMenu({
   // Actions that open their own controls must keep the focus they take.
   const keepFocus = useRef(false);
   const mac = isMacPlatform(guessPlatform());
-  const key = (letter: string) => (mac ? `⌘${letter}` : `Ctrl+${letter}`);
 
   function open(event: React.MouseEvent) {
     const editor = view();
@@ -162,7 +165,7 @@ export function EditorContextMenu({
     if (editor) run(editor);
   };
   /** Runs after the menu has closed, once the editor has focus again. */
-  const clipboard = (command: "cut" | "copy" | "paste") =>
+  const clipboard = (command: "cut" | "copy" | "paste" | "paste-plain") =>
     act((editor) => {
       keepFocus.current = true;
       window.setTimeout(() => {
@@ -195,39 +198,48 @@ export function EditorContextMenu({
           <Item
             icon={Scissors}
             label="Cut"
-            hint={key("X")}
+            hint={keyLabel("Mod-X", mac)}
             disabled={!writable || !target?.selected}
             onSelect={clipboard("cut")}
           />
           <Item
             icon={Copy}
             label="Copy"
-            hint={key("C")}
+            hint={keyLabel("Mod-C", mac)}
             disabled={!target?.selected}
             onSelect={clipboard("copy")}
           />
           <Item
             icon={Clipboard}
             label="Paste"
-            hint={key("V")}
+            hint={keyLabel("Mod-V", mac)}
             disabled={!writable}
             onSelect={clipboard("paste")}
           />
+          <Item
+            icon={ClipboardType}
+            label="Paste as plain text"
+            hint={keyLabel(PASTE_PLAIN_KEY, mac)}
+            disabled={!writable}
+            onSelect={clipboard("paste-plain")}
+          />
           <ContextMenu.Separator className="copper-menu-separator" />
           <Submenu icon={Bold} label="Format" disabled={!writable}>
-            {FORMATS.map(({ id, label }) => (
+            {FORMATS.map(({ id, label, keys }) => (
               <Item
                 key={id}
                 label={label}
+                hint={keyLabel(keys, mac)}
                 onSelect={act((editor) => applyMarkdownFormat(editor, id))}
               />
             ))}
           </Submenu>
           <Submenu icon={Heading} label="Turn into" disabled={!writable}>
-            {KINDS.map(({ id, label }) => (
+            {KINDS.map(({ id, label, keys }) => (
               <Item
                 key={id}
                 label={label}
+                hint={keys && keyLabel(keys, mac)}
                 onSelect={act((editor) => turnLinesInto(editor, id))}
               />
             ))}

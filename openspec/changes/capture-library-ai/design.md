@@ -302,6 +302,13 @@ finding free file names still see every file.
 The passage and the controls are editor decorations, so autosave never sees a proposal. Accepting is
 one ordinary editor change.
 
+### Pasting
+Turndown (MIT, bundled) converts copied HTML with rules for tables, task lists and code. The HTML is
+parsed with `DOMParser`, which runs no scripts and loads nothing. Pasted images go to the main process
+as base64, which picks the file type from the image's signature. The page itself still can't read the
+clipboard: it only sees what a paste event carries, and the right-click menu asks the main process to
+paste.
+
 ## Risks / Trade-offs
 
 - [Bundle size grows with pdf.js] → Load the reader chunk lazily on first PDF open.

@@ -62,6 +62,8 @@ feature exists but the adopted behavior is missing. **New** means it is not in C
 | 43 | Folder icons and colors, path above the title, mini outline | New | notes-workspace, markdown-editor |
 | 44 | Month calendar in Journal | New (next to the activity grid) | journal |
 | 45 | Hide folders from the Vault | New | notes-workspace, settings-session |
+| 46 | Paste images and formatted text into a note | New | markdown-editor |
+| 47 | Shortcuts for more formats | Partial (bold, italic and link) | markdown-editor |
 
 ## What Changes
 

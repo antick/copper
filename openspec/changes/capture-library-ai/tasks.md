@@ -86,6 +86,8 @@ All work lands in one pull request, one commit per task group.
 - [x] 11.8 #43 Folder icons and colors, folder path above the title, mini outline; tests
 - [x] 11.9 #44 Journal month calendar; tests
 - [x] 11.10 #45 Hidden folders; tests
+- [x] 11.11 #46 Paste images and formatted text, and paste as plain text; tests
+- [x] 11.12 #47 Formatting shortcuts that no longer clash with app shortcuts; tests
 
 ## 9. Verification
 

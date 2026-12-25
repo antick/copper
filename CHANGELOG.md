@@ -26,6 +26,9 @@
 - Show notes as a table or a board. **New view…** or the switch on a saved search adds filters, columns, sorting and grouping by any property. Dragging a card changes that property in the note.
 - **Quiet writing** hides everything but your note, fades all but the current sentence or paragraph and keeps the cursor centered. `Esc` leaves it.
 - **Rewrite with AI…** changes selected text by your instruction. The old and new text show side by side in the note, and nothing changes until you accept.
+- Paste screenshots and copied images into a note. They are saved in your attachments folder.
+- Text pasted from web pages and documents keeps its headings, lists, links, tables and code as Markdown. `Ctrl+Shift+V` or `⇧⌘V` pastes plain text.
+- Format with the keyboard: headings, lists, tasks, quotes, code and strikethrough. Use a shortcut again to remove the format. Settings → Hotkeys lists them all.
 - Right-click in a note for clipboard actions, formatting, a link to the current heading, AI actions and **Create issue from text**.
 - The Properties panel suggests names and values you already use.
 - Give folders an icon and color, see a note's folders above its title and jump between headings with the mini outline at the note's edge.
@@ -40,6 +43,9 @@
 
 ### Fixed
 
+- `Ctrl+B` in a note no longer hides the left sidebar as well, and `Ctrl+K` no longer adds a link and opens the command palette at once. `Ctrl+K` links selected text, and opens the palette when nothing is selected.
+- `Ctrl+/` in a note no longer adds a comment while it switches Live Preview.
+- Links to files dropped into a note in a folder now open, and names with spaces or brackets work.
 - Count links with their own text, such as `[[Note|label]]`, as backlinks.
 - Offer to reload or keep your version when a note, Journal entry or drawing changed on disk. The desktop app lost the reason for the failed save and showed only a message.
 

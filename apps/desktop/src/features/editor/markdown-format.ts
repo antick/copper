@@ -8,7 +8,64 @@ export type MarkdownFormat =
   | "list"
   | "task"
   | "quote"
-  | "code";
+  | "code"
+  | "strike";
+
+/** Whether a mark stands alone, so `*` is not half of `**`. */
+function hasMark(text: string, mark: string, end: "start" | "end") {
+  const character = mark[0];
+  const run =
+    end === "start"
+      ? text.length - trimStart(text, character).length
+      : text.length - trimEnd(text, character).length;
+  // Three asterisks are bold and italic at once.
+  return mark === "*" ? run === 1 || run === 3 : run >= mark.length;
+}
+const trimStart = (text: string, character: string) => {
+  let at = 0;
+  while (text[at] === character) at += 1;
+  return text.slice(at);
+};
+const trimEnd = (text: string, character: string) => {
+  let at = text.length;
+  while (text[at - 1] === character) at -= 1;
+  return text.slice(0, at);
+};
+
+/** Wraps the selection in a mark, or takes the mark away again. */
+function toggleMark(view: EditorView, mark: string, placeholder: string) {
+  const { doc, selection } = view.state;
+  const { from, to } = selection.main;
+  const selected = doc.sliceString(from, to);
+  const size = mark.length;
+  const line = doc.lineAt(from);
+  const before = doc.sliceString(line.from, from);
+  const after = doc.sliceString(to, doc.lineAt(to).to);
+  if (hasMark(before, mark, "end") && hasMark(after, mark, "start")) {
+    view.dispatch({
+      changes: [
+        { from: from - size, to: from },
+        { from: to, to: to + size },
+      ],
+      userEvent: "input.format",
+    });
+    return;
+  }
+  if (
+    selected.length > size * 2 &&
+    hasMark(selected, mark, "start") &&
+    hasMark(selected, mark, "end")
+  ) {
+    const insert = selected.slice(size, -size);
+    view.dispatch({
+      changes: { from, to, insert },
+      selection: { anchor: from, head: from + insert.length },
+      userEvent: "input.format",
+    });
+    return;
+  }
+  replaceSelection(view, mark, mark, placeholder);
+}
 
 function replaceSelection(
   view: EditorView,
@@ -56,14 +113,15 @@ export function applyMarkdownFormat(view: EditorView, format: MarkdownFormat) {
   else if (format === "list") prefixLines(view, "- ", "List item");
   else if (format === "task") prefixLines(view, "- [ ] ", "Task");
   else if (format === "quote") prefixLines(view, "> ", "Quote");
-  else if (format === "bold") replaceSelection(view, "**", "**", "bold text");
-  else if (format === "italic") replaceSelection(view, "*", "*", "italic text");
+  else if (format === "bold") toggleMark(view, "**", "bold text");
+  else if (format === "italic") toggleMark(view, "*", "italic text");
+  else if (format === "strike") toggleMark(view, "~~", "struck text");
   else if (format === "link") {
     replaceSelection(view, "[", "](https://)", "link text");
   } else if (format === "code" && selected.includes("\n")) {
     replaceSelection(view, "```\n", "\n```", "code");
   } else {
-    replaceSelection(view, "`", "`", "code");
+    toggleMark(view, "`", "code");
   }
   view.focus();
   return true;
@@ -117,8 +175,80 @@ export function turnLinesInto(view: EditorView, kind: LineKind) {
   view.focus();
 }
 
-export const markdownFormattingKeymap: KeyBinding[] = [
-  { key: "Mod-b", run: (view) => applyMarkdownFormat(view, "bold") },
-  { key: "Mod-i", run: (view) => applyMarkdownFormat(view, "italic") },
-  { key: "Mod-k", run: (view) => applyMarkdownFormat(view, "link") },
+const KIND_MARK: Record<Exclude<LineKind, "text">, RegExp> = {
+  heading1: /^\s*#\s/,
+  heading2: /^\s*##\s/,
+  heading3: /^\s*###\s/,
+  list: /^\s*[-*+]\s+(?!\[[ xX]\]\s)/,
+  ordered: /^\s*\d+[.)]\s/,
+  task: /^\s*[-*+]\s+\[[ xX]\]\s/,
+  quote: /^\s*>/,
+};
+
+/** Turns lines into a kind, or back into text when they already are. */
+export function toggleLines(
+  view: EditorView,
+  kind: Exclude<LineKind, "text">,
+): boolean {
+  if (view.state.readOnly) return false;
+  const { doc, selection } = view.state;
+  const { from, to } = selection.main;
+  const lines = doc
+    .sliceString(doc.lineAt(from).from, doc.lineAt(to > from ? to - 1 : to).to)
+    .split("\n")
+    .filter((line) => line.trim());
+  const already =
+    lines.length > 0 && lines.every((line) => KIND_MARK[kind].test(line));
+  turnLinesInto(view, already ? "text" : kind);
+  return true;
+}
+
+interface FormattingShortcut {
+  /** CodeMirror key name. `Mod` is Command on macOS and Ctrl elsewhere. */
+  key: string;
+  label: string;
+  /** Ends in false to leave the key to the rest of the app. */
+  run: (view: EditorView) => boolean;
+}
+
+const format = (id: MarkdownFormat) => (view: EditorView) =>
+  !view.state.readOnly && applyMarkdownFormat(view, id);
+const lines = (kind: Exclude<LineKind, "text">) => (view: EditorView) =>
+  toggleLines(view, kind);
+
+/** Shortcuts that work while writing. Settings, Hotkeys lists them. */
+export const FORMATTING_SHORTCUTS: readonly FormattingShortcut[] = [
+  { key: "Mod-b", label: "Bold", run: format("bold") },
+  { key: "Mod-i", label: "Italic", run: format("italic") },
+  { key: "Mod-Shift-x", label: "Strikethrough", run: format("strike") },
+  { key: "Mod-e", label: "Code", run: format("code") },
+  {
+    key: "Mod-k",
+    label: "Link the selected text",
+    // Without a selection the key opens the command palette.
+    run: (view) => !view.state.selection.main.empty && format("link")(view),
+  },
+  { key: "Mod-1", label: "Heading 1", run: lines("heading1") },
+  { key: "Mod-2", label: "Heading 2", run: lines("heading2") },
+  { key: "Mod-3", label: "Heading 3", run: lines("heading3") },
+  { key: "Mod-Shift-7", label: "Numbered list", run: lines("ordered") },
+  { key: "Mod-Shift-8", label: "Bullet list", run: lines("list") },
+  { key: "Mod-Shift-9", label: "Task", run: lines("task") },
+  { key: "Mod-Shift-.", label: "Quote", run: lines("quote") },
 ];
+
+export const PASTE_PLAIN_KEY = "Mod-Shift-v";
+
+/** A CodeMirror key name the way the platform writes it. */
+export function keyLabel(key: string, mac: boolean): string {
+  const parts = key.split("-");
+  const last = (parts.pop() ?? "").toUpperCase();
+  const shift = parts.includes("Shift");
+  return mac
+    ? `${shift ? "⇧" : ""}⌘${last}`
+    : `Ctrl+${shift ? "Shift+" : ""}${last}`;
+}
+
+export const markdownFormattingKeymap: KeyBinding[] = FORMATTING_SHORTCUTS.map(
+  ({ key, run }) => ({ key, run }),
+);
