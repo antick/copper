@@ -16,8 +16,8 @@ in this adoption. See the PR validation report for commands actually run.
 | Existing area | Baseline spec | Remaining depth to audit |
 | --- | --- | --- |
 | Vault open, recents, tree | vault | Full permission revocation, cross-platform path edge cases |
-| Notes shell, tabs, file tree, split editor, note export | notes-workspace | Every tree mutation, archive view and pinned workflow; split editor and export on macOS and Windows |
-| Markdown editor and saves | markdown-editor | Every extension, performance mode and conflict branch |
+| Notes shell, tabs, file tree, split editor, note export | notes-workspace | Every tree mutation, archive view and pinned workflow; split editor, export, saved views and hidden folders on macOS and Windows |
+| Markdown editor and saves | markdown-editor | Every extension, performance mode and conflict branch; clipboard formats from other apps on macOS and Windows |
 | Tasks issues, projects, board | tasks | Full recurrence, comments, attachments and signed macOS board acceptance |
 | Journal entries, tags, views | journal | Interactive desktop acceptance on each platform and very large journals |
 | Search and SQLite index | search-index | Reindex failure recovery and large vault performance gates |
@@ -26,7 +26,10 @@ in this adoption. See the PR validation report for commands actually run.
 | Settings and session | settings-session | Every settings route and migration of legacy session fields |
 | Commands and palette | commands | Complete shortcut matrix across Notes and Tasks |
 | Git publish in vault | git-integration | Live remote credentials, trust prompts and case renames |
-| Electron IPC, watcher, updates | desktop-platform | Packaged update acceptance on every release platform |
+| Electron IPC, watcher, updates | desktop-platform | Packaged update acceptance on every release platform; Stay on top on each window manager |
+| PDF Library, reader, highlights | library | Very large, scanned and password-protected PDFs in the packaged app |
+| Boards and sketches | boards | Native image export dialog, touch and pen input, very large drawings |
+| Assistant | assistant | Real ChatGPT, Claude and API key accounts: checked only with stand-in servers |
 | Marketing site | landing-site | Accessibility, responsive layout and download link policy |
 
 Detailed product intent in `PLAN.md` and release checklists in

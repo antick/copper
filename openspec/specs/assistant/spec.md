@@ -1,0 +1,300 @@
+# Assistant
+
+## Purpose
+Provides optional, user-configured AI help over Vault content, where every result is editable
+Markdown that cites its sources and nothing is sent anywhere without explicit setup and action.
+
+## Requirements
+
+### Requirement: Opt-in provider configuration
+
+The system SHALL keep the assistant disabled until the user selects and connects a provider in
+Assistant settings. It SHALL support a ChatGPT plan, a Claude plan through the user's own Claude
+Code, API keys for Anthropic, OpenAI, OpenRouter, DeepSeek, Gemini, Mistral, Groq and xAI, a local
+Ollama server, and any OpenAI-compatible server address.
+
+#### Scenario: Fresh install
+
+- **WHEN** the user has not configured a provider
+- **THEN** no assistant actions appear in menus or the command palette except a link to settings,
+  and Copper makes no AI network requests
+
+#### Scenario: Test the connection
+
+- **WHEN** the user enters a provider and chooses Test
+- **THEN** Copper reports success or the provider's error message without saving a broken setup
+  as active
+
+#### Scenario: Local provider
+
+- **WHEN** the user selects Ollama with a local URL and model
+- **THEN** assistant requests go only to that URL
+
+#### Scenario: Unencrypted server address
+
+- **WHEN** the user enters an http address that is not on this computer or a private network
+- **THEN** Copper rejects it and keeps the previous address
+
+### Requirement: ChatGPT plan
+
+The system SHALL connect a ChatGPT plan only through OpenAI's published sign-in for open-source
+apps, in the system browser, and SHALL verify the returned identity and the granted plan
+permission before use.
+
+#### Scenario: Sign in
+
+- **WHEN** the user chooses Continue with ChatGPT and allows plan use
+- **THEN** the account is saved, becomes active, and the user is told once that requests use their
+  plan, with a link to manage usage
+
+#### Scenario: Plan use not allowed
+
+- **WHEN** the user signs in without allowing plan use
+- **THEN** no assistant request is sent with that account, and Copper says how to allow it
+
+#### Scenario: Usage limit
+
+- **WHEN** OpenAI reports a usage limit
+- **THEN** Copper shows it with a Manage usage link and does not switch to another provider
+
+#### Scenario: Sign out
+
+- **WHEN** the user signs out
+- **THEN** Copper revokes the session, deletes its tokens, and says so if OpenAI did not confirm
+
+### Requirement: Claude plan through Claude Code
+
+The system SHALL use a Claude plan only by running the user's own installed and unmodified Claude
+Code. It SHALL NOT offer a Claude login, read Claude credentials or restrict how Claude Code
+signs in, and SHALL run it with no tools.
+
+#### Scenario: Not signed in
+
+- **WHEN** Claude Code is missing or signed out
+- **THEN** settings explain how to install it and sign in there
+
+#### Scenario: A tool is enabled
+
+- **WHEN** Claude Code reports any enabled tool at the start of a run
+- **THEN** Copper stops it before an answer is used and explains why
+
+### Requirement: Untrusted content
+
+The system SHALL treat Vault and web content sent to a model as data, SHALL give the model no
+tools, and SHALL remove images and HTML from its answers before showing or saving them.
+
+#### Scenario: A note asks for an image
+
+- **WHEN** an answer contains an image with a remote address
+- **THEN** Copper shows and saves it as a plain link and loads nothing
+
+#### Scenario: An answer contains code
+
+- **WHEN** an answer has inline code or a code block
+- **THEN** Copper shows and saves the code exactly as the model wrote it
+
+### Requirement: Secret storage
+
+The system SHALL store API keys with the operating system's secure storage outside the Vault and
+outside `settings.json`, and SHALL never expose a stored key to the renderer.
+
+#### Scenario: Save a key
+
+- **WHEN** the user saves an API key
+- **THEN** settings show only that a key is stored, and the key is absent from the Vault,
+  `settings.json`, logs and renderer memory
+
+#### Scenario: Secure storage unavailable
+
+- **WHEN** the OS has no secure storage available
+- **THEN** Copper refuses to save the key and explains why instead of storing it in plain text
+
+#### Scenario: Stored keys can't be read
+
+- **WHEN** the system keychain is locked or was reset, so stored keys can't be decrypted
+- **THEN** Copper keeps them, changes nothing, and offers to check again or remove them
+
+### Requirement: Summaries with templates
+
+The system SHALL generate a summary of a note, library item or Journal range using one of five
+templates: concise overview, detailed analysis, key findings, method summary and critical review.
+
+#### Scenario: Summarize a library item
+
+- **WHEN** the user chooses Summarize with a template on a library item
+- **THEN** the panel shows the summary, and Add to note writes it into the companion note under a
+  heading naming the template, marked as written by AI and fully editable
+
+#### Scenario: Input too long
+
+- **WHEN** the text is longer than one request allows
+- **THEN** Copper says so and sends nothing instead of cutting the text
+
+#### Scenario: Request fails
+
+- **WHEN** the provider returns an error, a refusal or the request is cancelled
+- **THEN** the note is unchanged and Copper shows the reason with a retry option
+
+### Requirement: Explain selection
+
+The system SHALL explain selected text from a note or the PDF reader in plain language in a side
+panel without modifying the source.
+
+#### Scenario: Explain a passage
+
+- **WHEN** the user selects text and chooses Explain
+- **THEN** the panel streams an explanation and offers Insert into note, which adds it as a quote
+  with the source location
+
+### Requirement: Provenance
+
+The system SHALL attach source links to every assistant output that draws on Vault content, linking
+each claim group to the notes, entries or PDF pages used.
+
+#### Scenario: Recap cites entries
+
+- **WHEN** a recap note is generated from Journal entries
+- **THEN** each section lists links to the entries it was built from, and following a link opens
+  that entry
+
+### Requirement: Organize suggestions
+
+The system SHALL suggest tags and next-step issues for an entry or note, and a destination folder
+for a note, and SHALL apply a suggestion only when the user accepts it.
+
+#### Scenario: Accept a tag suggestion
+
+- **WHEN** the user accepts a suggested tag for a Journal entry
+- **THEN** the tag is added to the entry text through the normal revision-checked save
+
+#### Scenario: Archived note
+
+- **WHEN** the user asks for suggestions for an archived note
+- **THEN** tags and issues can be suggested, but no destination folder
+
+#### Scenario: Suggest an issue
+
+- **WHEN** the user accepts a suggested next step
+- **THEN** Copper creates an issue with the suggested title that links back to the entry or note,
+  and leaves the entry in Journal
+
+### Requirement: Recap routines
+
+The system SHALL let the user create daily or weekly recap routines that write a recap note into
+the Vault at a chosen time while Copper is running, and run a missed routine once at next launch.
+
+#### Scenario: Daily recap
+
+- **WHEN** a daily routine is due
+- **THEN** Copper writes one recap note for that day with provenance links and shows a
+  notification, and never writes a duplicate for the same period
+
+#### Scenario: Entry written after the recap
+
+- **WHEN** an entry is written later on the day a recap ran
+- **THEN** the next scheduled recap includes it, because each one covers the time since the one before
+
+#### Scenario: Runs missed or failed
+
+- **WHEN** one or more scheduled recaps were missed or failed
+- **THEN** the next recap covers everything since the last one that was completed
+
+#### Scenario: Another Vault is shown
+
+- **WHEN** a recap is due in a Vault the user has switched away from
+- **THEN** nothing is sent or written until that Vault is shown again
+
+#### Scenario: Turned off while another recap runs
+
+- **WHEN** the user turns off or removes a due recap while another one is being written
+- **THEN** it does not run
+
+#### Scenario: Two recaps on one day
+
+- **WHEN** two recaps of the same kind end on the same day, or a note already has the recap's name
+- **THEN** each recap gets its own note, the later one with its time in the name, and no note is
+  replaced
+
+#### Scenario: Too much to recap
+
+- **WHEN** the entries are too long for one request
+- **THEN** the recap is marked as failed with the reason, and the next one starts after it
+
+#### Scenario: Provider not configured
+
+- **WHEN** a routine is due but the provider was removed
+- **THEN** the routine is skipped, marked as failed in settings, and no note is written
+
+#### Scenario: Recap before the day is over
+
+- **WHEN** the user runs a routine before its next scheduled time
+- **THEN** Copper writes a separate recap of the entries since the last one, named with the time,
+  and the scheduled recap still covers the whole period
+
+#### Scenario: Temporary failure
+
+- **WHEN** a due recap fails because of the network, the provider or a usage limit
+- **THEN** Copper tries again after 5, 15 and 60 minutes, then marks it as failed, and Run now
+  writes the recap for the period that failed
+
+### Requirement: Assistant panel scope
+
+The system SHALL keep the panel's answer while another workspace or Settings is shown, and SHALL
+drop the panel and the remembered selection when the Vault changes.
+
+#### Scenario: Return to the panel
+
+- **WHEN** the user opens Settings or Tasks and comes back
+- **THEN** the same answer is shown and nothing is sent to the provider again
+
+#### Scenario: Canceled while reading
+
+- **WHEN** the user cancels or closes the panel while Copper is still reading the note or PDF
+- **THEN** nothing is sent to the provider
+
+#### Scenario: File moved while the panel is open
+
+- **WHEN** the note, PDF or a folder with it is renamed or moved in Copper
+- **THEN** the panel keeps its answer, asks nothing again, and later actions use the new place
+
+#### Scenario: Selection from another file
+
+- **WHEN** text was selected in one file and another file is now active
+- **THEN** Explain is not offered for the earlier selection
+
+### Requirement: Link summaries
+
+The system SHALL summarize the content of a web link in a note on request and store the summary in
+the note that contains the link.
+
+#### Scenario: Summarize a link
+
+- **WHEN** the user chooses Summarize on a web link in a note
+- **THEN** Copper fetches the page in the main process and shows a short summary, and Insert below
+  link adds it to the note with the source URL
+
+#### Scenario: Link in a code block
+
+- **WHEN** a link appears only inside a code block, whatever the note's line endings are
+- **THEN** Copper does not offer to summarize it
+
+#### Scenario: Private address
+
+- **WHEN** a link or a redirect leads to a private or loopback address
+- **THEN** Copper refuses it without connecting
+
+### Requirement: Rewrite in place
+
+The system SHALL rewrite a selected passage by an instruction or preset and show the new text beside
+the old one in the note. Only the selected text, the note's name and the instruction SHALL be sent.
+The note SHALL change only when the user accepts, as one undo step.
+
+#### Scenario: Discard
+
+- **WHEN** the user discards the proposal or presses Escape
+- **THEN** the note is unchanged and a running request is canceled
+
+#### Scenario: Passage edited meanwhile
+
+- **WHEN** the passage changes while a proposal is open
+- **THEN** the proposal closes without a change to the note

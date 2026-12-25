@@ -10,6 +10,14 @@ folder. There is no account and no cloud. The SQLite search index lives in app d
 
 *Browse notes, edit Markdown, and manage properties in one workspace.*
 
+![A PDF in the reader with a highlighted sentence and the list of highlights](docs/images/library.png)
+
+*Read PDFs and keep highlights as Markdown. See [PDF Library](docs/library.md).*
+
+![A board with cards, a sticky note, a shape and an arrow to a note](docs/images/board.png)
+
+*Arrange notes, cards and links on a board.*
+
 ![Copper Tasks showing the All issues list with statuses, priorities, and projects](docs/images/tasks-list.png)
 
 *Plan work in Tasks: find issues, set priorities, and keep projects close at hand.*
@@ -105,9 +113,9 @@ in `vercel.json`. There is no landing deployment workflow: pushes, pull requests
 merges, and desktop releases do not deploy it. Local landing commands remain available.
 
 The landing page and README share the current Notes, Tasks list, project board,
-and Appearance screenshots in `docs/images`. They show the real renderer with
+and Appearance screenshots in `docs/images`. All images there show the real renderer with
 demo data. To refresh them, start `mise run dev:web --host 127.0.0.1 --port 1422`,
-then run `bash scripts/capture-readme-screenshots.sh` (requires `agent-browser`).
+then run `node scripts/capture-readme-screenshots.mjs` (requires Chrome).
 Edit copy and links in `apps/landing/src/lib/site.ts`. The reusable shadcn Button
 is rendered as static HTML through Astro’s React integration; FAQ disclosure
 uses native HTML and needs no client JavaScript. Setup follows the
@@ -169,7 +177,8 @@ Copper’s full file tree intentionally opens a fixed set of local formats:
   `.php`, `.sh`, `.bash`, `.zsh`, `.fish`, `.sql`, `.graphql`, `.gql`, `.vue`,
   `.svelte`
 - **Read-only raster images:** `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.bmp`
-- **Read-only documents:** `.pdf` (highlights are saved in a companion note)
+- **Read-only documents:** `.pdf` (highlights are saved in a companion note, see
+  [PDF Library](docs/library.md))
 - **Boards:** `.canvas` ([JSON Canvas](https://jsoncanvas.org))
 - **Sketches:** `.excalidraw`
 

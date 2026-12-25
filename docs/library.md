@@ -1,0 +1,67 @@
+# PDF Library
+
+Copper keeps PDFs in your Vault, next to your notes. You read and highlight them in Copper, and
+your highlights are saved as Markdown in a note you own. The PDF file itself is never changed.
+
+![A PDF in the reader with one highlight and the list of highlights](images/library.png)
+
+## Add a PDF
+
+Choose **Add PDF to Library…** from the command palette and pick a file. Copper copies it to
+`Library/Inbox` and creates a companion note beside it. The original file stays where it was. You
+can change the folder in **Settings → Files & Links → Library folder**, and move the PDF or its note
+to any other folder later.
+
+- If the name is taken, the copy gets a number. Nothing is overwritten.
+- A PDF can be up to 200 MiB.
+
+A PDF that is already in the Vault opens from the file tree, the note list or a link in a note. If it
+has no companion note yet, choose **Create note** in the reader. The PDF stays where it is.
+
+## Read
+
+The reader has page navigation, zoom, **Fit width** and find. It opens each PDF at the page where you
+stopped. When another app replaces an open PDF, the reader shows the new version at the same page.
+If a PDF is damaged or needs a password, the reader says so and can open it in your system viewer.
+
+**Open note** opens the companion note beside the PDF.
+
+## Highlight
+
+Select text on one page, then choose **Highlight** or **Add comment…**. **Highlights** lists them all.
+Select one to go to its page. Scanned pages without a text layer have no text to select.
+
+Each highlight is a quote in the companion note, with a link to its page:
+
+```markdown
+---
+type: library-item
+source: "Library/Inbox/paper.pdf"
+added: 2026-12-25
+---
+
+# paper
+
+[Open PDF](paper.pdf)
+
+## Highlights
+
+> Local first notes keep your data on disk.
+> [p. 1](paper.pdf#page=1)
+
+Compare with last year's results.
+```
+
+To remove a highlight, delete its quote and link from the note. You can write anything else in the
+note, and other Markdown apps can read all of it.
+
+## Move and rename
+
+When you rename or move a PDF or its note in Copper, the links between them follow. If you move one
+with another app and the PDF keeps its name, Copper repairs the links the next time you open the PDF.
+If the note is in Archive, the reader still shows the highlights and offers **Restore note**.
+
+## Summaries
+
+If you set up the optional [assistant](assistant.md), it can summarize a PDF or explain selected text,
+with links to the pages it used. Without it, nothing in a PDF leaves your computer.

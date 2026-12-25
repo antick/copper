@@ -41,3 +41,291 @@ The system SHALL support wiki-style links in note content and accept dropped fil
 
 - **WHEN** the user drops a supported file onto the editor
 - **THEN** the attachment is imported via `import_attachment` and the note receives a link to the stored file
+
+### Requirement: Invalid frontmatter errors
+
+The system SHALL detect frontmatter that cannot be parsed as YAML, show the file line and reason
+in the editor and the Properties panel, and keep the frontmatter block visible in live preview
+while it is invalid.
+
+#### Scenario: YAML syntax error
+
+- **WHEN** a note's frontmatter contains a YAML syntax error on line 3 of the file
+- **THEN** the editor marks line 3 and shows the parser's reason below it, and the Properties
+  panel reports "Invalid frontmatter on line 3" with the same reason
+
+#### Scenario: Missing closing line
+
+- **WHEN** a note starts with `---` and has no closing `---` line
+- **THEN** the editor marks line 1 and explains that the closing line is missing
+
+#### Scenario: Broken frontmatter stays visible
+
+- **WHEN** live preview is on and the cursor is outside invalid frontmatter
+- **THEN** the frontmatter lines stay visible instead of being hidden
+
+#### Scenario: Error clears after the fix
+
+- **WHEN** the user corrects the YAML
+- **THEN** the marker and message disappear and live preview hides valid frontmatter again
+
+### Requirement: Block moves
+
+The system SHALL move the Markdown block at the cursor up or down past its neighboring block with
+Alt+Up and Alt+Down, keeping the cursor inside the moved block. A block is a list item with its
+nested items, a heading section, or a top-level paragraph, fenced code block, table, quote or
+thematic break. Frontmatter never moves and nothing moves above it.
+
+#### Scenario: Move a list item with its children
+
+- **WHEN** the cursor is in a list item that has nested items and the user presses Alt+Down
+- **THEN** the item and its nested items swap places with the next sibling item in the same list
+
+#### Scenario: Ordered list numbers stay in order
+
+- **WHEN** two numbered sibling items swap places
+- **THEN** their numbers are exchanged so the list still reads in order
+
+#### Scenario: Move a heading section
+
+- **WHEN** the cursor is on a heading line and the user presses Alt+Up
+- **THEN** the heading and everything under it, up to the next heading of the same or higher
+  level, swaps places with the previous section of the same level under the same parent
+
+#### Scenario: Move a paragraph or fence
+
+- **WHEN** the cursor is in a top-level paragraph, fenced code block or table and the user presses
+  Alt+Down
+- **THEN** the whole block swaps places with the next top-level block and the blank lines between
+  blocks stay in place
+
+#### Scenario: Blocks without a blank line between them
+
+- **WHEN** a move puts two blocks next to each other that Markdown would read as one
+- **THEN** Copper adds a blank line between them
+
+#### Scenario: No neighbor in that direction
+
+- **WHEN** the block is already first or last among its siblings
+- **THEN** nothing changes
+
+#### Scenario: Plain lines
+
+- **WHEN** the cursor is on a blank line or the selection spans more than one block
+- **THEN** Alt+Up and Alt+Down move whole lines as before
+
+#### Scenario: One undo step
+
+- **WHEN** the user undoes a block move
+- **THEN** the document and cursor return to their state before the move
+
+### Requirement: Block drag handle
+
+The system SHALL show a drag handle beside the block under the pointer in live preview and SHALL
+move the block to the position where it is dropped among its siblings, with a drop indicator
+while dragging.
+
+#### Scenario: Drag a list item
+
+- **WHEN** the user drags the handle of a list item and drops it between two other items in the
+  same list
+- **THEN** the item and its nested items move there in one undoable change
+
+#### Scenario: Cancel a drag
+
+- **WHEN** the user presses Escape or drops outside a valid position
+- **THEN** the document is unchanged
+
+#### Scenario: Read-only note
+
+- **WHEN** the note is read-only
+- **THEN** no drag handle is shown
+
+### Requirement: Open links from the editor
+
+The system SHALL open the link under the pointer when the user Cmd+clicks (macOS) or Ctrl+clicks
+it in the editor, while a plain click keeps placing the cursor.
+
+#### Scenario: Open a Vault file
+
+- **WHEN** the user Cmd/Ctrl+clicks a Markdown link to a Vault file
+- **THEN** the file opens, and a `file.pdf#page=N` link opens the PDF reader at that page
+
+#### Scenario: Open a wiki link
+
+- **WHEN** the user Cmd/Ctrl+clicks `[[Note]]`
+- **THEN** the note with that path or title opens, or the user sees that no note has that name
+
+#### Scenario: Open a web link
+
+- **WHEN** the user Cmd/Ctrl+clicks an http or https link
+- **THEN** it opens in the system browser, and links with other schemes do nothing
+
+#### Scenario: Plain click
+
+- **WHEN** the user clicks a link without the modifier
+- **THEN** the cursor moves into the link and nothing opens
+
+### Requirement: Link suggestions
+
+The system SHALL suggest notes after `[[` in a Markdown note, matched by title, file name, `aliases`
+and path, and headings by their text. `Note#` SHALL list the headings of that note and `#` those of
+the current note. The inserted link SHALL lead to the chosen note: the file name when no other note
+answers to it, the Vault path otherwise, and a Markdown link when the name does not fit in a wiki
+link. Code SHALL get no suggestions.
+
+#### Scenario: Another name
+
+- **WHEN** a note `Packing` has the alias `Luggage` and the user types `[[lug` and accepts
+- **THEN** the note contains `[[Packing|Luggage]]`
+
+#### Scenario: Two notes with one name
+
+- **WHEN** `A/Same.md` and `B/Same.md` exist and the user picks the second
+- **THEN** the note contains `[[B/Same]]`
+
+#### Scenario: Heading link
+
+- **WHEN** the user opens `[[Note#Heading]]`
+- **THEN** the note opens with that heading at the top
+
+### Requirement: Templates
+
+The system SHALL offer the Markdown notes in the templates folder in the `/` menu and in New note
+from template. `{{title}}`, `{{date}}`, `{{time}}` and `{{date:FORMAT}}` SHALL be filled in. Inserting
+a template into a note that already has text SHALL leave out the template's properties.
+
+#### Scenario: New note from a template
+
+- **WHEN** the user picks a template and names the note `Kickoff`
+- **THEN** a note `Kickoff.md` opens with the template's text, its fields filled in
+
+#### Scenario: No templates yet
+
+- **WHEN** the templates folder has no notes
+- **THEN** the dialog explains the folder and can create a sample template
+
+### Requirement: Quiet writing
+
+The system SHALL offer a mode that shows only the note being written, fades everything but the
+current sentence or paragraph, keeps the cursor in the middle of the screen while typing, and ends
+with Escape.
+
+#### Scenario: Leave
+
+- **WHEN** the user presses Escape and no menu or search in the note is open
+- **THEN** the normal window comes back with the cursor where it was
+
+### Requirement: Editor context menu
+
+The system SHALL offer clipboard actions, formats, line kinds, a link to the current heading, AI
+actions when a provider is set up and Create issue from text when a Markdown note is right-clicked.
+Right-clicking a selection SHALL keep it.
+
+#### Scenario: Copy a heading link
+
+- **WHEN** the user right-clicks in a section and chooses Copy link to this heading
+- **THEN** the clipboard holds `[[Note#Heading]]`
+
+### Requirement: Mini outline
+
+The system SHALL show a mark for each heading at the edge of a note with two or more headings,
+highlight the section on screen and list the headings on hover or keyboard focus. Choosing one SHALL
+go to it.
+
+#### Scenario: Headings in code
+
+- **WHEN** a code block contains a line that starts with `#`
+- **THEN** the outline leaves it out
+
+### Requirement: Paste images
+
+The system SHALL save an image pasted into a note in the attachments folder under a free name and
+show it in the note. The file type SHALL follow the image's contents. Images over 20 MB and other
+formats SHALL be refused with the reason. When the clipboard also holds text, the text SHALL be
+pasted.
+
+#### Scenario: Paste a screenshot
+
+- **WHEN** the user pastes a copied screenshot
+- **THEN** a PNG file appears in the attachments folder and the note shows it at the cursor
+
+### Requirement: Paste formatted text
+
+The system SHALL paste formatted text as Markdown, with its headings, lists, links, tables, code and
+emphasis. Scripts, embedded data and links that are not web or mail addresses SHALL be left out.
+Code blocks, inline code and properties SHALL take plain text, and so SHALL Paste as plain text.
+
+#### Scenario: Copied from a web page
+
+- **WHEN** the user pastes a heading, a link and a table copied from a page
+- **THEN** the note contains them as Markdown and nothing is downloaded
+
+#### Scenario: Plain text
+
+- **WHEN** the user pastes the same content with Ctrl+Shift+V
+- **THEN** only its text is pasted
+
+### Requirement: Formatting shortcuts
+
+The system SHALL offer keys for bold, italic, strikethrough, code, links, three heading levels,
+lists, tasks and quotes in the Markdown editor, list them in Settings, and remove a format when its
+key is used again. A key the editor used SHALL NOT also run an app command.
+
+#### Scenario: Bold does not touch the sidebar
+
+- **WHEN** the user presses Ctrl+B in the editor
+- **THEN** the text becomes bold and the left sidebar stays as it is
+
+#### Scenario: Link or command palette
+
+- **WHEN** the user presses Ctrl+K in the editor
+- **THEN** selected text becomes a link, and without a selection the command palette opens
+
+### Requirement: Image sizes
+
+The system SHALL let the user resize an image in a note by dragging a corner or choosing a size, and
+SHALL store the width after the image's text, such as `![Map|400](map.png)`. Reading mode and exports
+SHALL use the width.
+
+#### Scenario: Drag a corner
+
+- **WHEN** the user drags a corner until the image is 400 pixels wide
+- **THEN** the image's text ends in `|400` and one undo brings the old size back
+
+#### Scenario: Back to the default
+
+- **WHEN** the user chooses Auto
+- **THEN** the width is removed from the note
+
+### Requirement: Task boards
+
+The system SHALL show a checklist between `<!-- task-board -->` and `<!-- /task-board -->` as columns
+of cards, one column for each heading. Tasks and columns can be added, edited, moved and deleted, by
+pointer and by menu. Lines the board does not know SHALL be kept. A task SHALL be checked when it moves
+into a column named Done, Complete, Completed or Finished, and unchecked when it leaves.
+
+#### Scenario: Drag a task to Done
+
+- **WHEN** the user drags a card from To do to Done
+- **THEN** its line moves under the Done heading as `- [x]`, and one undo puts it back
+
+#### Scenario: Edit as Markdown
+
+- **WHEN** the user chooses Edit as Markdown
+- **THEN** the headings and tasks show as text until the user shows the board again
+
+#### Scenario: Other checklists
+
+- **WHEN** a checklist is not between the comments
+- **THEN** it stays an ordinary checklist
+
+### Requirement: Large first letter
+
+The system SHALL draw the first letter of a note's first paragraph large when the property `dropCap`
+is true, in the editor, reading mode and exports. The note's menu SHALL turn it on and off.
+
+#### Scenario: Turn off
+
+- **WHEN** the user turns the large first letter off
+- **THEN** the property is removed and the text does not change

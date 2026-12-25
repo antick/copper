@@ -96,16 +96,16 @@ All work lands in one pull request, one commit per task group.
 
 ## 9. Verification
 
-- [ ] 9.1 Focused tests per group, then `pnpm test`, `pnpm typecheck`, `pnpm lint`
-- [ ] 9.2 Electron and native tests for IPC, network, secrets, frontmatter errors and scheduler
-- [ ] 9.3 `pnpm build:web` and `pnpm build:desktop`; check the lazy pdf.js chunk
-- [ ] 9.4 Run the app and check core flows: invalid frontmatter, block moves by keyboard and drag, add PDF, highlight, boards, sketches, saved search, summary with each provider, recap, canvas
-- [ ] 9.5 Accessibility and responsive checks for the editor drag handle, reader, assistant panel, settings pages, boards and sketches in light and dark themes
-- [ ] 9.6 `git diff --check` and review the final diff
+- [x] 9.1 Focused tests per group, then `pnpm test`, `pnpm typecheck`, `pnpm lint`
+- [x] 9.2 Electron and native tests for IPC, network, secrets, frontmatter errors and scheduler
+- [x] 9.3 `pnpm build:web` and `pnpm build:desktop`; check the lazy pdf.js chunk
+- [x] 9.4 Run the app and check core flows: invalid frontmatter, block moves by keyboard and drag, add PDF, highlight, boards, sketches, saved search, summary and recap through a stand-in server, canvas. Real provider accounts are listed as a gap in the baseline
+- [x] 9.5 Accessibility and responsive checks for the editor drag handle, reader, assistant panel, settings pages, boards and sketches in light and dark themes
+- [x] 9.6 `git diff --check` and review the final diff
 
 ## 10. Docs and specs
 
-- [ ] 10.1 Update README features and screenshots, CHANGELOG, and add `docs/` pages for Library and Assistant privacy
-- [ ] 10.2 Update `openspec/baseline.md` coverage rows and `openspec/source-inventory.md` with implementation and test references
-- [ ] 10.3 Run `pnpm run specs:check`
-- [ ] 10.4 Sync deltas into `openspec/specs/` with `$openspec-sync-specs`, then archive the change after verification
+- [x] 10.1 Update README features and screenshots, CHANGELOG, and add `docs/` pages for Library and Assistant privacy
+- [x] 10.2 Update `openspec/baseline.md` coverage rows and `openspec/source-inventory.md` with implementation and test references
+- [x] 10.3 Run `pnpm run specs:check`
+- [x] 10.4 Sync deltas into `openspec/specs/` with `$openspec-sync-specs`, then archive the change after verification
