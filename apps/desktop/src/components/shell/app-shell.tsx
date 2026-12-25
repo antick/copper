@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useReducer, useRef, useState } from "react";
 import { ActivityRail } from "@/components/shell/activity-rail";
 import { NotesWorkspace } from "@/components/shell/notes-workspace";
+import { NoticeBar, showNotice } from "@/components/shell/notice";
 import { StatusBar } from "@/components/shell/status-bar";
 import { useAppShellCommands } from "@/components/shell/use-app-shell-commands";
 import { useNoteWorkspaceActions } from "@/components/shell/use-note-workspace-actions";
@@ -15,6 +16,7 @@ import {
   useAssistant,
 } from "@/features/assistant/assistant-store";
 import { useAssistantSetup } from "@/features/assistant/queries";
+import { setQuietMode, useQuietMode } from "@/features/editor/quiet-mode";
 import { useVaultTree } from "@/features/file-tree/queries";
 import {
   collectSupportedFilePaths,
@@ -33,6 +35,10 @@ import {
   resolveNoteLink,
 } from "@/features/journal/journal-notes";
 import { JournalWorkspace } from "@/features/journal/journal-workspace";
+import {
+  useSavedSearchNotes,
+  useUpdateNoteProperties,
+} from "@/features/note-views/queries";
 import {
   favoriteHits,
   isArchivedPath,
@@ -59,8 +65,20 @@ import {
   taskTabsReducer,
 } from "@/features/tasks/task-tabs";
 import { TasksWorkspace } from "@/features/tasks/tasks-workspace";
+import {
+  NewFromTemplateDialog,
+  SAMPLE_TEMPLATE,
+} from "@/features/templates/new-from-template-dialog";
+import { templatePaths } from "@/features/templates/template";
 import { invalidateIndexedViews } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
+import { normalizeHiddenFolders } from "@/lib/copper/attachment-folder";
+import {
+  type FolderStyles,
+  normalizeFolderStyles,
+  renameFolderStyles,
+} from "@/lib/copper/folder-styles";
+import { canGroupChange, type NoteView } from "@/lib/copper/note-views";
 import { guessPlatform } from "@/lib/copper/platform";
 import type { SavedSearch } from "@/lib/copper/saved-searches";
 import type { WorkspaceMode } from "@/lib/copper/settings";
@@ -113,6 +131,11 @@ export function AppShell({
   const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [listSearchOpen, setListSearchOpen] = useState(false);
+  /** A saved search is on screen as a table or board, not behind a note. */
+  const [viewOpen, setViewOpen] = useState(false);
+  const [templateOpen, setTemplateOpen] = useState(false);
+  const [folderStyles, setFolderStyles] = useState<FolderStyles>({});
+  const [journalCalendar, setJournalCalendar] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const [vaultSearchOpen, setVaultSearchOpen] = useState(false);
@@ -151,9 +174,14 @@ export function AppShell({
     selectedPath && isArchivedPath(selectedPath),
   );
   const activeIsMarkdown = activeFileKind === "markdown";
-  function activateNotes() {
+  function showNotes() {
     setSettingsOpen(false);
     setWorkspaceMode("notes");
+  }
+  /** Shows the editor, also when a table or board is in its place. */
+  function activateNotes() {
+    showNotes();
+    setViewOpen(false);
   }
   const savedSearches = useSavedSearches({
     onOpen: (search) => openSavedSearch(search),
@@ -163,8 +191,15 @@ export function AppShell({
   });
   // The note list shows a saved search. Without one, Vault search does.
   function openSavedSearch(search: SavedSearch) {
-    activateNotes();
-    if (settings.navigationLayout === "note-list") {
+    showNotes();
+    setViewOpen(true);
+    // The Vault search dialog has no filters, so a view never opens there.
+    if (
+      settings.navigationLayout === "note-list" ||
+      search.view ||
+      search.filters?.length ||
+      !search.query
+    ) {
       setNav(savedSearchNav(search.id));
       setFolder("");
       setSearchInput("");
@@ -174,11 +209,47 @@ export function AppShell({
     setVaultSearchOpen(true);
   }
   const activeSavedSearch = savedSearches.find(savedSearchIdOfNav(nav));
-  const savedSearchResults = useNoteList(
-    vaultId,
-    "all",
-    activeSavedSearch?.query ?? "",
-  );
+  const savedSearchResults = useSavedSearchNotes(vaultId, activeSavedSearch);
+  const shownView =
+    activeSavedSearch &&
+    viewOpen &&
+    (activeSavedSearch.view || settings.navigationLayout === "tree")
+      ? { search: activeSavedSearch, notes: savedSearchResults.records }
+      : undefined;
+  const updateProperties = useUpdateNoteProperties(vaultId);
+
+  function changeView(search: SavedSearch, view: NoteView) {
+    savedSearches.changeView(search.id, view);
+    setViewOpen(true);
+  }
+
+  /** Creates a note whose properties already match the view's filters. */
+  function createInView(search: SavedSearch, chosen: Record<string, string>) {
+    const filters = (search.filters ?? []).filter(
+      ({ test, value }) => test === "is" && value.trim(),
+    );
+    const filtered = (name: string) =>
+      filters.find(({ property }) => property === name)?.value.trim();
+    const tag = filtered("tags");
+    const values = {
+      ...Object.fromEntries(
+        filters
+          .filter(({ property }) => canGroupChange(property))
+          .map(({ property, value }) => [property, value.trim()]),
+      ),
+      ...chosen,
+    };
+    const lines = [
+      ...Object.entries(values).flatMap(([name, value]) =>
+        value ? [`${JSON.stringify(name)}: ${JSON.stringify(value)}`] : [],
+      ),
+      ...(tag ? [`tags: [${JSON.stringify(tag)}]`] : []),
+    ];
+    void noteActions.createNote(
+      filtered("folder") ?? "",
+      lines.length ? `---\n${lines.join("\n")}\n---\n\n` : "",
+    );
+  }
   const noteActions = useNoteWorkspaceActions({
     activateNotes,
     vaultId,
@@ -188,7 +259,36 @@ export function AppShell({
     notes: allNotes.data ?? [],
     activeIsMarkdown,
     updateSession,
+    onPathRenamed: (from, to) => {
+      setFolderStyles((current) => renameFolderStyles(current, from, to));
+      savedSearches.renameFolder(from, to);
+      if (from === settings.templatesFolder)
+        saveSettings.mutate({ ...settings, templatesFolder: to });
+    },
   });
+  const quiet = useQuietMode();
+  const canWriteQuietly =
+    workspaceMode === "notes" &&
+    !settingsOpen &&
+    !shownView &&
+    activeIsMarkdown;
+  useEffect(() => {
+    if (quiet.on && !canWriteQuietly) setQuietMode(false);
+  }, [quiet.on, canWriteQuietly]);
+  // The main process leaves hidden folders out, so ask it again.
+  const hiddenKey = (settings.hiddenFolders ?? []).join("\n");
+  const lastHidden = useRef(hiddenKey);
+  useEffect(() => {
+    if (lastHidden.current === hiddenKey) return;
+    lastHidden.current = hiddenKey;
+    void queryClient.invalidateQueries({
+      queryKey: ["vault", vaultId, "notes"],
+    });
+  }, [hiddenKey, queryClient, vaultId]);
+  const templates = templatePaths(
+    collectSupportedFilePaths(vaultTree.data),
+    settings.templatesFolder,
+  );
 
   useEffect(() => {
     setNav("all");
@@ -236,6 +336,8 @@ export function AppShell({
       setTaskProjectOrder(saved.tasksProjectOrder);
       setTaskPinnedProjects(saved.tasksPinnedProjects);
       setTaskListColumnWidths(saved.tasksListColumnWidths);
+      setFolderStyles(saved.folderStyles ?? {});
+      setJournalCalendar(saved.journalCalendar ?? false);
       savedSearches.restore(
         saved.savedSearches ?? [],
         saved.pinnedSearches ?? [],
@@ -343,6 +445,8 @@ export function AppShell({
         journalView,
         savedSearches: savedSearches.searches,
         pinnedSearches: savedSearches.pinnedIds,
+        folderStyles,
+        journalCalendar,
       });
     }, 250);
     return () => window.clearTimeout(timer);
@@ -350,6 +454,8 @@ export function AppShell({
     session,
     savedSearches.searches,
     savedSearches.pinnedIds,
+    folderStyles,
+    journalCalendar,
     journalView,
     taskListColumnWidths,
     taskPinnedProjects,
@@ -379,6 +485,8 @@ export function AppShell({
     onCreateNote: () => void noteActions.createNote(),
     onAddPdfToLibrary: () => void noteActions.addPdfToLibrary(),
     onNewDrawing: (kind) => void noteActions.createDrawing(kind),
+    onNewFromTemplate: () => setTemplateOpen(true),
+    onNewView: () => savedSearches.createView(),
     onRenameFile: canRenameFile ? noteActions.renameActiveFile : undefined,
     onOpenVault: () => void navigate({ to: "/welcome" }),
     onOpenAssistantSettings: openAssistantSettings,
@@ -442,6 +550,7 @@ export function AppShell({
       data-platform={appInfo.data?.platform ?? guessPlatform()}
       data-navigation-layout={settings.navigationLayout}
       data-workspace-mode={workspaceMode}
+      data-quiet={(quiet.on && canWriteQuietly) || undefined}
     >
       <span
         className="copper-window-drag-lane"
@@ -457,7 +566,7 @@ export function AppShell({
           tasksActive={!settingsOpen && workspaceMode === "tasks"}
           journalActive={!settingsOpen && workspaceMode === "journal"}
           settingsActive={settingsOpen}
-          onOpenNotes={activateNotes}
+          onOpenNotes={showNotes}
           onOpenTasks={() => {
             setSettingsOpen(false);
             setWorkspaceMode("tasks");
@@ -520,6 +629,8 @@ export function AppShell({
             onOpenNotePath={noteActions.openPinned}
             revealPath={revealedEntry}
             onRevealed={() => setRevealedEntry(undefined)}
+            calendar={journalCalendar}
+            onCalendarChange={setJournalCalendar}
             onOpenIssue={(id) => {
               setWorkspaceMode("tasks");
               dispatchTaskTabs({
@@ -573,6 +684,55 @@ export function AppShell({
               activeSavedSearch ? (savedSearchResults.data ?? []) : undefined
             }
             onOpenSavedSearch={openSavedSearch}
+            view={shownView}
+            onChangeView={changeView}
+            onUpdateProperty={(path, name, value) =>
+              void updateProperties(path, { [name]: value }).catch(
+                (cause: unknown) =>
+                  showNotice({
+                    text: `Couldn’t change the note: ${cause instanceof Error ? cause.message : String(cause)}`,
+                  }),
+              )
+            }
+            onNewInView={createInView}
+            onNewFromTemplate={() => setTemplateOpen(true)}
+            onNewView={() => savedSearches.createView()}
+            onOpenFolder={
+              settings.navigationLayout === "note-list"
+                ? (path) => {
+                    setNav("folder");
+                    setFolder(path);
+                    setSearchInput("");
+                  }
+                : undefined
+            }
+            folderLooks={{
+              folderStyles,
+              onFolderStyle: (path, style) =>
+                setFolderStyles((current) =>
+                  normalizeFolderStyles({ ...current, [path]: style }),
+                ),
+              hiddenFolders: settings.hiddenFolders,
+              onHideFolder: (path) => {
+                saveSettings.mutate({
+                  ...settings,
+                  hiddenFolders: normalizeHiddenFolders([
+                    ...(settings.hiddenFolders ?? []),
+                    path,
+                  ]),
+                });
+                if (
+                  nav === "folder" &&
+                  (folder === path || folder.startsWith(`${path}/`))
+                ) {
+                  setNav("all");
+                  setFolder("");
+                }
+                showNotice({
+                  text: `“${path}” is hidden. Show it again in Settings → Files & Links.`,
+                });
+              },
+            }}
             listTitle={listTitle}
             searchInput={searchInput}
             searchQuery={searchQuery}
@@ -687,6 +847,13 @@ export function AppShell({
           selectedText(selectedPath)
             ? []
             : (["assistant-explain"] as const)),
+          ...(assistant.ready &&
+          canWriteQuietly &&
+          commandOpen &&
+          selectedText(selectedPath)
+            ? []
+            : (["assistant-rewrite"] as const)),
+          ...(canWriteQuietly ? [] : (["quiet-writing"] as const)),
           ...(assistant.ready && workspaceMode === "notes" && activeIsMarkdown
             ? []
             : (["assistant-organize", "assistant-links"] as const)),
@@ -732,6 +899,24 @@ export function AppShell({
         onPin={noteActions.openPinned}
       />
       {savedSearches.nameDialog}
+      {templateOpen && vaultId ? (
+        <NewFromTemplateDialog
+          templates={templates}
+          folder={settings.templatesFolder}
+          onCreate={noteActions.createFromTemplate}
+          onCreateSample={async () => {
+            const path = `${settings.templatesFolder}/Meeting.md`;
+            await copper.files.createFile(vaultId, path, SAMPLE_TEMPLATE);
+            await copper.search.indexFile(vaultId, path);
+            await queryClient.invalidateQueries({
+              queryKey: ["vault", vaultId],
+            });
+            noteActions.openPinned(path);
+          }}
+          onClose={() => setTemplateOpen(false)}
+        />
+      ) : null}
+      <NoticeBar />
     </div>
   );
   return (

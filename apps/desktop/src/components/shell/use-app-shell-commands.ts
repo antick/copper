@@ -9,6 +9,8 @@ import {
   openAssistant,
   selectedText,
 } from "@/features/assistant/assistant-store";
+import { REWRITE_SELECTION_EVENT } from "@/features/editor/copper-editor";
+import { toggleQuietMode } from "@/features/editor/quiet-mode";
 import { requestNoteExport } from "@/features/export/use-note-export";
 import {
   cycleTab,
@@ -41,6 +43,8 @@ export function useAppShellCommands({
   onCreateNote,
   onAddPdfToLibrary,
   onNewDrawing,
+  onNewFromTemplate,
+  onNewView,
   onRenameFile,
   onOpenVault,
   onOpenAssistantSettings,
@@ -59,6 +63,8 @@ export function useAppShellCommands({
   onCreateNote: () => void;
   onAddPdfToLibrary: () => void;
   onNewDrawing: (kind: "canvas" | "sketch") => void;
+  onNewFromTemplate: () => void;
+  onNewView: () => void;
   onRenameFile?: () => void;
   onOpenVault: () => void;
   onOpenAssistantSettings: () => void;
@@ -83,6 +89,12 @@ export function useAppShellCommands({
       registerCommand("add-pdf-to-library", onAddPdfToLibrary),
       registerCommand("new-board", () => onNewDrawing("canvas")),
       registerCommand("new-sketch", () => onNewDrawing("sketch")),
+      registerCommand("new-note-from-template", onNewFromTemplate),
+      registerCommand("new-view", onNewView),
+      registerCommand("quiet-writing", toggleQuietMode),
+      registerCommand("assistant-rewrite", () =>
+        dispatchTaskEvent(REWRITE_SELECTION_EVENT),
+      ),
       registerCommand("open-vault", onOpenVault),
       registerCommand("settings", () => setSettingsOpen(true)),
       registerCommand("close-tab", () => {

@@ -13,6 +13,7 @@ import {
   PanelRight,
   PanelRightClose,
   Pencil,
+  PenLine,
   Sparkles,
   SquareKanban,
   Star,
@@ -32,6 +33,7 @@ import {
   openAssistant,
   useAssistantReady,
 } from "@/features/assistant/assistant-store";
+import { setQuietMode } from "@/features/editor/quiet-mode";
 import type { NoteExportFormat } from "@/features/export/note-export";
 import type { NoteExportMessage } from "@/features/export/use-note-export";
 import type { SupportedFileKind } from "@/features/file-tree/types";
@@ -39,6 +41,7 @@ import { FocusLink } from "@/features/focus/links";
 import { EditorTypographyControls } from "@/features/settings/editor-typography-controls";
 import { SettingsDialog } from "@/features/settings/settings-dialog";
 import type { EditorTab } from "@/features/tabs/types";
+import type { FolderStyles } from "@/lib/copper/folder-styles";
 import { isTaskSourcePath } from "../../../shared/task-paths";
 
 /** Drag data type that carries a note tab's path between editor panes. */
@@ -117,9 +120,13 @@ export function EditorPane({
   canAddPane = false,
   onDropTab,
   onDropTabOnEditor,
+  folderStyles,
+  onOpenFolder,
 }: {
   children?: ReactNode;
   label?: string;
+  folderStyles?: FolderStyles;
+  onOpenFolder?: (folder: string) => void;
   paneId?: number;
   onClosePane?: () => void;
   canAddPane?: boolean;
@@ -399,6 +406,19 @@ export function EditorPane({
                         <Type size={14} strokeWidth={1.75} />
                         Editor settings…
                       </DropdownMenu.Item>
+                      <DropdownMenu.Item
+                        className="copper-menu-item copper-menu-item-with-icon"
+                        onSelect={() => {
+                          onDocumentInteraction?.();
+                          if (reading) onRead?.();
+                          // Focus goes to the note, not back to this menu.
+                          movedToSide.current = true;
+                          setQuietMode(true);
+                        }}
+                      >
+                        <PenLine size={14} strokeWidth={1.75} />
+                        Quiet writing
+                      </DropdownMenu.Item>
                       {onExport ? (
                         <>
                           <DropdownMenu.Separator className="copper-menu-separator" />
@@ -531,6 +551,8 @@ export function EditorPane({
             path={path}
             onRename={onRename}
             buttonRef={titleButton}
+            folderStyles={folderStyles}
+            onOpenFolder={onOpenFolder}
           />
         ) : null}
         {children ?? (

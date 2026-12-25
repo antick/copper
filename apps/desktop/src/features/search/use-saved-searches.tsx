@@ -1,11 +1,18 @@
 import { useCallback, useState } from "react";
 import { useFileNameDialog } from "@/features/file-tree/file-name-dialog";
 import { reorderProjectIds as reorderIds } from "@/features/tasks/task-project-navigation";
+import type { NoteView } from "@/lib/copper/note-views";
 import {
   MAX_SAVED_SEARCHES,
   newSavedSearchId,
+  renameSearchFolders,
   type SavedSearch,
 } from "@/lib/copper/saved-searches";
+
+const describe = (search: SavedSearch) =>
+  search.query
+    ? `Notes that match “${search.query}” appear in this list.`
+    : "Notes that match the filters of this view appear in it.";
 
 export const SAVED_SEARCH_NAV_PREFIX = "search:";
 
@@ -64,6 +71,46 @@ export function useSavedSearches({
     });
   }
 
+  /** Creates a view of every note, to narrow down with filters. */
+  function createView(onReturnFocus?: () => void) {
+    requestName({
+      title: "New view",
+      label: "View name",
+      description: "Shows notes as a table or board. Add filters to it later.",
+      submitLabel: "Create view",
+      onReturnFocus,
+      onSubmit: async (name) => {
+        if (searches.length >= MAX_SAVED_SEARCHES) {
+          throw new Error(
+            `A Vault can keep up to ${MAX_SAVED_SEARCHES} saved searches.`,
+          );
+        }
+        const search: SavedSearch = {
+          id: newSavedSearchId(searches),
+          name,
+          query: "",
+          view: "table",
+        };
+        setSearches((current) => [...current, search]);
+        onOpen(search);
+      },
+    });
+  }
+
+  function changeView(id: string, view: NoteView) {
+    setSearches((current) =>
+      current.map((item) =>
+        item.id === id
+          ? { id: item.id, name: item.name, query: item.query, ...view }
+          : item,
+      ),
+    );
+  }
+
+  function renameFolder(from: string, to: string) {
+    setSearches((current) => renameSearchFolders(current, from, to));
+  }
+
   function act(
     action: SavedSearchAction,
     search: SavedSearch,
@@ -78,7 +125,7 @@ export function useSavedSearches({
     requestName({
       title: "Rename list",
       label: "List name",
-      description: `Notes that match “${search.query}” appear in this list.`,
+      description: describe(search),
       initialValue: search.name,
       submitLabel: "Rename",
       onReturnFocus,
@@ -125,6 +172,9 @@ export function useSavedSearches({
     find: (id: string | undefined) => (id ? byId.get(id) : undefined),
     restore,
     save,
+    createView,
+    changeView,
+    renameFolder,
     act,
     setPinned: setPinnedState,
     reorder,

@@ -6,7 +6,9 @@ import { fileKeys } from "@/features/editor/file-keys";
 import { useFileMutations } from "@/features/file-tree/mutations";
 import { refreshAfterRename, vaultKeys } from "@/features/vault/queries";
 
-const rename = vi.hoisted(() => vi.fn(async () => "Library/new.pdf"));
+const rename = vi.hoisted(() =>
+  vi.fn(async () => ({ path: "Library/new.pdf", updated: [], failed: 0 })),
+);
 vi.mock("@/lib/copper", () => ({
   copper: {
     files: { rename },

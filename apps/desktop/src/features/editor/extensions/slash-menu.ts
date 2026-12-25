@@ -1,25 +1,109 @@
-import {
-  autocompletion,
-  type CompletionContext,
+import type {
+  Completion,
+  CompletionContext,
+  CompletionResult,
 } from "@codemirror/autocomplete";
+import type { EditorView } from "@codemirror/view";
+import { frontmatterEnd } from "@/features/editor/extensions/live-preview-decorations";
 
 const SLASH_ITEMS = [
-  { label: "Heading 1", apply: "# " },
-  { label: "Heading 2", apply: "## " },
-  { label: "Heading 3", apply: "### " },
-  { label: "Bullet list", apply: "- " },
-  { label: "Numbered list", apply: "1. " },
-  { label: "Task", apply: "- [ ] " },
-  { label: "Quote", apply: "> " },
-  { label: "Code block", apply: "```\n\n```" },
-  { label: "Divider", apply: "---\n" },
+  { label: "Heading 1", apply: "# ", type: "heading" },
+  { label: "Heading 2", apply: "## ", type: "heading" },
+  { label: "Heading 3", apply: "### ", type: "heading" },
+  { label: "Bullet list", apply: "- ", type: "list" },
+  { label: "Numbered list", apply: "1. ", type: "list" },
+  { label: "Task", apply: "- [ ] ", type: "task" },
+  { label: "Quote", apply: "> ", type: "quote" },
+  { label: "Code block", apply: "```\n\n```", type: "code" },
+  { label: "Divider", apply: "---\n", type: "divider" },
   {
     label: "Table",
     apply: "| Column | Column |\n| --- | --- |\n|  |  |\n",
+    type: "table",
   },
 ] as const;
 
-export function slashCompletions(context: CompletionContext) {
+export interface EditorTemplate {
+  name: string;
+  /** Reads the template with its fields filled in for this note. */
+  load: () => Promise<string>;
+}
+
+const FRONTMATTER = /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/;
+
+/**
+ * Puts a template where the slash was typed. Its properties only fit at the
+ * top of a note, so they are left out when the note already has text.
+ */
+export function insertTemplate(
+  view: EditorView,
+  template: string,
+  from: number,
+  to: number,
+) {
+  const { doc } = view.state;
+  const empty = !(doc.sliceString(0, from) + doc.sliceString(to)).trim();
+  const body = template.replace(FRONTMATTER, "").replace(/^\s*\n/, "");
+  if (empty) {
+    view.dispatch({
+      changes: { from: 0, to: doc.length, insert: template },
+      selection: { anchor: template.length },
+      userEvent: "input.complete",
+      scrollIntoView: true,
+    });
+    return;
+  }
+  const at = Math.max(from, frontmatterEnd(doc) + 1);
+  // Text after the slash on the same line starts a paragraph of its own.
+  const rest = doc.sliceString(to, doc.lineAt(to).to);
+  const insert = body.replace(/\n+$/, "") + (rest.trim() ? "\n\n" : "");
+  view.dispatch({
+    changes: { from: at, to: Math.max(at, to), insert },
+    selection: { anchor: at + insert.length },
+    userEvent: "input.complete",
+    scrollIntoView: true,
+  });
+}
+
+function templateCompletion(
+  template: EditorTemplate,
+  onError: (error: unknown) => void,
+): Completion {
+  return {
+    label: template.name,
+    type: "template",
+    section: { name: "Templates", rank: 0 },
+    info: () => templatePreview(template),
+    apply(view, _completion, from, to) {
+      const doc = view.state.doc;
+      void template
+        .load()
+        .then((text) => {
+          // The note can change while the template loads.
+          if (view.dom.isConnected && view.state.doc === doc)
+            insertTemplate(view, text, from, to);
+        })
+        .catch(onError);
+    },
+  };
+}
+
+async function templatePreview(template: EditorTemplate) {
+  const node = document.createElement("pre");
+  node.className = "cm-copper-template-preview";
+  try {
+    node.textContent = (await template.load()).trim().slice(0, 600);
+  } catch {
+    node.textContent = "This template could not be read.";
+  }
+  return node;
+}
+
+export function slashCompletions(
+  context: CompletionContext,
+  templates: readonly EditorTemplate[] = [],
+  onError: (error: unknown) => void = () => undefined,
+): CompletionResult | null {
   const match = context.matchBefore(/(^|\s)\/[^\s]*/);
   if (!match) {
     return null;
@@ -27,23 +111,18 @@ export function slashCompletions(context: CompletionContext) {
   const slash = match.text.lastIndexOf("/");
   const from = match.from + slash;
   const query = match.text.slice(slash + 1).toLowerCase();
-  const options = SLASH_ITEMS.filter((item) =>
-    item.label.toLowerCase().includes(query),
-  ).map((item) => ({
-    label: item.label,
-    apply: item.apply,
-    type: "keyword" as const,
-  }));
+  const matches = (label: string) => label.toLowerCase().includes(query);
+  const options: Completion[] = [
+    ...templates
+      .filter((template) => matches(template.name))
+      .map((template) => templateCompletion(template, onError)),
+    ...SLASH_ITEMS.filter((item) => matches(item.label)).map((item) => ({
+      ...item,
+      ...(templates.length ? { section: { name: "Blocks", rank: 1 } } : {}),
+    })),
+  ];
   if (options.length === 0) {
     return null;
   }
   return { from, options, filter: false };
-}
-
-export function slashMenu() {
-  return autocompletion({
-    override: [slashCompletions],
-    activateOnTyping: true,
-    icons: false,
-  });
 }

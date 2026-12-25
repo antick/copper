@@ -3,6 +3,10 @@ export type CommandId =
   | "add-pdf-to-library"
   | "new-board"
   | "new-sketch"
+  | "new-note-from-template"
+  | "new-view"
+  | "quiet-writing"
+  | "assistant-rewrite"
   | "open-vault"
   | "quick-open"
   | "global-search"
@@ -203,6 +207,26 @@ export const commandDefinitions: CommandDefinition[] = [
   {
     id: "new-sketch",
     label: "New sketch",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "new-note-from-template",
+    label: "New note from template…",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "new-view",
+    label: "New view…",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "quiet-writing",
+    label: "Quiet writing",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "assistant-rewrite",
+    label: "Rewrite selection with AI…",
     shortcut: { mac: "", default: "" },
   },
   {

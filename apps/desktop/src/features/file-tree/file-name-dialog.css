@@ -1,4 +1,4 @@
-.copper-file-name-form label {
+.copper-file-name-field {
   display: grid;
   gap: 8px;
   color: var(--text-secondary);

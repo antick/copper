@@ -14,6 +14,7 @@ import "@/styles/pane-resizer.css";
 import "@/styles/welcome.css";
 import "@/styles/editor.css";
 import "@/styles/controls.css";
+import "@/styles/note-tools.css";
 import "@/styles/tasks.css";
 import "@/styles/task-surfaces.css";
 import "@/styles/task-editor.css";

@@ -17,6 +17,8 @@ export function FileTreeContextMenu({
   onOpen,
   onOpenLibraryNote,
   onNewDrawing,
+  onStyle,
+  onHide,
 }: {
   children: ReactNode;
   isFolder: boolean;
@@ -32,6 +34,8 @@ export function FileTreeContextMenu({
   onOpen?: () => void;
   onOpenLibraryNote?: () => void;
   onNewDrawing?: (kind: "canvas" | "sketch") => void;
+  onStyle?: (returnFocus: () => void) => void;
+  onHide?: () => void;
 }) {
   const trigger = useRef<HTMLSpanElement>(null);
   const returnFocus = () => trigger.current?.focus();
@@ -95,6 +99,22 @@ export function FileTreeContextMenu({
               >
                 Rename
               </ContextMenu.Item>
+              {isFolder && onStyle ? (
+                <ContextMenu.Item
+                  className="copper-menu-item"
+                  onSelect={() => onStyle(returnFocus)}
+                >
+                  Icon and color…
+                </ContextMenu.Item>
+              ) : null}
+              {isFolder && onHide ? (
+                <ContextMenu.Item
+                  className="copper-menu-item"
+                  onSelect={onHide}
+                >
+                  Hide folder
+                </ContextMenu.Item>
+              ) : null}
               {!isFolder && fileKind === "markdown" ? (
                 <ContextMenu.Item
                   className="copper-menu-item"

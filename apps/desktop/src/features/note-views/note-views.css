@@ -1,0 +1,350 @@
+.copper-note-view {
+  display: flex;
+  overflow: hidden;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  background: var(--editor-bg);
+}
+
+.copper-note-view-header {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 18px 24px 10px;
+}
+
+.copper-note-view-header h2 {
+  overflow: hidden;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 680;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.copper-note-view-header > span {
+  flex: 1;
+  color: var(--text-tertiary);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.copper-view-switch {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--pane-bg);
+  padding: 2px;
+}
+
+.copper-view-switch button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  padding: 4px 9px;
+  font: inherit;
+  font-size: 12px;
+}
+
+.copper-view-switch[data-compact] button {
+  padding: 3px 5px;
+}
+
+.copper-view-switch button[aria-pressed="true"] {
+  background: var(--elevated-bg);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-card);
+}
+
+.copper-note-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 2px 24px 12px;
+  font-size: 12px;
+}
+
+.copper-note-filter,
+.copper-note-filter-add,
+.copper-note-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  height: 28px;
+  margin: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: 7px;
+  background: var(--elevated-bg);
+  color: var(--text-secondary);
+  padding: 0 7px;
+  font: inherit;
+}
+
+.copper-note-filter-add:hover {
+  background: var(--hover-bg);
+}
+
+.copper-note-filter select,
+.copper-note-group select,
+.copper-note-filter input {
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.copper-note-filter option,
+.copper-note-group option {
+  background: var(--elevated-bg);
+}
+
+.copper-note-filter .copper-suggest {
+  width: 110px;
+}
+
+.copper-note-filter > button {
+  display: grid;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-tertiary);
+  padding: 3px;
+  place-items: center;
+}
+
+.copper-note-view-scroll {
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+  padding: 0 12px 24px;
+}
+
+.copper-note-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.copper-note-table thead th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: var(--editor-bg);
+  box-shadow: inset 0 -1px var(--border-subtle);
+  padding: 0;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.copper-note-table thead button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--text-tertiary);
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 550;
+}
+
+.copper-note-table tbody :is(td, th) {
+  max-width: 320px;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  padding: 8px 12px;
+  font-weight: 400;
+  text-align: left;
+}
+
+.copper-note-table tbody tr:hover {
+  background: var(--hover-bg);
+}
+
+.copper-note-table tbody th button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  padding: 0;
+  font: inherit;
+  font-weight: 550;
+  text-align: left;
+}
+
+.copper-note-table tbody th button svg {
+  flex: none;
+  color: var(--text-tertiary);
+}
+
+.copper-note-table tbody th button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.copper-note-field-labels {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.copper-note-field-labels .copper-chip,
+.copper-note-column .copper-chip {
+  font-size: 11px;
+}
+
+.copper-note-view-new {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-tertiary);
+  padding: 7px 12px;
+  font: inherit;
+  font-size: 12.5px;
+}
+
+.copper-note-view-new:hover {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.copper-note-view-more {
+  padding-top: 4px;
+}
+
+.copper-note-board {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 0 24px 24px;
+}
+
+.copper-note-column {
+  display: flex;
+  flex: 1 0 220px;
+  flex-direction: column;
+  max-width: 340px;
+  border-radius: 12px;
+  background: var(--pane-bg);
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  padding: 9px;
+}
+
+.copper-note-column[data-over] {
+  outline-color: var(--accent);
+}
+
+.copper-note-column h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: var(--text-tertiary);
+  padding: 1px 4px 9px;
+  font-size: 12px;
+  font-weight: 450;
+}
+
+.copper-note-column ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.copper-note-card {
+  position: relative;
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  background: var(--elevated-bg);
+  box-shadow: var(--shadow-card);
+}
+
+.copper-note-card[data-dragging] {
+  opacity: 0.4;
+}
+
+.copper-note-card-open {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  border-radius: 9px;
+  color: var(--text-primary);
+  padding: 10px 11px;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+}
+
+button.copper-note-card-open {
+  border: 0;
+  background: transparent;
+}
+
+.copper-note-card strong {
+  overflow-wrap: anywhere;
+  padding-right: 20px;
+  font-weight: 600;
+}
+
+.copper-note-card-fields {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  color: var(--text-tertiary);
+  font-size: 11.5px;
+}
+
+.copper-note-card-fields > span:empty {
+  display: none;
+}
+
+.copper-note-card-move {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  display: grid;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--elevated-bg);
+  color: var(--text-secondary);
+  opacity: 0;
+  place-items: center;
+}
+
+.copper-note-card:hover .copper-note-card-move,
+.copper-note-card-move:focus-visible,
+.copper-note-card-move[data-state="open"] {
+  opacity: 1;
+}
+
+.copper-menu-check {
+  width: 14px;
+}

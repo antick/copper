@@ -1,12 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { withDocumentWriteLock } from "@/features/editor/document-write-lock";
+import { useState } from "react";
 import { fileKeys } from "@/features/editor/file-keys";
 import { useFileNameDialog } from "@/features/file-tree/file-name-dialog";
+import {
+  updateNoteProperties,
+  usePropertyUses,
+} from "@/features/note-views/queries";
 import { PropertyRow } from "@/features/properties/property-row";
+import { vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
-import { flushOpenDocuments } from "@/lib/copper/events";
+import { propertyUses } from "@/lib/copper/note-views";
 
 import "./properties-panel.css";
+
+const notes = (count: number) => `${count} ${count === 1 ? "note" : "notes"}`;
 
 const PRIORITY = ["type", "status", "date", "tags"];
 
@@ -33,34 +40,12 @@ export function PropertiesPanel({
     scope: { id: `properties:${vaultId}:${path}` },
     mutationFn: async (values: Record<string, unknown>) => {
       if (!vaultId || !path) throw new Error("Select a note in a Vault first.");
-      return withDocumentWriteLock(vaultId, path, async () => {
-        await flushOpenDocuments(vaultId);
-        const payload = await copper.properties.update(
-          vaultId ?? "",
-          path ?? "",
-          values,
-        );
-        queryClient.setQueryData(
-          fileKeys.detail(vaultId ?? "", path ?? ""),
-          payload,
-        );
-        return payload;
-      });
-    },
-    onSuccess: async () => {
-      if (vaultId && path) {
-        await copper.search.indexFile(vaultId, path);
-        await Promise.all([
-          queryClient.invalidateQueries({
-            queryKey: fileKeys.properties(vaultId, path),
-          }),
-          queryClient.invalidateQueries({
-            queryKey: ["vault", vaultId, "notes"],
-          }),
-        ]);
-      }
+      await updateNoteProperties(queryClient, vaultId, path, values);
     },
   });
+  // Names and values already in use are only read once a field needs them.
+  const [suggesting, setSuggesting] = useState(false);
+  const uses = usePropertyUses(vaultId, suggesting);
 
   if (!path) {
     return <p className="copper-empty">Select a note to edit frontmatter.</p>;
@@ -107,6 +92,15 @@ export function PropertiesPanel({
       description: "Choose a property name for this note.",
       label: "Property name",
       submitLabel: "Add property",
+      suggestions: async () =>
+        propertyUses(
+          await queryClient.fetchQuery({
+            queryKey: [...vaultKeys.notes(vaultId ?? "", "records"), ""],
+            queryFn: () => copper.search.records(vaultId ?? ""),
+          }),
+        )
+          .filter(({ name }) => !(name in values))
+          .map(({ name, count }) => ({ value: name, detail: notes(count) })),
       onReturnFocus: () => {
         if (trigger instanceof HTMLElement) trigger.focus();
       },
@@ -129,7 +123,11 @@ export function PropertiesPanel({
             : "The property could not be saved."}
         </p>
       ) : null}
-      <fieldset disabled={update.isPending} className="copper-property-fields">
+      <fieldset
+        disabled={update.isPending}
+        className="copper-property-fields"
+        onFocus={() => setSuggesting(true)}
+      >
         <dl>
           {keys.length === 0 ? (
             <p className="copper-empty">No frontmatter yet.</p>
@@ -140,6 +138,14 @@ export function PropertiesPanel({
                 name={key}
                 value={values[key]}
                 onChange={(value) => commit(key, value)}
+                suggestions={
+                  uses
+                    .find((use) => use.name === key)
+                    ?.values.map((use) => ({
+                      value: use.value,
+                      detail: notes(use.count),
+                    })) ?? []
+                }
               />
             ))
           )}

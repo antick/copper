@@ -66,10 +66,13 @@ export function useFileMutations(vaultId: string | undefined) {
       to,
     }: { from: string; to: string } & Omit<FileMutationTarget, "path">) =>
       copper.files.rename(vaultId ?? "", from, to),
-    onSuccess: async (_result, { from, to, kind, fileKind }) => {
+    onSuccess: async (result, { from, to, kind, fileKind }) => {
       if (vaultId) void refreshAfterRename(queryClient, vaultId, from);
       if (kind === "file") {
         await updateIndexForMove(from, to, fileKind === "markdown");
+        // Changed links can also be in Journal entries.
+        if (vaultId && result.updated.length)
+          await invalidateIndexedViews(queryClient, vaultId);
       } else if (vaultId) {
         return rescanFolderChanges(vaultId);
       }

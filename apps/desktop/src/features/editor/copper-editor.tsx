@@ -1,9 +1,19 @@
 import { openSearchPanel } from "@codemirror/search";
+import type { EditorView } from "@codemirror/view";
 import { useQueryClient } from "@tanstack/react-query";
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { showNotice } from "@/components/shell/notice";
 import {
   createCopperEditor,
   reconfigureCopperEditor,
+  setCopperEditorQuiet,
   setCopperEditorReadOnly,
   syncCopperEditorDocument,
 } from "@/features/editor/create-editor";
@@ -12,30 +22,60 @@ import {
   isDocumentWriteLocked,
   waitForDocumentWrite,
 } from "@/features/editor/document-write-lock";
+import { EditorContextMenu } from "@/features/editor/editor-context-menu";
 import type { EditorLink } from "@/features/editor/extensions/link-clicks";
+import { suggestedLink } from "@/features/editor/extensions/link-completions";
+import {
+  findHeading,
+  goToHeading,
+} from "@/features/editor/extensions/note-headings";
+import {
+  type Rewrite,
+  startRewrite,
+} from "@/features/editor/extensions/rewrite";
 import { ExternalChangeBanner } from "@/features/editor/external-change-banner";
 import { loadVaultImage } from "@/features/editor/load-vault-image";
+import {
+  NOTE_HEADING_EVENT,
+  requestNoteHeading,
+  takeNoteHeading,
+} from "@/features/editor/note-heading-requests";
 import {
   loadFirstCandidate,
   noteImageCandidates,
 } from "@/features/editor/note-image-path";
+import { NoteOutline } from "@/features/editor/note-outline";
+import { QuietBar } from "@/features/editor/quiet-bar";
+import { useQuietMode } from "@/features/editor/quiet-mode";
+import { RewriteCard } from "@/features/editor/rewrite-card";
 import { UnavailableDocumentDraft } from "@/features/editor/unavailable-document-draft";
 import {
   type DocumentSaveStatus,
   useEditorDocument,
 } from "@/features/editor/use-editor-document";
 import { exportNote } from "@/features/export/note-export";
-import type { SupportedFileKind } from "@/features/file-tree/types";
+import { isMarkdownPath } from "@/features/file-tree/file-names";
+import {
+  collectSupportedFilePaths,
+  type FileTreeNode,
+  type SupportedFileKind,
+} from "@/features/file-tree/types";
 import { resolveNoteLink } from "@/features/journal/journal-notes";
 import {
   pdfPageLink,
   requestPdfPage,
 } from "@/features/library/pdf-page-requests";
 import { useSettings } from "@/features/settings/settings-provider";
+import {
+  fillTemplate,
+  templateName,
+  templatePaths,
+} from "@/features/templates/template";
 import { vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 import type { FlushDocumentsDetail } from "@/lib/copper/events";
 import type { SearchHit } from "@/lib/copper/search";
+import { fileStem } from "@/lib/paths";
 import {
   DOCUMENT_WRITE_EVENT,
   MISSING_DOCUMENT_MESSAGE,
@@ -44,6 +84,8 @@ import {
 const Reader = lazy(() =>
   import("@/reader/reader").then((m) => ({ default: m.Reader })),
 );
+/** Asks the focused editor to rewrite its selection with AI. */
+export const REWRITE_SELECTION_EVENT = "copper:rewrite-selection";
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|svg|avif)$/i;
 
 export function CopperEditor({
@@ -71,7 +113,10 @@ export function CopperEditor({
   focused?: boolean;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const viewRef = useRef<ReturnType<typeof createCopperEditor> | null>(null);
+  const viewRef = useRef<EditorView | null>(null);
+  const [view, setView] = useState<EditorView | null>(null);
+  const [rewrite, setRewrite] = useState<Rewrite | null>(null);
+  const quiet = useQuietMode();
   const settings = useSettings();
   const document = useEditorDocument(vaultId, path, onSaveStatus);
   const queryClient = useQueryClient();
@@ -143,6 +188,12 @@ export function CopperEditor({
         queryClient.getQueryData<SearchHit[]>(
           vaultKeys.notes(vaultId, "all"),
         ) ?? [];
+      const [name = "", ...rest] = link.target.split("#");
+      const heading = rest.join("#").trim();
+      if (!name.trim()) {
+        if (heading) requestNoteHeading(vaultId, path, heading);
+        return;
+      }
       const target =
         resolveNoteLink(notes, link.target) ??
         (await copper.search.notePathByTitle(
@@ -150,14 +201,115 @@ export function CopperEditor({
           link.target.split("#")[0]?.trim() ?? link.target,
         ));
       if (!target) throw new Error(`No note named “${link.target}”.`);
+      if (heading) requestNoteHeading(vaultId, target, heading);
       current.current.onLink?.(target);
       return;
     }
     const target = relativePath(path, link.target);
     const page = pdfPageLink(link.target);
     if (page) requestPdfPage({ vaultId, path: target, page: page.page });
+    const fragment = link.target.split("#")[1];
+    if (fragment && isMarkdownPath(target))
+      requestNoteHeading(vaultId, target, decodeFragment(fragment));
     current.current.onLink?.(target);
   }
+
+  function templates() {
+    const folder = current.current.settings.templatesFolder;
+    const tree = queryClient.getQueryData<FileTreeNode>(
+      vaultKeys.tree(vaultId),
+    );
+    return templatePaths(collectSupportedFilePaths(tree), folder)
+      .filter((template) => template !== path)
+      .map((template) => ({
+        name: templateName(template, folder),
+        load: async () =>
+          fillTemplate((await copper.files.read(vaultId, template))[0], {
+            title: fileStem(path),
+          }),
+      }));
+  }
+  const templatesRef = useRef(templates);
+  templatesRef.current = templates;
+
+  async function copyHeadingLink(heading: string) {
+    try {
+      // The index knows if this note's name needs its folder.
+      const found = await copper.search.suggestLinks(
+        vaultId,
+        `${path.replace(/\.md$/i, "")}#${heading}`,
+        "",
+      );
+      const suggestion = found.find((item) => item.heading === heading) ?? {
+        path,
+        title: fileStem(path),
+        heading,
+        link: null,
+      };
+      // Outside this note, a relative link would lead somewhere else.
+      await navigator.clipboard.writeText(suggestedLink(suggestion, ""));
+      showNotice({ text: "Link to this heading copied." });
+    } catch (cause) {
+      showNotice({ text: `Couldn’t copy the link: ${messageOf(cause)}` });
+    }
+  }
+
+  async function makeIssue(text: string) {
+    try {
+      const line = text.split("\n")[0] ?? "";
+      const title = line
+        .replace(
+          /^\s*(?:#{1,6}\s+|>\s?|(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)/,
+          "",
+        )
+        .trim()
+        .slice(0, 100);
+      if (!title) return;
+      await copper.tasks.createIssue(vaultId, {
+        title,
+        ...(text.trim() === line.trim() ? {} : { body: text }),
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ["vault", vaultId, "tasks"],
+      });
+      showNotice({ text: `Issue created: ${title}` });
+    } catch (cause) {
+      showNotice({ text: `Couldn’t create the issue: ${messageOf(cause)}` });
+    }
+  }
+
+  const quietHere = quiet.on && focused && !reading && fileKind === "markdown";
+  useEffect(() => {
+    if (!view) return;
+    if (!quietHere) return;
+    setCopperEditorQuiet(view, quiet.dim);
+    // The menu or palette that turned it on gives focus back first.
+    const timer = window.setTimeout(() => view.focus());
+    return () => {
+      window.clearTimeout(timer);
+      if (view.dom.isConnected) setCopperEditorQuiet(view, null);
+    };
+  }, [view, quietHere, quiet.dim]);
+
+  useEffect(() => {
+    if (!view || reading) return;
+    const show = () => {
+      const name = takeNoteHeading(vaultId, path);
+      const heading = name && findHeading(view.state, name);
+      if (heading) goToHeading(view, heading.from);
+    };
+    show();
+    window.addEventListener(NOTE_HEADING_EVENT, show);
+    return () => window.removeEventListener(NOTE_HEADING_EVENT, show);
+  }, [view, reading, vaultId, path]);
+
+  useEffect(() => {
+    const onRewrite = () => {
+      if (view && focused && !reading) startRewrite(view);
+    };
+    window.addEventListener(REWRITE_SELECTION_EVENT, onRewrite);
+    return () => window.removeEventListener(REWRITE_SELECTION_EVENT, onRewrite);
+  }, [view, focused, reading]);
 
   // The editor is created once; the ref keeps the latest link handler.
   const openLinkRef = useRef(openEditorLink);
@@ -197,6 +349,13 @@ export function CopperEditor({
       onDocChanged: (contents) => {
         current.current.onInteraction?.();
         current.current.document.changed(contents);
+      },
+      onRewrite: setRewrite,
+      completions: {
+        path,
+        suggestLinks: (text) => copper.search.suggestLinks(vaultId, text, path),
+        templates: () => templatesRef.current(),
+        onError: (cause) => showNotice({ text: messageOf(cause) }),
       },
       onOpenLink: (link) => {
         void openLinkRef
@@ -241,6 +400,7 @@ export function CopperEditor({
           : undefined,
     });
     viewRef.current = view;
+    setView(view);
     setCopperEditorReadOnly(view, isDocumentWriteLocked(vaultId, path));
   }, [
     document.query.data,
@@ -260,6 +420,8 @@ export function CopperEditor({
     if (!document.missing) return;
     viewRef.current?.destroy();
     viewRef.current = null;
+    setView(null);
+    setRewrite(null);
   }, [document.missing]);
 
   useLayoutEffect(() => {
@@ -300,6 +462,14 @@ export function CopperEditor({
   }
   if (!document.query.data || document.initializing)
     return <div className="copper-empty">Opening file…</div>;
+  const host = (
+    <div
+      style={reading ? { display: "none" } : undefined}
+      ref={hostRef}
+      className="copper-editor-host"
+      data-testid="copper-editor"
+    />
+  );
   return (
     <div className="copper-editor-document">
       <ExternalChangeBanner
@@ -366,14 +536,43 @@ export function CopperEditor({
           />
         </Suspense>
       )}
-      <div
-        style={reading ? { display: "none" } : undefined}
-        ref={hostRef}
-        className="copper-editor-host"
-        data-testid="copper-editor"
-      />
+      {fileKind === "markdown" ? (
+        <EditorContextMenu
+          view={() => viewRef.current}
+          path={path}
+          onLinkToHeading={(heading) => void copyHeadingLink(heading)}
+          onMakeTask={(text) => void makeIssue(text)}
+        >
+          {host}
+        </EditorContextMenu>
+      ) : (
+        host
+      )}
+      {view && !reading && !quietHere && fileKind === "markdown" ? (
+        <NoteOutline view={view} />
+      ) : null}
+      {view && quietHere ? <QuietBar view={view} /> : null}
+      {view && rewrite ? (
+        <RewriteCard
+          key={rewrite.original}
+          view={view}
+          rewrite={rewrite}
+          title={fileStem(path)}
+        />
+      ) : null}
     </div>
   );
+}
+
+const messageOf = (cause: unknown) =>
+  cause instanceof Error ? cause.message : String(cause);
+
+function decodeFragment(fragment: string) {
+  try {
+    return decodeURIComponent(fragment);
+  } catch {
+    return fragment;
+  }
 }
 
 function relativePath(path: string, ref: string) {

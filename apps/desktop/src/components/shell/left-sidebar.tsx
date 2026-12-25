@@ -1,6 +1,14 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { FilePlus2, FolderPlus, Plus, Star, StickyNote } from "lucide-react";
-import { useRef } from "react";
+import {
+  FilePlus2,
+  FolderPlus,
+  NotepadText,
+  Plus,
+  Star,
+  StickyNote,
+  Table2,
+} from "lucide-react";
+import { type ComponentProps, useRef } from "react";
 import { TitleRegion } from "@/components/shell/title-region";
 import { useFileNameDialog } from "@/features/file-tree/file-name-dialog";
 import { childPath } from "@/features/file-tree/file-names";
@@ -23,6 +31,15 @@ const NAV = [
   { id: "all", label: "All Notes", icon: StickyNote },
   { id: "favorites", label: "Favorites", icon: Star },
 ] as const;
+
+type FolderLookProps = Pick<
+  ComponentProps<typeof FileTree>,
+  | "folderStyles"
+  | "onFolderStyle"
+  | "hiddenFolders"
+  | "onHideFolder"
+  | "onLinksUpdated"
+>;
 
 export function LeftSidebar({
   selectedNav = "all",
@@ -47,6 +64,9 @@ export function LeftSidebar({
   savedSearches,
   selectedSearchId,
   onOpenSavedSearch,
+  onNewFromTemplate,
+  onNewView,
+  ...folderProps
 }: {
   selectedNav?: string;
   onSelectNav?: (id: string) => void;
@@ -71,7 +91,9 @@ export function LeftSidebar({
   savedSearches?: SavedSearchesModel;
   selectedSearchId?: string;
   onOpenSavedSearch?: (search: SavedSearch) => void;
-}) {
+  onNewFromTemplate?: () => void;
+  onNewView?: () => void;
+} & FolderLookProps) {
   const tree = useVaultTree(vaultId);
   const mutations = useFileMutations(vaultId);
   const { requestName, nameDialog } = useFileNameDialog();
@@ -198,6 +220,24 @@ export function LeftSidebar({
                   <FilePlus2 size={14} strokeWidth={1.75} />
                   New note
                 </DropdownMenu.Item>
+                {onNewFromTemplate ? (
+                  <DropdownMenu.Item
+                    className="copper-menu-item copper-menu-item-with-icon"
+                    onSelect={onNewFromTemplate}
+                  >
+                    <NotepadText size={14} strokeWidth={1.75} />
+                    New note from template…
+                  </DropdownMenu.Item>
+                ) : null}
+                {onNewView ? (
+                  <DropdownMenu.Item
+                    className="copper-menu-item copper-menu-item-with-icon"
+                    onSelect={onNewView}
+                  >
+                    <Table2 size={14} strokeWidth={1.75} />
+                    New view…
+                  </DropdownMenu.Item>
+                ) : null}
                 <DropdownMenu.Item
                   className="copper-menu-item copper-menu-item-with-icon"
                   onSelect={() =>
@@ -233,6 +273,7 @@ export function LeftSidebar({
           onPathRenamed={onPathRenamed}
           onPathRemoved={onPathRemoved}
           onBeforeFileOperation={onBeforeFileOperation}
+          {...folderProps}
         />
       </div>
       {nameDialog}
@@ -255,6 +296,7 @@ function FolderSection({
   onPathRenamed,
   onPathRemoved,
   onBeforeFileOperation,
+  ...folderProps
 }: {
   tree?: FileTreeNode;
   pending?: boolean;
@@ -270,7 +312,7 @@ function FolderSection({
   onPathRenamed?: (from: string, to: string) => void;
   onPathRemoved?: (path: string) => void;
   onBeforeFileOperation?: () => Promise<void>;
-}) {
+} & FolderLookProps) {
   if (pending) {
     return <p className="copper-empty">Loading folders…</p>;
   }
@@ -301,6 +343,7 @@ function FolderSection({
       onPathRenamed={onPathRenamed}
       onPathRemoved={onPathRemoved}
       onBeforeFileOperation={onBeforeFileOperation}
+      {...folderProps}
     />
   );
 }

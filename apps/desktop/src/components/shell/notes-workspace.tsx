@@ -1,4 +1,10 @@
-import type { Dispatch, ReactNode, RefObject, SetStateAction } from "react";
+import type {
+  ComponentProps,
+  Dispatch,
+  ReactNode,
+  RefObject,
+  SetStateAction,
+} from "react";
 import { useEffect, useRef, useState } from "react";
 import { EditorPane } from "@/components/shell/editor-pane";
 import { focusEditorPane } from "@/components/shell/editor-pane-focus";
@@ -7,6 +13,7 @@ import { NoteListPane } from "@/components/shell/note-list-pane";
 import { PropertiesPane } from "@/components/shell/properties-pane";
 import { SplitDivider } from "@/components/shell/split-divider";
 import type { NoteWorkspaceActions } from "@/components/shell/use-note-workspace-actions";
+import { WorkspaceTopBar } from "@/components/shell/workspace-top-bar";
 import { PaneResizer } from "@/components/ui/pane-resizer";
 import { BoardPane } from "@/features/boards/board-pane";
 import { CopperEditor } from "@/features/editor/copper-editor";
@@ -20,6 +27,10 @@ import {
 import type { NoteFileActions } from "@/features/file-tree/note-context-menu";
 import type { SupportedFileKind } from "@/features/file-tree/types";
 import { PdfReaderPane } from "@/features/library/pdf-reader-pane";
+import {
+  NoteViewPane,
+  NoteViewSwitch,
+} from "@/features/note-views/note-view-pane";
 import type { SavedSearchesModel } from "@/features/search/use-saved-searches";
 import { SketchPane } from "@/features/sketch/sketch-pane";
 import {
@@ -28,6 +39,7 @@ import {
   type SessionAction,
   type SessionState,
 } from "@/features/tabs/session-reducer";
+import type { NoteRecord, NoteView } from "@/lib/copper/note-views";
 import type { SavedSearch } from "@/lib/copper/saved-searches";
 import type { SearchHit } from "@/lib/copper/search";
 import type { CopperSettings } from "@/lib/copper/settings";
@@ -81,6 +93,14 @@ export function NotesWorkspace({
   onSearch,
   onToggleNoteList,
   onOpenInTasks,
+  view,
+  onChangeView,
+  onUpdateProperty,
+  onNewInView,
+  onNewFromTemplate,
+  onNewView,
+  onOpenFolder,
+  folderLooks = {},
 }: {
   children?: ReactNode;
   vaultId?: string;
@@ -120,10 +140,24 @@ export function NotesWorkspace({
   onSearch: () => void;
   onToggleNoteList: () => void;
   onOpenInTasks?: () => void;
+  /** The saved search that fills the workspace as a table or board. */
+  view?: { search: SavedSearch; notes?: NoteRecord[] };
+  onChangeView?: (search: SavedSearch, view: NoteView) => void;
+  onUpdateProperty?: (path: string, name: string, value: string) => void;
+  onNewInView?: (search: SavedSearch, values: Record<string, string>) => void;
+  onNewFromTemplate?: () => void;
+  onNewView?: () => void;
+  onOpenFolder?: (folder: string) => void;
+  /** How folders look in the sidebar and above a note's title. */
+  folderLooks?: Pick<
+    ComponentProps<typeof LeftSidebar>,
+    "folderStyles" | "onFolderStyle" | "hiddenFolders" | "onHideFolder"
+  >;
 }) {
   // Reading mode and save status belong to a pane, keyed by its stable id.
   const [reading, setReading] = useState<Record<number, boolean>>({});
   const [saveStatus, setSaveStatus] = useState<Record<number, SaveStatus>>({});
+  const activeSavedSearch = savedSearches?.find(activeSavedSearchId);
   const panesRef = useRef<HTMLDivElement>(null);
   const panes = editorPanes(session);
   const split = panes.length > 1;
@@ -211,6 +245,8 @@ export function NotesWorkspace({
         }}
         reading={paneReading}
         onRead={() => setPaneReading(!paneReading)}
+        folderStyles={folderLooks.folderStyles}
+        onOpenFolder={onOpenFolder}
         path={path}
         fileKind={file.kind}
         archived={file.archived}
@@ -368,6 +404,10 @@ export function NotesWorkspace({
             savedSearches={savedSearches}
             selectedSearchId={activeSavedSearchId}
             onOpenSavedSearch={onOpenSavedSearch}
+            onNewFromTemplate={onNewFromTemplate}
+            onNewView={onNewView}
+            onLinksUpdated={actions.reportLinks}
+            {...folderLooks}
             fileActions={fileActions}
             onFileCreated={actions.openPinned}
             onPathRenamed={actions.renameSessionPaths}
@@ -382,9 +422,60 @@ export function NotesWorkspace({
           />
         </>
       ) : null}
-      {settings.navigationLayout === "note-list" ? (
+      {view ? (
+        <div className="copper-note-view-pane">
+          <WorkspaceTopBar
+            title={view.search.name}
+            canGoBack={false}
+            canGoForward={false}
+            firstVisible={session.leftCollapsed}
+            onRestoreSidebar={
+              session.leftCollapsed
+                ? () => updateSession({ type: "toggle-left" })
+                : undefined
+            }
+            onSearch={onSearch}
+          />
+          <NoteViewPane
+            key={view.search.id}
+            vaultId={vaultId}
+            search={view.search}
+            notes={view.notes}
+            onChange={(next) => onChangeView?.(view.search, next)}
+            onOpen={actions.openPreview}
+            onPin={actions.openPinned}
+            onNewNote={(values) => onNewInView?.(view.search, values)}
+            onUpdateProperty={(path, name, value) =>
+              onUpdateProperty?.(path, name, value)
+            }
+            fileActions={fileActions}
+          />
+        </div>
+      ) : null}
+      {!view && settings.navigationLayout === "note-list" ? (
         <>
           <NoteListPane
+            viewSwitch={
+              activeSavedSearch && onChangeView ? (
+                <NoteViewSwitch
+                  compact
+                  mode="list"
+                  onChange={(mode) => {
+                    const {
+                      id: _id,
+                      name: _name,
+                      query: _query,
+                      ...current
+                    } = activeSavedSearch;
+                    if (mode !== "list")
+                      onChangeView(activeSavedSearch, {
+                        ...current,
+                        view: mode,
+                      });
+                  }}
+                />
+              ) : undefined
+            }
             title={listTitle}
             vaultId={vaultId}
             scope={nav === "folder" ? folder : "all"}
@@ -410,7 +501,7 @@ export function NotesWorkspace({
           <PaneResizer cssVar="--note-list-width" min={220} max={480} />
         </>
       ) : null}
-      <div className="copper-editor-group">
+      <div className="copper-editor-group" hidden={Boolean(view)}>
         <div
           className="copper-editor-panes"
           ref={panesRef}
@@ -440,7 +531,7 @@ export function NotesWorkspace({
         </div>
       </div>
       {actions.nameDialog}
-      {activeIsMarkdown && !session.rightCollapsed ? (
+      {!view && activeIsMarkdown && !session.rightCollapsed ? (
         <>
           <PaneResizer cssVar="--properties-width" min={220} max={420} invert />
           <PropertiesPane

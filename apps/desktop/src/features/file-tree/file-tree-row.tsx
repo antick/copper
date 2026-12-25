@@ -11,8 +11,10 @@ import {
   Waypoints,
 } from "lucide-react";
 import { forwardRef, type HTMLAttributes } from "react";
+import { FolderIcon } from "@/features/file-tree/folder-icon";
 import { treeVisibleName } from "@/features/file-tree/tree-visible-name";
 import type { VisibleTreeRow } from "@/features/file-tree/types";
+import type { FolderStyle } from "@/lib/copper/folder-styles";
 import { LEFT_ROW_INSET } from "@/lib/left-pane-layout";
 
 export const TREE_ROW_BASE_INSET = LEFT_ROW_INSET;
@@ -41,6 +43,8 @@ export const FileTreeRow = forwardRef<
     onPinFile?: () => void;
     /** Notes, PDFs, boards and sketches inside a folder, nested included. */
     noteCount?: number;
+    /** Icon and color chosen for a folder. */
+    folderStyle?: FolderStyle;
   } & HTMLAttributes<HTMLDivElement>
 >(function FileTreeRow(
   {
@@ -51,6 +55,7 @@ export const FileTreeRow = forwardRef<
     onToggle,
     onPinFile,
     noteCount,
+    folderStyle,
     ...props
   },
   ref,
@@ -116,13 +121,21 @@ export const FileTreeRow = forwardRef<
         }
       }}
     >
-      <Icon
-        className="copper-tree-icon"
-        size={TREE_ROW_ICON_SIZE}
-        strokeWidth={1.75}
-        aria-hidden="true"
-        style={ROW_ICON_STYLE}
-      />
+      {isFolder && folderStyle ? (
+        <FolderIcon
+          className="copper-tree-icon"
+          style={folderStyle}
+          size={TREE_ROW_ICON_SIZE}
+        />
+      ) : (
+        <Icon
+          className="copper-tree-icon"
+          size={TREE_ROW_ICON_SIZE}
+          strokeWidth={1.75}
+          aria-hidden="true"
+          style={ROW_ICON_STYLE}
+        />
+      )}
       <span className="copper-tree-name">{visibleName}</span>
       {!isFolder && row.node.typeLabel ? (
         <span className="copper-tree-type" aria-hidden="true">

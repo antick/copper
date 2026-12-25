@@ -15,7 +15,19 @@ vi.mock("@/lib/copper", () => ({
       read: (...args: unknown[]) => mocks.read(...args),
       update: (...args: unknown[]) => mocks.update(...args),
     },
-    search: { indexFile: async () => undefined },
+    search: {
+      indexFile: async () => undefined,
+      records: async () => [
+        {
+          path: "Other.md",
+          title: "Other",
+          snippet: "",
+          tags: [],
+          mtimeNs: 1,
+          properties: { budget: 3, status: "active" },
+        },
+      ],
+    },
   },
 }));
 vi.mock("@/lib/copper/events", () => ({
@@ -75,7 +87,7 @@ it("adds properties with the shared app dialog and restores focus on cancel", as
   mount();
   const trigger = await screen.findByRole("button", { name: "Add property" });
   await user.click(trigger);
-  const input = await screen.findByRole("textbox", { name: "Property name" });
+  const input = await screen.findByRole("combobox", { name: "Property name" });
   expect(input).toHaveFocus();
   await user.type(input, "author{Enter}");
   await waitFor(() =>
@@ -84,7 +96,7 @@ it("adds properties with the shared app dialog and restores focus on cancel", as
   expect(prompt).not.toHaveBeenCalled();
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   await user.click(trigger);
-  await screen.findByRole("textbox", { name: "Property name" });
+  await screen.findByRole("combobox", { name: "Property name" });
   await user.keyboard("{Escape}");
   await waitFor(() => expect(trigger).toHaveFocus());
   prompt.mockRestore();
@@ -94,7 +106,7 @@ it("keeps duplicate property errors in the dialog without changing the note", as
   mount();
   await user.click(await screen.findByRole("button", { name: "Add property" }));
   await user.type(
-    await screen.findByRole("textbox", { name: "Property name" }),
+    await screen.findByRole("combobox", { name: "Property name" }),
     "status{Enter}",
   );
   expect(await screen.findByRole("alert")).toHaveTextContent("already exists");
@@ -115,5 +127,30 @@ it("shows the line and reason when the frontmatter is invalid", async () => {
   );
   expect(alert).toHaveTextContent(
     "Fix the YAML in the note to edit properties.",
+  );
+});
+
+it("suggests property names and values already used in other notes", async () => {
+  const user = userEvent.setup();
+  mount();
+  await user.click(await screen.findByRole("button", { name: "Add property" }));
+  await user.type(
+    await screen.findByRole("combobox", { name: "Property name" }),
+    "bud",
+  );
+  expect(await screen.findByRole("option", { name: /budget/ })).toBeVisible();
+  // The note has a status already, so it is not offered again.
+  expect(screen.queryByRole("option", { name: /status/ })).toBeNull();
+  await user.keyboard("{ArrowDown}{Enter}{Enter}");
+  await waitFor(() =>
+    expect(mocks.update).toHaveBeenCalledWith("v", "Note.md", { budget: "" }),
+  );
+  const status = await screen.findByRole("combobox", { name: "Status" });
+  await user.click(status);
+  await user.click(await screen.findByRole("option", { name: /active/ }));
+  await waitFor(() =>
+    expect(mocks.update).toHaveBeenCalledWith("v", "Note.md", {
+      status: "active",
+    }),
   );
 });

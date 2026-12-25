@@ -69,6 +69,54 @@ export function applyMarkdownFormat(view: EditorView, format: MarkdownFormat) {
   return true;
 }
 
+export type LineKind =
+  | "text"
+  | "heading1"
+  | "heading2"
+  | "heading3"
+  | "list"
+  | "ordered"
+  | "task"
+  | "quote";
+
+const LINE_MARK =
+  /^(\s*)(?:#{1,6}\s+|>\s?|(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)?/;
+
+/** Turns the selected lines into another kind, replacing the old mark. */
+export function turnLinesInto(view: EditorView, kind: LineKind) {
+  const { doc, selection } = view.state;
+  const { from, to } = selection.main;
+  const first = doc.lineAt(from);
+  const last = doc.lineAt(to > from ? to - 1 : to);
+  let count = 0;
+  const lines = doc
+    .sliceString(first.from, last.to)
+    .split("\n")
+    .map((line) => {
+      if (!line.trim() && first.number !== last.number) return line;
+      const [mark = "", indent = ""] = LINE_MARK.exec(line) ?? [];
+      count += 1;
+      const prefix = {
+        text: "",
+        heading1: "# ",
+        heading2: "## ",
+        heading3: "### ",
+        list: "- ",
+        ordered: `${count}. `,
+        task: "- [ ] ",
+        quote: "> ",
+      }[kind];
+      return `${kind.startsWith("heading") ? "" : indent}${prefix}${line.slice(mark.length)}`;
+    });
+  const insert = lines.join("\n");
+  view.dispatch({
+    changes: { from: first.from, to: last.to, insert },
+    selection: { anchor: first.from + insert.length },
+    userEvent: "input.format",
+  });
+  view.focus();
+}
+
 export const markdownFormattingKeymap: KeyBinding[] = [
   { key: "Mod-b", run: (view) => applyMarkdownFormat(view, "bold") },
   { key: "Mod-i", run: (view) => applyMarkdownFormat(view, "italic") },

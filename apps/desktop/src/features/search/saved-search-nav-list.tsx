@@ -21,10 +21,12 @@ import {
   Pencil,
   Pin,
   PinOff,
+  SquareKanban,
+  Table2,
   Trash2,
 } from "lucide-react";
 import { useRef } from "react";
-import { useNoteList } from "@/features/search/queries";
+import { useSavedSearchNotes } from "@/features/note-views/queries";
 import type { SavedSearchAction } from "@/features/search/use-saved-searches";
 import type { SavedSearch } from "@/lib/copper/saved-searches";
 import { SEARCH_LIMIT } from "../../../shared/search-limit";
@@ -49,11 +51,19 @@ function SavedSearchRow({
   const sortable = useSortable({ id: search.id });
   const button = useRef<HTMLButtonElement | null>(null);
   // Shares the Vault search query key, so results refresh after indexing.
-  const results = useNoteList(vaultId, "all", search.query);
+  const results = useSavedSearchNotes(vaultId, search);
   const found = results.data?.length;
+  const Icon =
+    search.view === "table"
+      ? Table2
+      : search.view === "board"
+        ? SquareKanban
+        : ListFilter;
   // The search stops at its limit, so there can be more.
   const count =
-    found !== undefined && found >= SEARCH_LIMIT ? `${SEARCH_LIMIT}+` : found;
+    search.query && found !== undefined && found >= SEARCH_LIMIT
+      ? `${SEARCH_LIMIT}+`
+      : found;
   const returnFocus = () => button.current?.focus();
   return (
     <li
@@ -74,12 +84,12 @@ function SavedSearchRow({
             type="button"
             className="copper-nav-item"
             data-selected={selected}
-            title={search.query}
+            title={search.query || search.name}
             {...sortable.attributes}
             {...sortable.listeners}
             onClick={onOpen}
           >
-            <ListFilter size={14} strokeWidth={1.75} aria-hidden />
+            <Icon size={14} strokeWidth={1.75} aria-hidden />
             <span className="copper-nav-item-label">{search.name}</span>
             {count === undefined ? null : (
               <span className="copper-nav-count">{count}</span>

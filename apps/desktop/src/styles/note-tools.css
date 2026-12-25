@@ -1,0 +1,439 @@
+/* Quiet writing: only the note that is being written stays on screen. */
+.copper-shell[data-quiet] {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.copper-shell[data-quiet] .copper-workspace,
+.copper-shell[data-quiet] .copper-workspace > .copper-panes {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.copper-shell[data-quiet]
+  :is(
+    .copper-activity-rail,
+    .copper-status-bar,
+    .copper-resizer,
+    .copper-split-divider,
+    .copper-pane-left,
+    .copper-pane-list,
+    .copper-pane-properties,
+    .copper-assistant,
+    .copper-workspace-top-bar,
+    .copper-document-title,
+    .copper-editor-slot:has([data-focused="false"])
+  ) {
+  display: none;
+}
+
+.copper-pane-editor .copper-editor-host .cm-editor.cm-copper-quiet {
+  max-width: 660px;
+}
+
+.copper-pane-editor .copper-editor-host .cm-copper-quiet .cm-content {
+  padding-block: 40vh 45vh;
+}
+
+.cm-copper-quiet .cm-scroller {
+  scrollbar-width: none;
+}
+
+.copper-shell[data-quiet] .copper-notice-region {
+  bottom: 52px;
+}
+
+.cm-copper-quiet .cm-copper-block-handle {
+  display: none;
+}
+
+.cm-copper-dim {
+  opacity: 0.38;
+}
+
+@media (prefers-contrast: more) {
+  .cm-copper-dim {
+    opacity: 0.7;
+  }
+}
+
+.copper-quiet-bar {
+  position: absolute;
+  z-index: 10;
+  right: 0;
+  bottom: 14px;
+  left: 0;
+  display: flex;
+  width: max-content;
+  align-items: center;
+  gap: 16px;
+  margin-inline: auto;
+  border-radius: 8px;
+  background: var(--editor-bg);
+  color: var(--text-tertiary);
+  padding: 4px 12px;
+  font-size: 12px;
+}
+
+.copper-quiet-bar label {
+  display: flex;
+  gap: 4px;
+}
+
+.copper-quiet-bar :is(select, button) {
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-secondary);
+  padding: 0 2px;
+  font: inherit;
+}
+
+.copper-quiet-bar option {
+  background: var(--elevated-bg);
+}
+
+/* Messages at the bottom of the window. */
+.copper-notice-region {
+  position: absolute;
+  z-index: 70;
+  right: 0;
+  bottom: calc(var(--status-height) + 12px);
+  left: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.copper-notice {
+  display: flex;
+  max-width: min(560px, calc(100% - 32px));
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  background: var(--elevated-bg);
+  box-shadow: 0 8px 24px rgba(28, 27, 25, 0.16);
+  color: var(--text-primary);
+  padding: 7px 8px 7px 13px;
+  font-size: 13px;
+  pointer-events: auto;
+}
+
+.copper-notice span {
+  overflow-wrap: anywhere;
+}
+
+.copper-notice button {
+  flex: none;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-secondary);
+  padding: 3px 7px;
+  font: inherit;
+}
+
+.copper-notice button:hover {
+  background: var(--hover-bg);
+}
+
+.copper-notice button:not([aria-label]) {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Folder path above a note's title. */
+.copper-document-folders {
+  display: flex;
+  overflow: hidden;
+  align-items: center;
+  margin: -12px 0 2px;
+  color: var(--text-tertiary);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: normal;
+  line-height: 18px;
+}
+
+.copper-document-folders button {
+  display: inline-flex;
+  overflow: hidden;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  font: inherit;
+  white-space: nowrap;
+}
+
+.copper-document-folders button:not(:disabled):hover {
+  color: var(--text-primary);
+}
+
+.copper-document-folders button + button::before {
+  margin-inline: 6px 1px;
+  content: "›";
+}
+
+.copper-folder-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.copper-folder-style {
+  display: grid;
+}
+
+.copper-folder-colors {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.copper-folder-colors > button[role="radio"] {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--pane-bg);
+  place-items: center;
+}
+
+.copper-folder-colors > button[aria-checked="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.copper-folder-colors > .copper-text-button {
+  margin-left: auto;
+}
+
+/* Headings at the right edge of a note. */
+.copper-note-outline {
+  position: absolute;
+  z-index: 6;
+  top: 24px;
+  right: 14px;
+}
+
+.copper-note-outline-ticks {
+  display: grid;
+  max-height: 50vh;
+  overflow: hidden;
+  gap: 8px;
+  justify-items: end;
+  padding: 6px 0 6px 8px;
+}
+
+.copper-note-outline-ticks i {
+  width: 14px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--border-strong);
+}
+
+.copper-note-outline-ticks i[data-level="1"] {
+  width: 10px;
+}
+
+.copper-note-outline-ticks i[data-level="2"] {
+  width: 6px;
+}
+
+.copper-note-outline-ticks i[data-active] {
+  width: 18px;
+  background: var(--accent);
+}
+
+/* Kept in the page so the keyboard can reach the headings. */
+.copper-note-outline ol {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: max-content;
+  max-width: 260px;
+  max-height: min(420px, 60vh);
+  margin: 0;
+  opacity: 0;
+  list-style: none;
+  pointer-events: none;
+}
+
+.copper-note-outline:is(:hover, :focus-within) ol {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.copper-note-outline ol button {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.copper-note-outline ol button:hover {
+  background: var(--hover-bg);
+}
+
+.copper-note-outline ol button[aria-current] {
+  background: var(--nav-selected-bg);
+  color: var(--nav-selected-fg);
+}
+
+/* Rewriting a passage with AI. */
+.cm-copper-rewrite-target {
+  background: var(--selection);
+}
+
+.cm-copper-rewrite-old {
+  background: var(--pill-red-bg);
+  color: var(--text-secondary);
+  text-decoration: line-through;
+  text-decoration-color: var(--pill-red-fg);
+}
+
+.copper-rewrite {
+  display: grid;
+  gap: 8px;
+  padding: 8px 0 10px;
+  font-family: "Inter Variable", system-ui, sans-serif;
+  line-height: 1.5;
+  white-space: normal;
+}
+
+.copper-rewrite-new {
+  border-radius: 7px;
+  background: var(--pill-green-bg);
+  color: var(--text-primary);
+  padding: 8px 11px;
+  font: var(--editor-font, inherit);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.copper-rewrite-controls {
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--elevated-bg);
+  box-shadow: 0 10px 30px rgba(28, 27, 25, 0.12);
+  color: var(--text-primary);
+  padding: 9px;
+  font-size: 13px;
+}
+
+.copper-rewrite form {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--accent);
+  padding: 2px 4px 9px;
+}
+
+.copper-rewrite form input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  outline: none;
+}
+
+.copper-rewrite [role="alert"] {
+  margin: 0 4px 9px;
+  color: var(--destructive);
+}
+
+.copper-rewrite-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.copper-rewrite-actions > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-tertiary);
+  font-size: 11.5px;
+}
+
+.copper-rewrite-actions > .copper-text-button {
+  margin-left: auto;
+  padding: 4px 8px;
+}
+
+.copper-rewrite .copper-rewrite-primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--text-inverse);
+}
+
+/* Shortcut or detail at the end of a menu row. */
+.copper-menu-hint {
+  margin-left: auto;
+  color: var(--text-tertiary);
+  padding-left: 18px;
+  font-size: 11px;
+}
+
+.copper-editor-menu {
+  min-width: 210px;
+}
+
+.copper-menu-item[data-disabled] {
+  opacity: 0.45;
+}
+
+/* A table or board of notes takes the place of the list and the editor. */
+.copper-note-view-pane {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  grid-column: 3 / -1;
+  background: var(--editor-bg);
+}
+
+.copper-shell[data-left-collapsed="true"] .copper-note-view-pane {
+  grid-column: 1 / -1;
+}
+
+.copper-editor-group[hidden] {
+  display: none;
+}
+
+.copper-hidden-folders {
+  display: grid;
+  gap: 6px;
+  min-width: 220px;
+}
+
+.copper-hidden-folders ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.copper-hidden-folders li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
