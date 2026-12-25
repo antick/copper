@@ -1,6 +1,11 @@
 import { app, dialog, shell } from "electron";
 import { localDay } from "../../shared/local-day";
 import type { PropertyScalar } from "../../shared/moved-value";
+import {
+  isDay,
+  TODO_PRIORITIES,
+  type TodoChange,
+} from "../../shared/note-todos";
 import type { WebClip } from "../../shared/web-clip";
 import { followRecapFolders } from "../native/assistant/config";
 import { backlinksFor } from "../native/backlinks";
@@ -24,6 +29,8 @@ import {
   GitCommandError,
   inspectGitDiff,
   inspectGitStatus,
+  noteHistory,
+  noteVersion,
   publishGitVault,
 } from "../native/git";
 import { indexPathFor } from "../native/index/db";
@@ -50,7 +57,14 @@ import {
 import { saveWebClip } from "../native/library/web-clip";
 import { suggestLinks } from "../native/link-suggestions";
 import { parseFrontmatter } from "../native/markdown/frontmatter";
+import { linkMentions, unlinkedMentions } from "../native/mentions";
 import { noteRecords } from "../native/note-records";
+import {
+  changeNoteTodo,
+  listNoteTodos,
+  type TodoPlace,
+  todoToIssue,
+} from "../native/note-todos";
 import { resolveInVault } from "../native/path";
 import { renameWithLinks } from "../native/rename";
 import { notePathByTitle, notesInFolder, searchNotes } from "../native/search";
@@ -112,6 +126,16 @@ function dbPath(vaultId: string): string {
 function hiddenFolders(): string[] {
   return loadSettings(appState.configDir).hiddenFolders;
 }
+
+function templatesFolder(): string {
+  return loadSettings(appState.configDir).templatesFolder;
+}
+
+const todoPlace = (args: Record<string, unknown>): TodoPlace => ({
+  path: String(args.path),
+  line: Number(args.line),
+  raw: String(args.raw),
+});
 
 function platformName(): string {
   if (process.platform === "darwin") return "macos";
@@ -391,6 +415,53 @@ export async function handleCommand(
     case "list_backlinks":
       vaultRoot(str("vaultId"));
       return backlinksFor(dbPath(str("vaultId")), str("path"));
+    case "list_mentions":
+      return unlinkedMentions(
+        vaultRoot(str("vaultId")),
+        dbPath(str("vaultId")),
+        str("path"),
+        [...hiddenFolders(), templatesFolder()],
+      );
+    case "link_mentions": {
+      const root = vaultRoot(str("vaultId"));
+      const db = dbPath(str("vaultId"));
+      const result = linkMentions(
+        root,
+        db,
+        str("path"),
+        args.sources as string[],
+      );
+      for (const path of result.linked) indexFilePath(db, root, path);
+      return result;
+    }
+    case "list_note_todos":
+      return listNoteTodos(dbPath(str("vaultId")), [
+        ...hiddenFolders(),
+        templatesFolder(),
+      ]);
+    case "change_note_todo": {
+      const root = vaultRoot(str("vaultId"));
+      const change = args.change as TodoChange;
+      if (change.due && !isDay(change.due))
+        throw CopperError.invalid("Invalid due date");
+      if (change.priority && !TODO_PRIORITIES.includes(change.priority))
+        throw CopperError.invalid("Invalid priority");
+      const saved = changeNoteTodo(root, todoPlace(args), change);
+      indexFilePath(dbPath(str("vaultId")), root, str("path"));
+      return saved;
+    }
+    case "note_todo_to_issue": {
+      const root = vaultRoot(str("vaultId"));
+      const db = dbPath(str("vaultId"));
+      const result = todoToIssue(
+        root,
+        db,
+        todoPlace(args),
+        loadSettings(appState.configDir).issueIdPrefix,
+      );
+      indexFilePath(db, root, str("path"));
+      return result;
+    }
     case "load_settings":
       return loadSettings(appState.configDir);
     case "save_settings":
@@ -601,6 +672,21 @@ export async function handleCommand(
       const root = vaultRoot(str("vaultId"));
       return appState.gitTrust.run(root, () =>
         inspectGitDiff(root, str("path")),
+      );
+    }
+    case "git_history": {
+      const root = vaultRoot(str("vaultId"));
+      return appState.gitTrust.run(root, () => noteHistory(root, str("path")));
+    }
+    case "git_version": {
+      const root = vaultRoot(str("vaultId"));
+      return appState.gitTrust.run(root, () =>
+        noteVersion(
+          root,
+          str("commit"),
+          str("path"),
+          typeof args.from === "string" ? args.from : undefined,
+        ),
       );
     }
     case "git_publish": {

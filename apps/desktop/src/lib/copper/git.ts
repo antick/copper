@@ -75,3 +75,38 @@ export function diff(vaultId: string, path: string): Promise<GitDiff> {
 export function enable(vaultId: string): Promise<boolean> {
   return copperInvoke<boolean>("git_enable", { vaultId });
 }
+
+export interface GitVersion {
+  commit: string;
+  date: string;
+  subject: string;
+  /** Name of the note in this commit. */
+  path: string;
+  /** Its name before, when this commit renamed it. */
+  from?: string;
+  added: number;
+  removed: number;
+}
+
+export interface GitVersionContents {
+  /** Null when the commit deleted the note or it is not text. */
+  text: string | null;
+  /** Null when the change is too large to show. */
+  diff: string | null;
+}
+
+export function history(vaultId: string, path: string): Promise<GitVersion[]> {
+  return copperInvoke<GitVersion[]>("git_history", { vaultId, path });
+}
+
+export function version(
+  vaultId: string,
+  { commit, path, from }: GitVersion,
+): Promise<GitVersionContents> {
+  return copperInvoke<GitVersionContents>("git_version", {
+    vaultId,
+    commit,
+    path,
+    ...(from ? { from } : {}),
+  });
+}

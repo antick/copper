@@ -1,0 +1,134 @@
+/** Checkboxes that people write in notes, with their due date and priority. */
+
+import { fenceTracker } from "./markdown-code";
+import { findBoards } from "./task-board";
+
+export const TODO_PRIORITIES = ["urgent", "high", "medium", "low"] as const;
+export type TodoPriority = (typeof TODO_PRIORITIES)[number];
+
+export interface NoteTodo {
+  /** Counted from 1, like an editor does. */
+  line: number;
+  /** The whole line as written. It finds the to-do again before a change. */
+  raw: string;
+  /** What to do, without the due date and priority. */
+  text: string;
+  done: boolean;
+  /** `YYYY-MM-DD`. */
+  due: string | null;
+  priority: TodoPriority | null;
+  tags: string[];
+}
+
+const TODO =
+  /^([ \t]*(?:>[ \t]*)*(?:[-*+]|\d{1,9}[.)])[ \t]+\[)([ xX])(\][ \t]+)(.*?)([ \t]*\r?)$/;
+const DUE_FIELD = /[ \t]*\[due::[ \t]*([^\]]*)\]/i;
+const DUE_MARK = /[ \t]*📅[ \t]*(\d{4}-\d{2}-\d{2})/u;
+const PRIORITY_FIELD = /[ \t]*\[priority::[ \t]*([^\]]*)\]/i;
+const TAG = /(?:^|[\s(])#([\p{L}\p{N}_][\p{L}\p{N}_/-]*)/gu;
+
+export function isDay(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return (
+    !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
+  );
+}
+
+export function parseTodo(raw: string, line: number): NoteTodo | null {
+  const match = TODO.exec(raw);
+  if (!match) return null;
+  const written = match[4] ?? "";
+  const due = (DUE_FIELD.exec(written) ?? DUE_MARK.exec(written))?.[1]?.trim();
+  const priority = PRIORITY_FIELD.exec(written)?.[1]?.trim().toLowerCase();
+  const text = written
+    .replace(DUE_FIELD, "")
+    .replace(DUE_MARK, "")
+    .replace(PRIORITY_FIELD, "")
+    .trim();
+  if (!text) return null;
+  return {
+    line,
+    raw,
+    text,
+    done: match[2] !== " ",
+    due: due && isDay(due) ? due : null,
+    priority: TODO_PRIORITIES.find((item) => item === priority) ?? null,
+    tags: [...text.matchAll(TAG)].flatMap((tag) => tag[1] ?? []),
+  };
+}
+
+/** The to-dos of a note. Code, properties and task boards have none. */
+export function findTodos(source: string): NoteTodo[] {
+  // Most notes have no checkbox at all.
+  if (!/\[[ xX]\]/.test(source)) return [];
+  const lines = source.split("\n");
+  let first = 0;
+  if (lines[0]?.startsWith("---")) {
+    const end = lines.findIndex(
+      (line, index) => index > 0 && line.startsWith("---"),
+    );
+    if (end > 0) first = end + 1;
+  }
+  const boards = findBoards(lines);
+  const inFence = fenceTracker();
+  return lines.flatMap((line, index) => {
+    if (index < first || inFence(line)) return [];
+    if (boards.some(({ start, end }) => index >= start && index <= end))
+      return [];
+    return parseTodo(line, index + 1) ?? [];
+  });
+}
+
+export interface TodoChange {
+  done?: boolean;
+  /** Null removes the date. */
+  due?: string | null;
+  priority?: TodoPriority | null;
+}
+
+/** Writes a change into the to-do's own line. The other words stay. */
+export function changeTodoLine(raw: string, change: TodoChange): string {
+  const match = TODO.exec(raw);
+  if (!match) return raw;
+  const [, open = "", box = " ", close = "", , end = ""] = match;
+  let text = match[4] ?? "";
+  if (change.due !== undefined) {
+    text = text.replace(DUE_FIELD, "").replace(DUE_MARK, "").trimEnd();
+    if (change.due) text += ` [due:: ${change.due}]`;
+  }
+  if (change.priority !== undefined) {
+    text = text.replace(PRIORITY_FIELD, "").trimEnd();
+    if (change.priority) text += ` [priority:: ${change.priority}]`;
+  }
+  const mark =
+    change.done === undefined || change.done === (box !== " ")
+      ? box
+      : change.done
+        ? "x"
+        : " ";
+  return `${open}${mark}${close}${text}${end}`;
+}
+
+/** Swaps the checkbox and its words for other text, such as a link. */
+export function replaceTodo(raw: string, text: string): string {
+  const match = TODO.exec(raw);
+  if (!match) return raw;
+  return `${(match[1] ?? "").slice(0, -1)}${text}${match[5] ?? ""}`;
+}
+
+/** Index of the line a to-do is on now: the same text, nearest to before. */
+export function findTodoLine(
+  lines: readonly string[],
+  line: number,
+  raw: string,
+): number {
+  let best = -1;
+  for (const [index, text] of lines.entries())
+    if (
+      text === raw &&
+      (best < 0 || Math.abs(index - line + 1) < Math.abs(best - line + 1))
+    )
+      best = index;
+  return best;
+}

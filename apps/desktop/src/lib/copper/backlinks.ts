@@ -11,3 +11,24 @@ export function list(vaultId: string, path: string): Promise<Backlink[]> {
     path,
   });
 }
+
+export interface NoteMention {
+  path: string;
+  title: string;
+  count: number;
+  snippet: { before: string; match: string; after: string };
+}
+
+/** Notes that name this one without a link to it. */
+export function mentions(vaultId: string, path: string) {
+  return copperInvoke<NoteMention[]>("list_mentions", { vaultId, path });
+}
+
+/** Turns the mentions in `sources` into links to the note at `path`. */
+export function linkMentions(
+  vaultId: string,
+  path: string,
+  sources: string[],
+): Promise<{ linked: string[]; failed: number }> {
+  return copperInvoke("link_mentions", { vaultId, path, sources });
+}

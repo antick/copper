@@ -45,8 +45,8 @@ describe("openIndex", () => {
         )
         .all() as Array<{ name: string }>
     ).map((row) => row.name);
-    expect(INDEX_SCHEMA_VERSION).toBe(8);
-    expect(schemaVersion(db)).toBe(8);
+    expect(INDEX_SCHEMA_VERSION).toBe(9);
+    expect(schemaVersion(db)).toBe(9);
     expect(names).toEqual(
       expect.arrayContaining([
         "tasks",

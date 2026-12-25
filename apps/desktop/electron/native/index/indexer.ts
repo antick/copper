@@ -13,7 +13,9 @@ import {
   journalIdDate,
 } from "../../../shared/journal";
 import { fenceTracker } from "../../../shared/markdown-code";
+import { findTodos } from "../../../shared/note-todos";
 import { findBoards } from "../../../shared/task-board";
+import { ARCHIVE_DIR, COPPER_DIR } from "../../../shared/task-paths";
 import { MAX_SUPPORTED_FILE_SIZE } from "../constants";
 import { CopperError } from "../errors";
 import { validateTextBytes } from "../files/classification";
@@ -95,12 +97,17 @@ function extractTags(line: string): string[] {
     .filter(Boolean);
 }
 
+const isCopperPath = (relative: string) =>
+  relative.startsWith(`${COPPER_DIR}/`) ||
+  relative.startsWith(`${ARCHIVE_DIR}/${COPPER_DIR}/`);
+
 function deletePath(db: Database.Database, relative: string): void {
   db.prepare("DELETE FROM journal_read_errors WHERE path = ?").run(relative);
   db.prepare("DELETE FROM files WHERE path = ?").run(relative);
   db.prepare("DELETE FROM headings WHERE file_path = ?").run(relative);
   db.prepare("DELETE FROM links WHERE source_path = ?").run(relative);
   db.prepare("DELETE FROM tags WHERE file_path = ?").run(relative);
+  db.prepare("DELETE FROM note_todos WHERE path = ?").run(relative);
   db.prepare("DELETE FROM fts_notes WHERE path = ?").run(relative);
   db.prepare("DELETE FROM tasks WHERE path = ?").run(relative);
   db.prepare("DELETE FROM task_labels WHERE path = ?").run(relative);
@@ -259,6 +266,14 @@ function writeFileIndex(
   if (isJournalStorageFile(relative))
     upsertJournalRow(db, relative, parsed, meta.mtime);
   else upsertTaskRow(db, relative, parsed, title);
+  // Issues and Journal entries keep their checkboxes to themselves.
+  if (!isCopperPath(relative)) {
+    const insertTodo = db.prepare(
+      "INSERT INTO note_todos (path, line, raw) VALUES (?, ?, ?)",
+    );
+    for (const todo of findTodos(source))
+      insertTodo.run(relative, todo.line, todo.raw);
+  }
 }
 
 function upsertJournalRow(
