@@ -331,6 +331,11 @@ into a column named Done, Complete, Completed or Finished, and unchecked when it
 - **WHEN** the user drags a card from To do to Done
 - **THEN** its line moves under the Done heading as `- [x]`, and one undo puts it back
 
+#### Scenario: Column without a name
+
+- **WHEN** a board has a heading without text and the user changes any task
+- **THEN** the column keeps its place and its tasks
+
 #### Scenario: Lines below a task
 
 - **WHEN** a task has two lines of notes or subtasks below it

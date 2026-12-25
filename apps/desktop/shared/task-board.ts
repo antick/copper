@@ -10,7 +10,8 @@ export const NEW_BOARD = `${BOARD_START}\n## To do\n\n## Doing\n\n## Done\n${BOA
 
 const START = /^\s*<!--\s*task-board\s*-->\s*$/;
 const END = /^\s*<!--\s*\/task-board\s*-->\s*$/;
-const HEADING = /^( {0,3}#{1,6}\s+)(.*?)\s*$/;
+// A heading can have no text, and then needs no space after its marks.
+const HEADING = /^( {0,3}#{1,6}(?:\s+|$))(.*?)\s*$/;
 const TASK = /^([-*+]\s+)\[([ xX])\](?:\s+(.*))?$/;
 const DONE = /^(?:done|complete|completed|finished)$/i;
 
@@ -107,7 +108,7 @@ export function writeBoard(board: TaskBoard): string {
       ...task.rest,
     ]);
     return [
-      `${column.mark}${column.title}`.trimEnd(),
+      `${column.mark}${/\s$/.test(column.mark) ? "" : " "}${column.title}`.trimEnd(),
       ...(column.rest.length ? [...column.rest, ""] : []),
       ...tasks,
     ].join("\n");

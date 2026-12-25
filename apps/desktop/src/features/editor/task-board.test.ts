@@ -53,6 +53,22 @@ A note.
     expect(writeBoard(parseBoard(written))).toBe(written);
   });
 
+  it("keeps a column without a name through changes", () => {
+    const source = "## To do\n- [ ] a\n\n## \n- [ ] b\n\n##\n- [ ] c";
+    const board = parseBoard(
+      writeBoard(editTask(parseBoard(source), 0, 0, { done: true })),
+    );
+    expect(tasks(board)).toEqual([
+      ["To do", "x a"],
+      ["", "- b"],
+      ["", "- c"],
+    ]);
+    const named = writeBoard(addColumn(renameColumn(board, 2, "Later"), "New"));
+    expect(named).toBe(
+      "## To do\n- [x] a\n\n##\n- [ ] b\n\n## Later\n- [ ] c\n\n## New",
+    );
+  });
+
   it("reads a new board", () => {
     const inside = NEW_BOARD.split("\n").slice(1, -2).join("\n");
     expect(tasks(parseBoard(inside))).toEqual([["To do"], ["Doing"], ["Done"]]);
