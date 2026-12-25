@@ -133,6 +133,7 @@ export const folderAfterRename = (folder: string, from: string, to: string) =>
  */
 export function renameSettingFolders<
   T extends {
+    attachmentFolder: string;
     libraryFolder: string;
     templatesFolder: string;
     hiddenFolders?: string[];
@@ -140,12 +141,20 @@ export function renameSettingFolders<
 >(settings: T, from: string, to: string): T {
   const renamed = (folder: string) => folderAfterRename(folder, from, to);
   const hidden = settings.hiddenFolders ?? [];
+  const attachmentFolder = renamed(settings.attachmentFolder);
   const libraryFolder = renamed(settings.libraryFolder);
   const templatesFolder = renamed(settings.templatesFolder);
   const hiddenFolders = [...new Set([...hidden, ...hidden.map(renamed)])];
-  return libraryFolder === settings.libraryFolder &&
+  return attachmentFolder === settings.attachmentFolder &&
+    libraryFolder === settings.libraryFolder &&
     templatesFolder === settings.templatesFolder &&
     hiddenFolders.length === hidden.length
     ? settings
-    : { ...settings, libraryFolder, templatesFolder, hiddenFolders };
+    : {
+        ...settings,
+        attachmentFolder,
+        libraryFolder,
+        templatesFolder,
+        hiddenFolders,
+      };
 }

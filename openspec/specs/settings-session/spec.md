@@ -52,6 +52,11 @@ The system SHALL honor the configured attachment folder name when importing atta
 - **WHEN** the user imports an attachment with a custom attachment folder in settings
 - **THEN** `import_attachment` stores files under that folder within the vault
 
+#### Scenario: Attachment folder renamed
+
+- **WHEN** the attachment folder or a folder above it is renamed in Copper
+- **THEN** new attachments are stored in the renamed folder
+
 ### Requirement: Library and Assistant settings
 
 The system SHALL expose Library and Assistant settings sections with validated values for

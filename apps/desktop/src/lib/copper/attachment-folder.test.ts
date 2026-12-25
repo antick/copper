@@ -59,12 +59,14 @@ describe("attachment folder validation", () => {
 
 describe("folders in settings after a rename", () => {
   const settings = {
+    attachmentFolder: "Work/attachments",
     libraryFolder: "Work/Library/Inbox",
     templatesFolder: "Work/Templates",
     hiddenFolders: ["Work/Private", "Old"],
   };
   it("follows a folder above them and keeps the old name hidden", () => {
     expect(renameSettingFolders(settings, "Work", "Job")).toEqual({
+      attachmentFolder: "Job/attachments",
       libraryFolder: "Job/Library/Inbox",
       templatesFolder: "Job/Templates",
       hiddenFolders: ["Work/Private", "Old", "Job/Private"],
@@ -79,6 +81,11 @@ describe("folders in settings after a rename", () => {
     expect(
       renameSettingFolders(settings, "Work/Library", "Papers").libraryFolder,
     ).toBe("Papers/Inbox");
+  });
+  it("follows the attachments folder itself", () => {
+    expect(
+      renameSettingFolders(settings, "Work/attachments", "Pictures"),
+    ).toEqual({ ...settings, attachmentFolder: "Pictures" });
   });
   it("saves nothing when no setting names the folder", () => {
     expect(renameSettingFolders(settings, "Wor", "Job")).toBe(settings);
