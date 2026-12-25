@@ -53,6 +53,18 @@ describe("highlight blocks", () => {
     );
   });
 
+  it("adds below a task board in the section, never inside it", () => {
+    const board =
+      "<!-- task-board -->\n## Highlights\n- [ ] a\n\n## Done\n<!-- /task-board -->";
+    const note = `${board}\n\n## Highlights\n\n> a\n\n${board}\n`;
+    expect(addHighlightToNote(`${note}\n## Next\n`, "> b")).toBe(
+      `${note}\n> b\n\n## Next\n`,
+    );
+    expect(addHighlightToNote(`${board}\n`, "> b")).toBe(
+      `${board}\n\n## Highlights\n\n> b\n`,
+    );
+  });
+
   it("keeps a comment that looks like a heading with its highlight", () => {
     const at = (page: number) => ({ quote: `q${page}`, page, occurrence: 1 });
     const comment = "# Idea\n#tag\n```sh\n# list\nls\n```";

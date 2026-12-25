@@ -66,7 +66,16 @@ function lineRange(doc: Text, from: number, to: number): BlockRange {
   return { from: start, to: last.to };
 }
 
+const blockCache = new WeakMap<EditorState, TopBlock[]>();
+
+/**
+ * The top-level blocks after the frontmatter. A drawn board is one of them,
+ * also when HTML right above it runs on into its lines, as HTML does until a
+ * blank line. A board inside a list item belongs to that list.
+ */
 function topLevelBlocks(state: EditorState, limit: number): TopBlock[] {
+  const known = blockCache.get(state);
+  if (known) return known;
   const tree = ensureSyntaxTree(state, state.doc.length, TREE_TIMEOUT_MS);
   if (!tree) return [];
   const boards = drawnBoards(state);
@@ -74,11 +83,22 @@ function topLevelBlocks(state: EditorState, limit: number): TopBlock[] {
   for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
     const { from, to } = node;
     if (from <= limit) continue;
-    const board = boards.find((item) => from >= item.from && from < item.to);
-    if (!board) blocks.push({ from, to, level: headingLevel(node) });
-    else if (blocks.at(-1)?.from !== board.from)
-      blocks.push({ from: board.from, to: board.to, level: 0, board: true });
+    const level = headingLevel(node);
+    let start = from;
+    for (const board of boards) {
+      if (board.to <= start || board.from >= to) continue;
+      const nested = node.name.endsWith("List") && from < board.from;
+      if (nested && to >= board.to) continue;
+      if (start < board.from)
+        blocks.push({ from: start, to: board.from - 1, level });
+      // Several nodes can lie in one board.
+      if (blocks.at(-1)?.from !== board.from)
+        blocks.push({ from: board.from, to: board.to, level: 0, board: true });
+      start = board.to + 1;
+    }
+    if (start === from || start < to) blocks.push({ from: start, to, level });
   }
+  blockCache.set(state, blocks);
   return blocks;
 }
 
@@ -124,6 +144,20 @@ function headingSectionBlock(
     siblings.push(lineRange(state.doc, node.from, end));
   }
   return { index, siblings, ordered: false };
+}
+
+/** The section of a heading that starts on a line, or null. */
+export function headingSection(
+  state: EditorState,
+  from: number,
+): BlockRange | null {
+  const blocks = topLevelBlocks(state, frontmatterLimit(state.doc));
+  const heading = blocks.find(
+    (block) => block.level > 0 && state.doc.lineAt(block.from).from === from,
+  );
+  if (!heading) return null;
+  const { index, siblings } = headingSectionBlock(state, blocks, heading);
+  return siblings[index];
 }
 
 /**

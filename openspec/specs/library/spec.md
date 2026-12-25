@@ -112,6 +112,11 @@ The system SHALL save each highlight made in the reader as a Markdown block in t
 containing the quoted text, an optional comment, and a standard Markdown link to that page of the
 PDF (`file.pdf#page=N`).
 
+#### Scenario: Task board under the highlights
+
+- **WHEN** the Highlights section of the companion note holds a task board
+- **THEN** a new highlight goes below the board and the board stays the same
+
 #### Scenario: Highlight a passage
 
 - **WHEN** the user selects text in a PDF and chooses Highlight, optionally typing a comment

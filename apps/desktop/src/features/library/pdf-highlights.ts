@@ -1,4 +1,5 @@
 import { fenceTracker, mapOutsideFences } from "../../../shared/markdown-code";
+import { findBoards } from "../../../shared/task-board";
 import {
   bareDestination,
   LINK_DESTINATION,
@@ -62,11 +63,17 @@ export function formatHighlight(
 
 /**
  * Appends a highlight block at the end of the Highlights section, creating
- * the heading at the end of the note when it is missing.
+ * the heading at the end of the note when it is missing. The columns of a task
+ * board are not headings of the note, so nothing goes inside a board.
  */
 export function addHighlightToNote(markdown: string, block: string): string {
   const lines = markdown.split("\n");
-  const start = lines.findIndex((line) => /^##\s+Highlights\s*$/.test(line));
+  const boards = findBoards(lines);
+  const inBoard = (at: number) =>
+    boards.some(({ start, end }) => start < at && at < end);
+  const start = lines.findIndex(
+    (line, at) => /^##\s+Highlights\s*$/.test(line) && !inBoard(at),
+  );
   if (start < 0) {
     const body = markdown.trimEnd();
     return `${body}${body ? "\n\n" : ""}${HIGHLIGHTS_HEADING}\n\n${block}\n`;
@@ -75,7 +82,7 @@ export function addHighlightToNote(markdown: string, block: string): string {
   const inFence = fenceTracker();
   for (let index = start + 1; index < lines.length; index += 1) {
     const line = lines[index] ?? "";
-    if (!inFence(line) && /^#{1,2}\s/.test(line)) {
+    if (!inFence(line) && /^#{1,2}\s/.test(line) && !inBoard(index)) {
       end = index;
       break;
     }

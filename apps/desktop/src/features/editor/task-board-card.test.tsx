@@ -225,7 +225,19 @@ describe("a board in a note", () => {
       return range && view.state.sliceDoc(range.from, range.to);
     };
     expect(fold(1)).toBe(section.slice("## Tasks".length));
+    // A paragraph beside a board is no section.
+    expect(fold(view.state.doc.lines - 1)).toBeNull();
     expect(fold(view.state.doc.lines - 3)).toBe("\n\nEnd");
+  });
+
+  it("folds with a section whose heading is underlined", () => {
+    const section = DOC.replace("Intro", "Tasks\n---").trimEnd();
+    open(`${section}\n\n## Last\n`);
+    const { from, to } = view.state.doc.line(1);
+    expect(foldable(view.state, from, to)).toEqual({
+      from: to,
+      to: section.length,
+    });
   });
 
   it("keeps the same board while the note around it changes", () => {

@@ -1,7 +1,7 @@
 import { foldGutter, foldKeymap, foldService } from "@codemirror/language";
 import { Prec } from "@codemirror/state";
 import { keymap } from "@codemirror/view";
-import { blockAtLine } from "@/features/editor/extensions/block-move";
+import { headingSection } from "@/features/editor/extensions/block-move";
 import { drawnBoards } from "@/features/editor/extensions/task-boards";
 
 /**
@@ -10,13 +10,8 @@ import { drawnBoards } from "@/features/editor/extensions/task-boards";
  */
 const sectionsWithBoards = foldService.of((state, from, to) => {
   if (!drawnBoards(state).length) return null;
-  const line = state.doc.lineAt(from);
-  if (!/^ {0,3}#{1,6}\s/.test(line.text)) return null;
-  const block = blockAtLine(state, line.number);
-  const section = block?.siblings[block.index];
-  return section?.from === from && section.to > to
-    ? { from: to, to: section.to }
-    : null;
+  const section = headingSection(state, from);
+  return section && section.to > to ? { from: to, to: section.to } : null;
 });
 
 export function folding(showGutter = true) {

@@ -182,6 +182,24 @@ describe("block moves around a task board", () => {
     expect(view.state.doc.toString()).toContain(BOARD);
   });
 
+  it("stays whole next to HTML without a blank line", () => {
+    const html = editor(`<det|ails>\nx\n</details>\n${BOARD}\n\nAfter\n`, true);
+    moveBlockDown(html);
+    expect(text(html)).toBe(`${BOARD}\n\n<det|ails>\nx\n</details>\n\nAfter\n`);
+    const above = editor(`T|op\n\n<br>\n${BOARD}\n\nAfter\n`, true);
+    moveBlockDown(above);
+    expect(text(above)).toBe(`<br>\n\nT|op\n\n${BOARD}\n\nAfter\n`);
+    moveBlockDown(above);
+    expect(text(above)).toBe(`<br>\n\n${BOARD}\n\nT|op\n\nAfter\n`);
+  });
+
+  it("moves with the list item that holds it", () => {
+    const nested = BOARD.replace(/^(?=.)/gm, "  ");
+    const view = editor(`- o|ne\n\n${nested}\n- two\n`, true);
+    moveBlockDown(view);
+    expect(text(view)).toBe(`- two\n- o|ne\n\n${nested}\n`);
+  });
+
   it("moves a paragraph above it", () => {
     const view = editor(`Para\n\n${BOARD}\n\nAf|ter\n`, true);
     moveBlockUp(view);
