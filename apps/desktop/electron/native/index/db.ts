@@ -11,6 +11,13 @@ function discardIndex(dbPath: string): void {
   }
 }
 
+/** Whether another process, such as the command line, is writing. */
+export function isIndexBusy(error: unknown): boolean {
+  return /^SQLITE_(?:BUSY|LOCKED)/.test(
+    String((error as { code?: unknown } | null)?.code),
+  );
+}
+
 /** Whether there is an index that `openIndex` would not start again. */
 export function isIndexReady(dbPath: string): boolean {
   if (!fs.existsSync(dbPath)) return false;
@@ -25,17 +32,23 @@ export function isIndexReady(dbPath: string): boolean {
   }
 }
 
-export function openIndex(dbPath: string): Database.Database {
+export function openIndex(
+  dbPath: string,
+  { timeout = 5000 } = {},
+): Database.Database {
   fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   if (fs.existsSync(dbPath)) {
+    let existing: Database.Database | undefined;
     try {
-      const existing = new Database(dbPath);
-      if (schemaVersion(existing) === INDEX_SCHEMA_VERSION) {
-        applySchema(existing);
-        return existing;
-      }
+      existing = new Database(dbPath, { timeout });
+      // The version is set last, so the tables are there. Applying them again
+      // would wait for any other process that writes.
+      if (schemaVersion(existing) === INDEX_SCHEMA_VERSION) return existing;
       existing.close();
-    } catch {
+    } catch (error) {
+      existing?.close();
+      // It is in use, not damaged. Deleting it would break the other process.
+      if (isIndexBusy(error)) throw error;
       // Corrupt or unreadable; rebuild below.
     }
     discardIndex(dbPath);

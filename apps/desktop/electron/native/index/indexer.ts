@@ -25,7 +25,7 @@ import { firstImage } from "../note-image";
 import { isInsideRoot, resolveInVault, toPosix } from "../path";
 import { migrateTaskStorage } from "../tasks/storage";
 import { fallbackTaskId } from "../tasks/task-identity";
-import { openIndex } from "./db";
+import { isIndexBusy, openIndex } from "./db";
 import {
   isMarkdownPath,
   shouldIndexEntry,
@@ -35,7 +35,8 @@ import {
 function openRecovering(dbPath: string): Database.Database {
   try {
     return openIndex(dbPath);
-  } catch {
+  } catch (error) {
+    if (isIndexBusy(error)) throw error;
     try {
       fs.unlinkSync(dbPath);
     } catch {
@@ -525,7 +526,8 @@ export function indexVault(dbPath: string, vaultRoot: string): number {
       resolveLinks(db);
       return indexed;
     });
-    return run();
+    // Asking for the write lock first avoids a clash with another process.
+    return run.immediate();
   } finally {
     db.close();
   }
@@ -573,7 +575,7 @@ export function indexFilePath(
         deletePath(db, relative);
       }
       resolveLinks(db);
-    })();
+    }).immediate();
   } finally {
     db.close();
   }
@@ -584,7 +586,7 @@ export function removeIndexedPath(dbPath: string, relative: string): void {
   try {
     db.transaction(() => {
       deletePath(db, relative);
-    })();
+    }).immediate();
   } finally {
     db.close();
   }
