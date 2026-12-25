@@ -242,7 +242,9 @@ function NoteHistory({
               ) : mode === "text" ? (
                 text === null ? (
                   <p className="copper-empty">
-                    This version has no text. The note was deleted here.
+                    {contents.data?.unreadable
+                      ? "Copper can’t show this version. It is too large or not UTF-8 text."
+                      : "This version has no text. The note was deleted here."}
                   </p>
                 ) : (
                   <pre>{text}</pre>

@@ -91,6 +91,8 @@ export interface GitVersion {
 export interface GitVersionContents {
   /** Null when the commit deleted the note or it is not text. */
   text: string | null;
+  /** The note is there, but too large or not UTF-8 text. */
+  unreadable: boolean;
   /** Null when the change is too large to show. */
   diff: string | null;
 }

@@ -109,6 +109,26 @@ describe("note history", () => {
     fs.rmSync(`${root}/a.md`);
     commit(root, "Delete");
     const [deleted] = await noteHistory(root, "a.md");
-    expect((await noteVersion(root, deleted.commit, "a.md")).text).toBeNull();
+    expect(await noteVersion(root, deleted.commit, "a.md")).toMatchObject({
+      text: null,
+      unreadable: false,
+    });
+  });
+
+  it("never gives text that would lose letters", async () => {
+    const root = repo();
+    fs.writeFileSync(`${root}/a.md`, Buffer.from("Café plan\n", "latin1"));
+    commit(root, "Old encoding");
+    writeFile(root, "a.md", "Café plan\n");
+    commit(root, "UTF-8");
+    const [now, old] = await noteHistory(root, "a.md");
+    expect(await noteVersion(root, now.commit, "a.md")).toMatchObject({
+      text: "Café plan\n",
+      unreadable: false,
+    });
+    expect(await noteVersion(root, old.commit, "a.md")).toMatchObject({
+      text: null,
+      unreadable: true,
+    });
   });
 });

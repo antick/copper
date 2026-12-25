@@ -1,4 +1,5 @@
 import { CopperError } from "../errors";
+import { validateTextBytes } from "../files/classification";
 import { normalizeRelative } from "../path";
 import { GIT_DIFF_MAX_BYTES } from "./constants";
 import { runGit } from "./run";
@@ -64,6 +65,16 @@ export function parseHistory(output: string): GitVersion[] {
   });
 }
 
+/** Text that is safe to write back. Other encodings would lose letters. */
+function textOf(bytes: Buffer): string | null {
+  if (bytes.byteLength > VERSION_MAX_BYTES) return null;
+  try {
+    return validateTextBytes(bytes);
+  } catch {
+    return null;
+  }
+}
+
 /** What a note said in one commit, and what that commit changed in it. */
 export async function noteVersion(
   root: string,
@@ -80,12 +91,11 @@ export async function noteVersion(
     ["cat-file", "blob", `${commit}:${relative}`],
     { allowFailure: true, binary: true },
   );
-  const bytes = blob.stdoutBuffer ?? Buffer.from(blob.stdout);
   // A commit that deleted the note has no text to show or restore.
-  const readable =
-    blob.code === 0 &&
-    bytes.byteLength <= VERSION_MAX_BYTES &&
-    !bytes.includes(0);
+  const text =
+    blob.code === 0
+      ? textOf(blob.stdoutBuffer ?? Buffer.from(blob.stdout))
+      : null;
   const { stdout } = await runner(
     root,
     [
@@ -105,7 +115,8 @@ export async function noteVersion(
     { allowFailure: true },
   );
   return {
-    text: readable ? bytes.toString("utf8") : null,
+    text,
+    unreadable: blob.code === 0 && text === null,
     diff:
       stdout.includes("\0") ||
       Buffer.byteLength(stdout, "utf8") > GIT_DIFF_MAX_BYTES

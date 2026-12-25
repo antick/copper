@@ -53,6 +53,11 @@ reading SHALL NOT change the repository.
 - **WHEN** the user restores a version
 - **THEN** its text is saved to the note with a revision check, no commit is made, and Undo is offered
 
+#### Scenario: Version that can't be read
+
+- **WHEN** a version is too large or is not UTF-8 text
+- **THEN** the window says so and does not offer to restore it
+
 #### Scenario: Note changed on disk
 
 - **WHEN** the note changes between reading and saving

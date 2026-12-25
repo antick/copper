@@ -120,12 +120,16 @@ describe("version history", () => {
   });
 
   it("does not offer a version without text", async () => {
-    mocks.version.mockResolvedValue({ text: null, diff: "" });
+    mocks.version.mockResolvedValue({ text: null, unreadable: true, diff: "" });
     const dialog = await open();
     await within(dialog).findByText("Only the name of the note changed.");
     expect(
       within(dialog).getByRole("button", { name: "Restore" }),
     ).toBeDisabled();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "This version" }),
+    );
+    expect(within(dialog).getByText(/not UTF-8 text/)).toBeVisible();
   });
 
   it("asks for Git before it reads anything", async () => {
