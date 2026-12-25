@@ -4,6 +4,7 @@ import { vi } from "vitest";
 import { AppShell, uniqueNotePath } from "@/components/shell/app-shell";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SettingsProvider } from "@/features/settings/settings-provider";
+import type { RenameResult } from "@/lib/copper/files";
 import type { GitStatus } from "@/lib/copper/git";
 import type { JournalEntry } from "@/lib/copper/journal";
 
@@ -23,7 +24,13 @@ const mocks = vi.hoisted(() => ({
   gitStatus: { kind: "not_git" } as GitStatus,
   createFile: vi.fn(async () => undefined),
   createFolder: vi.fn(async (path: string) => path),
-  renameFile: vi.fn(async (_vaultId: string, _from: string, to: string) => to),
+  renameFile: vi.fn(
+    async (
+      _vaultId: string,
+      _from: string,
+      to: string,
+    ): Promise<RenameResult> => ({ path: to, updated: [], failed: 0 }),
+  ),
   saveFile: vi.fn(async () => ({
     path: "Inbox/copper.md",
     hash: "revision",
@@ -50,6 +57,9 @@ const mocks = vi.hoisted(() => ({
     path.replace(/^Archive\//, ""),
   ),
   trashFile: vi.fn(async () => undefined),
+  stayOnTop: vi.fn(async (on?: boolean) => on ?? false),
+  updateProperties: vi.fn(async () => undefined),
+  moveNote: vi.fn(async () => undefined),
   exportNote: vi.fn(async (): Promise<"saved" | "canceled"> => "saved"),
 }));
 
@@ -64,7 +74,25 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
 
 vi.mock("@/lib/copper", () => ({
   copper: {
+    assistant: {
+      state: async () => ({
+        config: {
+          provider: null,
+          models: {},
+          ollamaUrl: "http://localhost:11434",
+          customUrl: "",
+          routines: [],
+        },
+        keys: [],
+        chatgpt: [],
+        secureStorage: true,
+        secretsLocked: false,
+        ready: false,
+      }),
+      subscribe: () => () => undefined,
+    },
     system: {
+      stayOnTop: mocks.stayOnTop,
       appInfo: async () => ({
         name: "Copper",
         version: "0.1.0",
@@ -186,6 +214,24 @@ vi.mock("@/lib/copper", () => ({
         );
       },
       query: async () => [],
+      records: async () => [
+        {
+          path: "Trips/Lisbon.md",
+          title: "Lisbon",
+          snippet: "",
+          tags: ["travel"],
+          mtimeNs: 2,
+          properties: { status: "active" },
+        },
+        {
+          path: "Trips/Porto.md",
+          title: "Porto",
+          snippet: "",
+          tags: [],
+          mtimeNs: 1,
+          properties: { status: "done" },
+        },
+      ],
       indexFile: async () => undefined,
       removeIndexed: async () => undefined,
     },
@@ -197,6 +243,7 @@ vi.mock("@/lib/copper", () => ({
         tabSize: 2,
         wrapping: true,
         attachmentFolder: "attachments",
+        libraryFolder: "Library/Inbox",
         navigationLayout: mocks.navigationLayout,
       }),
       save: async (settings: { navigationLayout: "note-list" | "tree" }) => {
@@ -220,7 +267,8 @@ vi.mock("@/lib/copper", () => ({
     },
     properties: {
       read: async () => ({ raw: "", body: "", values: {} }),
-      update: async () => undefined,
+      update: mocks.updateProperties,
+      move: mocks.moveNote,
     },
     backlinks: {
       list: async () => [],
@@ -336,7 +384,11 @@ export function resetAppShellMocks() {
   mocks.createFile.mockClear();
   mocks.createFolder.mockClear();
   mocks.renameFile.mockReset();
-  mocks.renameFile.mockImplementation(async (_vaultId, _from, to) => to);
+  mocks.renameFile.mockImplementation(async (_vaultId, _from, to) => ({
+    path: to,
+    updated: [],
+    failed: 0,
+  }));
   mocks.saveFile.mockClear();
   mocks.loadSession.mockReset();
   mocks.loadSession.mockImplementation(async () => ({

@@ -15,6 +15,10 @@ export function FileTreeContextMenu({
   onRestore,
   onTrash,
   onOpen,
+  onOpenLibraryNote,
+  onNewDrawing,
+  onStyle,
+  onHide,
 }: {
   children: ReactNode;
   isFolder: boolean;
@@ -28,6 +32,10 @@ export function FileTreeContextMenu({
   onRestore: () => void;
   onTrash: () => void;
   onOpen?: () => void;
+  onOpenLibraryNote?: () => void;
+  onNewDrawing?: (kind: "canvas" | "sketch") => void;
+  onStyle?: (returnFocus: () => void) => void;
+  onHide?: () => void;
 }) {
   const trigger = useRef<HTMLSpanElement>(null);
   const returnFocus = () => trigger.current?.focus();
@@ -41,6 +49,14 @@ export function FileTreeContextMenu({
           {onOpen ? (
             <ContextMenu.Item className="copper-menu-item" onSelect={onOpen}>
               Open in new tab
+            </ContextMenu.Item>
+          ) : null}
+          {onOpenLibraryNote ? (
+            <ContextMenu.Item
+              className="copper-menu-item"
+              onSelect={onOpenLibraryNote}
+            >
+              Open library note
             </ContextMenu.Item>
           ) : null}
           {isFolder ? (
@@ -57,6 +73,22 @@ export function FileTreeContextMenu({
               >
                 New folder
               </ContextMenu.Item>
+              {onNewDrawing ? (
+                <>
+                  <ContextMenu.Item
+                    className="copper-menu-item"
+                    onSelect={() => onNewDrawing("canvas")}
+                  >
+                    New board
+                  </ContextMenu.Item>
+                  <ContextMenu.Item
+                    className="copper-menu-item"
+                    onSelect={() => onNewDrawing("sketch")}
+                  >
+                    New sketch
+                  </ContextMenu.Item>
+                </>
+              ) : null}
             </>
           ) : null}
           {!isRoot ? (
@@ -67,6 +99,22 @@ export function FileTreeContextMenu({
               >
                 Rename
               </ContextMenu.Item>
+              {isFolder && onStyle ? (
+                <ContextMenu.Item
+                  className="copper-menu-item"
+                  onSelect={() => onStyle(returnFocus)}
+                >
+                  Icon and color…
+                </ContextMenu.Item>
+              ) : null}
+              {isFolder && onHide ? (
+                <ContextMenu.Item
+                  className="copper-menu-item"
+                  onSelect={onHide}
+                >
+                  Hide folder
+                </ContextMenu.Item>
+              ) : null}
               {!isFolder && fileKind === "markdown" ? (
                 <ContextMenu.Item
                   className="copper-menu-item"

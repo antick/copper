@@ -23,5 +23,12 @@ export function copperInvoke<T>(
   if (!api) {
     return Promise.reject(new Error("Copper desktop bridge is unavailable"));
   }
-  return api.invoke<T>(command, camelizeKeys(args));
+  return api.invoke<T>(command, camelizeKeys(args)).catch((cause: unknown) => {
+    if (cause instanceof Error) throw cause;
+    const { code, message } = (cause ?? {}) as {
+      code?: string;
+      message?: string;
+    };
+    throw Object.assign(new Error(message ?? String(cause)), { code });
+  });
 }

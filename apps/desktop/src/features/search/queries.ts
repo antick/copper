@@ -1,12 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useVaultTree } from "@/features/file-tree/queries";
+import { withoutHiddenFolders } from "@/features/file-tree/types";
 import {
   collectMarkdownNotes,
   mergeIndexedNotes,
   normalizeScope,
   notesInScope,
 } from "@/features/search/notes-from-tree";
+import { useSettings } from "@/features/settings/settings-provider";
 import { vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 
@@ -16,6 +18,7 @@ export function useNoteList(
   searchQuery: string,
 ) {
   const activeScope = normalizeScope(scope);
+  const { hiddenFolders } = useSettings();
   const activeSearch = searchQuery.trim();
   const searching = activeSearch.length > 0;
   const tree = useVaultTree(vaultId);
@@ -39,8 +42,14 @@ export function useNoteList(
   // Vault; indexed results for the new key may still be shown independently.
   const activeTree = tree.isPlaceholderData ? undefined : tree.data;
   const fromTree = useMemo(
-    () => notesInScope(collectMarkdownNotes(activeTree), activeScope),
-    [activeScope, activeTree],
+    () =>
+      notesInScope(
+        collectMarkdownNotes(
+          activeTree && withoutHiddenFolders(activeTree, hiddenFolders ?? []),
+        ),
+        activeScope,
+      ),
+    [activeScope, activeTree, hiddenFolders],
   );
 
   if (searching) {

@@ -39,6 +39,36 @@ export function collectMarkdownNotes(root?: FileTreeNode): SearchHit[] {
   return notes;
 }
 
+const FILE_ITEM_LABELS: Partial<Record<string, string>> = {
+  pdf: "PDF document",
+  canvas: "Board",
+  sketch: "Sketch",
+};
+
+/**
+ * PDFs, boards and sketches from the tree as note-list rows, titled by file
+ * name. They are not in the note index.
+ */
+export function collectFileItems(root?: FileTreeNode): SearchHit[] {
+  const items: SearchHit[] = [];
+  function walk(node: FileTreeNode) {
+    if (isHiddenTaskContent(node.path)) return;
+    const label = node.fileKind ? FILE_ITEM_LABELS[node.fileKind] : undefined;
+    if (node.kind === "file" && label) {
+      items.push({
+        path: node.path,
+        title: node.name,
+        snippet: label,
+        tags: [],
+        mtimeNs: node.mtimeNs ?? 0,
+      });
+    }
+    for (const child of node.children ?? []) walk(child);
+  }
+  for (const child of root?.children ?? []) walk(child);
+  return items;
+}
+
 /**
  * Normalize the scope used by note-list query keys and path comparisons.
  *

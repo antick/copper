@@ -12,6 +12,8 @@ import {
   JOURNAL_TYPE,
   journalIdDate,
 } from "../../../shared/journal";
+import { fenceTracker } from "../../../shared/markdown-code";
+import { findBoards } from "../../../shared/task-board";
 import { MAX_SUPPORTED_FILE_SIZE } from "../constants";
 import { CopperError } from "../errors";
 import { validateTextBytes } from "../files/classification";
@@ -176,10 +178,13 @@ function writeFileIndex(
     return;
   }
   const titleFromFm = parsed.values.title;
-  const heading = parsed.body.split("\n").find((line) => line.startsWith("# "));
+  const inTitleFence = fenceTracker();
+  const titleLine = parsed.body
+    .split("\n")
+    .find((line) => !inTitleFence(line) && line.startsWith("# "));
   const title =
     (typeof titleFromFm === "string" && titleFromFm) ||
-    heading?.replace(/^#\s+/, "") ||
+    titleLine?.replace(/^#\s+/, "") ||
     path.parse(relative).name;
   const parent = toPosix(path.posix.dirname(toPosix(relative)));
   const now = Math.floor(Date.now() / 1000);
@@ -204,11 +209,24 @@ function writeFileIndex(
     title,
     parsed.body,
   );
-  for (const [lineNo, line] of source.split("\n").entries()) {
-    if (line.startsWith("#")) {
-      const hashes = line.match(/^#+/)?.[0].length ?? 0;
-      const text = line.slice(hashes).trim();
-      if (text && hashes <= 6) {
+  const inFence = fenceTracker();
+  const bodyStart = source.length - parsed.body.length;
+  let offset = 0;
+  const lines = source.split("\n");
+  const boards = findBoards(lines);
+  for (const [lineNo, line] of lines.entries()) {
+    const code = inFence(line);
+    // The columns of a task board are not sections a link can open.
+    const column = boards.some(
+      ({ start, end }) => start < lineNo && lineNo < end,
+    );
+    const inBody = offset >= bodyStart;
+    offset += line.length + 1;
+    const heading = /^ {0,3}(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/.exec(line);
+    if (heading && inBody && !code && !column) {
+      const hashes = heading[1].length;
+      const text = heading[2];
+      if (text) {
         db.prepare(
           "INSERT INTO headings (file_path, level, text, slug, line) VALUES (?, ?, ?, ?, ?)",
         ).run(relative, hashes, text, slug(text), lineNo + 1);

@@ -1,5 +1,15 @@
 export type CommandId =
   | "new-note"
+  | "add-pdf-to-library"
+  | "clip-web-page"
+  | "quick-capture"
+  | "new-board"
+  | "new-sketch"
+  | "new-note-from-template"
+  | "new-view"
+  | "quiet-writing"
+  | "stay-on-top"
+  | "assistant-rewrite"
   | "open-vault"
   | "quick-open"
   | "global-search"
@@ -32,7 +42,12 @@ export type CommandId =
   | "open-to-side"
   | "focus-other-pane"
   | "close-editor-pane"
-  | "close-split";
+  | "close-split"
+  | "assistant-summarize"
+  | "assistant-explain"
+  | "assistant-organize"
+  | "assistant-links"
+  | "assistant-settings";
 
 export interface CommandDefinition {
   id: CommandId;
@@ -188,6 +203,56 @@ export const commandDefinitions: CommandDefinition[] = [
     shortcut: { mac: "", default: "" },
   },
   {
+    id: "new-board",
+    label: "New board",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "new-sketch",
+    label: "New sketch",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "new-note-from-template",
+    label: "New note from template…",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "new-view",
+    label: "New view…",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "quiet-writing",
+    label: "Quiet writing",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "stay-on-top",
+    label: "Stay on top of other windows",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "assistant-rewrite",
+    label: "Rewrite selection with AI…",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "add-pdf-to-library",
+    label: "Add PDF to Library…",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "clip-web-page",
+    label: "Clip web page…",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "quick-capture",
+    label: "Quick capture",
+    shortcut: { mac: "", default: "" },
+  },
+  {
     id: "open-to-side",
     label: "Open note to the side",
     shortcut: { mac: "⌘\\", default: "Ctrl+\\" },
@@ -205,6 +270,31 @@ export const commandDefinitions: CommandDefinition[] = [
   {
     id: "close-split",
     label: "Close split",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "assistant-summarize",
+    label: "Summarize with AI",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "assistant-explain",
+    label: "Explain selection with AI",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "assistant-organize",
+    label: "Suggest tags, folder and issues with AI",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "assistant-links",
+    label: "Summarize web links with AI",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "assistant-settings",
+    label: "AI assistant settings",
     shortcut: { mac: "", default: "" },
   },
 ];

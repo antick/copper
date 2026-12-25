@@ -10,6 +10,14 @@ folder. There is no account and no cloud. The SQLite search index lives in app d
 
 *Browse notes, edit Markdown, and manage properties in one workspace.*
 
+![A PDF in the reader with a highlighted sentence and the list of highlights](docs/images/library.png)
+
+*Read PDFs and keep highlights as Markdown. See [Library](docs/library.md).*
+
+![A board with cards, a sticky note, a shape and an arrow to a note](docs/images/board.png)
+
+*Arrange notes, cards and links on a board.*
+
 ![Copper Tasks showing the All issues list with statuses, priorities, and projects](docs/images/tasks-list.png)
 
 *Plan work in Tasks: find issues, set priorities, and keep projects close at hand.*
@@ -105,9 +113,9 @@ in `vercel.json`. There is no landing deployment workflow: pushes, pull requests
 merges, and desktop releases do not deploy it. Local landing commands remain available.
 
 The landing page and README share the current Notes, Tasks list, project board,
-and Appearance screenshots in `docs/images`. They show the real renderer with
+and Appearance screenshots in `docs/images`. All images there show the real renderer with
 demo data. To refresh them, start `mise run dev:web --host 127.0.0.1 --port 1422`,
-then run `bash scripts/capture-readme-screenshots.sh` (requires `agent-browser`).
+then run `node scripts/capture-readme-screenshots.mjs` (requires Chrome).
 Edit copy and links in `apps/landing/src/lib/site.ts`. The reusable shadcn Button
 is rendered as static HTML through Astro’s React integration; FAQ disclosure
 uses native HTML and needs no client JavaScript. Setup follows the
@@ -147,6 +155,26 @@ For the desktop smoke test, run `pnpm build:desktop` and then
 `pnpm --dir apps/desktop exec node scripts/test-viewer.mjs` in a graphical session.
 Set `COPPER_TEST_BINARY` to an absolute packaged executable path to test it.
 
+## Quick capture and web pages
+
+**Quick capture** opens a small window over any app and saves what you write as a Journal entry. Set
+its shortcut in **Settings → Workspace**. Some Linux desktops, such as Hyprland, let only their own
+settings bind keys. There, bind the command that Settings shows, for example:
+
+```conf
+bind = SUPER SHIFT, J, exec, copper --capture
+```
+
+The command also works while Copper is closed. **Clip web page…** saves an article as a note, see
+[Library](docs/library.md#clip-a-web-page).
+
+## AI assistant
+
+The optional assistant summarizes and explains notes and PDFs, suggests tags and next steps, and
+writes Journal recaps. It is off until you connect a ChatGPT or Claude plan, an API key, Ollama or
+another OpenAI-compatible server. [Assistant](docs/assistant.md) explains the providers and what
+is sent.
+
 ## Supported files and file safety
 
 Copper’s full file tree intentionally opens a fixed set of local formats:
@@ -162,13 +190,17 @@ Copper’s full file tree intentionally opens a fixed set of local formats:
   `.php`, `.sh`, `.bash`, `.zsh`, `.fish`, `.sql`, `.graphql`, `.gql`, `.vue`,
   `.svelte`
 - **Read-only raster images:** `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.bmp`
+- **Read-only documents:** `.pdf` (highlights are saved in a companion note, see
+  [Library](docs/library.md))
+- **Boards:** `.canvas` ([JSON Canvas](https://jsoncanvas.org))
+- **Sketches:** `.excalidraw`
 
 Extension matching is case-insensitive. An extensionless regular file is shown
 only when its complete contents are valid UTF-8, contain no NUL byte, and fit
-the size limit. Supported text is validated as UTF-8 when opened; image content
-must match its extension’s binary signature. Text and image reads are limited
-to **25 MiB** and canonically contained inside the active Vault. SVG, PDF,
-audio, video, executables, archives, office documents, non-UTF-8 text, hidden
+the size limit. Supported text is validated as UTF-8 when opened; image and PDF
+content must match its extension’s binary signature. Reads are limited to
+**25 MiB**, or **200 MiB** for a PDF, and canonically contained inside the active
+Vault. SVG, audio, video, executables, archives, office documents, non-UTF-8 text, hidden
 entries, and other arbitrary binaries are not opened.
 
 Opening, previewing, switching, or closing a supported file without an actual
@@ -185,10 +217,19 @@ in Copper’s app data and do not change your Markdown files.
 
 New notes start with an empty body; Copper does not insert a duplicate title
 heading. Click the title above the editor to rename the file, press Enter to
-save, or Escape to cancel. The file extension is preserved. Existing Markdown
+save, or Escape to cancel. The file extension is preserved. Links to the note in
+other notes follow the new name, and a message offers **Undo**. Existing Markdown
 headings stay in your content. Right-click notes in the list or Pinned section
 to open a tab, rename, archive, or move them to Trash. File and folder naming
 uses app dialogs, including in the folder tree.
+
+Type `[[` in a note to link to another note or heading, and `/` for blocks and
+your templates. Templates are the notes in the `Templates` folder; they can use
+`{{title}}`, `{{date}}` and `{{time}}`. Choose **New view…** from the Folders **+**
+menu to see notes as a table or board, filtered and grouped by their properties.
+Paste images and formatted text straight into a note; `Ctrl+Shift+V` pastes plain
+text. Click an image to change its size, or type `/` and choose **Task board** for
+columns of tasks inside a note. **Quiet writing** in the three-dot menu hides everything but the note.
 
 `Archive/` at the Vault root is reserved and hidden from the tree. **Archive**
 moves a Markdown note to `Archive/<original-relative-path>` in the same Vault;

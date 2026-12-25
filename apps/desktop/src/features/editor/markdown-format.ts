@@ -1,4 +1,7 @@
+import { syntaxTree } from "@codemirror/language";
+import type { EditorState } from "@codemirror/state";
 import type { EditorView, KeyBinding } from "@codemirror/view";
+import { drawnBoards } from "@/features/editor/extensions/task-boards";
 
 export type MarkdownFormat =
   | "bold"
@@ -8,7 +11,124 @@ export type MarkdownFormat =
   | "list"
   | "task"
   | "quote"
-  | "code";
+  | "code"
+  | "strike";
+
+/** Whether a mark stands alone, so `*` is not half of `**`. */
+function hasMark(text: string, mark: string, end: "start" | "end") {
+  const character = mark[0];
+  const run =
+    end === "start"
+      ? text.length - trimStart(text, character).length
+      : text.length - trimEnd(text, character).length;
+  // Three asterisks are bold and italic at once.
+  return mark === "*" ? run === 1 || run === 3 : run >= mark.length;
+}
+const trimStart = (text: string, character: string) => {
+  let at = 0;
+  while (text[at] === character) at += 1;
+  return text.slice(at);
+};
+const trimEnd = (text: string, character: string) => {
+  let at = text.length;
+  while (text[at - 1] === character) at -= 1;
+  return text.slice(0, at);
+};
+
+const MARK_NODES: Record<string, string> = {
+  "*": "Emphasis",
+  "**": "StrongEmphasis",
+  "~~": "Strikethrough",
+  "`": "InlineCode",
+};
+
+/** The marks of a format that holds the selection and nothing else. */
+function ownMarks(state: EditorState, mark: string) {
+  const { from, to } = state.selection.main;
+  if (from === to) return null;
+  let node: ReturnType<typeof syntaxTree>["topNode"] | null = syntaxTree(
+    state,
+  ).resolveInner(from, 1);
+  for (; node; node = node.parent) {
+    if (node.name !== MARK_NODES[mark] || node.to < to) continue;
+    const around =
+      state.sliceDoc(node.from, from) + state.sliceDoc(to, node.to);
+    // Other formats can stand between these marks and the text.
+    if (!/^[*_~`]+$/.test(around)) continue;
+    const { firstChild: first, lastChild: last } = node;
+    if (first && last && first.to <= from && last.from >= to)
+      return [first, last].map((end) => ({ from: end.from, to: end.to }));
+  }
+  return null;
+}
+
+/** Whether other bold or italic text ends or starts right at the selection. */
+function touchesEmphasis(state: EditorState): boolean {
+  const { from, to } = state.selection.main;
+  const at = (pos: number, side: -1 | 1) => {
+    let node: ReturnType<typeof syntaxTree>["topNode"] | null = syntaxTree(
+      state,
+    ).resolveInner(pos, side);
+    for (; node; node = node.parent)
+      if (
+        node.name.endsWith("Emphasis") &&
+        (side < 0 ? node.to : node.from) === pos
+      )
+        return true;
+    return false;
+  };
+  return at(from, -1) || at(to, 1);
+}
+
+/** Wraps the selection in a mark, or takes the mark away again. */
+function toggleMark(view: EditorView, mark: string, placeholder: string) {
+  const { doc, selection } = view.state;
+  const { from, to } = selection.main;
+  const selected = doc.sliceString(from, to);
+  const size = mark.length;
+  const line = doc.lineAt(from);
+  const before = doc.sliceString(line.from, from);
+  const after = doc.sliceString(to, doc.lineAt(to).to);
+  const own = ownMarks(view.state, mark);
+  if (own) {
+    view.dispatch({ changes: own, userEvent: "input.format" });
+    return;
+  }
+  const touches = touchesEmphasis(view.state);
+  if (
+    !touches &&
+    hasMark(before, mark, "end") &&
+    hasMark(after, mark, "start")
+  ) {
+    view.dispatch({
+      changes: [
+        { from: from - size, to: from },
+        { from: to, to: to + size },
+      ],
+      userEvent: "input.format",
+    });
+    return;
+  }
+  if (
+    selected.length > size * 2 &&
+    hasMark(selected, mark, "start") &&
+    hasMark(selected, mark, "end")
+  ) {
+    const insert = selected.slice(size, -size);
+    view.dispatch({
+      changes: { from, to, insert },
+      selection: { anchor: from, head: from + insert.length },
+      userEvent: "input.format",
+    });
+    return;
+  }
+  // Asterisks next to other asterisks would read as one longer mark.
+  const inWord =
+    /[\p{L}\p{N}_]$/u.test(before) || /^[\p{L}\p{N}_]/u.test(after);
+  const wrap =
+    touches && !inWord && from !== to ? mark.replaceAll("*", "_") : mark;
+  replaceSelection(view, wrap, wrap, placeholder);
+}
 
 function replaceSelection(
   view: EditorView,
@@ -25,6 +145,7 @@ function replaceSelection(
       head: from + before.length + selected.length,
     },
     scrollIntoView: true,
+    userEvent: "input.format",
   });
 }
 
@@ -49,6 +170,26 @@ function prefixLines(view: EditorView, prefix: string, placeholder: string) {
   });
 }
 
+/** Whether a range holds any part of a drawn task board. */
+const holdsBoard = (state: EditorState, from: number, to: number) =>
+  drawnBoards(state).some((board) => from < board.to && to > board.from);
+
+/** Writes a line mark beside a drawn board, on a line of its own. */
+function markBesideBoard(view: EditorView, mark: string): boolean {
+  const { from, to } = view.state.selection.main;
+  const beside = drawnBoards(view.state).some(
+    (board) => from === to && (from === board.from || from === board.to),
+  );
+  if (!beside) return false;
+  view.dispatch({
+    changes: { from, insert: mark },
+    selection: { anchor: from + mark.length },
+    scrollIntoView: true,
+    userEvent: "input.format",
+  });
+  return true;
+}
+
 export function applyMarkdownFormat(view: EditorView, format: MarkdownFormat) {
   const selection = view.state.selection.main;
   const selected = view.state.doc.sliceString(selection.from, selection.to);
@@ -56,21 +197,161 @@ export function applyMarkdownFormat(view: EditorView, format: MarkdownFormat) {
   else if (format === "list") prefixLines(view, "- ", "List item");
   else if (format === "task") prefixLines(view, "- [ ] ", "Task");
   else if (format === "quote") prefixLines(view, "> ", "Quote");
-  else if (format === "bold") replaceSelection(view, "**", "**", "bold text");
-  else if (format === "italic") replaceSelection(view, "*", "*", "italic text");
+  // Marks around a board would turn it back into Markdown.
+  else if (holdsBoard(view.state, selection.from, selection.to)) return true;
+  else if (format === "bold") toggleMark(view, "**", "bold text");
+  else if (format === "italic") toggleMark(view, "*", "italic text");
+  else if (format === "strike") toggleMark(view, "~~", "struck text");
   else if (format === "link") {
     replaceSelection(view, "[", "](https://)", "link text");
   } else if (format === "code" && selected.includes("\n")) {
     replaceSelection(view, "```\n", "\n```", "code");
   } else {
-    replaceSelection(view, "`", "`", "code");
+    toggleMark(view, "`", "code");
   }
   view.focus();
   return true;
 }
 
-export const markdownFormattingKeymap: KeyBinding[] = [
-  { key: "Mod-b", run: (view) => applyMarkdownFormat(view, "bold") },
-  { key: "Mod-i", run: (view) => applyMarkdownFormat(view, "italic") },
-  { key: "Mod-k", run: (view) => applyMarkdownFormat(view, "link") },
+export type LineKind =
+  | "text"
+  | "heading1"
+  | "heading2"
+  | "heading3"
+  | "list"
+  | "ordered"
+  | "task"
+  | "quote";
+
+const LINE_MARK =
+  /^(\s*)(?:#{1,6}\s+|>\s?|(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)?/;
+
+/** The lines of a range, with the ones a drawn task board holds marked. */
+function linesBetween(state: EditorState, from: number, to: number) {
+  let at = from;
+  return state.doc
+    .sliceString(from, to)
+    .split("\n")
+    .map((text) => {
+      const start = at;
+      at += text.length + 1;
+      return { text, board: holdsBoard(state, start, start + text.length) };
+    });
+}
+
+/** Turns the selected lines into another kind, replacing the old mark. */
+export function turnLinesInto(view: EditorView, kind: LineKind) {
+  const { doc, selection } = view.state;
+  const { from, to } = selection.main;
+  const first = doc.lineAt(from);
+  const last = doc.lineAt(to > from ? to - 1 : to);
+  const markOf = (count: number) =>
+    ({
+      text: "",
+      heading1: "# ",
+      heading2: "## ",
+      heading3: "### ",
+      list: "- ",
+      ordered: `${count}. `,
+      task: "- [ ] ",
+      quote: "> ",
+    })[kind];
+  if (markBesideBoard(view, markOf(1))) return;
+  let count = 0;
+  const lines = linesBetween(view.state, first.from, last.to).map(
+    ({ text, board }) => {
+      if (board || (!text.trim() && first.number !== last.number)) return text;
+      const [mark = "", indent = ""] = LINE_MARK.exec(text) ?? [];
+      count += 1;
+      return `${kind.startsWith("heading") ? "" : indent}${markOf(count)}${text.slice(mark.length)}`;
+    },
+  );
+  const insert = lines.join("\n");
+  view.dispatch({
+    changes: { from: first.from, to: last.to, insert },
+    selection: { anchor: first.from + insert.length },
+    userEvent: "input.format",
+  });
+  view.focus();
+}
+
+const KIND_MARK: Record<Exclude<LineKind, "text">, RegExp> = {
+  heading1: /^\s*#\s/,
+  heading2: /^\s*##\s/,
+  heading3: /^\s*###\s/,
+  list: /^\s*[-*+]\s+(?!\[[ xX]\]\s)/,
+  ordered: /^\s*\d+[.)]\s/,
+  task: /^\s*[-*+]\s+\[[ xX]\]\s/,
+  quote: /^\s*>/,
+};
+
+/** Turns lines into a kind, or back into text when they already are. */
+export function toggleLines(
+  view: EditorView,
+  kind: Exclude<LineKind, "text">,
+): boolean {
+  if (view.state.readOnly) return false;
+  const { doc, selection } = view.state;
+  const { from, to } = selection.main;
+  const lines = linesBetween(
+    view.state,
+    doc.lineAt(from).from,
+    doc.lineAt(to > from ? to - 1 : to).to,
+  )
+    .filter(({ text, board }) => !board && text.trim())
+    .map(({ text }) => text);
+  const already =
+    lines.length > 0 && lines.every((line) => KIND_MARK[kind].test(line));
+  turnLinesInto(view, already ? "text" : kind);
+  return true;
+}
+
+interface FormattingShortcut {
+  /** CodeMirror key name. `Mod` is Command on macOS and Ctrl elsewhere. */
+  key: string;
+  label: string;
+  /** Ends in false to leave the key to the rest of the app. */
+  run: (view: EditorView) => boolean;
+}
+
+const format = (id: MarkdownFormat) => (view: EditorView) =>
+  !view.state.readOnly && applyMarkdownFormat(view, id);
+const lines = (kind: Exclude<LineKind, "text">) => (view: EditorView) =>
+  toggleLines(view, kind);
+
+/** Shortcuts that work while writing. Settings, Hotkeys lists them. */
+export const FORMATTING_SHORTCUTS: readonly FormattingShortcut[] = [
+  { key: "Mod-b", label: "Bold", run: format("bold") },
+  { key: "Mod-i", label: "Italic", run: format("italic") },
+  { key: "Mod-Shift-x", label: "Strikethrough", run: format("strike") },
+  { key: "Mod-e", label: "Code", run: format("code") },
+  {
+    key: "Mod-k",
+    label: "Link the selected text",
+    // Without a selection the key opens the command palette.
+    run: (view) => !view.state.selection.main.empty && format("link")(view),
+  },
+  { key: "Mod-1", label: "Heading 1", run: lines("heading1") },
+  { key: "Mod-2", label: "Heading 2", run: lines("heading2") },
+  { key: "Mod-3", label: "Heading 3", run: lines("heading3") },
+  { key: "Mod-Shift-7", label: "Numbered list", run: lines("ordered") },
+  { key: "Mod-Shift-8", label: "Bullet list", run: lines("list") },
+  { key: "Mod-Shift-9", label: "Task", run: lines("task") },
+  { key: "Mod-Shift-.", label: "Quote", run: lines("quote") },
 ];
+
+export const PASTE_PLAIN_KEY = "Mod-Shift-v";
+
+/** A CodeMirror key name the way the platform writes it. */
+export function keyLabel(key: string, mac: boolean): string {
+  const parts = key.split("-");
+  const last = (parts.pop() ?? "").toUpperCase();
+  const shift = parts.includes("Shift");
+  return mac
+    ? `${shift ? "⇧" : ""}⌘${last}`
+    : `Ctrl+${shift ? "Shift+" : ""}${last}`;
+}
+
+export const markdownFormattingKeymap: KeyBinding[] = FORMATTING_SHORTCUTS.map(
+  ({ key, run }) => ({ key, run }),
+);

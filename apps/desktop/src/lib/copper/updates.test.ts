@@ -80,9 +80,9 @@ describe("copper.updates", () => {
     await installUpdate();
     expect(progress).toHaveBeenCalledWith(60, 100);
     expect(listeners.has(UPDATE_EVENT_CHANNEL)).toBe(false);
-    expect(invoke).toHaveBeenCalledWith("check_for_update");
-    expect(invoke).toHaveBeenCalledWith("download_update");
-    expect(invoke).toHaveBeenCalledWith("install_update");
+    expect(invoke).toHaveBeenCalledWith("check_for_update", undefined);
+    expect(invoke).toHaveBeenCalledWith("download_update", undefined);
+    expect(invoke).toHaveBeenCalledWith("install_update", undefined);
   });
 
   it("does not call the bridge from an unpackaged runtime", async () => {

@@ -87,6 +87,7 @@ export type SessionAction =
   | { type: "toggle-favorite"; path: string }
   /** Focus the pane at a screen position, or the next pane when omitted. */
   | { type: "focus-pane"; index?: number }
+  /** Show a file in a pane beside this one, opening it when needed. */
   | { type: "open-to-side"; path?: string }
   /**
    * Move a tab into the pane at a screen position, before `index` in its tab
@@ -474,7 +475,14 @@ function openToSide(
   state: SessionState,
   path: string | undefined,
 ): SessionState {
-  if (!path || !pathIsOpen(state.tabs, path)) return state;
+  if (!path) return state;
+  if (!pathIsOpen(state.tabs, path)) {
+    // Already beside this pane, or not open anywhere yet.
+    const other = focusPaneWith(state, path);
+    return pathIsOpen(other.tabs, path)
+      ? { ...other, activePath: path }
+      : openToSide(openPinned(state, path), path);
+  }
   const layout = layoutOf(state);
   const count = layout.panes.length;
   const neighbour =

@@ -305,3 +305,76 @@ Copper SHALL preserve newer entries during conversion, isolate Journal storage f
 #### Scenario: Misplaced task metadata
 - **WHEN** a Journal file declares issue or project metadata
 - **THEN** it is reported as invalid Journal content and excluded from Tasks and ID allocation
+
+### Requirement: Month calendar
+
+The system SHALL let the user switch the Journal sidebar between the activity grid and a month
+calendar that marks days with entries. Choosing a day SHALL show its entries. The choice SHALL be
+stored in the Vault session.
+
+#### Scenario: Open a day
+
+- **WHEN** the user chooses December 24 in the calendar
+- **THEN** the timeline shows only the entries of that day and Back returns to the previous view
+
+#### Scenario: Keyboard
+
+- **WHEN** a day has focus and the user presses an arrow key or Page Up
+- **THEN** focus moves by a day, a week or a month
+
+### Requirement: Formatting while writing
+
+The system SHALL show formatting, images and link suggestions while the user writes or edits a Journal
+entry. Pasted images SHALL be saved in the attachments folder and pasted formatted text SHALL become
+Markdown. Entries SHALL show images from the Vault. Web images SHALL NOT be loaded.
+
+#### Scenario: Paste a picture
+
+- **WHEN** the user pastes an image and saves the entry
+- **THEN** the timeline shows the image in the entry
+
+#### Scenario: Image arrives after its entry
+
+- **WHEN** an entry shows an image that is not in the Vault yet and the file then appears
+- **THEN** the entry shows the image without opening Journal again
+
+#### Scenario: Save with the keyboard
+
+- **WHEN** the user presses Ctrl+Enter or Command+Enter
+- **THEN** the entry is saved without an extra line
+
+### Requirement: Quick capture
+
+The system SHALL offer a small window that saves a Journal entry without opening the main window. It
+SHALL open from the shortcut in Settings, the command palette and `copper --capture`.
+
+#### Scenario: Capture from another app
+
+- **WHEN** the user opens the capture window, writes text and saves it
+- **THEN** a Journal entry is added to the Vault on screen, or to the last one used, and the window
+  closes
+
+#### Scenario: Copper is not running
+
+- **WHEN** the user runs `copper --capture` while Copper is closed
+- **THEN** only the capture window opens, and Copper quits after it closes
+
+#### Scenario: Closed without saving
+
+- **WHEN** the user presses Escape or closes the window with unsaved text
+- **THEN** the text is there the next time the window opens for that Vault
+
+#### Scenario: Entry can't be saved
+
+- **WHEN** saving fails
+- **THEN** the window stays open with the text and the reason
+
+#### Scenario: No Vault yet
+
+- **WHEN** no Vault was ever opened
+- **THEN** the window says so and offers to open Copper
+
+#### Scenario: Limited access
+
+- **WHEN** the capture window asks for another Vault or for a command that it does not need
+- **THEN** the main process refuses

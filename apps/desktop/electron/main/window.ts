@@ -21,7 +21,7 @@ import { pinWindowTitle } from "./window-title";
 
 export function createMainWindow(): BrowserWindow {
   const isMac = process.platform === "darwin";
-  const preload = resolvePreloadScript(__dirname);
+  const preload = resolvePreloadScript(import.meta.dirname);
   const window = new BrowserWindow({
     title: APP_IDENTITY.appName,
     icon: brandIconPath(),
@@ -47,7 +47,7 @@ export function createMainWindow(): BrowserWindow {
   const developmentUrl = !isPackagedApp()
     ? process.env.ELECTRON_RENDERER_URL
     : undefined;
-  const location = rendererLocation(__dirname, developmentUrl);
+  const location = rendererLocation(import.meta.dirname, developmentUrl);
   secureWindow(window, location, developmentUrl);
   window.webContents.on("preload-error", (_event, preloadPath, error) => {
     console.error(`Copper preload failed (${preloadPath}):`, error);

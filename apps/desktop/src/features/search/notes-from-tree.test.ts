@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FileTreeNode } from "@/features/file-tree/types";
 import {
+  collectFileItems,
   collectMarkdownNotes,
   favoriteHits,
   mergeIndexedNotes,
@@ -151,6 +152,61 @@ describe("notes from the file tree", () => {
     expect(hits.map((note) => note.path)).toEqual([
       "missing.md",
       "Inbox/quick.md",
+    ]);
+  });
+});
+
+describe("collectFileItems", () => {
+  it("lists PDFs, boards and sketches by file name", () => {
+    const tree = {
+      name: "vault",
+      path: "",
+      kind: "directory",
+      children: [
+        {
+          name: "Library",
+          path: "Library",
+          kind: "directory",
+          children: [
+            {
+              name: "paper.pdf",
+              path: "Library/paper.pdf",
+              kind: "file",
+              fileKind: "pdf" as const,
+              mtimeNs: 42,
+            },
+            {
+              name: "Plan.canvas",
+              path: "Library/Plan.canvas",
+              kind: "file",
+              fileKind: "canvas" as const,
+              mtimeNs: 7,
+            },
+            {
+              name: "paper.md",
+              path: "Library/paper.md",
+              kind: "file",
+              fileKind: "markdown" as const,
+            },
+          ],
+        },
+      ],
+    };
+    expect(collectFileItems(tree)).toEqual([
+      {
+        path: "Library/paper.pdf",
+        title: "paper.pdf",
+        snippet: "PDF document",
+        tags: [],
+        mtimeNs: 42,
+      },
+      {
+        path: "Library/Plan.canvas",
+        title: "Plan.canvas",
+        snippet: "Board",
+        tags: [],
+        mtimeNs: 7,
+      },
     ]);
   });
 });

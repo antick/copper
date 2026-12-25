@@ -1,4 +1,5 @@
 import { copperInvoke } from "@/lib/copper/invoke";
+import type { NoteRecord } from "@/lib/copper/note-views";
 
 export interface SearchHit {
   path: string;
@@ -42,4 +43,31 @@ export function indexFile(vaultId: string, path: string): Promise<void> {
 
 export function removeIndexed(vaultId: string, path: string): Promise<void> {
   return copperInvoke<void>("remove_indexed_file", { vaultId, path });
+}
+
+export interface LinkSuggestion {
+  path: string;
+  title: string;
+  /** Another name of the note that matched. */
+  alias?: string;
+  heading?: string;
+  /** Target for a wiki link, or null when the name does not fit in one. */
+  link: string | null;
+}
+
+/** Notes and headings for a link that is being written in the note at `path`. */
+export function suggestLinks(vaultId: string, text: string, path: string) {
+  return copperInvoke<LinkSuggestion[]>("suggest_links", {
+    vaultId,
+    query: text,
+    path,
+  });
+}
+
+/** Every note, or the ones that match a search. */
+export function records(vaultId: string, text = ""): Promise<NoteRecord[]> {
+  return copperInvoke<NoteRecord[]>("list_note_records", {
+    vaultId,
+    ...(text ? { query: text } : {}),
+  });
 }

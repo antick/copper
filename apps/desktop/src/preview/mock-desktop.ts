@@ -1,4 +1,10 @@
+import { EMPTY_SKETCH } from "@/features/boards/drawing-files";
 import { DEFAULT_ISSUE_ID_PREFIX } from "@/lib/copper/task-settings";
+import {
+  dispatchPreviewAssistant,
+  onPreviewAssistant,
+  PREVIEW_ASSISTANT_UNHANDLED,
+} from "@/preview/preview-assistant-service";
 import {
   dispatchPreviewJournal,
   PREVIEW_JOURNAL_UNHANDLED,
@@ -14,12 +20,18 @@ import {
 } from "@/preview/preview-task-service";
 import { PREVIEW_VAULT_TREE } from "@/preview/preview-vault-tree";
 import { parseFocus } from "../../shared/focus";
+import { movedValue, type PropertyScalar } from "../../shared/moved-value";
 import {
   isArchivedTaskPath,
   isTaskSourcePath,
   TASK_ARCHIVE_DIR,
   TASKS_DIR,
 } from "../../shared/task-paths";
+import { isArchivedNote } from "../../shared/vault-links";
+import SAMPLE_PDF from "../../tests/fixtures/library/sample.pdf?raw";
+
+const PREVIEW_BOARD =
+  '{\n  "nodes": [\n    {\n      "id": "group1",\n      "type": "group",\n      "label": "Launch plan",\n      "x": -40,\n      "y": -80,\n      "width": 620,\n      "height": 340\n    },\n    {\n      "id": "text1",\n      "type": "text",\n      "text": "# Goals\\n- Ship the **Library**\\n- Draw boards",\n      "x": 0,\n      "y": -20,\n      "width": 240,\n      "height": 140\n    },\n    {\n      "id": "sticky1",\n      "type": "text",\n      "text": "Remember the demo",\n      "x": 300,\n      "y": -20,\n      "width": 200,\n      "height": 160,\n      "color": "3",\n      "copperShape": "sticky"\n    },\n    {\n      "id": "file1",\n      "type": "file",\n      "file": "Inbox/copper.md",\n      "x": 700,\n      "y": -40,\n      "width": 300,\n      "height": 220\n    },\n    {\n      "id": "link1",\n      "type": "link",\n      "url": "https://example.com/docs",\n      "x": 700,\n      "y": 240,\n      "width": 280,\n      "height": 90\n    },\n    {\n      "id": "shape1",\n      "type": "text",\n      "text": "Decision",\n      "x": 120,\n      "y": 330,\n      "width": 180,\n      "height": 110,\n      "copperShape": "diamond",\n      "color": "5"\n    }\n  ],\n  "edges": [\n    {\n      "id": "edge1",\n      "fromNode": "text1",\n      "fromSide": "right",\n      "toNode": "file1",\n      "toSide": "left",\n      "toEnd": "arrow",\n      "label": "details"\n    }\n  ]\n}\n';
 
 const DEMO_ID = "demo-vault";
 const DEMO_PATH = "~/Documents/Notes";
@@ -88,6 +100,12 @@ const OUTLINE_MD = `# Outline
 `;
 
 const previewFiles = new Map<string, string>([
+  ["Boards/Plan.canvas", PREVIEW_BOARD],
+  ["Boards/Idea.excalidraw", EMPTY_SKETCH],
+  [
+    "Library/Inbox/sample.md",
+    '---\ntype: library-item\nsource: "Library/Inbox/sample.pdf"\nadded: 2026-12-23\n---\n\n# sample\n\n[Open PDF](sample.pdf)\n',
+  ],
   ["Inbox/copper.md", COPPER_MD],
   ["Inbox/quick-thought.md", QUICK_THOUGHT_MD],
   ["Inbox/daily.md", DAILY_MD],
@@ -155,6 +173,7 @@ Scope issues by project.
 ]);
 
 const previewBinaryFiles = new Map<string, Uint8Array>([
+  ["Library/Inbox/sample.pdf", new TextEncoder().encode(SAMPLE_PDF)],
   [
     "assets/copper.png",
     Uint8Array.from(
@@ -189,8 +208,12 @@ let previewSettings = {
   tabSize: 2,
   wrapping: true,
   attachmentFolder: "attachments",
+  libraryFolder: "Library/Inbox",
+  templatesFolder: "Templates",
+  hiddenFolders: [] as string[],
   navigationLayout: "note-list" as const,
   issueIdPrefix: DEFAULT_ISSUE_ID_PREFIX,
+  captureShortcut: "",
 };
 
 let NOTES = [
@@ -300,7 +323,10 @@ function noteFromFile(path: string) {
   };
 }
 
-function dispatch(cmd: string, args?: Record<string, unknown>) {
+let previewOnTop = false;
+let previewShapes: unknown[] = [];
+
+function dispatch(cmd: string, args?: Record<string, unknown>): unknown {
   const payload = (args ?? {}) as Record<string, unknown>;
   const taskResult = dispatchPreviewTask(
     cmd,
@@ -324,6 +350,11 @@ function dispatch(cmd: string, args?: Record<string, unknown>) {
     case "open_vault":
       return { id: DEMO_ID, name: "demo-vault", path: DEMO_PATH };
     case "close_vault":
+      return null;
+    case "load_sketch_library":
+      return previewShapes;
+    case "save_sketch_library":
+      previewShapes = payload.items as unknown[];
       return null;
     case "load_settings":
       return previewSettings;
@@ -447,13 +478,103 @@ function dispatch(cmd: string, args?: Record<string, unknown>) {
       NOTES = NOTES.map((note) =>
         note.path === from ? { ...note, path: to } : note,
       );
-      return to;
+      const stem = (path: string) =>
+        path.split("/").at(-1)?.replace(/\.md$/i, "") ?? path;
+      const updated: string[] = [];
+      for (const [path, text] of previewFiles) {
+        const next = text.replaceAll(`[[${stem(from)}`, `[[${stem(to)}`);
+        if (next === text) continue;
+        previewFiles.set(path, next);
+        updated.push(path);
+      }
+      return { path: to, updated, failed: 0 };
     }
+    case "suggest_links": {
+      const query = String(payload.query ?? "").toLowerCase();
+      return notesFor("all")
+        .filter((note) => note.title.toLowerCase().includes(query))
+        .slice(0, 8)
+        .map(({ path, title }) => ({ path, title, link: title }));
+    }
+    case "list_note_records": {
+      const query = String(payload.query ?? "").toLowerCase();
+      return notesFor("all")
+        .filter(
+          (note) =>
+            !note.path.startsWith(".copper/") &&
+            `${note.title} ${note.snippet}`.toLowerCase().includes(query),
+        )
+        .map((note) => ({
+          ...note,
+          properties: frontmatterFor(note.path).values,
+        }));
+    }
+    case "stay_on_top":
+      previewOnTop =
+        payload.on === undefined ? previewOnTop : payload.on === true;
+      return previewOnTop;
+    case "edit_selection":
+      document.execCommand(String(payload.action));
+      return null;
     case "binary_file_metadata": {
       const path = String(payload.path ?? "");
       const bytes = previewBinaryFiles.get(path);
       if (!bytes) throw new Error("The image no longer exists");
-      return { mimeType: "image/png", size: bytes.length };
+      return {
+        mimeType: path.endsWith(".pdf") ? "application/pdf" : "image/png",
+        size: bytes.length,
+      };
+    }
+    case "save_pasted_image": {
+      const path = `${payload.attachmentFolder}/${payload.name}.png`;
+      previewBinaryFiles.set(
+        path,
+        Uint8Array.from(atob(String(payload.data)), (character) =>
+          character.charCodeAt(0),
+        ),
+      );
+      return path;
+    }
+    case "capture_shortcut":
+      return {
+        registered: Boolean(previewSettings.captureShortcut),
+        command: "copper --capture",
+      };
+    case "open_capture":
+    case "cancel_web_clip":
+      return null;
+    case "clip_web_page":
+      throw new Error("The demo can’t download pages");
+    case "add_pdf_to_library":
+      return null;
+    case "open_pdf_externally":
+      return null;
+    case "find_library_note": {
+      const source = String(payload.path ?? "");
+      const notes = [...previewFiles]
+        .filter(
+          ([, contents]) =>
+            contents.includes("type: library-item") &&
+            contents.includes(`source: "${source}"`),
+        )
+        .map(([path]) => path);
+      return notes.find((path) => !isArchivedNote(path)) ?? notes[0] ?? null;
+    }
+    case "create_library_note": {
+      const pdfPath = String(payload.path ?? "");
+      const found = dispatch("find_library_note", { path: pdfPath });
+      if (typeof found === "string") {
+        if (!isArchivedNote(found)) return { pdfPath, notePath: found };
+        const restored = dispatch("restore_file", { path: found });
+        return { pdfPath, notePath: restored, restoredFrom: found };
+      }
+      const notePath = pdfPath.replace(/\.pdf$/i, ".md");
+      const name = pdfPath.split("/").at(-1) ?? pdfPath;
+      previewFiles.set(
+        notePath,
+        `---\ntype: library-item\nsource: "${pdfPath}"\nadded: 2026-12-23\n---\n\n# ${name.replace(/\.pdf$/i, "")}\n\n[Open PDF](${encodeURI(name)})\n`,
+      );
+      return { pdfPath, notePath };
     }
     case "read_binary_file": {
       const path = String(payload.path ?? "");
@@ -480,6 +601,16 @@ function dispatch(cmd: string, args?: Record<string, unknown>) {
     }
     case "read_properties":
       return frontmatterFor(String(payload.path ?? ""));
+    case "move_note_property": {
+      const name = String(payload.name);
+      const { values } = frontmatterFor(String(payload.path));
+      return dispatch("update_properties", {
+        ...payload,
+        values: {
+          [name]: movedValue(values[name], payload.value as PropertyScalar),
+        },
+      });
+    }
     case "update_properties": {
       const path = String(payload.path ?? "");
       const properties = frontmatterFor(path);
@@ -525,6 +656,13 @@ function dispatch(cmd: string, args?: Record<string, unknown>) {
 window.copperDesktop = {
   packaged: false,
   updatesSupported: false,
-  invoke: async (command, args) => dispatch(command, args) as never,
-  on: () => () => undefined,
+  invoke: async (command, args) => {
+    const assistant = await dispatchPreviewAssistant(command, args ?? {});
+    return (
+      assistant === PREVIEW_ASSISTANT_UNHANDLED
+        ? dispatch(command, args)
+        : assistant
+    ) as never;
+  },
+  on: onPreviewAssistant,
 };

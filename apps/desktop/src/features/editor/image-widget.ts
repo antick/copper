@@ -1,6 +1,8 @@
 import { Facet } from "@codemirror/state";
 import { type EditorView, WidgetType } from "@codemirror/view";
+import { resizable, showImageWidth } from "@/features/editor/image-resize";
 import { safeExternalUrl } from "@/lib/safe-url";
+import { imageAlt } from "../../../shared/image-size";
 
 /** Loads a local image from the reference exactly as the note writes it. */
 export const localImageLoader = Facet.define<
@@ -24,16 +26,19 @@ export class ImageWidget extends WidgetType {
 
   toDOM(view: EditorView): HTMLElement {
     const container = document.createElement("span");
+    this.applyWidth(container);
     const external = safeExternalUrl(this.url);
     const show = (url: string) => {
       const image = document.createElement("img");
       image.className = "cm-copper-image";
-      image.alt = this.alt;
+      image.alt = imageAlt(this.alt).alt;
       image.loading = "lazy";
       image.decoding = "async";
       image.referrerPolicy = "no-referrer";
       image.src = url;
-      container.replaceChildren(image);
+      const frame = resizable(view, container, image);
+      container.replaceChildren(frame);
+      this.applyWidth(container);
     };
     if (external?.startsWith("https:")) {
       const button = document.createElement("button");
@@ -78,6 +83,25 @@ export class ImageWidget extends WidgetType {
       container.textContent = "Image blocked: unsupported address";
     }
     return container;
+  }
+  private applyWidth(container: HTMLElement) {
+    const { width } = imageAlt(this.alt);
+    container.dataset.url = this.url;
+    container.dataset.width = String(width ?? "");
+    const frame = container.querySelector<HTMLElement>(
+      ".cm-copper-image-frame",
+    );
+    if (frame) showImageWidth(frame, width);
+    const image = container.querySelector("img");
+    if (image) image.alt = imageAlt(this.alt).alt;
+  }
+  /** A new size keeps the loaded image and the focus on it. */
+  updateDOM(dom: HTMLElement, _view: EditorView, from: ImageWidget): boolean {
+    if (dom.dataset.url !== this.url) return false;
+    const cleanup = from.cleanup.get(dom);
+    if (cleanup) this.cleanup.set(dom, cleanup);
+    this.applyWidth(dom);
+    return true;
   }
   destroy(dom: HTMLElement): void {
     this.cleanup.get(dom)?.();

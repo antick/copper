@@ -31,3 +31,29 @@ it("moves nested content with its parent and ignores fenced headings", () => {
   );
   expect(moveSection(text, 0, 1)).toBe(text);
 });
+
+it("moves sections around a task board and never into it", () => {
+  const board =
+    "<!-- task-board -->\n## To do\n\n- [ ] a\n\n## Done\n\n- [x] b\n<!-- /task-board -->\n\n";
+  const source = `## First\n\n${board}## Last\n\nEnd\n\n## Tail\n`;
+  const { fragment, headings } = renderDocument(source);
+  expect(headings.map(({ label }) => label)).toEqual(["First", "Last", "Tail"]);
+  expect(fragment.querySelector("#to-do")?.textContent).toBe("To do");
+  const moved = `## Last\n\nEnd\n\n## First\n\n${board}## Tail\n`;
+  expect(moveSection(source, 1, 0)).toBe(moved);
+  expect(moveSection(source, 0, 1)).toBe(moved);
+  expect(moveSection(moved, 0, 1)).toBe(source);
+});
+
+it("leaves a note's properties out of the text and of section moves", () => {
+  const source = "---\ntype: trip\ntags: [a]\n---\n# One\n\nx\n\n# Two\n";
+  const { fragment, headings } = renderDocument(source);
+  expect(headings.map(({ label }) => label)).toEqual(["One", "Two"]);
+  expect(fragment.textContent).not.toContain("trip");
+  expect(moveSection(source, 1, 0)).toBe(
+    "---\ntype: trip\ntags: [a]\n---\n# Two\n# One\n\nx\n\n",
+  );
+  expect(
+    renderDocument("---\nJust text\n---\nMore").fragment.textContent,
+  ).toContain("Just text");
+});

@@ -27,12 +27,148 @@ export const copperEditorTheme = EditorView.theme({
   ".cm-selectionBackground, &.cm-focused .cm-selectionBackground": {
     backgroundColor: "var(--selection, rgba(37, 99, 235, 0.18))",
   },
+  ".cm-copper-frontmatter-error-line": {
+    textDecoration: "underline wavy var(--destructive, #b91c1c)",
+    textDecorationSkipInk: "none",
+    textUnderlineOffset: "3px",
+  },
+  ".cm-copper-frontmatter-error": {
+    margin: "2px 0 6px",
+    padding: "4px 8px",
+    borderLeft: "2px solid var(--destructive, #b91c1c)",
+    color: "var(--destructive, #b91c1c)",
+    fontSize: "0.85em",
+    lineHeight: "1.4",
+  },
+  "&.cm-copper-link-modifier .cm-copper-link, &.cm-copper-link-modifier .cm-copper-wiki":
+    {
+      cursor: "pointer",
+      textDecoration: "underline",
+    },
+  ".cm-copper-block-handle": {
+    position: "absolute",
+    zIndex: "5",
+    width: "18px",
+    height: "22px",
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: "4px",
+    color: "var(--text-tertiary, #a1a1aa)",
+    cursor: "grab",
+    touchAction: "none",
+    userSelect: "none",
+  },
+  ".cm-copper-block-handle:hover, .cm-copper-block-handle-dragging": {
+    backgroundColor: "var(--hover-bg, rgba(0, 0, 0, 0.06))",
+    color: "var(--text-secondary, #52525b)",
+  },
+  ".cm-copper-block-handle-dragging": { cursor: "grabbing" },
+  ".cm-copper-block-drop": {
+    position: "absolute",
+    zIndex: "5",
+    height: "2px",
+    borderRadius: "1px",
+    backgroundColor: "var(--accent, #2563eb)",
+    pointerEvents: "none",
+  },
   ".cm-copper-image": {
     display: "block",
     maxWidth: "100%",
     maxHeight: "240px",
     margin: "10px 0 14px",
     borderRadius: "8px",
+  },
+  // The line grows with the letter, so short text stays beside it.
+  ".cm-copper-drop-cap-line": { display: "flow-root" },
+  ".cm-copper-drop-cap": {
+    float: "left",
+    padding: "0.07em 0.1em 0 0",
+    color: "var(--syntax-heading, var(--text-primary))",
+    fontSize: "5.1em",
+    fontWeight: "700",
+    lineHeight: "0.86",
+  },
+  ".cm-copper-image-frame": {
+    position: "relative",
+    display: "table",
+    maxWidth: "100%",
+    margin: "10px 0 14px",
+    borderRadius: "8px",
+  },
+  ".cm-copper-image-frame > .cm-copper-image": { margin: "0" },
+  ".cm-copper-image-frame[data-sized]": { display: "block" },
+  ".cm-copper-image-frame[data-sized] > .cm-copper-image": {
+    width: "100%",
+    maxHeight: "none",
+  },
+  ".cm-copper-image-frame:focus-within, .cm-copper-image-frame:focus": {
+    outline: "2px solid var(--accent)",
+    zIndex: "8",
+  },
+  ".cm-copper-image-frame > i, .cm-copper-image-sizes, .cm-copper-image-label":
+    { position: "absolute", display: "none" },
+  ".cm-copper-image-frame:focus > i, .cm-copper-image-frame:focus-within > i, .cm-copper-image-frame[data-resizing] > i":
+    { display: "block" },
+  ".cm-copper-image-frame > i": {
+    width: "12px",
+    height: "12px",
+    border: "2px solid var(--accent)",
+    borderRadius: "4px",
+    backgroundColor: "var(--elevated-bg)",
+    touchAction: "none",
+  },
+  ".cm-copper-image-frame > i[data-corner^='n']": { top: "-7px" },
+  ".cm-copper-image-frame > i[data-corner^='s']": { bottom: "-7px" },
+  ".cm-copper-image-frame > i[data-corner$='w']": { left: "-7px" },
+  ".cm-copper-image-frame > i[data-corner$='e']": { right: "-7px" },
+  ".cm-copper-image-frame > i[data-corner='nw'], .cm-copper-image-frame > i[data-corner='se']":
+    { cursor: "nwse-resize" },
+  ".cm-copper-image-frame > i[data-corner='ne'], .cm-copper-image-frame > i[data-corner='sw']":
+    { cursor: "nesw-resize" },
+  ".cm-copper-image-frame[data-resizing] > .cm-copper-image-label": {
+    display: "block",
+    right: "10px",
+    bottom: "10px",
+    borderRadius: "6px",
+    backgroundColor: "rgba(39, 35, 31, 0.76)",
+    color: "#fff",
+    padding: "2px 8px",
+    fontSize: "11.5px",
+    lineHeight: "18px",
+  },
+  ".cm-copper-image-frame:focus > .cm-copper-image-sizes, .cm-copper-image-frame:focus-within > .cm-copper-image-sizes":
+    { display: "flex" },
+  ".cm-copper-image-frame[data-resizing] > .cm-copper-image-sizes": {
+    display: "none",
+  },
+  ".cm-copper-image-sizes": {
+    zIndex: "9",
+    top: "calc(100% + 11px)",
+    left: "0",
+    gap: "2px",
+    border: "1px solid var(--border-subtle)",
+    borderRadius: "9px",
+    backgroundColor: "var(--elevated-bg)",
+    boxShadow: "0 10px 30px rgba(28, 27, 25, 0.16)",
+    padding: "4px",
+    whiteSpace: "nowrap",
+  },
+  ".cm-copper-image-sizes button": {
+    border: "0",
+    borderRadius: "6px",
+    backgroundColor: "transparent",
+    color: "var(--text-primary)",
+    padding: "4px 9px",
+    font: "inherit",
+    fontSize: "12px",
+    lineHeight: "18px",
+  },
+  ".cm-copper-image-sizes button:hover": {
+    backgroundColor: "var(--hover-bg)",
+  },
+  ".cm-copper-image-sizes button[aria-pressed='true']": {
+    backgroundColor: "var(--nav-selected-bg)",
+    color: "var(--nav-selected-fg)",
   },
   ".cm-copper-code-line": {
     backgroundColor: "var(--code-block-bg, #f3f1eb)",
@@ -97,6 +233,7 @@ export const copperEditorTheme = EditorView.theme({
   },
   ".cm-copper-h3": { fontSize: "1.1em", fontWeight: 600 },
   ".cm-copper-task": {
+    accentColor: "var(--accent)",
     marginRight: "8px",
   },
 });

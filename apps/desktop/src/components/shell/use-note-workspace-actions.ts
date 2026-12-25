@@ -1,19 +1,51 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { type Dispatch, useCallback, useState } from "react";
+import {
+  type Dispatch,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useState,
+} from "react";
+import { showNotice } from "@/components/shell/notice";
+import { renameAssistantPath } from "@/features/assistant/assistant-store";
+import {
+  type DrawingKind,
+  emptyDrawing,
+  uniqueDrawingPath,
+} from "@/features/boards/drawing-files";
 import { useFileNameDialog } from "@/features/file-tree/file-name-dialog";
 import {
+  childPath,
   isMarkdownPath,
   renamedPath,
   UNTITLED_NOTE,
 } from "@/features/file-tree/file-names";
+import {
+  collectSupportedFilePaths,
+  type FileTreeNode,
+} from "@/features/file-tree/types";
+import {
+  companionNote,
+  NOTE_RESTORED_EVENT,
+  type NoteRestored,
+} from "@/features/library/companion-note";
+import { renameSavedPages } from "@/features/library/pdf-last-page";
+import { useSettings } from "@/features/settings/settings-provider";
 import type {
   SessionAction,
   SessionState,
 } from "@/features/tabs/session-reducer";
+import { fillTemplate } from "@/features/templates/template";
+import { refreshAfterRename, vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 import { flushOpenDocuments } from "@/lib/copper/events";
+import type { RenameResult } from "@/lib/copper/files";
 import type { SearchHit } from "@/lib/copper/search";
-import { fileName } from "@/lib/paths";
+import { fileName, fileStem } from "@/lib/paths";
+import type { WebClipResult } from "../../../shared/web-clip";
+
+const UNCHECKED =
+  "Copper couldn’t check the links in other notes, so some may still use the old name.";
 
 export function useNoteWorkspaceActions({
   vaultId,
@@ -24,6 +56,7 @@ export function useNoteWorkspaceActions({
   activeIsMarkdown,
   activateNotes,
   updateSession,
+  onPathRenamed,
 }: {
   vaultId?: string;
   session: SessionState;
@@ -33,8 +66,11 @@ export function useNoteWorkspaceActions({
   activeIsMarkdown: boolean;
   activateNotes: () => void;
   updateSession: Dispatch<SessionAction>;
+  /** Follows a renamed file or folder in state kept outside the session. */
+  onPathRenamed?: (from: string, to: string) => void;
 }) {
   const queryClient = useQueryClient();
+  const settings = useSettings();
   const { requestName, nameDialog } = useFileNameDialog();
   const [history, setHistory] = useState<string[]>([]);
   const [historyIndex, setHistoryIndex] = useState(-1);
@@ -87,7 +123,20 @@ export function useNoteWorkspaceActions({
         : path;
     updateSession({ type: "rename", from, to });
     setHistory((current) => current.map(rename));
+    renameAssistantPath(from, to);
+    if (vaultId) renameSavedPages(vaultId, from, to);
+    onPathRenamed?.(from, to);
   }
+
+  const followRestored = useEffectEvent((event: Event) => {
+    const { detail } = event as CustomEvent<NoteRestored>;
+    if (detail.vaultId === vaultId) renameSessionPaths(detail.from, detail.to);
+  });
+  useEffect(() => {
+    const listener = (event: Event) => followRestored(event);
+    window.addEventListener(NOTE_RESTORED_EVENT, listener);
+    return () => window.removeEventListener(NOTE_RESTORED_EVENT, listener);
+  }, []);
 
   function removeSessionPaths(path: string) {
     updateSession({ type: "remove", path });
@@ -127,16 +176,59 @@ export function useNoteWorkspaceActions({
 
   async function renameFileTo(path: string, name: string, title = false) {
     if (!vaultId) return;
-    const nextPath = renamedPath(path, name, { title });
-    if (path === nextPath) return;
+    await moveFile(path, renamedPath(path, name, { title }));
+  }
+
+  async function moveFile(path: string, nextPath: string) {
+    if (!vaultId || path === nextPath) return;
     await flushActiveDocument();
-    await copper.files.rename(vaultId, path, nextPath);
+    const result = await copper.files.rename(vaultId, path, nextPath);
     await copper.search.removeIndexed(vaultId, path);
     if (isMarkdownPath(nextPath))
       await copper.search.indexFile(vaultId, nextPath);
     queryClient.removeQueries({ queryKey: ["file", vaultId, path] });
     renameSessionPaths(path, nextPath);
     await refreshVaultData();
+    await refreshAfterRename(queryClient, vaultId, path);
+    reportLinks(path, nextPath, result);
+  }
+
+  /** Says when a rename changed other notes, and offers to take it back. */
+  function reportLinks(from: string, to: string, result: RenameResult) {
+    const { updated, failed, unchecked } = result;
+    if (!updated.length && !failed && !unchecked) return;
+    const count = (notes: number) =>
+      `${notes} ${notes === 1 ? "note" : "notes"}`;
+    showNotice({
+      text: [
+        `Renamed to “${fileName(to)}”.`,
+        updated.length ? `Updated links in ${count(updated.length)}.` : "",
+        failed ? `Couldn’t update ${count(failed)}.` : "",
+        unchecked ? UNCHECKED : "",
+      ]
+        .filter(Boolean)
+        .join(" "),
+      action: { label: "Undo", run: () => void undoRename(from, to) },
+    });
+  }
+
+  /** Renames back, which also points the links back. */
+  async function undoRename(from: string, to: string) {
+    if (!vaultId) return;
+    try {
+      await flushActiveDocument();
+      const { unchecked } = await copper.files.rename(vaultId, to, from);
+      await copper.search.indexVault(vaultId);
+      queryClient.removeQueries({ queryKey: ["file", vaultId, to] });
+      renameSessionPaths(to, from);
+      await refreshVaultData();
+      await refreshAfterRename(queryClient, vaultId, to);
+      showNotice({
+        text: `Renamed back to “${fileName(from)}”.${unchecked ? ` ${UNCHECKED}` : ""}`,
+      });
+    } catch (error) {
+      window.alert(operationError("Couldn’t undo the rename", error));
+    }
   }
 
   function renameActiveFile(
@@ -184,14 +276,14 @@ export function useNoteWorkspaceActions({
     }
   }
 
-  async function createNote(targetFolderOverride?: string) {
+  async function createNote(targetFolderOverride?: string, contents = "") {
     if (!vaultId) return;
     const existing = new Set(notes.map((note) => note.path));
     const targetFolder =
       targetFolderOverride ?? (nav === "folder" ? folder : "");
     const path = uniqueNotePath(existing, targetFolder);
     try {
-      await copper.files.createFile(vaultId, path, "");
+      await copper.files.createFile(vaultId, path, contents);
       await copper.search.indexFile(vaultId, path);
       await refreshVaultData();
       openPinned(path);
@@ -200,9 +292,105 @@ export function useNoteWorkspaceActions({
     }
   }
 
+  /** Creates a note from a template, named by the user. */
+  async function createFromTemplate(templatePath: string, name: string) {
+    if (!vaultId) return;
+    const [template] = await copper.files.read(vaultId, templatePath);
+    const path = childPath(
+      nav === "folder" ? folder : "",
+      isMarkdownPath(name) ? name : `${name}.md`,
+    );
+    await copper.files.createFile(
+      vaultId,
+      path,
+      fillTemplate(template, { title: fileStem(path) }),
+    );
+    await copper.search.indexFile(vaultId, path);
+    await refreshVaultData();
+    openPinned(path);
+  }
+
+  /** Creates an empty board or sketch in a folder and opens it. */
+  async function createDrawing(
+    kind: DrawingKind,
+    targetFolderOverride?: string,
+  ) {
+    if (!vaultId) return;
+    const tree = queryClient.getQueryData<FileTreeNode>(
+      vaultKeys.tree(vaultId),
+    );
+    const existing = new Set(collectSupportedFilePaths(tree));
+    const targetFolder =
+      targetFolderOverride ?? (nav === "folder" ? folder : "");
+    const path = uniqueDrawingPath(kind, targetFolder, existing);
+    try {
+      await copper.files.createFile(vaultId, path, emptyDrawing(kind));
+      await refreshVaultData();
+      openPinned(path);
+    } catch (error) {
+      window.alert(
+        operationError(
+          kind === "canvas"
+            ? "Couldn’t create a board"
+            : "Couldn’t create a sketch",
+          error,
+        ),
+      );
+    }
+  }
+
+  /** Copies a PDF chosen in a native dialog into the library folder. */
+  async function addPdfToLibrary() {
+    if (!vaultId) return;
+    try {
+      await flushOpenDocuments(vaultId);
+      const item = await copper.library.addPdf(vaultId, settings.libraryFolder);
+      if (!item) return;
+      await copper.search.indexFile(vaultId, item.notePath);
+      queryClient.setQueryData(
+        vaultKeys.libraryNote(vaultId, item.pdfPath),
+        item.notePath,
+      );
+      await refreshVaultData();
+      openPinned(item.pdfPath);
+    } catch (error) {
+      window.alert(
+        operationError("Couldn’t add the PDF to the Library", error),
+      );
+    }
+  }
+
+  /** Shows a page that was just saved as a note. */
+  async function openClippedPage({ path, missed }: WebClipResult) {
+    await refreshVaultData();
+    openPinned(path);
+    if (missed)
+      showNotice({
+        text: `Page saved. ${missed === 1 ? "One picture is still a link" : `${missed} pictures are still links`} to the site, because Copper couldn’t save ${missed === 1 ? "it" : "them"}.`,
+      });
+  }
+
+  /** Opens the companion note of a PDF beside it, creating or restoring it if needed. */
+  async function openLibraryNote(pdfPath: string) {
+    if (!vaultId) return;
+    try {
+      const notePath = await companionNote(queryClient, vaultId, pdfPath);
+      updateSession({ type: "open-to-side", path: notePath });
+    } catch (error) {
+      window.alert(operationError("Couldn’t open the library note", error));
+    }
+  }
+
   return {
+    createDrawing,
+    createFromTemplate,
+    reportLinks,
+    addPdfToLibrary,
+    openClippedPage,
+    openLibraryNote,
     nameDialog,
     renameFileTo,
+    moveFile,
     historyIndex,
     historyLength: history.length,
     restoreHistory,

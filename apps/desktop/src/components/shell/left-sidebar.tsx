@@ -1,6 +1,15 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { FilePlus2, FolderPlus, Plus, Star, StickyNote } from "lucide-react";
-import { useRef } from "react";
+import {
+  FilePlus2,
+  FolderPlus,
+  Globe,
+  NotepadText,
+  Plus,
+  Star,
+  StickyNote,
+  Table2,
+} from "lucide-react";
+import { type ComponentProps, useRef } from "react";
 import { TitleRegion } from "@/components/shell/title-region";
 import { useFileNameDialog } from "@/features/file-tree/file-name-dialog";
 import { childPath } from "@/features/file-tree/file-names";
@@ -13,6 +22,11 @@ import {
 import { useVaultTree } from "@/features/file-tree/queries";
 import type { FileTreeNode } from "@/features/file-tree/types";
 import { useNoteList } from "@/features/search/queries";
+import { SavedSearchNavList } from "@/features/search/saved-search-nav-list";
+import type { SavedSearchesModel } from "@/features/search/use-saved-searches";
+import { useSettings } from "@/features/settings/settings-provider";
+import { withoutTemplates } from "@/features/templates/template";
+import type { SavedSearch } from "@/lib/copper/saved-searches";
 import type { SearchHit } from "@/lib/copper/search";
 import { fileName } from "@/lib/paths";
 
@@ -20,6 +34,15 @@ const NAV = [
   { id: "all", label: "All Notes", icon: StickyNote },
   { id: "favorites", label: "Favorites", icon: Star },
 ] as const;
+
+type FolderLookProps = Pick<
+  ComponentProps<typeof FileTree>,
+  | "folderStyles"
+  | "onFolderStyle"
+  | "hiddenFolders"
+  | "onHideFolder"
+  | "onLinksUpdated"
+>;
 
 export function LeftSidebar({
   selectedNav = "all",
@@ -34,11 +57,20 @@ export function LeftSidebar({
   treeMode = "tree",
   onNewNote,
   onPinFile,
+  onOpenLibraryNote,
+  onNewDrawing,
   onFileCreated,
   onPathRenamed,
   onPathRemoved,
   onBeforeFileOperation,
   fileActions,
+  savedSearches,
+  selectedSearchId,
+  onOpenSavedSearch,
+  onNewFromTemplate,
+  onClipPage,
+  onNewView,
+  ...folderProps
 }: {
   selectedNav?: string;
   onSelectNav?: (id: string) => void;
@@ -53,21 +85,32 @@ export function LeftSidebar({
   treeMode?: "folders" | "tree";
   onNewNote?: () => void;
   onPinFile?: (path: string) => void;
+  onOpenLibraryNote?: (path: string) => void;
+  onNewDrawing?: (folder: string, kind: "canvas" | "sketch") => void;
   onFileCreated?: (path: string) => void;
   onPathRenamed?: (from: string, to: string) => void;
   onPathRemoved?: (path: string) => void;
   onBeforeFileOperation?: () => Promise<void>;
   fileActions?: NoteFileActions;
-}) {
+  savedSearches?: SavedSearchesModel;
+  selectedSearchId?: string;
+  onOpenSavedSearch?: (search: SavedSearch) => void;
+  onNewFromTemplate?: () => void;
+  onClipPage?: () => void;
+  onNewView?: () => void;
+} & FolderLookProps) {
   const tree = useVaultTree(vaultId);
   const mutations = useFileMutations(vaultId);
   const { requestName, nameDialog } = useFileNameDialog();
   const addButton = useRef<HTMLButtonElement>(null);
   const all = useNoteList(vaultId, "all", "");
+  const { templatesFolder } = useSettings();
   const counts = {
-    all: all.data?.length ?? 0,
+    all: withoutTemplates(all.data ?? [], templatesFolder).length,
     favorites: favorites?.length ?? 0,
   };
+  const pinnedEmpty =
+    !favorites?.length && !savedSearches?.pinnedSearches.length;
 
   return (
     <aside
@@ -102,8 +145,21 @@ export function LeftSidebar({
           })}
         </ul>
         <div className="copper-section-label">Pinned</div>
+        {savedSearches?.pinnedSearches.length ? (
+          <SavedSearchNavList
+            label="Pinned saved searches"
+            searches={savedSearches.pinnedSearches}
+            vaultId={vaultId}
+            selectedId={selectedSearchId}
+            pinnedIds={savedSearches.pinnedIds}
+            onOpen={(search) => onOpenSavedSearch?.(search)}
+            onAction={savedSearches.act}
+            onPinnedChange={savedSearches.setPinned}
+            onReorder={savedSearches.reorderPinned}
+          />
+        ) : null}
         <ul className="copper-nav-list">
-          {(favorites ?? []).length === 0 ? (
+          {pinnedEmpty ? (
             <li>
               <p className="copper-empty">Star a note to pin it here.</p>
             </li>
@@ -132,6 +188,22 @@ export function LeftSidebar({
             ))
           )}
         </ul>
+        {savedSearches?.searches.length ? (
+          <>
+            <div className="copper-section-label">Saved searches</div>
+            <SavedSearchNavList
+              label="Saved searches"
+              searches={savedSearches.searches}
+              vaultId={vaultId}
+              selectedId={selectedSearchId}
+              pinnedIds={savedSearches.pinnedIds}
+              onOpen={(search) => onOpenSavedSearch?.(search)}
+              onAction={savedSearches.act}
+              onPinnedChange={savedSearches.setPinned}
+              onReorder={savedSearches.reorder}
+            />
+          </>
+        ) : null}
         <div className="copper-section-heading">
           <div className="copper-section-label">Folders</div>
           <DropdownMenu.Root>
@@ -154,6 +226,33 @@ export function LeftSidebar({
                   <FilePlus2 size={14} strokeWidth={1.75} />
                   New note
                 </DropdownMenu.Item>
+                {onNewFromTemplate ? (
+                  <DropdownMenu.Item
+                    className="copper-menu-item copper-menu-item-with-icon"
+                    onSelect={onNewFromTemplate}
+                  >
+                    <NotepadText size={14} strokeWidth={1.75} />
+                    New note from template…
+                  </DropdownMenu.Item>
+                ) : null}
+                {onClipPage ? (
+                  <DropdownMenu.Item
+                    className="copper-menu-item copper-menu-item-with-icon"
+                    onSelect={onClipPage}
+                  >
+                    <Globe size={14} strokeWidth={1.75} />
+                    Clip web page…
+                  </DropdownMenu.Item>
+                ) : null}
+                {onNewView ? (
+                  <DropdownMenu.Item
+                    className="copper-menu-item copper-menu-item-with-icon"
+                    onSelect={onNewView}
+                  >
+                    <Table2 size={14} strokeWidth={1.75} />
+                    New view…
+                  </DropdownMenu.Item>
+                ) : null}
                 <DropdownMenu.Item
                   className="copper-menu-item copper-menu-item-with-icon"
                   onSelect={() =>
@@ -181,12 +280,15 @@ export function LeftSidebar({
           selectedPath={selectedPath}
           onSelectPath={onSelectPath}
           onPinFile={onPinFile}
+          onOpenLibraryNote={onOpenLibraryNote}
+          onNewDrawing={onNewDrawing}
           treeMode={treeMode}
           vaultId={vaultId}
           onFileCreated={onFileCreated}
           onPathRenamed={onPathRenamed}
           onPathRemoved={onPathRemoved}
           onBeforeFileOperation={onBeforeFileOperation}
+          {...folderProps}
         />
       </div>
       {nameDialog}
@@ -201,12 +303,15 @@ function FolderSection({
   selectedPath,
   onSelectPath,
   onPinFile,
+  onOpenLibraryNote,
+  onNewDrawing,
   treeMode,
   vaultId,
   onFileCreated,
   onPathRenamed,
   onPathRemoved,
   onBeforeFileOperation,
+  ...folderProps
 }: {
   tree?: FileTreeNode;
   pending?: boolean;
@@ -214,13 +319,15 @@ function FolderSection({
   selectedPath?: string;
   onSelectPath?: (path: string, kind: string) => void;
   onPinFile?: (path: string) => void;
+  onOpenLibraryNote?: (path: string) => void;
+  onNewDrawing?: (folder: string, kind: "canvas" | "sketch") => void;
   treeMode: "folders" | "tree";
   vaultId?: string;
   onFileCreated?: (path: string) => void;
   onPathRenamed?: (from: string, to: string) => void;
   onPathRemoved?: (path: string) => void;
   onBeforeFileOperation?: () => Promise<void>;
-}) {
+} & FolderLookProps) {
   if (pending) {
     return <p className="copper-empty">Loading folders…</p>;
   }
@@ -243,12 +350,15 @@ function FolderSection({
       selectedPath={selectedPath}
       onSelect={onSelectPath}
       onPinFile={onPinFile}
+      onOpenLibraryNote={onOpenLibraryNote}
+      onNewDrawing={onNewDrawing}
       mode={treeMode}
       vaultId={vaultId}
       onFileCreated={onFileCreated}
       onPathRenamed={onPathRenamed}
       onPathRemoved={onPathRemoved}
       onBeforeFileOperation={onBeforeFileOperation}
+      {...folderProps}
     />
   );
 }

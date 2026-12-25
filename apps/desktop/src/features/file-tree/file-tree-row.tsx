@@ -1,15 +1,20 @@
 import {
   AlignLeft,
+  BookOpen,
   Braces,
   Code2,
   FileText,
   Folder,
   FolderOpen,
   Image,
+  PenTool,
+  Waypoints,
 } from "lucide-react";
 import { forwardRef, type HTMLAttributes } from "react";
+import { FolderIcon } from "@/features/file-tree/folder-icon";
 import { treeVisibleName } from "@/features/file-tree/tree-visible-name";
 import type { VisibleTreeRow } from "@/features/file-tree/types";
+import type { FolderStyle } from "@/lib/copper/folder-styles";
 import { LEFT_ROW_INSET } from "@/lib/left-pane-layout";
 
 export const TREE_ROW_BASE_INSET = LEFT_ROW_INSET;
@@ -36,9 +41,23 @@ export const FileTreeRow = forwardRef<
     onSelect: () => void;
     onToggle: () => void;
     onPinFile?: () => void;
+    /** Notes, PDFs, boards and sketches inside a folder, nested included. */
+    noteCount?: number;
+    /** Icon and color chosen for a folder. */
+    folderStyle?: FolderStyle;
   } & HTMLAttributes<HTMLDivElement>
 >(function FileTreeRow(
-  { row, selected, focused, onSelect, onToggle, onPinFile, ...props },
+  {
+    row,
+    selected,
+    focused,
+    onSelect,
+    onToggle,
+    onPinFile,
+    noteCount,
+    folderStyle,
+    ...props
+  },
   ref,
 ) {
   const isFolder = row.node.kind === "directory";
@@ -60,7 +79,13 @@ export const FileTreeRow = forwardRef<
           ? AlignLeft
           : row.node.fileKind === "image"
             ? Image
-            : FileText;
+            : row.node.fileKind === "pdf"
+              ? BookOpen
+              : row.node.fileKind === "canvas"
+                ? Waypoints
+                : row.node.fileKind === "sketch"
+                  ? PenTool
+                  : FileText;
 
   return (
     <div
@@ -70,6 +95,11 @@ export const FileTreeRow = forwardRef<
       aria-selected={selected}
       aria-expanded={hasChildren ? row.expanded : undefined}
       aria-label={row.node.name}
+      aria-description={
+        isFolder && noteCount
+          ? `${noteCount} ${noteCount === 1 ? "item" : "items"}`
+          : undefined
+      }
       aria-level={row.depth + 1}
       tabIndex={focused ? 0 : -1}
       className="copper-tree-row"
@@ -91,17 +121,30 @@ export const FileTreeRow = forwardRef<
         }
       }}
     >
-      <Icon
-        className="copper-tree-icon"
-        size={TREE_ROW_ICON_SIZE}
-        strokeWidth={1.75}
-        aria-hidden="true"
-        style={ROW_ICON_STYLE}
-      />
+      {isFolder && folderStyle ? (
+        <FolderIcon
+          className="copper-tree-icon"
+          style={folderStyle}
+          size={TREE_ROW_ICON_SIZE}
+        />
+      ) : (
+        <Icon
+          className="copper-tree-icon"
+          size={TREE_ROW_ICON_SIZE}
+          strokeWidth={1.75}
+          aria-hidden="true"
+          style={ROW_ICON_STYLE}
+        />
+      )}
       <span className="copper-tree-name">{visibleName}</span>
       {!isFolder && row.node.typeLabel ? (
         <span className="copper-tree-type" aria-hidden="true">
           {row.node.typeLabel}
+        </span>
+      ) : null}
+      {isFolder && noteCount ? (
+        <span className="copper-tree-count" aria-hidden="true">
+          {noteCount}
         </span>
       ) : null}
     </div>

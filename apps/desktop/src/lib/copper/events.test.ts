@@ -89,13 +89,13 @@ describe("Vault filesystem invalidation", () => {
     });
     const rename = vi
       .spyOn(copper.files, "rename")
-      .mockResolvedValue("Renamed.md");
+      .mockResolvedValue({ path: "Renamed.md", updated: [], failed: 0 });
 
     try {
       await flushOpenDocuments(vaultB);
       await expect(
         copper.files.rename(vaultB, "Current.md", "Renamed.md"),
-      ).resolves.toBe("Renamed.md");
+      ).resolves.toMatchObject({ path: "Renamed.md" });
       expect(rename).toHaveBeenCalledWith(vaultB, "Current.md", "Renamed.md");
       await expect(flushOpenDocuments(vaultA)).rejects.toThrow("Disk full");
       await expect(flushOpenDocuments()).rejects.toThrow("Disk full");

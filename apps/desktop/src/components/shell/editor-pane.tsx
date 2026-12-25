@@ -13,6 +13,8 @@ import {
   PanelRight,
   PanelRightClose,
   Pencil,
+  PenLine,
+  Sparkles,
   SquareKanban,
   Star,
   Trash2,
@@ -23,10 +25,17 @@ import {
 import type React from "react";
 import { type ReactNode, useRef, useState } from "react";
 import { DocumentTitle } from "@/components/shell/document-title";
+import { DropCapItem } from "@/components/shell/drop-cap-item";
 import { focusEditorPane } from "@/components/shell/editor-pane-focus";
+import { StayOnTopButton } from "@/components/shell/stay-on-top";
 import { WorkspaceTopBar } from "@/components/shell/workspace-top-bar";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
+import {
+  openAssistant,
+  useAssistantReady,
+} from "@/features/assistant/assistant-store";
+import { setQuietMode } from "@/features/editor/quiet-mode";
 import type { NoteExportFormat } from "@/features/export/note-export";
 import type { NoteExportMessage } from "@/features/export/use-note-export";
 import type { SupportedFileKind } from "@/features/file-tree/types";
@@ -34,6 +43,7 @@ import { FocusLink } from "@/features/focus/links";
 import { EditorTypographyControls } from "@/features/settings/editor-typography-controls";
 import { SettingsDialog } from "@/features/settings/settings-dialog";
 import type { EditorTab } from "@/features/tabs/types";
+import type { FolderStyles } from "@/lib/copper/folder-styles";
 import { isTaskSourcePath } from "../../../shared/task-paths";
 
 /** Drag data type that carries a note tab's path between editor panes. */
@@ -112,9 +122,15 @@ export function EditorPane({
   canAddPane = false,
   onDropTab,
   onDropTabOnEditor,
+  folderStyles,
+  onOpenFolder,
+  vaultId,
 }: {
   children?: ReactNode;
   label?: string;
+  folderStyles?: FolderStyles;
+  onOpenFolder?: (folder: string) => void;
+  vaultId?: string;
   paneId?: number;
   onClosePane?: () => void;
   canAddPane?: boolean;
@@ -167,6 +183,7 @@ export function EditorPane({
   onDismissExportMessage?: () => void;
 }) {
   const markdown = fileKind === "markdown";
+  const assistantReady = useAssistantReady();
   const [typographyOpen, setTypographyOpen] = useState(false);
   const menuTrigger = useRef<HTMLButtonElement>(null);
   // Moving a note to the other pane must not return focus to this pane.
@@ -178,7 +195,9 @@ export function EditorPane({
         event.dataTransfer?.types?.includes(NOTE_TAB_DRAG_TYPE),
     );
   const titleButton = useRef<HTMLButtonElement>(null);
-  const editable = Boolean(fileKind && fileKind !== "image");
+  const editable = Boolean(
+    fileKind && !["image", "pdf", "canvas", "sketch"].includes(fileKind),
+  );
   const showProperties = Boolean(rightCollapsed && markdown);
 
   return (
@@ -217,6 +236,7 @@ export function EditorPane({
         onToggleNavigation={onToggleNoteList}
         actions={
           <>
+            {navigationControls ? <StayOnTopButton /> : null}
             {path && (
               <FocusLink
                 target={{
@@ -326,6 +346,43 @@ export function EditorPane({
                       Close split
                     </DropdownMenu.Item>
                   ) : null}
+                  {assistantReady &&
+                  path &&
+                  (markdown || fileKind === "pdf") ? (
+                    <>
+                      <DropdownMenu.Item
+                        className="copper-menu-item copper-menu-item-with-icon"
+                        onSelect={() =>
+                          openAssistant({ kind: "summary", path })
+                        }
+                      >
+                        <Sparkles size={14} strokeWidth={1.75} />
+                        Summarize…
+                      </DropdownMenu.Item>
+                      {markdown ? (
+                        <>
+                          <DropdownMenu.Item
+                            className="copper-menu-item copper-menu-item-with-icon"
+                            onSelect={() =>
+                              openAssistant({ kind: "organize", path })
+                            }
+                          >
+                            <Sparkles size={14} strokeWidth={1.75} />
+                            Suggest tags, folder and issues…
+                          </DropdownMenu.Item>
+                          <DropdownMenu.Item
+                            className="copper-menu-item copper-menu-item-with-icon"
+                            onSelect={() =>
+                              openAssistant({ kind: "links", path })
+                            }
+                          >
+                            <Sparkles size={14} strokeWidth={1.75} />
+                            Summarize web links…
+                          </DropdownMenu.Item>
+                        </>
+                      ) : null}
+                    </>
+                  ) : null}
                   {onOpenInTasks ? (
                     <DropdownMenu.Item
                       className="copper-menu-item copper-menu-item-with-icon"
@@ -354,6 +411,22 @@ export function EditorPane({
                         <Type size={14} strokeWidth={1.75} />
                         Editor settings…
                       </DropdownMenu.Item>
+                      <DropdownMenu.Item
+                        className="copper-menu-item copper-menu-item-with-icon"
+                        onSelect={() => {
+                          onDocumentInteraction?.();
+                          if (reading) onRead?.();
+                          // Focus goes to the note, not back to this menu.
+                          movedToSide.current = true;
+                          setQuietMode(true);
+                        }}
+                      >
+                        <PenLine size={14} strokeWidth={1.75} />
+                        Quiet writing
+                      </DropdownMenu.Item>
+                      {vaultId && path && !archived ? (
+                        <DropCapItem vaultId={vaultId} path={path} />
+                      ) : null}
                       {onExport ? (
                         <>
                           <DropdownMenu.Separator className="copper-menu-separator" />
@@ -486,6 +559,8 @@ export function EditorPane({
             path={path}
             onRename={onRename}
             buttonRef={titleButton}
+            folderStyles={folderStyles}
+            onOpenFolder={onOpenFolder}
           />
         ) : null}
         {children ?? (

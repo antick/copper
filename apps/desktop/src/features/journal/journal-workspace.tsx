@@ -1,6 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, X } from "lucide-react";
+import { AlertTriangle, Sparkles, X } from "lucide-react";
 import {
   type Dispatch,
   useEffect,
@@ -13,6 +13,10 @@ import {
 import { WorkspaceTopBar } from "@/components/shell/workspace-top-bar";
 import { IconButton } from "@/components/ui/icon-button";
 import { PaneResizer } from "@/components/ui/pane-resizer";
+import {
+  openAssistant,
+  useAssistantReady,
+} from "@/features/assistant/assistant-store";
 import { JournalFocus } from "@/features/focus/links";
 import {
   appendJournalComposerDraft,
@@ -128,6 +132,10 @@ export function JournalWorkspace({
   onCreateNote,
   onOpenNotePath,
   onOpenIssue,
+  revealPath,
+  onRevealed,
+  calendar,
+  onCalendarChange,
 }: {
   vaultId: string;
   vaultName?: string;
@@ -142,7 +150,14 @@ export function JournalWorkspace({
   onOpenNotePath: (path: string) => void;
   onCreateNote: (title: string, body: string) => Promise<string>;
   onOpenIssue: (id: string) => void;
+  /** An entry to scroll to and focus, from a link in a note. */
+  revealPath?: string;
+  onRevealed?: () => void;
+  /** The sidebar shows a month calendar in place of the activity grid. */
+  calendar?: boolean;
+  onCalendarChange?: (calendar: boolean) => void;
 }) {
+  const assistantReady = useAssistantReady();
   const queryClient = useQueryClient();
   const entriesQuery = useJournalEntries(vaultId);
   const problemsQuery = useJournalProblems(vaultId);
@@ -657,6 +672,52 @@ export function JournalWorkspace({
   const title = journalTargetLabel(target);
   const shownCount = visible.length;
 
+  function summarize() {
+    if (!visible.length) return;
+    openAssistant({
+      kind: "entries",
+      title: query.trim() ? `${title}, “${query.trim()}”` : title,
+      entries: visible,
+    });
+  }
+  const summarizeRef = useRef(summarize);
+  summarizeRef.current = summarize;
+  useEffect(() => {
+    const run = () => summarizeRef.current();
+    window.addEventListener("copper:summarize-journal", run);
+    return () => window.removeEventListener("copper:summarize-journal", run);
+  }, []);
+
+  // Show an entry that a link points at, however far down it is.
+  const loaded = !entriesQuery.isPending;
+  useEffect(() => {
+    if (!revealPath || !loaded) return;
+    const index = visible.findIndex((entry) => entry.path === revealPath);
+    if (index < 0) {
+      if (query) {
+        setQuery("");
+        setSearchVersion((version) => version + 1);
+        return;
+      }
+      setNotice({
+        kind: "error",
+        text: "That Journal entry no longer exists here. It may have been archived or deleted.",
+      });
+    } else if (index >= limit) {
+      setLimit(index + 1);
+      return;
+    } else {
+      const card = Array.from(
+        timelineRef.current?.querySelectorAll<HTMLElement>(
+          "[data-entry-path]",
+        ) ?? [],
+      ).find((element) => element.dataset.entryPath === revealPath);
+      card?.focus();
+      card?.scrollIntoView({ block: "center" });
+    }
+    onRevealed?.();
+  }, [revealPath, loaded, visible, limit, query, onRevealed]);
+
   return (
     <div className="copper-panes-journal">
       {!leftCollapsed ? (
@@ -671,6 +732,9 @@ export function JournalWorkspace({
             tags={tags}
             target={target}
             onOpen={open}
+            calendar={calendar}
+            onCalendarChange={onCalendarChange}
+            today={localDayKey(now)}
           />
           <PaneResizer
             cssVar="--journal-nav-width"
@@ -702,6 +766,17 @@ export function JournalWorkspace({
                 ref={searchRef}
                 onQueryChange={setQuery}
               />
+              {assistantReady ? (
+                <button
+                  type="button"
+                  className="copper-text-button copper-journal-summarize"
+                  disabled={shownCount === 0}
+                  onClick={summarize}
+                >
+                  <Sparkles size={14} strokeWidth={1.75} aria-hidden />
+                  Summarize
+                </button>
+              ) : null}
             </div>
             {!archivedView && <JournalFocus />}
             {!archivedView ? (

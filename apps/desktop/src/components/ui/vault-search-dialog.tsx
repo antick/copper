@@ -13,6 +13,8 @@ export function VaultSearchDialog({
   selectedPath,
   onOpen,
   onPin,
+  initialQuery,
+  onSaveSearch,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -20,11 +22,21 @@ export function VaultSearchDialog({
   selectedPath?: string;
   onOpen: (path: string) => void;
   onPin: (path: string) => void;
+  /** Replaces the search text each time the dialog opens with a value. */
+  initialQuery?: string;
+  onSaveSearch?: (query: string) => void;
 }) {
   const [input, setInput] = useState("");
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const results = useNoteList(vaultId, "all", query);
+
+  useEffect(() => {
+    if (open && initialQuery !== undefined) {
+      setInput(initialQuery);
+      setQuery(initialQuery);
+    }
+  }, [open, initialQuery]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setQuery(input), 150);
@@ -64,6 +76,15 @@ export function VaultSearchDialog({
               placeholder="Search titles and note contents…"
               onChange={(event) => setInput(event.target.value)}
             />
+            {onSaveSearch && input.trim() ? (
+              <button
+                type="button"
+                className="copper-text-button copper-vault-search-save"
+                onClick={() => onSaveSearch(input.trim())}
+              >
+                Save as list
+              </button>
+            ) : null}
           </div>
           <div className="copper-vault-search-results">
             {results.isPending ? (

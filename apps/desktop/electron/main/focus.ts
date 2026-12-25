@@ -91,7 +91,7 @@ export function focusDesktop(
           sandbox: true,
           contextIsolation: true,
           nodeIntegration: false,
-          preload: resolvePreloadScript(__dirname),
+          preload: resolvePreloadScript(import.meta.dirname),
           additionalArguments: ["--focus-mini"],
         },
       });
@@ -105,7 +105,7 @@ export function focusDesktop(
         if (win === mini) win.webContents.send("focus:display", display);
       });
       const location = rendererLocation(
-        __dirname,
+        import.meta.dirname,
         isPackagedApp() ? undefined : process.env.ELECTRON_RENDERER_URL,
       );
       void win.loadURL(new URL("mini.html", location).href);

@@ -1,4 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from "electron";
+import { ASSISTANT_EVENT_CHANNEL } from "../../shared/assistant";
+import { CAPTURE_SHOW_CHANNEL } from "../../shared/capture";
 import { validateInvocation } from "../../src/lib/copper/command-contract";
 import { safeExternalUrl } from "../../src/lib/safe-url";
 import { UPDATE_EVENT_CHANNEL } from "../../src/lib/updates/config";
@@ -7,23 +9,34 @@ import { RELEASE_UPDATES } from "../../src/lib/updates/release-policy";
 export type CopperDesktopApi = {
   setFocusSaving: (pending: boolean) => void;
   packaged: boolean;
+  /** This is the small quick capture window. */
+  capture: boolean;
   updatesSupported: boolean;
   pathForFile: (file: File) => string;
   invoke: <T>(command: string, args?: Record<string, unknown>) => Promise<T>;
   on: (channel: string, handler: (payload: unknown) => void) => () => void;
+  /** Opens an http(s) URL in the system browser; other URLs are ignored. */
+  openExternal: (url: string) => Promise<void>;
 };
 
 const allowedSubscribe = new Set([
   "vault://fs",
   "workspace:open",
   "focus:action",
+  ASSISTANT_EVENT_CHANNEL,
+  CAPTURE_SHOW_CHANNEL,
   UPDATE_EVENT_CHANNEL,
 ]);
 
 const api: CopperDesktopApi = {
   setFocusSaving: (pending) => ipcRenderer.send("focus:saving", pending),
   pathForFile: (file) => webUtils.getPathForFile(file),
+  openExternal: async (url) => {
+    const safe = safeExternalUrl(url);
+    if (safe) await ipcRenderer.invoke("copper:open-external", safe);
+  },
   packaged: !process.env.ELECTRON_RENDERER_URL,
+  capture: process.argv.includes("--copper-capture"),
   updatesSupported:
     !process.env.ELECTRON_RENDERER_URL &&
     process.platform === "darwin" &&
@@ -100,7 +113,16 @@ if (process.argv.includes("--focus-mini")) {
     },
   };
   contextBridge.exposeInMainWorld("viewer", viewer);
-} else contextBridge.exposeInMainWorld("copperDesktop", api);
+} else
+  contextBridge.exposeInMainWorld("copperDesktop", {
+    ...api,
+    // The bridge drops custom fields of an Error, so failures cross as plain
+    // data and copperInvoke turns them back into an Error with its code.
+    invoke: <T>(command: string, args?: Record<string, unknown>) =>
+      api.invoke<T>(command, args).catch((error: Error & { code?: string }) => {
+        throw { code: error.code, message: error.message };
+      }),
+  } satisfies CopperDesktopApi);
 
 if (
   !process.argv.includes("--copper-viewer") &&

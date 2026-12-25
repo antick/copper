@@ -5,34 +5,65 @@ import { childPath, renamedPath } from "@/features/file-tree/file-names";
 import { FileTreeContextMenu } from "@/features/file-tree/file-tree-menu";
 import { FileTreeRow } from "@/features/file-tree/file-tree-row";
 import { flattenVisibleTree } from "@/features/file-tree/flatten-visible-tree";
+import { folderNoteCounts } from "@/features/file-tree/folder-counts";
+import { FolderStyleDialog } from "@/features/file-tree/folder-style-dialog";
 import { useFileMutations } from "@/features/file-tree/mutations";
-import type { FileTreeNode, VisibleTreeRow } from "@/features/file-tree/types";
+import {
+  type FileTreeNode,
+  type VisibleTreeRow,
+  withoutHiddenFolders,
+} from "@/features/file-tree/types";
+import type { RenameResult } from "@/lib/copper/files";
+import type { FolderStyle, FolderStyles } from "@/lib/copper/folder-styles";
 
 const VIRTUALIZE_AFTER = 200;
 
 export function FileTree({
-  tree,
+  tree: fullTree,
   selectedPath,
   onSelect,
   onPinFile,
+  onOpenLibraryNote,
+  onNewDrawing,
   mode = "tree",
   vaultId,
   onFileCreated,
   onPathRenamed,
   onPathRemoved,
   onBeforeFileOperation,
+  folderStyles = {},
+  onFolderStyle,
+  hiddenFolders,
+  onHideFolder,
+  onLinksUpdated,
 }: {
   tree: FileTreeNode;
   selectedPath?: string;
   onSelect?: (path: string, kind: string) => void;
   onPinFile?: (path: string) => void;
+  onOpenLibraryNote?: (path: string) => void;
+  onNewDrawing?: (folder: string, kind: "canvas" | "sketch") => void;
   mode?: "folders" | "tree";
   vaultId?: string;
   onFileCreated?: (path: string) => void;
   onPathRenamed?: (from: string, to: string) => void;
   onPathRemoved?: (path: string) => void;
   onBeforeFileOperation?: () => Promise<void>;
+  folderStyles?: FolderStyles;
+  onFolderStyle?: (path: string, style: FolderStyle) => void;
+  hiddenFolders?: readonly string[];
+  onHideFolder?: (path: string) => void;
+  /** Called after a rename with the notes whose links changed. */
+  onLinksUpdated?: (from: string, to: string, result: RenameResult) => void;
 }) {
+  const tree = useMemo(
+    () => withoutHiddenFolders(fullTree, hiddenFolders ?? []),
+    [fullTree, hiddenFolders],
+  );
+  const [styling, setStyling] = useState<{
+    path: string;
+    returnFocus: () => void;
+  } | null>(null);
   const mutations = useFileMutations(vaultId);
   const { requestName, nameDialog } = useFileNameDialog();
   const [expanded, setExpanded] = useState<Set<string>>(() => {
@@ -56,6 +87,8 @@ export function FileTree({
     () => flattenVisibleTree(tree, expanded, mode === "tree"),
     [tree, expanded, mode],
   );
+
+  const noteCounts = useMemo(() => folderNoteCounts(tree), [tree]);
 
   const virtualizer = useVirtualizer({
     count: rows.length,
@@ -145,13 +178,14 @@ export function FileTree({
         });
         if (next === node.path) return;
         await onBeforeFileOperation?.();
-        await mutations.rename.mutateAsync({
+        const result = await mutations.rename.mutateAsync({
           from: node.path,
           to: next,
           kind: node.kind,
           fileKind: node.fileKind,
         });
         onPathRenamed?.(node.path, next);
+        onLinksUpdated?.(node.path, next, result);
       },
     });
   }
@@ -205,6 +239,22 @@ export function FileTree({
         onArchive={() => void requestArchive(row.node)}
         onRestore={() => void requestArchive(row.node, true)}
         onTrash={() => void requestTrash(row.node)}
+        onStyle={
+          onFolderStyle
+            ? (returnFocus) => setStyling({ path: row.node.path, returnFocus })
+            : undefined
+        }
+        onHide={onHideFolder ? () => onHideFolder(row.node.path) : undefined}
+        onNewDrawing={
+          onNewDrawing && row.node.kind === "directory"
+            ? (kind) => onNewDrawing(row.node.path, kind)
+            : undefined
+        }
+        onOpenLibraryNote={
+          onOpenLibraryNote && row.node.fileKind === "pdf"
+            ? () => onOpenLibraryNote(row.node.path)
+            : undefined
+        }
       >
         <FileTreeRow
           row={row}
@@ -216,6 +266,8 @@ export function FileTree({
           }}
           onToggle={() => toggle(row.node.path)}
           onPinFile={() => onPinFile?.(row.node.path)}
+          noteCount={noteCounts.get(row.node.path)}
+          folderStyle={folderStyles[row.node.path]}
         />
       </FileTreeContextMenu>
     );
@@ -248,6 +300,15 @@ export function FileTree({
   return (
     <>
       {nameDialog}
+      {styling && onFolderStyle ? (
+        <FolderStyleDialog
+          name={styling.path.split("/").at(-1) ?? styling.path}
+          style={folderStyles[styling.path] ?? {}}
+          onChange={(style) => onFolderStyle(styling.path, style)}
+          onReturnFocus={styling.returnFocus}
+          onClose={() => setStyling(null)}
+        />
+      ) : null}
       <div
         ref={parentRef}
         role="tree"

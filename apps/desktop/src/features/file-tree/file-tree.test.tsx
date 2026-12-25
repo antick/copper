@@ -156,6 +156,18 @@ function expectFixedSlot(element: HTMLElement | SVGElement, size: number) {
   });
 }
 
+describe("FileTree folder counts", () => {
+  it("shows nested note counts on folders and none on empty folders", () => {
+    renderTree({ tree, mode: "folders" });
+    const count = (name: string) =>
+      rowFor(name).querySelector(".copper-tree-count")?.textContent;
+    expect(count("Inbox")).toBe("1");
+    expect(count("javascript")).toBe("1");
+    expect(count("Empty")).toBeUndefined();
+    expect(rowFor("Inbox")).toHaveAttribute("aria-description", "1 item");
+  });
+});
+
 describe("FileTree navigation modes", () => {
   it("renders real top-level folders without a synthetic Vault row", () => {
     renderTree({ tree, mode: "folders" });

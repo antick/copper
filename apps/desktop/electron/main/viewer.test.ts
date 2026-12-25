@@ -59,13 +59,17 @@ import { installViewer } from "./viewer";
 
 let folder: string;
 let viewer: ReturnType<typeof installViewer>;
+let workspace = vi.fn();
+let capture = vi.fn();
 
 beforeEach(() => {
   folder = fs.mkdtempSync(path.join(os.tmpdir(), "copper-viewer-test-"));
   mocks.appHandlers.clear();
   mocks.windows.length = 0;
   mocks.exportNote.mockReset().mockResolvedValue("saved");
-  viewer = installViewer(vi.fn());
+  workspace = vi.fn();
+  capture = vi.fn();
+  viewer = installViewer(workspace, capture);
 });
 
 afterEach(async () => {
@@ -146,4 +150,25 @@ it("refuses an unknown format, an unknown file and another sender", async () => 
     ),
   ).rejects.toThrow("Invalid viewer");
   expect(mocks.exportNote).not.toHaveBeenCalled();
+});
+
+it("captures from the command line without opening the workspace", () => {
+  viewer.start();
+  expect(workspace).toHaveBeenCalledTimes(1);
+  const again = mocks.appHandlers.get("second-instance");
+  again?.({}, ["copper", "--capture"], folder);
+  expect(capture).toHaveBeenCalledTimes(1);
+  expect(workspace).toHaveBeenCalledTimes(1);
+  again?.({}, ["copper"], folder);
+  expect(workspace).toHaveBeenCalledTimes(2);
+
+  const { argv } = process;
+  process.argv = [...argv, "--capture"];
+  try {
+    installViewer(workspace, capture).start();
+  } finally {
+    process.argv = argv;
+  }
+  expect(capture).toHaveBeenCalledTimes(2);
+  expect(workspace).toHaveBeenCalledTimes(2);
 });

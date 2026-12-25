@@ -1,59 +1,26 @@
 import { Hash, Link2, ListChecks } from "lucide-react";
 import {
   forwardRef,
-  type KeyboardEvent,
   type ReactNode,
-  useEffect,
   useImperativeHandle,
   useRef,
   useSyncExternalStore,
 } from "react";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
+import {
+  JournalEditor,
+  type JournalEditorHandle,
+} from "@/features/journal/journal-editor";
 
 export interface JournalTextAreaHandle {
   focus: () => void;
 }
 
-/** Grows with its content up to the CSS max-height. */
-function useAutoSize(
-  ref: React.RefObject<HTMLTextAreaElement | null>,
-  value: string,
-) {
-  // biome-ignore lint/correctness/useExhaustiveDependencies: resize when the value changes
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    element.style.height = "auto";
-    element.style.height = `${element.scrollHeight}px`;
-  }, [ref, value]);
-}
-
-/** Inserts text at the caret, wrapping any selection when `after` is given. */
-export function insertAtSelection(
-  element: HTMLTextAreaElement,
-  value: string,
-  before: string,
-  after = "",
-  linePrefix = false,
-): { value: string; caret: number } {
-  const start = element.selectionStart ?? value.length;
-  const end = element.selectionEnd ?? value.length;
-  const selected = value.slice(start, end);
-  let prefix = before;
-  if (linePrefix && start > 0 && value[start - 1] !== "\n")
-    prefix = `\n${before}`;
-  const next = `${value.slice(0, start)}${prefix}${selected}${after}${value.slice(end)}`;
-  return {
-    value: next,
-    caret:
-      start + prefix.length + selected.length + (selected ? after.length : 0),
-  };
-}
-
 export const JournalTextArea = forwardRef<
   JournalTextAreaHandle,
   {
+    vaultId: string;
     value: string;
     onChange: (value: string) => void;
     onSubmit: () => void;
@@ -66,6 +33,7 @@ export const JournalTextArea = forwardRef<
   }
 >(function JournalTextArea(
   {
+    vaultId,
     value,
     onChange,
     onSubmit,
@@ -78,56 +46,28 @@ export const JournalTextArea = forwardRef<
   },
   forwarded,
 ) {
-  const ref = useRef<HTMLTextAreaElement>(null);
+  const ref = useRef<JournalEditorHandle>(null);
   useImperativeHandle(forwarded, () => ({
     focus: () => ref.current?.focus(),
   }));
-  useAutoSize(ref, value);
-  useEffect(() => {
-    if (!autoFocus) return;
-    const element = ref.current;
-    element?.focus();
-    element?.setSelectionRange(element.value.length, element.value.length);
-  }, [autoFocus]);
-
-  function insert(before: string, after = "", linePrefix = false) {
-    const element = ref.current;
-    if (!element) return;
-    const result = insertAtSelection(element, value, before, after, linePrefix);
-    onChange(result.value);
-    requestAnimationFrame(() => {
-      element.focus();
-      element.setSelectionRange(result.caret, result.caret);
-    });
-  }
-
-  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-      event.preventDefault();
-      onSubmit();
-    } else if (event.key === "Escape" && onCancel) {
-      event.preventDefault();
-      event.stopPropagation();
-      onCancel();
-    }
-  }
+  const insert = (before: string, after?: string, linePrefix?: boolean) =>
+    ref.current?.insert(before, after, linePrefix);
 
   return (
     <>
-      <textarea
+      <JournalEditor
         ref={ref}
-        className="copper-journal-textarea"
-        aria-label={label}
+        vaultId={vaultId}
+        label={label}
         placeholder={placeholder}
         value={value}
-        // Read-only rather than disabled while saving: a disabled field
-        // loses keyboard focus, and the user should stay where they are.
+        // Read-only rather than disabled while saving, so the user keeps
+        // their place.
         readOnly={disabled}
-        aria-busy={disabled || undefined}
-        rows={3}
-        spellCheck
-        onChange={(event) => onChange(event.target.value)}
-        onKeyDown={onKeyDown}
+        autoFocus={autoFocus}
+        onChange={onChange}
+        onSubmit={onSubmit}
+        onCancel={onCancel}
       />
       <div className="copper-journal-format-actions">
         <Tooltip content="Add tag">
@@ -167,6 +107,7 @@ export const JournalTextArea = forwardRef<
 export const JournalComposer = forwardRef<
   JournalTextAreaHandle,
   {
+    vaultId: string;
     value: string;
     onChange: (value: string) => void;
     onSubmit: () => void;
@@ -176,7 +117,16 @@ export const JournalComposer = forwardRef<
     defaultTag?: string | null;
   }
 >(function JournalComposer(
-  { value, onChange, onSubmit, saving, readOnly, shortcut, defaultTag },
+  {
+    vaultId,
+    value,
+    onChange,
+    onSubmit,
+    saving,
+    readOnly,
+    shortcut,
+    defaultTag,
+  },
   ref,
 ) {
   const empty = !value.trim();
@@ -191,6 +141,7 @@ export const JournalComposer = forwardRef<
     >
       <JournalTextArea
         ref={ref}
+        vaultId={vaultId}
         label="Journal entry"
         placeholder={
           defaultTag === null
@@ -263,6 +214,7 @@ export const JournalComposerPanel = forwardRef<
   return (
     <JournalComposer
       ref={ref}
+      vaultId={draftKey}
       value={draft}
       onChange={(text) => writeDraft(draftKey, text)}
       onSubmit={() => {

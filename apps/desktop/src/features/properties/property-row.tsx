@@ -1,15 +1,22 @@
+import { useRef, useState } from "react";
+import { SuggestInput, type Suggestion } from "@/components/ui/suggest-input";
 import { pillTone } from "@/lib/pills";
 
 export function PropertyRow({
   name,
   value,
   onChange,
+  suggestions = [],
 }: {
   name: string;
   value: unknown;
   onChange: (value: unknown) => void;
+  suggestions?: readonly Suggestion[];
 }) {
-  const label = name.charAt(0).toUpperCase() + name.slice(1);
+  const words = name.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+  const label = /[a-z][A-Z]/.test(name)
+    ? words.charAt(0).toUpperCase() + words.slice(1)
+    : name.charAt(0).toUpperCase() + name.slice(1);
   const key = name.toLowerCase();
 
   if (key === "type" || key === "status") {
@@ -24,10 +31,11 @@ export function PropertyRow({
             style={{ background: tone.bg, color: tone.fg }}
           >
             {key === "status" ? <span className="copper-pill-dot" /> : null}
-            <input
-              defaultValue={text}
-              onBlur={(event) => onChange(event.target.value)}
-              style={{ color: "inherit", font: "inherit" }}
+            <SuggestField
+              label={label}
+              initial={text}
+              onCommit={onChange}
+              suggestions={suggestions}
             />
           </span>
         </dd>
@@ -108,10 +116,11 @@ export function PropertyRow({
     <div className="copper-property-row">
       <dt>{label}</dt>
       <dd>
-        <input
-          defaultValue={value == null ? "" : String(value)}
-          onBlur={(event) => {
-            const next = event.target.value;
+        <SuggestField
+          label={label}
+          initial={value == null ? "" : String(value)}
+          suggestions={suggestions}
+          onCommit={(next) => {
             if (typeof value === "number") {
               const parsed = Number(next);
               onChange(Number.isFinite(parsed) ? parsed : next);
@@ -129,4 +138,39 @@ function dateInputValue(value: unknown) {
   const text = String(value ?? "");
   const match = text.match(/^\d{4}-\d{2}-\d{2}/);
   return match?.[0] ?? "";
+}
+
+/** Commits when the field loses focus or a suggestion is chosen. */
+function SuggestField({
+  label,
+  initial,
+  onCommit,
+  suggestions,
+}: {
+  label: string;
+  initial: string;
+  onCommit: (value: string) => void;
+  suggestions: readonly Suggestion[];
+}) {
+  const [value, setValue] = useState(initial);
+  const committed = useRef(initial);
+  function commit(next: string) {
+    if (next === committed.current) return;
+    committed.current = next;
+    onCommit(next);
+  }
+  return (
+    <SuggestInput
+      aria-label={label}
+      value={value}
+      onValue={setValue}
+      suggestions={suggestions}
+      onPick={commit}
+      onBlur={() => commit(value)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") event.currentTarget.blur();
+      }}
+      style={{ color: "inherit", font: "inherit" }}
+    />
+  );
 }

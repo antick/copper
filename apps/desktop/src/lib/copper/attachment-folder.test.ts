@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { validateAttachmentFolder } from "./attachment-folder";
+import {
+  normalizeLibraryFolder,
+  renameSettingFolders,
+  validateAttachmentFolder,
+  validateNoteFolder,
+} from "./attachment-folder";
 
 describe("attachment folder validation", () => {
   it.each([
@@ -11,6 +16,17 @@ describe("attachment folder validation", () => {
     const result = validateAttachmentFolder(folder);
     expect(result.valid).toBe(false);
     if (!result.valid) expect(result.message).toBeTruthy();
+  });
+
+  it("keeps notes out of Archive, but not out of similar names", () => {
+    for (const folder of ["Archive", "Archive/Recaps", "./archive\\PDFs"])
+      expect(validateNoteFolder(folder)).toMatchObject({
+        valid: false,
+        message: expect.stringContaining("outside Archive"),
+      });
+    for (const folder of ["Archives", "Work/Archive"])
+      expect(validateNoteFolder(folder)).toEqual({ valid: true, folder });
+    expect(normalizeLibraryFolder("Archive")).toBe("Library/Inbox");
   });
 
   it("keeps nested folder names with spaces and normalizes separators", () => {
@@ -39,4 +55,42 @@ describe("attachment folder validation", () => {
       expect(validateAttachmentFolder(folder)).toEqual({ valid: true, folder });
     },
   );
+});
+
+describe("folders in settings after a rename", () => {
+  const settings = {
+    attachmentFolder: "Work/attachments",
+    libraryFolder: "Work/Library/Inbox",
+    templatesFolder: "Work/Templates",
+    hiddenFolders: ["Work/Private", "Old"],
+  };
+  it("follows a folder above them and keeps the old name hidden", () => {
+    expect(renameSettingFolders(settings, "Work", "Job")).toEqual({
+      attachmentFolder: "Job/attachments",
+      libraryFolder: "Job/Library/Inbox",
+      templatesFolder: "Job/Templates",
+      hiddenFolders: ["Work/Private", "Old", "Job/Private"],
+    });
+    expect(renameSettingFolders(settings, "Old", "New").hiddenFolders).toEqual([
+      "Work/Private",
+      "Old",
+      "New",
+    ]);
+  });
+  it("follows the Library folder itself", () => {
+    expect(
+      renameSettingFolders(settings, "Work/Library", "Papers").libraryFolder,
+    ).toBe("Papers/Inbox");
+  });
+  it("follows the attachments folder itself", () => {
+    expect(
+      renameSettingFolders(settings, "Work/attachments", "Pictures"),
+    ).toEqual({ ...settings, attachmentFolder: "Pictures" });
+  });
+  it("saves nothing when no setting names the folder", () => {
+    expect(renameSettingFolders(settings, "Wor", "Job")).toBe(settings);
+    expect(renameSettingFolders(settings, "Trips/a.md", "Trips/b.md")).toBe(
+      settings,
+    );
+  });
 });

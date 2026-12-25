@@ -1,6 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { SupportedFileKind } from "@/features/file-tree/types";
-import { invalidateIndexedViews, vaultKeys } from "@/features/vault/queries";
+import {
+  invalidateIndexedViews,
+  refreshAfterRename,
+  vaultKeys,
+} from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 
 export interface FileMutationTarget {
@@ -62,9 +66,13 @@ export function useFileMutations(vaultId: string | undefined) {
       to,
     }: { from: string; to: string } & Omit<FileMutationTarget, "path">) =>
       copper.files.rename(vaultId ?? "", from, to),
-    onSuccess: async (_result, { from, to, kind, fileKind }) => {
+    onSuccess: async (result, { from, to, kind, fileKind }) => {
+      if (vaultId) void refreshAfterRename(queryClient, vaultId, from);
       if (kind === "file") {
         await updateIndexForMove(from, to, fileKind === "markdown");
+        // Changed links can also be in Journal entries.
+        if (vaultId && result.updated.length)
+          await invalidateIndexedViews(queryClient, vaultId);
       } else if (vaultId) {
         return rescanFolderChanges(vaultId);
       }

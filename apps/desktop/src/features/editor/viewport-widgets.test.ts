@@ -53,3 +53,19 @@ it("blocks file and script image addresses", () => {
   view.destroy();
   parent.remove();
 });
+
+it("offers no image from code", () => {
+  const parent = document.createElement("div");
+  document.body.append(parent);
+  const image = "![x](https://images.example.org/a.png)";
+  const view = createCopperEditor({
+    parent,
+    doc: `Text \`${image}\` and \`\`${image}\`\`.\n\n\`\`\`\n${image}\n\`\`\`\n\n\`a\` ${image} \`b\``,
+  });
+  // Only the last one is an image.
+  expect(
+    view.dom.querySelectorAll("button.copper-inline-image-load"),
+  ).toHaveLength(1);
+  view.destroy();
+  parent.remove();
+});

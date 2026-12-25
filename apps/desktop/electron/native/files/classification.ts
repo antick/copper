@@ -1,9 +1,17 @@
 import fs from "node:fs";
 import path from "node:path";
-import { MAX_SUPPORTED_FILE_SIZE } from "../constants";
+import { MAX_PDF_FILE_SIZE, MAX_SUPPORTED_FILE_SIZE } from "../constants";
 import { CopperError } from "../errors";
 
-export type FileKind = "markdown" | "text" | "code" | "data" | "image";
+export type FileKind =
+  | "markdown"
+  | "text"
+  | "code"
+  | "data"
+  | "image"
+  | "pdf"
+  | "canvas"
+  | "sketch";
 
 export interface FileClassification {
   kind: FileKind;
@@ -16,7 +24,12 @@ export function isHiddenName(name: string): boolean {
 }
 
 export function isTextKind(kind: FileKind): boolean {
-  return kind !== "image";
+  return kind !== "image" && kind !== "pdf";
+}
+
+/** Largest file size allowed for a kind. */
+export function maxFileSize(kind: FileKind | undefined): number {
+  return kind === "pdf" ? MAX_PDF_FILE_SIZE : MAX_SUPPORTED_FILE_SIZE;
 }
 
 const TEXT_EXT = new Set(["txt", "text", "log", "csv", "tsv"]);
@@ -83,6 +96,12 @@ export function classifyKnownName(
   if (ext === "md" || ext === "markdown") {
     return { kind: "markdown", typeLabel: ext.toUpperCase() };
   }
+  if (ext === "canvas") {
+    return { kind: "canvas", typeLabel: "CANVAS" };
+  }
+  if (ext === "excalidraw") {
+    return { kind: "sketch", typeLabel: "EXCALIDRAW" };
+  }
   if (TEXT_EXT.has(ext)) {
     return { kind: "text", typeLabel: ext.toUpperCase() };
   }
@@ -111,19 +130,22 @@ export function classifyKnownName(
   if (ext === "bmp") {
     return { kind: "image", typeLabel: "BMP", mimeType: "image/bmp" };
   }
+  if (ext === "pdf") {
+    return { kind: "pdf", typeLabel: "PDF", mimeType: "application/pdf" };
+  }
   return undefined;
 }
 
 export function classifyFile(filePath: string): FileClassification | undefined {
   const metadata = fs.statSync(filePath);
-  if (!metadata.isFile() || metadata.size > MAX_SUPPORTED_FILE_SIZE) {
-    return undefined;
-  }
   const name = path.basename(filePath);
-  if (isHiddenName(name)) {
+  if (!metadata.isFile() || isHiddenName(name)) {
     return undefined;
   }
   const known = classifyKnownName(name);
+  if (metadata.size > maxFileSize(known?.kind)) {
+    return undefined;
+  }
   if (known) {
     return known;
   }
@@ -177,6 +199,13 @@ export function validateImageSignature(
     throw CopperError.invalid(
       "Image contents do not match the supported file type",
     );
+  }
+}
+
+/** PDF readers accept the `%PDF-` header anywhere in the first 1 KiB. */
+export function validatePdfSignature(bytes: Buffer): void {
+  if (bytes.subarray(0, 1024).indexOf("%PDF-") < 0) {
+    throw CopperError.invalid("File contents are not a PDF");
   }
 }
 

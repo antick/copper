@@ -1,0 +1,191 @@
+# Library
+
+## Purpose
+Lets users collect PDFs in their Vault, read them inside Copper, and keep notes and
+highlights for each item as plain Markdown they own.
+
+## Requirements
+
+### Requirement: Library items
+
+The system SHALL treat a PDF file in the Vault as a library item with exactly one companion
+Markdown note that records the item's source in frontmatter.
+
+#### Scenario: Add a PDF
+
+- **WHEN** the user chooses Add to library and picks a PDF outside the Vault
+- **THEN** Copper copies the PDF into the configured library folder, creates a companion note with
+  `type: library-item`, `source` and `added` frontmatter, and opens the PDF in a reader tab
+
+#### Scenario: Name collision
+
+- **WHEN** a file with the same name already exists in the library folder
+- **THEN** Copper adds a numeric suffix to the new PDF and its note and never overwrites the
+  existing files
+
+#### Scenario: PDF already in the Vault
+
+- **WHEN** the user opens a PDF that is already in the Vault and has no companion note
+- **THEN** Copper offers to create the companion note without moving or copying the PDF
+
+#### Scenario: Companion note found again
+
+- **WHEN** the PDF or its note is renamed or moved inside the Vault
+- **THEN** Copper updates the note's `source`, its link to the PDF and its highlight links, and
+  still finds the companion note, also in a note or reader that is open
+
+#### Scenario: Moved outside Copper
+
+- **WHEN** the PDF or its note is moved with another app and the PDF keeps its name
+- **THEN** opening the PDF finds the note, repairs its `source` and links, and shows its highlights
+
+#### Scenario: Companion note archived
+
+- **WHEN** a PDF's only companion note is in Archive
+- **THEN** the reader still shows its highlights and offers Restore note, and restoring it, adding a
+  highlight or adding an AI answer moves that note back instead of creating a second one, with a
+  numeric suffix when its old name is taken
+
+#### Scenario: Several features need the note
+
+- **WHEN** the reader and the assistant both write about a PDF that has no note yet
+- **THEN** the first creates the note and the other uses the same one
+
+#### Scenario: Two PDFs with the same name
+
+- **WHEN** two folders hold different PDFs with the same file name
+- **THEN** each PDF uses only its own companion note, and renaming one leaves the other's note alone
+
+#### Scenario: PDF too large
+
+- **WHEN** the user adds a PDF larger than 200 MiB, the most the reader can open
+- **THEN** Copper says so and copies nothing
+
+### Requirement: Library inbox
+
+The system SHALL place new library items in a configurable inbox folder until the user moves them.
+
+#### Scenario: Default inbox
+
+- **WHEN** the user adds an item and has not changed library settings
+- **THEN** the PDF and note are written under `Library/Inbox/` in the Vault
+
+#### Scenario: Folder renamed
+
+- **WHEN** the library folder or a folder above it is renamed in Copper
+- **THEN** new items go to the renamed folder
+
+### Requirement: PDF reader
+
+The system SHALL open PDF files from the Vault in a reader tab with page navigation, zoom, text
+selection and in-document search, without modifying the PDF file.
+
+#### Scenario: Open a PDF
+
+- **WHEN** the user opens a PDF from the file tree, search or a link in a note
+- **THEN** a reader tab shows the document and remembers the last page per file across restarts
+
+#### Scenario: Renamed PDF keeps its page
+
+- **WHEN** a PDF or a folder with it is renamed or moved in Copper
+- **THEN** the reader stays at the last page read
+
+#### Scenario: Unreadable PDF
+
+- **WHEN** the PDF is encrypted, damaged or removed while open
+- **THEN** the reader shows the reason and offers to open the file in the system viewer, and
+  Copper keeps running
+
+#### Scenario: PDF replaced while open
+
+- **WHEN** another app writes a new version of an open PDF
+- **THEN** the reader shows the new version at the same page and zoom
+
+#### Scenario: Reader beside the note
+
+- **WHEN** the user opens the companion note from the reader
+- **THEN** the note opens in a split pane next to the reader using the existing split editor
+
+### Requirement: Highlights saved to Markdown
+
+The system SHALL save each highlight made in the reader as a Markdown block in the companion note
+containing the quoted text, an optional comment, and a standard Markdown link to that page of the
+PDF (`file.pdf#page=N`).
+
+#### Scenario: Task board under the highlights
+
+- **WHEN** the Highlights section of the companion note holds a task board
+- **THEN** a new highlight goes below the board and the board stays the same
+
+#### Scenario: Highlight a passage
+
+- **WHEN** the user selects text in a PDF and chooses Highlight, optionally typing a comment
+- **THEN** a `> quoted text` block with the page link and comment is appended under a
+  Highlights heading in the companion note and the reader shows the highlight
+
+#### Scenario: Comment canceled
+
+- **WHEN** the user cancels a comment and then highlights another passage
+- **THEN** the canceled comment is not saved
+
+#### Scenario: Comment that looks like a heading
+
+- **WHEN** a comment line starts with `# `
+- **THEN** it is saved as text, and later highlights go below that comment
+
+#### Scenario: Note changed elsewhere
+
+- **WHEN** the companion note changed on disk since Copper last read it
+- **THEN** Copper applies the highlight to the latest content using the revision check and never
+  discards the external change
+
+#### Scenario: Highlight removed from the note
+
+- **WHEN** the user deletes a highlight block from the companion note
+- **THEN** the reader no longer shows that highlight after the note is saved
+
+#### Scenario: Jump from note to page
+
+- **WHEN** the user follows a highlight's page link in the note
+- **THEN** the reader opens the PDF at that page
+
+### Requirement: Web page clipping
+
+The system SHALL save the article of a public web page as a Markdown note in the library folder, with
+`type: web-clip`, `source` and `clipped` properties and without menus, ads or scripts.
+
+#### Scenario: Clip a page
+
+- **WHEN** the user chooses Clip web page and enters an address
+- **THEN** a note with the article opens, its links have full addresses, and its pictures are saved in
+  the attachment folder
+
+#### Scenario: Pictures
+
+- **WHEN** a picture can't be saved, or the user chose not to save pictures
+- **THEN** the note links to it on its site, and Copper says how many could not be saved
+
+#### Scenario: Cancel
+
+- **WHEN** the user cancels while the page or its pictures download
+- **THEN** no note and no pictures are left in the Vault
+
+#### Scenario: Name taken
+
+- **WHEN** a note with the page's title is already in the folder
+- **THEN** the new note gets a number and nothing is overwritten
+
+#### Scenario: No article
+
+- **WHEN** the page has no readable article, needs a sign-in, is too large or can't be reached
+- **THEN** Copper says why and writes nothing
+
+#### Scenario: Private address
+
+- **WHEN** the address or a redirect leads to a private network
+- **THEN** Copper does not open it
+
+#### Scenario: Untrusted page
+
+- **WHEN** a page's title or author contains YAML
+- **THEN** it stays text in one property

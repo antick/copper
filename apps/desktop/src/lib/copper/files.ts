@@ -1,5 +1,9 @@
 import type { FileTreeNode } from "@/features/file-tree/types";
 import { copperInvoke } from "@/lib/copper/invoke";
+import {
+  MAX_PASTED_IMAGE_BYTES,
+  PASTED_IMAGE_TOO_LARGE,
+} from "../../../shared/pasted-image";
 
 export interface DiskRevision {
   path: string;
@@ -80,12 +84,22 @@ export function createFolder(vaultId: string, path: string): Promise<string> {
   return copperInvoke<string>("create_folder", { vaultId, path });
 }
 
+export interface RenameResult {
+  path: string;
+  /** Notes whose links now lead to the new place. */
+  updated: string[];
+  /** Notes with links that could not be changed. */
+  failed: number;
+  /** Links could not be looked for, so some may lead to the old name. */
+  unchecked?: boolean;
+}
+
 export function rename(
   vaultId: string,
   from: string,
   to: string,
-): Promise<string> {
-  return copperInvoke<string>("rename_path", { vaultId, from, to });
+): Promise<RenameResult> {
+  return copperInvoke<RenameResult>("rename_path", { vaultId, from, to });
 }
 
 export function archive(vaultId: string, path: string): Promise<string> {
@@ -110,6 +124,37 @@ export function importAttachment(
     sourcePath,
     attachmentFolder,
   });
+}
+
+/** Saves an image from the clipboard and returns its Vault path. */
+export async function savePastedImage(
+  vaultId: string,
+  attachmentFolder: string,
+  image: File,
+): Promise<string> {
+  if (image.size > MAX_PASTED_IMAGE_BYTES)
+    throw new Error(PASTED_IMAGE_TOO_LARGE);
+  const url = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () =>
+      reject(new Error("The image could not be read from the clipboard."));
+    reader.readAsDataURL(image);
+  });
+  return copperInvoke<string>("save_pasted_image", {
+    vaultId,
+    attachmentFolder,
+    // Browsers call every copied picture image.png.
+    name: /^image\.\w+$/i.test(image.name)
+      ? `pasted-${stamp(new Date())}`
+      : image.name,
+    data: url.slice(url.indexOf(",") + 1),
+  });
+}
+
+function stamp(now: Date) {
+  const two = (value: number) => String(value).padStart(2, "0");
+  return `${now.getFullYear()}${two(now.getMonth() + 1)}${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}`;
 }
 
 /**

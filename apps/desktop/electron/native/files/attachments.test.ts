@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { loadSettings, saveSettings } from "../settings";
-import { importAttachment } from "./attachments";
+import { importAttachment, savePastedImage } from "./attachments";
 
 const roots: string[] = [];
 afterEach(() => {
@@ -118,5 +118,28 @@ it("rejects Windows-reserved superscript device folders before importing", () =>
     expect(() => importAttachment(vault, folder, source)).toThrow();
     expect(fs.readdirSync(vault)).toEqual([]);
     expect(fs.readFileSync(source, "utf8")).toBe("attachment to preserve");
+  }
+});
+
+it("saves a pasted image by its contents under a free, safe name", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "copper-paste-"));
+  try {
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const save = (name: string, bytes = png) =>
+      savePastedImage(root, "files", name, bytes.toString("base64"));
+    expect(save("shot.html")).toBe("files/shot.png");
+    expect(save("../../shot.png")).toBe("files/shot-2.png");
+    expect(save('a:b?".png')).toBe("files/a b.png");
+    expect(save("...")).toBe("files/pasted-image.png");
+    expect(fs.readFileSync(path.join(root, "files/shot.png"))).toEqual(png);
+    expect(() => save("x.png", Buffer.from("<svg>"))).toThrow(/can paste/);
+    expect(() => save("x.png", Buffer.alloc(20 * 1024 * 1024 + 1))).toThrow(
+      /larger than 20 MB/,
+    );
+    expect(() =>
+      savePastedImage(root, "../out", "x", png.toString("base64")),
+    ).toThrow();
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
   }
 });

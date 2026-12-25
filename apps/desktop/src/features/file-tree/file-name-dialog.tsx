@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { SuggestInput, type Suggestion } from "@/components/ui/suggest-input";
 import { SettingsButton } from "@/features/settings/settings-controls";
 import { SettingsDialog } from "@/features/settings/settings-dialog";
 import "./file-name-dialog.css";
@@ -9,6 +10,8 @@ interface NameRequest {
   initialValue?: string;
   description?: string;
   submitLabel: string;
+  /** Values to offer while typing. The field works without them. */
+  suggestions?: () => Promise<Suggestion[]>;
   onSubmit: (name: string) => Promise<unknown>;
   onReturnFocus?: () => void;
 }
@@ -33,8 +36,21 @@ function FileNameDialog({
   const [value, setValue] = useState(request.initialValue ?? "");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+  const fieldId = useId();
   const pending = useRef(false);
   const input = useRef<HTMLInputElement>(null);
+  const { suggestions: load } = request;
+  useEffect(() => {
+    let live = true;
+    void load?.().then(
+      (found) => live && setSuggestions(found),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [load]);
   async function submit() {
     if (pending.current || !value.trim()) return;
     pending.current = true;
@@ -72,17 +88,30 @@ function FileNameDialog({
           void submit();
         }}
       >
-        <label>
-          {request.label}
-          <input
-            ref={input}
-            autoFocus
-            value={value}
-            disabled={saving}
-            onFocus={(event) => event.target.select()}
-            onChange={(event) => setValue(event.target.value)}
-          />
-        </label>
+        <div className="copper-file-name-field">
+          <label htmlFor={fieldId}> {request.label}</label>
+          {request.suggestions ? (
+            <SuggestInput
+              inputRef={input}
+              id={fieldId}
+              autoFocus
+              value={value}
+              disabled={saving}
+              onValue={setValue}
+              suggestions={suggestions}
+            />
+          ) : (
+            <input
+              ref={input}
+              id={fieldId}
+              autoFocus
+              value={value}
+              disabled={saving}
+              onFocus={(event) => event.target.select()}
+              onChange={(event) => setValue(event.target.value)}
+            />
+          )}
+        </div>
         {error ? <p role="alert">{error}</p> : null}
         <footer>
           <button

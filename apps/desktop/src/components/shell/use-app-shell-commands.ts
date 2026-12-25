@@ -5,6 +5,12 @@ import {
   runCommand,
 } from "@/app/commands/registry";
 import { focusEditorPane } from "@/components/shell/editor-pane-focus";
+import {
+  openAssistant,
+  selectedText,
+} from "@/features/assistant/assistant-store";
+import { REWRITE_SELECTION_EVENT } from "@/features/editor/copper-editor";
+import { toggleQuietMode } from "@/features/editor/quiet-mode";
 import { requestNoteExport } from "@/features/export/use-note-export";
 import {
   cycleTab,
@@ -16,6 +22,7 @@ import {
   type TaskTabsAction,
   type TaskTabsState,
 } from "@/features/tasks/task-tabs";
+import { copper } from "@/lib/copper";
 import type { WorkspaceMode } from "@/lib/copper/settings";
 
 function dispatchTaskEvent(name: string) {
@@ -35,8 +42,15 @@ export function useAppShellCommands({
   setVaultSearchOpen,
   setLivePreviewEnabled,
   onCreateNote,
+  onAddPdfToLibrary,
+  onNewDrawing,
+  onNewFromTemplate,
+  onClipPage,
+  onNewView,
+  onStayOnTop,
   onRenameFile,
   onOpenVault,
+  onOpenAssistantSettings,
 }: {
   session: SessionState;
   taskTabs: TaskTabsState;
@@ -50,8 +64,15 @@ export function useAppShellCommands({
   setVaultSearchOpen: Dispatch<SetStateAction<boolean>>;
   setLivePreviewEnabled: Dispatch<SetStateAction<boolean>>;
   onCreateNote: () => void;
+  onAddPdfToLibrary: () => void;
+  onNewDrawing: (kind: "canvas" | "sketch") => void;
+  onNewFromTemplate: () => void;
+  onClipPage: () => void;
+  onNewView: () => void;
+  onStayOnTop: () => void;
   onRenameFile?: () => void;
   onOpenVault: () => void;
+  onOpenAssistantSettings: () => void;
 }) {
   useEffect(() => {
     const openTasks = (event: string) => {
@@ -70,6 +91,18 @@ export function useAppShellCommands({
       registerCommand("quick-open", () => setQuickOpen(true)),
       registerCommand("global-search", () => setVaultSearchOpen(true)),
       registerCommand("new-note", onCreateNote),
+      registerCommand("add-pdf-to-library", onAddPdfToLibrary),
+      registerCommand("clip-web-page", onClipPage),
+      registerCommand("quick-capture", () => void copper.capture.open()),
+      registerCommand("new-board", () => onNewDrawing("canvas")),
+      registerCommand("new-sketch", () => onNewDrawing("sketch")),
+      registerCommand("new-note-from-template", onNewFromTemplate),
+      registerCommand("new-view", onNewView),
+      registerCommand("quiet-writing", toggleQuietMode),
+      registerCommand("stay-on-top", onStayOnTop),
+      registerCommand("assistant-rewrite", () =>
+        dispatchTaskEvent(REWRITE_SELECTION_EVENT),
+      ),
       registerCommand("open-vault", onOpenVault),
       registerCommand("settings", () => setSettingsOpen(true)),
       registerCommand("close-tab", () => {
@@ -159,6 +192,31 @@ export function useAppShellCommands({
         updateSession({ type: "close-pane" });
         focusEditorPane();
       }),
+      registerCommand("assistant-settings", onOpenAssistantSettings),
+      registerCommand("assistant-summarize", () => {
+        if (workspaceMode === "journal")
+          dispatchTaskEvent("copper:summarize-journal");
+        else if (session.activePath)
+          openAssistant({ kind: "summary", path: session.activePath });
+      }),
+      registerCommand("assistant-organize", () => {
+        if (session.activePath)
+          openAssistant({ kind: "organize", path: session.activePath });
+      }),
+      registerCommand("assistant-links", () => {
+        if (session.activePath)
+          openAssistant({ kind: "links", path: session.activePath });
+      }),
+      registerCommand("assistant-explain", () => {
+        const selection = selectedText(session.activePath);
+        if (session.activePath && selection)
+          openAssistant({
+            kind: "explain",
+            path: session.activePath,
+            quote: selection.text,
+            page: selection.page,
+          });
+      }),
       registerCommand("close-split", () => {
         if (workspaceMode === "notes") updateSession({ type: "close-split" });
       }),
@@ -170,6 +228,8 @@ export function useAppShellCommands({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      // The editor used the key, such as Ctrl+B for bold text.
+      if (event.defaultPrevented) return;
       const command = commandFromKeyboard(event);
       if (!command || command === "search-in-file") return;
       event.preventDefault();

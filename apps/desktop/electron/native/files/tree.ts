@@ -9,6 +9,8 @@ export interface FileTreeNode {
   kind: string;
   fileKind?: FileKind;
   typeLabel?: string;
+  /** Modification time for PDFs, boards and sketches, listed with notes. */
+  mtimeNs?: number;
   children?: FileTreeNode[];
 }
 
@@ -57,6 +59,13 @@ function scanChildren(dir: string, relative: string): FileTreeNode[] {
           kind: "file",
           fileKind: classification.kind,
           typeLabel: classification.typeLabel,
+          ...(["pdf", "canvas", "sketch"].includes(classification.kind)
+            ? {
+                mtimeNs: Number(
+                  fs.statSync(absolute, { bigint: true }).mtimeNs,
+                ),
+              }
+            : {}),
         });
       }
     }

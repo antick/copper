@@ -8,12 +8,17 @@ import {
   Pencil,
   Pin,
   PinOff,
+  Sparkles,
   SquareKanban,
   Trash2,
 } from "lucide-react";
 import { memo, useCallback, useSyncExternalStore } from "react";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
+import {
+  openAssistant,
+  useAssistantReady,
+} from "@/features/assistant/assistant-store";
 import { JournalTextArea } from "@/features/journal/journal-composer";
 import { JournalMarkdown } from "@/features/journal/journal-markdown";
 import {
@@ -119,6 +124,7 @@ export const JournalEntryCard = memo(function JournalEntryCard({
   handlers: JournalEntryHandlers;
   vaultId: string;
 }) {
+  const assistantReady = useAssistantReady();
   const onAction = (action: JournalEntryAction) =>
     handlers.onAction(entry, action);
   const draftKey = editDraftKey(vaultId, entry.path);
@@ -272,6 +278,16 @@ export const JournalEntryCard = memo(function JournalEntryCard({
                         <FileText size={14} strokeWidth={1.75} />
                         Promote to note
                       </MenuItem>
+                      {assistantReady ? (
+                        <MenuItem
+                          onSelect={() =>
+                            openAssistant({ kind: "entry", entry })
+                          }
+                        >
+                          <Sparkles size={14} strokeWidth={1.75} />
+                          Suggest tags and issues…
+                        </MenuItem>
+                      ) : null}
                       <DropdownMenu.Separator className="copper-menu-separator" />
                       <MenuItem onSelect={() => onAction("archive")}>
                         <Archive size={14} strokeWidth={1.75} />
@@ -316,7 +332,11 @@ export const JournalEntryCard = memo(function JournalEntryCard({
                 This entry changed on disk while you were editing. The latest
                 version is shown below; your text is kept in the editor.
               </p>
-              <JournalMarkdown source={entry.body} tasksDisabled />
+              <JournalMarkdown
+                source={entry.body}
+                tasksDisabled
+                vaultId={vaultId}
+              />
               <div className="copper-journal-conflict-actions">
                 <button
                   type="button"
@@ -339,6 +359,7 @@ export const JournalEntryCard = memo(function JournalEntryCard({
             </div>
           ) : null}
           <JournalTextArea
+            vaultId={vaultId}
             label="Edit journal entry"
             value={draft}
             onChange={setDraft}
@@ -370,6 +391,7 @@ export const JournalEntryCard = memo(function JournalEntryCard({
       ) : (
         <JournalMarkdown
           source={entry.body}
+          vaultId={vaultId}
           tasksDisabled={busy || entry.archived}
           onToggleTask={(line) => handlers.onToggleTask(entry, line)}
           onSelectTag={handlers.onSelectTag}

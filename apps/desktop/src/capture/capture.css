@@ -1,0 +1,79 @@
+.copper-capture {
+  display: flex;
+  height: 100vh;
+  flex-direction: column;
+  border: 1px solid var(--border-strong);
+  background: var(--editor-bg);
+  color: var(--text-primary);
+}
+
+.copper-capture > header {
+  display: flex;
+  height: 34px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px 0 14px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  -webkit-app-region: drag;
+}
+
+.copper-capture > header strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.copper-capture > header span {
+  overflow: hidden;
+  flex: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.copper-capture > header button {
+  -webkit-app-region: no-drag;
+}
+
+.copper-capture > form {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0 14px 10px;
+}
+
+.copper-capture .copper-journal-text {
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+}
+
+.copper-capture .copper-journal-text .cm-scroller {
+  max-height: none;
+}
+
+.copper-capture .copper-journal-hint {
+  display: inline;
+}
+
+.copper-capture [role="alert"] {
+  margin: 0;
+  color: var(--destructive);
+  font-size: 12px;
+}
+
+.copper-capture-empty {
+  display: grid;
+  flex: 1;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}

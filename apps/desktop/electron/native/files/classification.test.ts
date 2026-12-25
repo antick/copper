@@ -2,11 +2,13 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { MAX_SUPPORTED_FILE_SIZE } from "../constants";
+import { MAX_PDF_FILE_SIZE, MAX_SUPPORTED_FILE_SIZE } from "../constants";
 import {
   classifyFile,
   classifyKnownName,
+  isTextKind,
   validateImageSignature,
+  validatePdfSignature,
 } from "./classification";
 
 const temps: string[] = [];
@@ -25,7 +27,14 @@ describe("classification", () => {
     expect(classifyKnownName("config.JSONC")?.kind).toBe("data");
     expect(classifyKnownName("app.TSX")?.kind).toBe("code");
     expect(classifyKnownName("photo.JPEG")?.kind).toBe("image");
-    expect(classifyKnownName("manual.pdf")).toBeUndefined();
+    expect(classifyKnownName("manual.PDF")).toMatchObject({
+      kind: "pdf",
+      mimeType: "application/pdf",
+    });
+    expect(classifyKnownName("Plan.canvas")?.kind).toBe("canvas");
+    expect(classifyKnownName("idea.excalidraw")?.kind).toBe("sketch");
+    expect(isTextKind("canvas") && isTextKind("sketch")).toBe(true);
+    expect(classifyKnownName("archive.zip")).toBeUndefined();
     expect(classifyKnownName(".hidden.md")).toBeUndefined();
   });
 
@@ -48,6 +57,31 @@ describe("classification", () => {
     fs.writeFileSync(oversized, "");
     fs.truncateSync(oversized, MAX_SUPPORTED_FILE_SIZE + 1);
     expect(classifyFile(oversized)).toBeUndefined();
+  });
+
+  it("allows PDFs up to their own larger size limit", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "copper-class-"));
+    temps.push(dir);
+    const large = path.join(dir, "large.pdf");
+    fs.writeFileSync(large, "");
+    fs.truncateSync(large, MAX_SUPPORTED_FILE_SIZE + 1);
+    expect(classifyFile(large)?.kind).toBe("pdf");
+    const huge = path.join(dir, "huge.pdf");
+    fs.writeFileSync(huge, "");
+    fs.truncateSync(huge, MAX_PDF_FILE_SIZE + 1);
+    expect(classifyFile(huge)).toBeUndefined();
+  });
+
+  it("validates the PDF header", () => {
+    expect(() =>
+      validatePdfSignature(Buffer.from("%PDF-1.7\n...")),
+    ).not.toThrow();
+    expect(() =>
+      validatePdfSignature(Buffer.from("junk before\n%PDF-1.4\n")),
+    ).not.toThrow();
+    expect(() => validatePdfSignature(Buffer.from("<html>"))).toThrow(
+      "File contents are not a PDF",
+    );
   });
 
   it("validates image magic", () => {

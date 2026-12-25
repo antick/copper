@@ -55,6 +55,13 @@ overrides:
   # which requires domutils ^3, and no 3.x patch exists. svgo passes its own tree adapter, and the
   # css-select ESM build svgo imports loads domutils 4. Drop when svgo moves to css-select 7.
   "css-select@6.0.0>domutils": ">=4.1.0 <5"
+  # @excalidraw/excalidraw 0.18.1 (latest) pins nanoid 3.3.3 and, through mermaid-to-excalidraw,
+  # nanoid 4, lodash-es 4.17 and katex 0.16. nanoid 3.3.18 and 5.1.16 keep the same id API, lodash-es
+  # 4.18 and katex 0.18 are drop-in minor updates. Drop when Excalidraw updates them.
+  "nanoid@<3.3.18": ">=3.3.18 <4"
+  "nanoid@>=4.0.0 <5.1.16": ">=5.1.16 <6"
+  "lodash-es@<4.18.1": ">=4.18.1 <5"
+  "katex@>=0.11.0 <0.18.2": ">=0.18.2 <1"
 
 auditConfig:
   # No patched release exists yet for these. Remove each entry when a fix ships.

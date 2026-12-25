@@ -1,14 +1,21 @@
 import { type RefObject, useRef, useState } from "react";
+import { FolderIcon } from "@/features/file-tree/folder-icon";
+import type { FolderStyles } from "@/lib/copper/folder-styles";
 import { fileStem } from "@/lib/paths";
 
 export function DocumentTitle({
   path,
   onRename,
   buttonRef,
+  folderStyles = {},
+  onOpenFolder,
 }: {
   path: string;
   onRename?: (name: string) => Promise<void> | void;
   buttonRef?: RefObject<HTMLButtonElement | null>;
+  folderStyles?: FolderStyles;
+  /** Shows a folder's notes. */
+  onOpenFolder?: (folder: string) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(fileStem(path));
@@ -19,6 +26,11 @@ export function DocumentTitle({
   const button = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const titleButton = buttonRef ?? button;
+  const parts = path.split("/").slice(0, -1);
+  // Folders that Copper keeps for itself have nothing to open.
+  const folders = path.startsWith(".")
+    ? []
+    : parts.map((_, index) => parts.slice(0, index + 1).join("/"));
   async function save(returnFocus = false) {
     if (pending.current || cancelled.current) return;
     pending.current = true;
@@ -42,6 +54,23 @@ export function DocumentTitle({
   }
   return (
     <div className="copper-document-title">
+      {folders.length ? (
+        <nav className="copper-document-folders" aria-label="Folder">
+          {folders.map((folder) => (
+            <button
+              key={folder}
+              type="button"
+              onClick={() => onOpenFolder?.(folder)}
+              disabled={!onOpenFolder}
+            >
+              {folderStyles[folder] ? (
+                <FolderIcon style={folderStyles[folder]} size={13} />
+              ) : null}
+              {folder.split("/").at(-1)}
+            </button>
+          ))}
+        </nav>
+      ) : null}
       <h1 className="copper-title-heading" aria-label={fileStem(path)}>
         {editing ? (
           <input

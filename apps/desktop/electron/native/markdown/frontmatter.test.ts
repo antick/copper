@@ -17,6 +17,23 @@ describe("frontmatter", () => {
     expect(() => parseFrontmatter("---\n: : :\n---\nBody\n")).toThrow();
   });
 
+  it("reports the file line and a short reason for yaml errors", () => {
+    expect(() =>
+      parseFrontmatter("---\ntitle: ok\ntags: [a,\nstatus: draft\n---\nBody\n"),
+    ).toThrow(
+      /^Invalid frontmatter on line 4: Flow sequence in block collection must be sufficiently indented and end with a \]\.$/,
+    );
+    expect(() =>
+      parseFrontmatter("---\ntype: essay\ntype: note\n---\n"),
+    ).toThrow("Invalid frontmatter on line 3: Map keys must be unique.");
+  });
+
+  it("reports a missing closing line on line 1", () => {
+    expect(() => parseFrontmatter("---\ntitle: x\n\nBody\n")).toThrow(
+      "Invalid frontmatter on line 1: The closing --- line is missing.",
+    );
+  });
+
   it("parses lists dates and booleans", () => {
     const parsed = parseFrontmatter(
       "---\ndraft: true\ndate: 2026-03-11\ncount: 3\ntags:\n  - product\n  - research\n---\nKept\n",

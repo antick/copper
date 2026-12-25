@@ -6,7 +6,7 @@
 >
 > This document is intentionally self-contained. Do not assume access to the conversation that produced it. Read this entire file before changing code.
 
-**Goal:** Build **Copper**, a proprietary desktop-first, local-first Markdown editor/knowledge workspace that is lighter, faster, more reliable, and more polished than typical Electron/web-note applications, with Obsidian-class responsiveness and a UI initially modeled closely on the supplied Tolaria reference before Copper-specific refinements.
+**Goal:** Build **Copper**, a proprietary desktop-first, local-first Markdown editor/knowledge workspace that is lighter, faster, more reliable, and more polished than typical Electron/web-note applications, with Obsidian-class responsiveness and a UI initially modeled closely on the supplied visual reference before Copper-specific refinements.
 
 **Architecture:** Copper uses an Electron desktop shell with a Node.js main-process core and a React/TypeScript UI. Markdown files in user-selected folders ("Vaults") are the source of truth; SQLite is a disposable derived index/cache only. CodeMirror 6 owns editor state and rendering, TanStack Query owns asynchronous native-backed data, TanStack Router (file-based) owns application-level navigation, and React owns surrounding UI—not the document buffer.
 
@@ -74,7 +74,7 @@ Copper is proprietary for now.
 
 Do **not** copy or fork AGPL/GPL application code into Copper unless the licensing decision is explicitly revisited.
 
-In particular, Tolaria may be used as a **visual/product reference**, not as source code to copy into the proprietary codebase.
+In particular, reference apps may be used as a **visual/product reference**, not as source code to copy into the proprietary codebase.
 
 Earlier reference applications considered included permissively licensed projects such as Otterly, Tektite, Tangent, Noteriv, and SilverBullet. They may be studied for architectural ideas when their licenses permit it, but Copper should not blindly inherit their architecture or UI.
 
@@ -691,7 +691,7 @@ For large/huge documents:
 
 ### 12.1 Baseline
 
-The provided Tolaria screenshot is the **initial visual baseline**.
+The provided reference screenshot is the **initial visual baseline**.
 
 The first UI milestone should deliberately reproduce its:
 - density
@@ -705,7 +705,7 @@ The first UI milestone should deliberately reproduce its:
 - note-list density
 - properties-panel density
 
-This is a starting point. Do not copy Tolaria branding, logos, proprietary assets, or source code.
+This is a starting point. Do not copy any reference app's branding, logos, proprietary assets, or source code.
 
 ### 12.2 IMPORTANT: Preserve the reference layout before improving it
 
@@ -825,7 +825,7 @@ These were explicitly missing in an earlier mockup.
 
 **Right sidebar**
 - close/collapse button at the **top-most right of the right sidebar header**
-- in the Tolaria-style Properties header, the close `X` belongs there
+- in the reference-style Properties header, the close `X` belongs there
 - do not replace this important affordance with a global Settings button
 
 ### 12.8 Settings placement
@@ -896,7 +896,7 @@ For very large trees, flatten only expanded visible nodes and virtualize the ren
 
 ### 12.11 Note list
 
-Match the compact Tolaria-style density:
+Match the compact reference density:
 - title
 - snippet
 - small tag/property chips where useful
@@ -1018,7 +1018,7 @@ Do not bundle unnecessary font families in the first release.
 
 ### 13.3 Light and dark themes
 
-The supplied Tolaria reference gives the initial **light theme** direction.
+The supplied visual reference gives the initial **light theme** direction.
 
 Before public beta, provide:
 - light
@@ -1455,7 +1455,7 @@ Do not trade accessibility for visual minimalism.
 
 ---
 
-## Task 3: Create Copper's design tokens and Tolaria-baseline shell
+## Task 3: Create Copper's design tokens and baseline shell
 
 **Files:**
 - Create: `src/styles/tokens.css`
@@ -1477,7 +1477,7 @@ Do not trade accessibility for visual minimalism.
 - resizable/collapsible side panes
 - Copper design primitives
 
-- [ ] Encode semantic light-theme tokens based on the accepted Tolaria reference density/palette.
+- [ ] Encode semantic light-theme tokens based on the accepted reference density/palette.
 - [ ] Implement compact aligned top headers around 40-44 px.
 - [ ] Implement left sidebar, note-list pane, flexible editor, right Properties pane, status bar.
 - [ ] Add resizers without expensive continuous React tree rerenders; use CSS variables/direct lightweight state where appropriate.
@@ -1489,7 +1489,7 @@ Do not trade accessibility for visual minimalism.
 - [ ] Commit: `feat: add Copper desktop shell`
 
 **Acceptance:**
-- visually close to supplied Tolaria baseline
+- visually close to the supplied visual baseline
 - compact, not oversized
 - no Views/Types implementation yet
 - sidebars have correct collapse controls
@@ -1533,7 +1533,7 @@ Do not trade accessibility for visual minimalism.
 
 ---
 
-## Task 5: Build nested filesystem tree — replace Tolaria Views/Types only
+## Task 5: Build nested filesystem tree — replace the reference Views/Types only
 
 **Files:**
 - Create: `src-tauri/src/files/tree.rs`
@@ -1556,7 +1556,7 @@ Do not trade accessibility for visual minimalism.
 - [ ] Define typed `FileTreeNode` response.
 - [ ] Flatten only expanded tree nodes for rendering.
 - [ ] Render folder chevrons, folder icons, Markdown file icons, indentation, selected/focus states.
-- [ ] Preserve the accepted Tolaria sidebar content above it: Inbox, All Notes, Archive, Favorites.
+- [ ] Preserve the accepted reference sidebar content above it: Inbox, All Notes, Archive, Favorites.
 - [ ] **Remove `VIEWS` and `TYPES` and change nothing else in the accepted shell as part of this task.**
 - [ ] Insert `FOLDERS` with the actual nested tree in the vacated area.
 - [ ] Add keyboard tree navigation.
@@ -1745,7 +1745,7 @@ Do not trade accessibility for visual minimalism.
 - [ ] Implement FTS result ranking/snippets.
 - [ ] Implement cancellable/stale-safe frontend querying.
 - [ ] Implement note-list modes: Inbox, All Notes, Archive, selected folder, Search.
-- [ ] Match Tolaria-like compact rows: title, snippet, small chips, timestamps.
+- [ ] Match the reference's compact rows: title, snippet, small chips, timestamps.
 - [ ] Virtualize large lists.
 - [ ] Verify typing in search input never blocks while query results update.
 - [ ] Commit: `feat: add fast local note search`
@@ -2184,10 +2184,10 @@ When an LLM/agent executes this plan:
 
 1. Do not silently change the selected technology stack.
 2. Do not add Zustand/Redux unless a later approved design requires it.
-3. Do not fork/copy Tolaria source code.
+3. Do not fork/copy any reference app's source code.
 4. Do not introduce AGPL/GPL code into the proprietary app.
 5. Do not redesign accepted UI areas while implementing a narrowly scoped UI request.
-6. Treat the supplied Tolaria screenshot as the initial layout/density reference.
+6. Treat the supplied reference screenshot as the initial layout/density reference.
 7. The only deliberate first-pass left-sidebar change from that reference is:
    - remove Views
    - remove Types

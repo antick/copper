@@ -16,6 +16,7 @@ import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as SettingsIndexRouteImport } from './routes/settings/index'
 import { Route as SettingsAdvancedRouteImport } from './routes/settings/advanced'
 import { Route as SettingsAppearanceRouteImport } from './routes/settings/appearance'
+import { Route as SettingsAssistantRouteImport } from './routes/settings/assistant'
 import { Route as SettingsEditorRouteImport } from './routes/settings/editor'
 import { Route as SettingsFilesRouteImport } from './routes/settings/files'
 import { Route as SettingsHotkeysRouteImport } from './routes/settings/hotkeys'
@@ -58,6 +59,11 @@ const SettingsAppearanceRoute = SettingsAppearanceRouteImport.update({
   path: '/appearance',
   getParentRoute: () => SettingsRouteRoute,
 } as any)
+const SettingsAssistantRoute = SettingsAssistantRouteImport.update({
+  id: '/assistant',
+  path: '/assistant',
+  getParentRoute: () => SettingsRouteRoute,
+} as any)
 const SettingsEditorRoute = SettingsEditorRouteImport.update({
   id: '/editor',
   path: '/editor',
@@ -96,6 +102,7 @@ export interface FileRoutesByFullPath {
   '/welcome': typeof WelcomeRoute
   '/settings/advanced': typeof SettingsAdvancedRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
+  '/settings/assistant': typeof SettingsAssistantRoute
   '/settings/editor': typeof SettingsEditorRoute
   '/settings/files': typeof SettingsFilesRoute
   '/settings/hotkeys': typeof SettingsHotkeysRoute
@@ -110,6 +117,7 @@ export interface FileRoutesByTo {
   '/welcome': typeof WelcomeRoute
   '/settings/advanced': typeof SettingsAdvancedRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
+  '/settings/assistant': typeof SettingsAssistantRoute
   '/settings/editor': typeof SettingsEditorRoute
   '/settings/files': typeof SettingsFilesRoute
   '/settings/hotkeys': typeof SettingsHotkeysRoute
@@ -126,6 +134,7 @@ export interface FileRoutesById {
   '/welcome': typeof WelcomeRoute
   '/settings/advanced': typeof SettingsAdvancedRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
+  '/settings/assistant': typeof SettingsAssistantRoute
   '/settings/editor': typeof SettingsEditorRoute
   '/settings/files': typeof SettingsFilesRoute
   '/settings/hotkeys': typeof SettingsHotkeysRoute
@@ -143,6 +152,7 @@ export interface FileRouteTypes {
     | '/welcome'
     | '/settings/advanced'
     | '/settings/appearance'
+    | '/settings/assistant'
     | '/settings/editor'
     | '/settings/files'
     | '/settings/hotkeys'
@@ -157,6 +167,7 @@ export interface FileRouteTypes {
     | '/welcome'
     | '/settings/advanced'
     | '/settings/appearance'
+    | '/settings/assistant'
     | '/settings/editor'
     | '/settings/files'
     | '/settings/hotkeys'
@@ -172,6 +183,7 @@ export interface FileRouteTypes {
     | '/welcome'
     | '/settings/advanced'
     | '/settings/appearance'
+    | '/settings/assistant'
     | '/settings/editor'
     | '/settings/files'
     | '/settings/hotkeys'
@@ -240,6 +252,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsAppearanceRouteImport
       parentRoute: typeof SettingsRouteRoute
     }
+    '/settings/assistant': {
+      id: '/settings/assistant'
+      path: '/assistant'
+      fullPath: '/settings/assistant'
+      preLoaderRoute: typeof SettingsAssistantRouteImport
+      parentRoute: typeof SettingsRouteRoute
+    }
     '/settings/editor': {
       id: '/settings/editor'
       path: '/editor'
@@ -288,6 +307,7 @@ declare module '@tanstack/react-router' {
 interface SettingsRouteRouteChildren {
   SettingsAdvancedRoute: typeof SettingsAdvancedRoute
   SettingsAppearanceRoute: typeof SettingsAppearanceRoute
+  SettingsAssistantRoute: typeof SettingsAssistantRoute
   SettingsEditorRoute: typeof SettingsEditorRoute
   SettingsFilesRoute: typeof SettingsFilesRoute
   SettingsHotkeysRoute: typeof SettingsHotkeysRoute
@@ -299,6 +319,7 @@ interface SettingsRouteRouteChildren {
 const SettingsRouteRouteChildren: SettingsRouteRouteChildren = {
   SettingsAdvancedRoute: SettingsAdvancedRoute,
   SettingsAppearanceRoute: SettingsAppearanceRoute,
+  SettingsAssistantRoute: SettingsAssistantRoute,
   SettingsEditorRoute: SettingsEditorRoute,
   SettingsFilesRoute: SettingsFilesRoute,
   SettingsHotkeysRoute: SettingsHotkeysRoute,

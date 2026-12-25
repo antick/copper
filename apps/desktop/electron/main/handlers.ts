@@ -1,8 +1,12 @@
-import { app, dialog } from "electron";
+import { app, dialog, shell } from "electron";
+import { localDay } from "../../shared/local-day";
+import type { PropertyScalar } from "../../shared/moved-value";
+import type { WebClip } from "../../shared/web-clip";
+import { followRecapFolders } from "../native/assistant/config";
 import { backlinksFor } from "../native/backlinks";
 import { CopperError } from "../native/errors";
-import { importAttachment } from "../native/files/attachments";
-import { updateProperties } from "../native/files/properties";
+import { importAttachment, savePastedImage } from "../native/files/attachments";
+import { moveProperty, updateProperties } from "../native/files/properties";
 import {
   archiveFile,
   binaryMetadata,
@@ -10,7 +14,6 @@ import {
   createFolder,
   readBinaryFile,
   readFile,
-  renamePath,
   restoreFile,
   saveFile,
   trashPath,
@@ -39,8 +42,17 @@ import {
   restoreJournalEntry,
   updateJournalEntry,
 } from "../native/journal/service";
+import {
+  ensureCompanionNote,
+  importPdf,
+  openLibraryNote,
+} from "../native/library/library";
+import { saveWebClip } from "../native/library/web-clip";
+import { suggestLinks } from "../native/link-suggestions";
 import { parseFrontmatter } from "../native/markdown/frontmatter";
+import { noteRecords } from "../native/note-records";
 import { resolveInVault } from "../native/path";
+import { renameWithLinks } from "../native/rename";
 import { notePathByTitle, notesInFolder, searchNotes } from "../native/search";
 import {
   type CopperSettings,
@@ -50,6 +62,7 @@ import {
   saveSettings,
   type VaultSession,
 } from "../native/settings";
+import { loadSketchLibrary, saveSketchLibrary } from "../native/sketch-library";
 import {
   archiveProject,
   createProject,
@@ -79,7 +92,9 @@ import type {
   UpdateProjectInput,
   UpdateProjectWorkflowInput,
 } from "../native/tasks/types";
+import { downloadPage } from "../native/web-fetch";
 import { APP_IDENTITY } from "./identity";
+import { mainWindow } from "./security";
 import { appState } from "./state";
 import { stopVaultWatcher, watchVault } from "./watch";
 
@@ -94,10 +109,28 @@ function dbPath(vaultId: string): string {
   return indexPathFor(appState.dataDir, vaultId);
 }
 
+function hiddenFolders(): string[] {
+  return loadSettings(appState.configDir).hiddenFolders;
+}
+
 function platformName(): string {
   if (process.platform === "darwin") return "macos";
   if (process.platform === "win32") return "windows";
   return "linux";
+}
+
+const clips = new Map<string, AbortController>();
+async function withClip<T>(
+  requestId: string,
+  run: (signal: AbortSignal) => Promise<T>,
+): Promise<T> {
+  const controller = new AbortController();
+  clips.set(requestId, controller);
+  try {
+    return await run(controller.signal);
+  } finally {
+    clips.delete(requestId);
+  }
 }
 
 export async function handleCommand(
@@ -113,6 +146,19 @@ export async function handleCommand(
         version: app.getVersion(),
         platform: platformName(),
       };
+    case "stay_on_top": {
+      if (typeof args.on === "boolean") mainWindow()?.setAlwaysOnTop(args.on);
+      return mainWindow()?.isAlwaysOnTop() ?? false;
+    }
+    case "edit_selection": {
+      // The page itself may not read the clipboard.
+      const contents = mainWindow()?.webContents;
+      if (args.action === "cut") contents?.cut();
+      else if (args.action === "copy") contents?.copy();
+      else if (args.action === "paste-plain") contents?.pasteAndMatchStyle();
+      else contents?.paste();
+      return null;
+    }
     case "list_recent_vaults":
       return appState.vaults?.listRecent() ?? [];
     case "open_vault": {
@@ -169,8 +215,26 @@ export async function handleCommand(
       );
     case "create_folder":
       return createFolder(vaultRoot(str("vaultId")), str("path"));
-    case "rename_path":
-      return renamePath(vaultRoot(str("vaultId")), str("from"), str("to"));
+    case "rename_path": {
+      const renamed = renameWithLinks(
+        vaultRoot(str("vaultId")),
+        dbPath(str("vaultId")),
+        str("from"),
+        str("to"),
+      );
+      try {
+        followRecapFolders(
+          appState.configDir,
+          str("vaultId"),
+          str("from"),
+          renamed.path,
+        );
+      } catch (error) {
+        // The rename worked. Settings still show the folder a recap uses.
+        console.error("Couldn’t update the recap folders:", error);
+      }
+      return renamed;
+    }
     case "archive_file":
       return archiveFile(vaultRoot(str("vaultId")), str("path"));
     case "restore_file":
@@ -209,6 +273,64 @@ export async function handleCommand(
         str("sourcePath"),
       );
     }
+    case "save_pasted_image":
+      return savePastedImage(
+        vaultRoot(str("vaultId")),
+        str("attachmentFolder"),
+        str("name"),
+        str("data"),
+      );
+    case "add_pdf_to_library": {
+      const root = vaultRoot(str("vaultId"));
+      const picked = await dialog.showOpenDialog({
+        title: "Add PDF to Library",
+        properties: ["openFile"],
+        filters: [{ name: "PDF", extensions: ["pdf"] }],
+      });
+      const source = picked.filePaths[0];
+      if (picked.canceled || !source) return null;
+      return importPdf(root, str("libraryFolder"), source, localDay());
+    }
+    case "clip_web_page":
+      return withClip(str("requestId"), (signal) =>
+        downloadPage(str("url"), { signal }),
+      );
+    case "save_web_clip": {
+      const root = vaultRoot(str("vaultId"));
+      return withClip(str("requestId"), async (signal) => {
+        const saved = await saveWebClip(root, args.clip as WebClip, { signal });
+        indexFilePath(dbPath(str("vaultId")), root, saved.path);
+        return saved;
+      });
+    }
+    case "cancel_web_clip":
+      clips.get(str("requestId"))?.abort();
+      return null;
+    case "create_library_note":
+      return ensureCompanionNote(
+        vaultRoot(str("vaultId")),
+        dbPath(str("vaultId")),
+        str("path"),
+        localDay(),
+      );
+    case "open_pdf_externally": {
+      const root = vaultRoot(str("vaultId"));
+      const absolute = resolveInVault(root, str("path"));
+      if (!/\.pdf$/i.test(absolute)) {
+        throw CopperError.invalid(
+          "Only PDFs can be opened in the system viewer",
+        );
+      }
+      const failure = await shell.openPath(absolute);
+      if (failure) throw CopperError.io(failure);
+      return null;
+    }
+    case "find_library_note":
+      return openLibraryNote(
+        vaultRoot(str("vaultId")),
+        dbPath(str("vaultId")),
+        str("path"),
+      );
     case "rebuild_vault_index":
       return rebuildIndex(dbPath(str("vaultId")), vaultRoot(str("vaultId")));
     case "index_open_vault":
@@ -228,13 +350,27 @@ export async function handleCommand(
         dbPath(str("vaultId")),
         str("query"),
         str("folder") === "Archive",
+        hiddenFolders(),
       );
+    case "suggest_links":
+      return suggestLinks(
+        dbPath(str("vaultId")),
+        str("query"),
+        str("path"),
+        hiddenFolders(),
+      );
+    case "list_note_records":
+      return noteRecords(dbPath(str("vaultId")), str("query"), hiddenFolders());
     case "note_path_by_title":
       vaultRoot(str("vaultId"));
       return notePathByTitle(dbPath(str("vaultId")), str("title"));
     case "list_notes":
       vaultRoot(str("vaultId"));
-      return notesInFolder(dbPath(str("vaultId")), str("folder"));
+      return notesInFolder(
+        dbPath(str("vaultId")),
+        str("folder"),
+        hiddenFolders(),
+      );
     case "read_properties": {
       const [source] = readFile(vaultRoot(str("vaultId")), str("path"));
       return parseFrontmatter(source);
@@ -245,6 +381,13 @@ export async function handleCommand(
         str("path"),
         args.values as Record<string, unknown>,
       );
+    case "move_note_property":
+      return moveProperty(
+        vaultRoot(str("vaultId")),
+        str("path"),
+        str("name"),
+        args.value as PropertyScalar,
+      );
     case "list_backlinks":
       vaultRoot(str("vaultId"));
       return backlinksFor(dbPath(str("vaultId")), str("path"));
@@ -252,6 +395,11 @@ export async function handleCommand(
       return loadSettings(appState.configDir);
     case "save_settings":
       saveSettings(appState.configDir, args.settings as CopperSettings);
+      return null;
+    case "load_sketch_library":
+      return loadSketchLibrary(appState.configDir);
+    case "save_sketch_library":
+      saveSketchLibrary(appState.configDir, args.items as unknown[]);
       return null;
     case "load_focus":
       return readFocus(vaultRoot(str("vaultId")));

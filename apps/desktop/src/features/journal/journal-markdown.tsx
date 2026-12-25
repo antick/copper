@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { JournalImage } from "@/features/journal/journal-image";
 import { safeExternalUrl } from "@/lib/safe-url";
 import {
   isJournalCode,
@@ -30,6 +31,8 @@ export interface JournalMarkdownHandlers {
   onSelectTag?: (tag: string) => void;
   onOpenWikilink?: (target: string) => void;
   tasksDisabled?: boolean;
+  /** Lets images from this Vault show. */
+  vaultId?: string;
 }
 
 function lineOf(source: string, offset: number) {
@@ -244,8 +247,23 @@ function renderNode(
         <span key={key}>{children}</span>
       );
     }
+    case "Image": {
+      const url = node
+        .getChildren("URL")
+        .find((child) => isDestination(source, child));
+      const [open, close] = node.getChildren("LinkMark");
+      return url && open && close ? (
+        <JournalImage
+          key={key}
+          vaultId={handlers.vaultId}
+          target={source.slice(url.from, url.to).replace(/^<(.+)>$/, "$1")}
+          text={source.slice(open.to, close.from)}
+        />
+      ) : (
+        <span key={key}>{children}</span>
+      );
+    }
     case "Autolink":
-    case "Image":
       return <span key={key}>{children}</span>;
     default:
       break;

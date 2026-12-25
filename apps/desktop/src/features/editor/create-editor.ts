@@ -1,7 +1,6 @@
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import {
   bracketMatching,
-  defaultHighlightStyle,
   indentOnInput,
   syntaxHighlighting,
 } from "@codemirror/language";
@@ -22,22 +21,51 @@ import {
   lineNumbers,
   rectangularSelection,
 } from "@codemirror/view";
+import { copperHighlightStyle } from "@/features/editor/editor-highlight";
 import { copperEditorTheme } from "@/features/editor/editor-theme";
 import { editorTypography } from "@/features/editor/editor-typography";
+import { blockDragHandle } from "@/features/editor/extensions/block-drag-handle";
+import { blockMoveKeymap } from "@/features/editor/extensions/block-move";
+import {
+  type EditorCompletions,
+  editorCompletions,
+} from "@/features/editor/extensions/completions";
+import { dropCap } from "@/features/editor/extensions/drop-cap";
 import { dropFiles } from "@/features/editor/extensions/drop-files";
 import { fenceBlocksField } from "@/features/editor/extensions/fence-blocks";
 import { folding } from "@/features/editor/extensions/folding";
+import { frontmatterErrors } from "@/features/editor/extensions/frontmatter-errors";
 import { images } from "@/features/editor/extensions/images";
+import {
+  type EditorLink,
+  linkClicks,
+} from "@/features/editor/extensions/link-clicks";
 import { links } from "@/features/editor/extensions/links";
 import { livePreview } from "@/features/editor/extensions/live-preview";
 import { markdownLanguageSupport } from "@/features/editor/extensions/markdown";
 import { performanceMode } from "@/features/editor/extensions/performance-mode";
+import {
+  type QuietDim,
+  quietWriting,
+} from "@/features/editor/extensions/quiet-writing";
+import { type Rewrite, rewrites } from "@/features/editor/extensions/rewrite";
+import { richPaste } from "@/features/editor/extensions/rich-paste";
 import { searchReplace } from "@/features/editor/extensions/search";
-import { slashMenu } from "@/features/editor/extensions/slash-menu";
 import { tags } from "@/features/editor/extensions/tags";
+import {
+  type EditorBoard,
+  taskBoards,
+} from "@/features/editor/extensions/task-boards";
 import { wikiLinks } from "@/features/editor/extensions/wiki-links";
 import { localImageLoader } from "@/features/editor/image-widget";
 import { markdownFormattingKeymap } from "@/features/editor/markdown-format";
+import { OUTLINE_EVENT } from "@/features/editor/outline-event";
+
+/** Keys of the editor library that Copper uses for its own commands. */
+const APP_KEYS = new Set(["Mod-/", "Shift-Mod-\\"]);
+const editorKeymap = defaultKeymap.filter(
+  ({ key }) => !key || !APP_KEYS.has(key),
+);
 
 const documentSync = Annotation.define<boolean>();
 
@@ -49,8 +77,20 @@ export interface CreateCopperEditorOptions {
   onDocChanged?: (contents: string) => void;
   loadImage?: (path: string) => Promise<string>;
   onDropPaths?: (paths: string[]) => void;
+  /** Images pasted from the clipboard. */
+  onPasteImages?: (images: File[]) => void;
+  /** Cmd/Ctrl+click on a link. */
+  onOpenLink?: (link: EditorLink) => void;
+  /** What the `/` and `[[` menus offer besides Markdown blocks. */
+  completions?: EditorCompletions;
+  /** Follows the passage that AI is rewriting. */
+  onRewrite?: (rewrite: Rewrite | null) => void;
+  /** Draws task boards. Without it they stay Markdown. */
+  onBoards?: (boards: readonly EditorBoard[]) => void;
   livePreviewEnabled?: boolean;
   wrapping?: boolean;
+  /** A small field: no line handles, folding or `/` menu. */
+  compact?: boolean;
   ariaLabel?: string;
   placeholder?: string;
 }
@@ -62,9 +102,15 @@ export function createCopperEditor({
   mode = "markdown",
   onDocChanged,
   onDropPaths,
+  onPasteImages,
+  onOpenLink,
+  completions = {},
+  onRewrite,
+  onBoards,
   loadImage,
   livePreviewEnabled = true,
   wrapping = true,
+  compact = false,
   ariaLabel,
   placeholder,
 }: CreateCopperEditorOptions): EditorView {
@@ -72,13 +118,22 @@ export function createCopperEditor({
   const language = new Compartment();
   const presentation = new Compartment();
   const editable = new Compartment();
+  const quiet = new Compartment();
   const state = EditorState.create({
     doc,
     extensions: [
       presentation.of(
-        presentationExtensions(markdown, livePreviewEnabled, wrapping),
+        presentationExtensions(
+          markdown,
+          livePreviewEnabled,
+          wrapping,
+          completions,
+          compact,
+          onBoards,
+        ),
       ),
       editable.of([]),
+      quiet.of([]),
       EditorState.transactionFilter.of((transaction) =>
         transaction.docChanged &&
         transaction.startState.readOnly &&
@@ -92,7 +147,7 @@ export function createCopperEditor({
       rectangularSelection(),
       indentOnInput(),
       bracketMatching(),
-      syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+      syntaxHighlighting(copperHighlightStyle),
       language.of(markdown ? markdownLanguageSupport() : []),
       copperEditorTheme,
       editorTypography(),
@@ -101,6 +156,7 @@ export function createCopperEditor({
           ariaLabel ?? (markdown ? "Markdown editor" : "Source editor"),
       }),
       placeholder ? editorPlaceholder(placeholder) : [],
+      markdown ? frontmatterErrors() : [],
       markdown ? fenceBlocksField : [],
       markdown ? images : [],
       loadImage ? localImageLoader.of(loadImage) : [],
@@ -110,12 +166,18 @@ export function createCopperEditor({
       searchReplace(),
       performanceMode,
       markdown && onDropPaths ? dropFiles(onDropPaths) : [],
+      markdown ? richPaste(onPasteImages) : [],
+      markdown && onRewrite ? rewrites(onRewrite) : [],
+      markdown && onOpenLink ? linkClicks(onOpenLink) : [],
       keymap.of([
         ...(markdown ? markdownFormattingKeymap : []),
-        ...defaultKeymap,
+        ...(markdown ? blockMoveKeymap : []),
+        ...editorKeymap,
         ...historyKeymap,
       ]),
       EditorView.updateListener.of((update) => {
+        if (update.docChanged)
+          update.view.dom.dispatchEvent(new Event(OUTLINE_EVENT));
         if (
           update.docChanged &&
           !update.transactions.some((transaction) =>
@@ -129,7 +191,15 @@ export function createCopperEditor({
   });
 
   const view = new EditorView({ state, parent });
-  presentations.set(view, { compartment: presentation, editable, markdown });
+  presentations.set(view, {
+    compartment: presentation,
+    editable,
+    quiet,
+    markdown,
+    completions,
+    compact,
+    onBoards,
+  });
   if (!markdown && path) {
     void loadSourceLanguage(path).then((support) => {
       if (support && view.dom.isConnected) {
@@ -157,18 +227,32 @@ async function loadSourceLanguage(path: string) {
 
 const presentations = new WeakMap<
   EditorView,
-  { compartment: Compartment; editable: Compartment; markdown: boolean }
+  {
+    compartment: Compartment;
+    editable: Compartment;
+    quiet: Compartment;
+    markdown: boolean;
+    completions: EditorCompletions;
+    compact: boolean;
+    onBoards: CreateCopperEditorOptions["onBoards"];
+  }
 >();
 function presentationExtensions(
   markdown: boolean,
   preview: boolean,
   wrapping: boolean,
+  completions: EditorCompletions,
+  compact: boolean,
+  onBoards: CreateCopperEditorOptions["onBoards"],
 ) {
   return [
     markdown && preview ? [] : [lineNumbers(), highlightActiveLineGutter()],
     markdown && preview ? livePreview() : [],
-    markdown && preview ? slashMenu() : [],
-    markdown ? folding(!preview) : [],
+    markdown && preview && !compact ? dropCap : [],
+    markdown && preview && onBoards ? taskBoards(onBoards) : [],
+    markdown ? editorCompletions(completions, preview && !compact) : [],
+    markdown && preview && !compact ? blockDragHandle : [],
+    markdown && !compact ? folding(!preview) : [],
     wrapping ? EditorView.lineWrapping : [],
   ];
 }
@@ -181,8 +265,29 @@ export function reconfigureCopperEditor(
   if (presentation)
     view.dispatch({
       effects: presentation.compartment.reconfigure(
-        presentationExtensions(presentation.markdown, preview, wrapping),
+        presentationExtensions(
+          presentation.markdown,
+          preview,
+          wrapping,
+          presentation.completions,
+          presentation.compact,
+          presentation.onBoards,
+        ),
       ),
+    });
+}
+
+/** Turns quiet writing on with what to fade, or off with null. */
+export function setCopperEditorQuiet(view: EditorView, dim: QuietDim | null) {
+  const presentation = presentations.get(view);
+  if (presentation)
+    view.dispatch({
+      effects: [
+        presentation.quiet.reconfigure(dim ? quietWriting(dim) : []),
+        EditorView.scrollIntoView(view.state.selection.main.head, {
+          y: "center",
+        }),
+      ],
     });
 }
 

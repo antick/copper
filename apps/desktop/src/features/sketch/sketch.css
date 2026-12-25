@@ -1,0 +1,49 @@
+.copper-sketch {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.copper-sketch .excalidraw {
+  --ui-font: inherit;
+}
+
+/*
+ * Controls that need a website: web embeds (the Mermaid item shares that test
+ * id), publishing library shapes, and the public libraries. The long selectors
+ * outrank Excalidraw's own menu styles.
+ */
+.copper-sketch
+  .excalidraw
+  .dropdown-menu
+  [data-testid="toolbar-embeddable"]:has(+ [data-testid="toolbar-laser"]),
+.copper-sketch
+  .excalidraw
+  .dropdown-menu
+  .dropdown-menu-item[data-testid="lib-dropdown--remove"],
+.copper-sketch .excalidraw .library-menu-browse-button {
+  display: none;
+}
+
+.copper-sketch-library-status.copper-sketch-status {
+  bottom: 56px;
+}
+
+.copper-sketch-conflict {
+  top: 64px;
+  z-index: 20;
+}
+
+.copper-sketch-status {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 20;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--elevated-bg);
+  color: var(--text-primary);
+  font-size: 12px;
+  padding: 6px 10px;
+}

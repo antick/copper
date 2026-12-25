@@ -4,12 +4,14 @@ declare global {
       pathForFile?: (file: File) => string;
       setFocusSaving?: (pending: boolean) => void;
       packaged: boolean;
+      capture?: boolean;
       updatesSupported: boolean;
       invoke: <T>(
         command: string,
         args?: Record<string, unknown>,
       ) => Promise<T>;
       on: (channel: string, handler: (payload: unknown) => void) => () => void;
+      openExternal?: (url: string) => Promise<void>;
     };
   }
 }

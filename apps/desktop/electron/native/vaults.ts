@@ -22,6 +22,8 @@ export function vaultIdFor(canonical: string): string {
 export class VaultManager {
   private readonly grants = new Set<string>();
   private readonly open = new Map<string, VaultInfo>();
+  /** The Vault the window shows: the one opened last. */
+  private shown: string | null = null;
 
   constructor(private readonly configDir: string) {}
 
@@ -45,7 +47,20 @@ export class VaultManager {
       path: canonical,
     };
     this.open.set(info.id, info);
+    this.shown = info.id;
     this.pushRecent(info);
+    return info;
+  }
+
+  /**
+   * The Vault that a quick capture goes to: the one on screen, or the last one
+   * used. It becomes reachable without being shown.
+   */
+  forCapture(): VaultInfo | null {
+    const shown = this.shown ? this.open.get(this.shown) : undefined;
+    const info = shown ?? this.listRecent()[0];
+    if (!info) return null;
+    this.open.set(info.id, info);
     return info;
   }
 
@@ -53,6 +68,11 @@ export class VaultManager {
     const info = this.open.get(vaultId);
     if (info) this.grants.delete(info.path);
     this.open.delete(vaultId);
+    if (this.shown === vaultId) this.shown = null;
+  }
+
+  isShown(vaultId: string): boolean {
+    return this.shown === vaultId;
   }
 
   get(vaultId: string): VaultInfo {

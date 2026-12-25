@@ -1,4 +1,14 @@
-export type SupportedFileKind = "markdown" | "text" | "code" | "data" | "image";
+import { isHiddenPath } from "@/lib/copper/attachment-folder";
+
+export type SupportedFileKind =
+  | "markdown"
+  | "text"
+  | "code"
+  | "data"
+  | "image"
+  | "pdf"
+  | "canvas"
+  | "sketch";
 
 export interface FileTreeNode {
   name: string;
@@ -6,6 +16,7 @@ export interface FileTreeNode {
   kind: "file" | "directory" | string;
   fileKind?: SupportedFileKind;
   typeLabel?: string;
+  mtimeNs?: number;
   children?: FileTreeNode[];
 }
 
@@ -37,4 +48,18 @@ export interface VisibleTreeRow {
   node: FileTreeNode;
   depth: number;
   expanded: boolean;
+}
+
+/** The tree without folders the user hid from the Vault. */
+export function withoutHiddenFolders(
+  root: FileTreeNode,
+  hidden: readonly string[],
+): FileTreeNode {
+  if (!hidden.length || !root.children) return root;
+  return {
+    ...root,
+    children: root.children
+      .filter((child) => !isHiddenPath(child.path, hidden))
+      .map((child) => withoutHiddenFolders(child, hidden)),
+  };
 }

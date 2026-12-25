@@ -27,7 +27,8 @@ describe("scanTree", () => {
       path.join(root, "notes/photo.png"),
       Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     );
-    fs.writeFileSync(path.join(root, "notes/manual.pdf"), "nope");
+    fs.writeFileSync(path.join(root, "notes/manual.pdf"), "%PDF-1.7\n");
+    fs.writeFileSync(path.join(root, "notes/archive.zip"), "PK");
     fs.writeFileSync(path.join(root, "Archive/nested/old.md"), "old");
     fs.writeFileSync(path.join(root, "notes/Archive/visible.md"), "nested");
     fs.writeFileSync(path.join(root, ".hidden.md"), "nope");
@@ -49,7 +50,15 @@ describe("scanTree", () => {
         (node) => node.name === "photo.png" && node.fileKind === "image",
       ),
     ).toBe(true);
-    expect(nested.every((node) => node.name !== "manual.pdf")).toBe(true);
+    expect(
+      nested.some(
+        (node) =>
+          node.name === "manual.pdf" &&
+          node.fileKind === "pdf" &&
+          (node.mtimeNs ?? 0) > 0,
+      ),
+    ).toBe(true);
+    expect(nested.every((node) => node.name !== "archive.zip")).toBe(true);
   });
 
   it("rejects unsafe extensionless files and orders folders first", () => {

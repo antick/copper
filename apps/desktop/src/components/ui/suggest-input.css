@@ -1,0 +1,31 @@
+.copper-suggest {
+  position: relative;
+  display: block;
+  min-width: 0;
+  flex: 1;
+}
+
+.copper-suggest > input {
+  width: 100%;
+}
+
+.copper-suggest > .copper-menu {
+  position: absolute;
+  top: calc(100% + 5px);
+  right: 0;
+  min-width: max(100%, 180px);
+  max-height: 260px;
+  color: var(--text-primary);
+}
+
+.copper-suggest .copper-menu-item {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.copper-suggest .copper-menu-item:hover {
+  background: var(--hover-bg);
+}

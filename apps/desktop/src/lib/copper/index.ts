@@ -1,17 +1,23 @@
+import * as assistant from "@/lib/copper/assistant";
 import * as backlinks from "@/lib/copper/backlinks";
+import * as capture from "@/lib/copper/capture";
 import * as events from "@/lib/copper/events";
 import * as files from "@/lib/copper/files";
 import * as git from "@/lib/copper/git";
 import * as journal from "@/lib/copper/journal";
+import * as library from "@/lib/copper/library";
 import * as properties from "@/lib/copper/properties";
 import * as search from "@/lib/copper/search";
 import * as settings from "@/lib/copper/settings";
+import * as sketchLibrary from "@/lib/copper/sketch-library";
 import * as system from "@/lib/copper/system";
 import * as tasks from "@/lib/copper/tasks";
 import * as updates from "@/lib/copper/updates";
 import * as vaults from "@/lib/copper/vaults";
 
 export const copper = {
+  assistant,
+  capture,
   system,
   vaults,
   files,
@@ -23,5 +29,7 @@ export const copper = {
   settings,
   tasks,
   journal,
+  library,
+  sketchLibrary,
   updates,
 };

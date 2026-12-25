@@ -1,0 +1,258 @@
+.copper-task-board {
+  padding: 8px 0 12px;
+  font-family: "Inter Variable", system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 18px;
+  white-space: normal;
+}
+
+.copper-task-board-columns {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.copper-task-board-column {
+  box-sizing: border-box;
+  flex: 1 0 160px;
+  min-width: 0;
+  max-width: 320px;
+  border-radius: 12px;
+  background: var(--pane-bg);
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  padding: 9px;
+}
+
+.copper-task-board-column[data-over] {
+  outline-color: var(--accent);
+}
+
+.copper-task-board-column > header {
+  display: flex;
+  min-height: 24px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 2px 7px 4px;
+  font-size: 12.5px;
+}
+
+.copper-task-board-column > header strong {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.copper-task-board-column > header > span {
+  flex: 1;
+  color: var(--text-tertiary);
+}
+
+.copper-task-board ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.copper-task-board-card {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  background: var(--elevated-bg);
+  box-shadow: var(--shadow-card);
+  color: var(--text-primary);
+  padding: 8px 9px;
+}
+
+.copper-task-board-card[data-dragging] {
+  opacity: 0.35;
+}
+
+/* Where the card lands. */
+.copper-task-board-card[data-over]::before {
+  position: absolute;
+  top: -6px;
+  right: 2px;
+  left: 2px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+  content: "";
+}
+
+.copper-task-board-drag {
+  box-shadow: 0 12px 28px rgba(28, 27, 25, 0.22);
+  font-size: 13px;
+  line-height: 18px;
+  transform: rotate(-2deg);
+}
+
+.copper-task-board-card > input {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 1px 0 0;
+  accent-color: var(--accent);
+}
+
+.copper-task-board-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.copper-task-board-hidden {
+  display: block;
+  margin: 2px 0 0 -4px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-secondary);
+  padding: 1px 4px;
+  font: inherit;
+  font-size: 11.5px;
+}
+
+.copper-task-board-hidden:hover {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.copper-task-board > .copper-task-board-hidden,
+.copper-task-board-column > .copper-task-board-hidden {
+  margin: 0 0 6px;
+}
+
+.copper-task-board-open {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+}
+
+.copper-task-board-text {
+  overflow-wrap: anywhere;
+}
+
+.copper-task-board-text[data-done] {
+  color: var(--text-tertiary);
+  text-decoration: line-through;
+}
+
+.copper-task-board-text .copper-chip {
+  display: table;
+  margin-top: 4px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.copper-task-board-more {
+  display: grid;
+  flex: none;
+  width: 22px;
+  height: 20px;
+  margin: -1px -4px 0 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-secondary);
+  opacity: 0;
+  place-items: center;
+}
+
+.copper-task-board-more:hover {
+  background: var(--hover-bg);
+}
+
+:is(.copper-task-board-card, .copper-task-board-column > header):hover
+  > .copper-task-board-more,
+.copper-task-board-more:focus-visible,
+.copper-task-board-more[data-state="open"] {
+  opacity: 1;
+}
+
+.copper-task-board-field {
+  min-width: 0;
+  width: 100%;
+  flex: 1;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--elevated-bg);
+  color: var(--text-primary);
+  outline: none;
+  padding: 3px 6px;
+  field-sizing: content;
+  font: inherit;
+  resize: none;
+}
+
+ul + .copper-task-board-field {
+  margin-top: 7px;
+}
+
+.copper-task-board-add,
+.copper-task-board > footer > button,
+.copper-task-board-source button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-tertiary);
+  padding: 4px 6px;
+  font: inherit;
+  font-size: 12px;
+}
+
+.copper-task-board-add {
+  margin-top: 5px;
+}
+
+:is(
+  .copper-task-board-add,
+  .copper-task-board > footer > button,
+  .copper-task-board-source button
+):hover {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.copper-task-board > footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 5px;
+  opacity: 0;
+}
+
+.copper-task-board:is(:hover, :focus-within) > footer {
+  opacity: 1;
+}
+
+.copper-task-board > footer .copper-task-board-field {
+  max-width: 200px;
+}
+
+.copper-task-board-source {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: 8px;
+  background: var(--pane-bg);
+  color: var(--text-tertiary);
+  padding: 3px 5px 3px 10px;
+  font-family: "Inter Variable", system-ui, sans-serif;
+  font-size: 12px;
+}

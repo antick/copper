@@ -30,6 +30,23 @@ describe("VaultManager", () => {
   });
 });
 
+it("knows which Vault the window shows", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "copper-vault-shown-"));
+  temps.push(root);
+  const manager = new VaultManager(path.join(root, "config"));
+  const [first, second] = ["first", "second"].map((name) => {
+    fs.mkdirSync(path.join(root, name));
+    manager.grantSelection(path.join(root, name));
+    return manager.openVault(path.join(root, name));
+  });
+  expect(manager.isShown(second.id)).toBe(true);
+  // Still reachable for a late save, but no longer shown.
+  expect(manager.get(first.id).id).toBe(first.id);
+  expect(manager.isShown(first.id)).toBe(false);
+  manager.close(second.id);
+  expect(manager.isShown(second.id)).toBe(false);
+});
+
 it("reopens a valid recent vault but rejects a root replaced by a link", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "copper-vault-grant-"));
   temps.push(root);
@@ -47,4 +64,26 @@ it("reopens a valid recent vault but rejects a root replaced by a link", () => {
   fs.symlinkSync(outside, original);
   expect(() => manager.openVault(original)).toThrow();
   expect(manager.listRecent()).toHaveLength(0);
+});
+
+it("captures into the Vault on screen, or the last one used", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "copper-vault-capture-"));
+  temps.push(root);
+  const config = path.join(root, "config");
+  const manager = new VaultManager(config);
+  expect(manager.forCapture()).toBeNull();
+  const [first, second] = ["first", "second"].map((name) => {
+    fs.mkdirSync(path.join(root, name));
+    manager.grantSelection(path.join(root, name));
+    return manager.openVault(path.join(root, name));
+  });
+  manager.openVault(first.path);
+  expect(manager.forCapture()?.id).toBe(first.id);
+
+  const restarted = new VaultManager(config);
+  expect(restarted.forCapture()?.id).toBe(first.id);
+  // It can be written to, but the window still shows no Vault.
+  expect(restarted.get(first.id).path).toBe(first.path);
+  expect(restarted.isShown(first.id)).toBe(false);
+  expect(() => restarted.get(second.id)).toThrow();
 });

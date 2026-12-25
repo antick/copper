@@ -20,6 +20,8 @@ plans distinguishable from implementation evidence.
 
 ## Architecture and release docs
 
+- [docs/library.md](../docs/library.md)
+- [docs/assistant.md](../docs/assistant.md)
 - [docs/INSTALL.md](../docs/INSTALL.md)
 - [docs/release/github.md](../docs/release/github.md)
 - [docs/release/linux.md](../docs/release/linux.md)
@@ -35,6 +37,9 @@ plans distinguishable from implementation evidence.
 - [Welcome and vault routes](../apps/desktop/src/routes/welcome.tsx)
 - [Vault route](../apps/desktop/src/routes/vault/$vaultId.tsx)
 - [Vault native tests](../apps/desktop/electron/native/vaults.test.ts)
+- [Links after a rename](../apps/desktop/electron/native/note-links.ts)
+- [Link rename tests](../apps/desktop/electron/native/note-links.test.ts)
+- [Rename with links](../apps/desktop/electron/native/rename.ts) and [tests](../apps/desktop/electron/native/rename.test.ts)
 
 ## Notes workspace
 
@@ -53,6 +58,9 @@ plans distinguishable from implementation evidence.
 - [Split pane geometry tests](../apps/desktop/src/components/shell/split-divider.test.ts)
 - [Standalone export document](../apps/desktop/src/reader/export-document.ts)
 - [Standalone export and reader share tests](../apps/desktop/src/reader/export-document.test.ts)
+- [Note views model](../apps/desktop/src/lib/copper/note-views.ts)
+- [Table and board views](../apps/desktop/src/features/note-views/note-table.tsx)
+- [Folder looks](../apps/desktop/src/lib/copper/folder-styles.ts)
 
 ## Markdown editor
 
@@ -60,6 +68,15 @@ plans distinguishable from implementation evidence.
 - [Document save queue](../apps/desktop/src/features/editor/document-save-queue.ts)
 - [Live preview](../apps/desktop/src/features/editor/extensions/live-preview.ts)
 - [Document persistence tests](../apps/desktop/src/features/editor/document-persistence.test.tsx)
+- [Theme colors for syntax](../apps/desktop/src/features/editor/editor-highlight.ts)
+- [Block moves](../apps/desktop/src/features/editor/extensions/block-move.ts)
+- [Block move tests](../apps/desktop/src/features/editor/extensions/block-move.test.ts)
+- [Slash menu](../apps/desktop/src/features/editor/extensions/slash-menu.ts)
+- [Formatted paste](../apps/desktop/src/features/editor/extensions/rich-paste.ts)
+- [Task boards in notes](../apps/desktop/shared/task-board.ts)
+- [Task board tests](../apps/desktop/src/features/editor/task-board.test.ts)
+- [Image sizes](../apps/desktop/shared/image-size.ts)
+- [Frontmatter error tests](../apps/desktop/src/features/editor/frontmatter-problem.test.ts)
 
 ## Tasks
 
@@ -71,6 +88,40 @@ plans distinguishable from implementation evidence.
 - [Issue board](../apps/desktop/src/features/tasks/issue-board.tsx)
 - [Tasks service tests](../apps/desktop/electron/native/tasks/service.test.ts)
 - [Tasks workspace tests](../apps/desktop/src/features/tasks/tasks-workspace.test.tsx)
+
+## Assistant
+
+- [Shared types, citations and answer cleanup](../apps/desktop/shared/assistant.ts)
+- [Providers](../apps/desktop/electron/native/assistant/providers.ts) and [tests](../apps/desktop/electron/native/assistant/providers.test.ts)
+- [ChatGPT sign-in](../apps/desktop/electron/native/assistant/chatgpt.ts) and [tests](../apps/desktop/electron/native/assistant/chatgpt.test.ts)
+- [Claude Code](../apps/desktop/electron/native/assistant/claude-code.ts) and [tests](../apps/desktop/electron/native/assistant/claude-code.test.ts)
+- [Config and secret storage tests](../apps/desktop/electron/native/assistant/storage.test.ts)
+- [Web page reader tests](../apps/desktop/electron/native/assistant/page-text.test.ts)
+- [Recap, citation and prompt tests](../apps/desktop/electron/native/assistant/recap.test.ts)
+- [Main-process commands and scheduler](../apps/desktop/electron/main/assistant.ts)
+- [Panel](../apps/desktop/src/features/assistant/assistant-panel.tsx) and [tests](../apps/desktop/src/features/assistant/assistant-panel.test.tsx)
+- [Settings](../apps/desktop/src/features/assistant/assistant-settings.tsx)
+
+## Library
+
+- [Native library service](../apps/desktop/electron/native/library/library.ts)
+- [Native library tests](../apps/desktop/electron/native/library/library.test.ts)
+- [PDF reader](../apps/desktop/src/features/library/pdf-reader.tsx)
+- [PDF reader tests](../apps/desktop/src/features/library/pdf-reader.test.tsx)
+- [Highlights in Markdown](../apps/desktop/src/features/library/pdf-highlights.ts)
+- [Web clip service](../apps/desktop/electron/native/library/web-clip.ts) and [tests](../apps/desktop/electron/native/library/web-clip.test.ts)
+- [Guarded downloads](../apps/desktop/electron/native/web-fetch.ts)
+- [Article extraction](../apps/desktop/src/features/library/clip-page.ts) and [tests](../apps/desktop/src/features/library/clip-page.test.ts)
+- [Highlight tests](../apps/desktop/src/features/library/pdf-highlights.test.ts)
+
+## Boards and sketches
+
+- [Board view](../apps/desktop/src/features/boards/board-view.tsx)
+- [Board view tests](../apps/desktop/src/features/boards/board-view.test.tsx)
+- [Drawing saves](../apps/desktop/src/features/boards/use-drawing-file.ts)
+- [Drawing save tests](../apps/desktop/src/features/boards/use-drawing-file.test.tsx)
+- [Sketch view](../apps/desktop/src/features/sketch/sketch-view.tsx)
+- [Sketch view tests](../apps/desktop/src/features/sketch/sketch-view.test.tsx)
 
 ## Journal
 
@@ -85,6 +136,10 @@ plans distinguishable from implementation evidence.
 - [Journal conversion retry tests](../apps/desktop/electron/native/tasks/service.test.ts)
 - [Watcher refresh tests](../apps/desktop/src/lib/copper/events.test.ts)
 - [Notes backlink separation tests](../apps/desktop/electron/native/backlinks.test.ts)
+- [Capture window](../apps/desktop/electron/main/capture.ts) and [tests](../apps/desktop/electron/main/capture.test.ts)
+- [Capture editor](../apps/desktop/src/capture/capture-window.tsx) and [tests](../apps/desktop/src/capture/capture-window.test.tsx)
+- [Month calendar](../apps/desktop/src/features/journal/journal-calendar.tsx)
+- [Entry editor](../apps/desktop/src/features/journal/journal-editor.tsx)
 
 ## Search and index
 
@@ -100,6 +155,7 @@ plans distinguishable from implementation evidence.
 - [Properties](../apps/desktop/electron/native/files/properties.ts)
 - [Backlinks](../apps/desktop/electron/native/backlinks.ts)
 - [Properties panel](../apps/desktop/src/features/properties/properties-panel.tsx)
+- [Suggestion source](../apps/desktop/electron/native/note-records.ts)
 
 ## Application shell
 
@@ -159,6 +215,9 @@ plans distinguishable from implementation evidence.
 - [git-integration](specs/git-integration/spec.md)
 - [desktop-platform](specs/desktop-platform/spec.md)
 - [landing-site](specs/landing-site/spec.md)
+- [library](specs/library/spec.md)
+- [assistant](specs/assistant/spec.md)
+- [boards](specs/boards/spec.md)
 
 ## Document reader
 

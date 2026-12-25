@@ -1,15 +1,31 @@
 import fs from "node:fs";
 import path from "node:path";
+import { normalizeAccelerator } from "../../shared/accelerator";
 import {
   DEFAULT_ATTACHMENT_FOLDER,
+  DEFAULT_LIBRARY_FOLDER,
+  DEFAULT_TEMPLATES_FOLDER,
   normalizeAttachmentFolder,
+  normalizeHiddenFolders,
+  normalizeLibraryFolder,
+  normalizeTemplatesFolder,
   validateAttachmentFolder,
+  validateNoteFolder,
 } from "../../src/lib/copper/attachment-folder";
 import {
   DEFAULT_EDITOR_TYPOGRAPHY,
   type EditorTypography,
   normalizeEditorTypography,
 } from "../../src/lib/copper/editor-typography";
+import {
+  type FolderStyles,
+  normalizeFolderStyles,
+} from "../../src/lib/copper/folder-styles";
+import {
+  normalizePinnedSearches,
+  normalizeSavedSearches,
+  type SavedSearch,
+} from "../../src/lib/copper/saved-searches";
 import {
   DEFAULT_ISSUE_ID_PREFIX,
   type IssueColumnId,
@@ -30,8 +46,15 @@ export interface CopperSettings extends EditorTypography {
   tabSize: number;
   wrapping: boolean;
   attachmentFolder: string;
+  libraryFolder: string;
+  /** Folder with notes that new notes can start from. */
+  templatesFolder: string;
+  /** Folders left out of the file tree, note lists, search and links. */
+  hiddenFolders: string[];
   navigationLayout: string;
   issueIdPrefix: string;
+  /** Opens the capture window from any app. Empty when it is off. */
+  captureShortcut: string;
 }
 
 export interface SessionTab {
@@ -82,6 +105,11 @@ export interface VaultSession {
   tasksPinnedProjects: string[];
   tasksListColumnWidths: Partial<Record<IssueColumnId, number>>;
   journalView: Record<string, unknown> | null;
+  savedSearches: SavedSearch[];
+  pinnedSearches: string[];
+  folderStyles: FolderStyles;
+  /** Journal shows a month calendar in place of the activity grid. */
+  journalCalendar: boolean;
 }
 
 export const defaultSettings: CopperSettings = {
@@ -92,8 +120,12 @@ export const defaultSettings: CopperSettings = {
   tabSize: 2,
   wrapping: true,
   attachmentFolder: DEFAULT_ATTACHMENT_FOLDER,
+  libraryFolder: DEFAULT_LIBRARY_FOLDER,
+  templatesFolder: DEFAULT_TEMPLATES_FOLDER,
+  hiddenFolders: [],
   navigationLayout: "note-list",
   issueIdPrefix: DEFAULT_ISSUE_ID_PREFIX,
+  captureShortcut: "",
 };
 
 export function normalizeSettings(
@@ -106,6 +138,9 @@ export function normalizeSettings(
     ...merged,
     ...normalizeEditorTypography(merged),
     attachmentFolder: normalizeAttachmentFolder(merged.attachmentFolder),
+    libraryFolder: normalizeLibraryFolder(merged.libraryFolder),
+    templatesFolder: normalizeTemplatesFolder(merged.templatesFolder),
+    hiddenFolders: normalizeHiddenFolders(merged.hiddenFolders),
     lightTheme: LIGHT_THEMES.has(merged.lightTheme)
       ? merged.lightTheme
       : defaultSettings.lightTheme,
@@ -114,6 +149,7 @@ export function normalizeSettings(
       : defaultSettings.darkTheme,
     navigationLayout: merged.navigationLayout === "tree" ? "tree" : "note-list",
     issueIdPrefix: normalizeIssueIdPrefix(merged.issueIdPrefix),
+    captureShortcut: normalizeAccelerator(merged.captureShortcut),
   };
 }
 
@@ -197,6 +233,7 @@ export function normalizeSession(
   raw?: Partial<VaultSession> | null,
 ): VaultSession {
   const tabs = normalizeTabs(raw?.tabs);
+  const savedSearches = normalizeSavedSearches(raw?.savedSearches);
   const favorites = [...new Set(raw?.favorites ?? [])].filter(
     (item) => typeof item === "string" && item.length > 0,
   );
@@ -265,6 +302,10 @@ export function normalizeSession(
       !Array.isArray(raw.journalView)
         ? raw.journalView
         : null,
+    savedSearches,
+    pinnedSearches: normalizePinnedSearches(raw?.pinnedSearches, savedSearches),
+    folderStyles: normalizeFolderStyles(raw?.folderStyles),
+    journalCalendar: raw?.journalCalendar === true,
   };
 }
 
@@ -294,12 +335,18 @@ export function saveSettings(
   configDir: string,
   settings: Partial<CopperSettings>,
 ): void {
-  if (settings.attachmentFolder !== undefined) {
-    const attachmentFolder = validateAttachmentFolder(
-      settings.attachmentFolder,
-    );
-    if (!attachmentFolder.valid) {
-      throw CopperError.invalid(attachmentFolder.message);
+  for (const [folder, validate] of [
+    [settings.attachmentFolder, validateAttachmentFolder],
+    [settings.libraryFolder, validateNoteFolder],
+    [settings.templatesFolder, validateNoteFolder],
+    ...(settings.hiddenFolders ?? []).map(
+      (folder) => [folder, validateAttachmentFolder] as const,
+    ),
+  ] as const) {
+    if (folder === undefined) continue;
+    const validation = validate(folder);
+    if (!validation.valid) {
+      throw CopperError.invalid(validation.message);
     }
   }
   fs.mkdirSync(configDir, { recursive: true });

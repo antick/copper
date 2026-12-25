@@ -1,0 +1,208 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { renamePath } from "./files/service";
+import { indexVault } from "./index/indexer";
+import { suggestLinks } from "./link-suggestions";
+import { followLinkRename } from "./note-links";
+import { noteRecords } from "./note-records";
+import { notesInFolder, searchNotes } from "./search";
+
+let root: string;
+let db: string;
+
+beforeEach(() => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "copper-links-"));
+  root = path.join(dir, "vault");
+  db = path.join(dir, "index.db");
+  fs.mkdirSync(root);
+});
+afterEach(() => {
+  fs.rmSync(path.dirname(root), { recursive: true, force: true });
+});
+
+function write(files: Record<string, string>) {
+  for (const [name, contents] of Object.entries(files)) {
+    const file = path.join(root, name);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, contents);
+  }
+  indexVault(db, root);
+}
+const read = (name: string) => fs.readFileSync(path.join(root, name), "utf8");
+function rename(from: string, to: string) {
+  renamePath(root, from, to);
+  const result = followLinkRename(root, db, from, to);
+  indexVault(db, root);
+  return result;
+}
+
+describe("links after a rename", () => {
+  it("updates wiki and Markdown links and keeps headings and link text", () => {
+    write({
+      "Trips/Food.md": "# Food\n",
+      "Trips/Plan.md":
+        "[[Food]] [[food#Bakeries|bread]] [[Trips/Food.md]] ![[Food]]\n[x](Food.md#a) ![](<Food.md>)\n",
+      "Index.md": "[food](Trips/Food.md) [web](https://a.b/Food.md)\n",
+    });
+    const result = rename("Trips/Food.md", "Trips/Good places.md");
+    expect(result.failed).toBe(0);
+    expect(result.updated.sort()).toEqual(["Index.md", "Trips/Plan.md"]);
+    expect(read("Trips/Plan.md")).toBe(
+      "[[Good places]] [[Good places#Bakeries|bread]] [[Trips/Good places.md]] ![[Good places]]\n[x](Good%20places.md#a) ![](Good%20places.md)\n",
+    );
+    expect(read("Index.md")).toBe(
+      "[food](Trips/Good%20places.md) [web](https://a.b/Food.md)\n",
+    );
+  });
+
+  it("updates links that name their address on a line of its own", () => {
+    write({
+      "Food.md": "a\n",
+      "Plan.md":
+        'See [it][f] and [that].\n\n[f]: Food.md#a "Eat"\n[that]: <Food.md>\n[^1]: Food.md\n[web]: https://a.b/Food.md\n```\n[f]: Food.md\n```\n',
+    });
+    expect(rename("Food.md", "Good food.md").updated).toEqual(["Plan.md"]);
+    expect(read("Plan.md")).toBe(
+      'See [it][f] and [that].\n\n[f]: Good%20food.md#a "Eat"\n[that]: Good%20food.md\n[^1]: Food.md\n[web]: https://a.b/Food.md\n```\n[f]: Food.md\n```\n',
+    );
+  });
+
+  it("leaves code and unrelated links alone", () => {
+    const text = "`[[Food]]`\n\n```\n[[Food]] [a](Food.md)\n```\n[[Other]]\n";
+    write({ "Food.md": "a\n", "Other.md": "b\n", "Plan.md": text });
+    expect(rename("Food.md", "Eat.md").updated).toEqual([]);
+    expect(read("Plan.md")).toBe(text);
+  });
+
+  it("keeps links by title and restores the same text when undone", () => {
+    const text = "[[My title]] and [[food]]\n";
+    write({ "food.md": "# My title\n", "Plan.md": text });
+    rename("food.md", "eat.md");
+    expect(read("Plan.md")).toBe("[[My title]] and [[eat]]\n");
+    rename("eat.md", "food.md");
+    expect(read("Plan.md")).toBe(text);
+  });
+
+  it("follows a moved folder and the moved notes' own links", () => {
+    write({
+      "A/One.md": "[two](Two.md) [top](../Top.md) ![p](../img/a.png)\n",
+      "A/Two.md": "[[A/One]] [[One]]\n",
+      "Top.md": "[one](A/One.md) [[A/One|first]]\n",
+      "img/a.png": "x",
+    });
+    rename("A", "B/C");
+    expect(read("B/C/One.md")).toBe(
+      "[two](Two.md) [top](../../Top.md) ![p](../../img/a.png)\n",
+    );
+    expect(read("B/C/Two.md")).toBe("[[B/C/One]] [[One]]\n");
+    expect(read("Top.md")).toBe("[one](B/C/One.md) [[B/C/One|first]]\n");
+  });
+
+  it("uses the path when another note has the new name", () => {
+    write({
+      "A/One.md": "a\n",
+      "B/Two.md": "b\n",
+      "Plan.md": "[[One]] [[Two]]\n",
+    });
+    rename("A/One.md", "A/Two.md");
+    // The older link must not start leading to the renamed note.
+    expect(read("Plan.md")).toBe("[[A/Two]] [[B/Two]]\n");
+  });
+
+  it("uses a Markdown link for a name that ends a wiki link", () => {
+    write({ "One.md": "a\n", "Plan.md": "[[One]] [[One|first]]\n" });
+    rename("One.md", "One [new].md");
+    expect(read("Plan.md")).toBe(
+      "[One](One%20%5Bnew%5D.md) [first](One%20%5Bnew%5D.md)\n",
+    );
+  });
+
+  it("updates links in Journal entries and in properties", () => {
+    const entry = ".copper/journal/entries/2026/12/20261225-101500-abcd.md";
+    write({
+      "One.md": "a\n",
+      "Plan.md": '---\nrelated: "[[One]]"\n---\nx\n',
+      [entry]: "---\ntype: journal\n---\nSee [[One]]\n",
+    });
+    rename("One.md", "Two.md");
+    expect(read("Plan.md")).toContain('related: "[[Two]]"');
+    expect(read(entry)).toContain("[[Two]]");
+  });
+});
+
+describe("link suggestions", () => {
+  beforeEach(() =>
+    write({
+      "Trips/Lisbon food.md": "# Lisbon food\n\n## Bakeries\n\n## Seafood\n",
+      "Trips/Packing.md":
+        "---\naliases: [Luggage list]\n---\n#travel\n```\n# not a heading\n```\n## What to bring\n",
+      "A/Same.md": "a\n",
+      "B/Same.md": "b\n",
+      "Me.md": "## My part\n",
+    }),
+  );
+  const links = (query: string, hidden: string[] = []) =>
+    suggestLinks(db, query, "Me.md", hidden).map(({ link }) => link);
+
+  it("finds notes by name and by other names", () => {
+    expect(links("lisb")).toEqual(["Lisbon food"]);
+    expect(suggestLinks(db, "lugg", "Me.md")).toEqual([
+      {
+        path: "Trips/Packing.md",
+        title: "Packing",
+        alias: "Luggage list",
+        link: "Packing",
+      },
+    ]);
+  });
+  it("gives notes that share a name their path", () => {
+    expect(links("same").sort()).toEqual(["A/Same", "B/Same"]);
+  });
+  it("leaves out the columns of a task board", () => {
+    write({
+      "Board.md":
+        "## Tasks\n\n<!-- task-board -->\n## To do\n- [ ] a\n<!-- /task-board -->\n\n## After\n",
+    });
+    expect(links("Board#")).toEqual(["Board#Tasks", "Board#After"]);
+  });
+
+  it("finds headings, also of one note and of this note", () => {
+    expect(links("baker")).toEqual(["Lisbon food#Bakeries"]);
+    expect(links("Lisbon food#sea")).toEqual(["Lisbon food#Seafood"]);
+    expect(links("#")).toEqual(["#My part"]);
+    expect(links("Packing#")).toEqual(["Packing#What to bring"]);
+  });
+  it("leaves out hidden folders everywhere", () => {
+    expect(links("lisb", ["Trips"])).toEqual([]);
+    expect(searchNotes(db, "Bakeries", false, ["Trips"])).toEqual([]);
+    expect(
+      notesInFolder(db, "all", ["Trips", "A"])
+        .map(({ path }) => path)
+        .sort(),
+    ).toEqual(["B/Same.md", "Me.md"]);
+    expect(noteRecords(db, "", ["Trips"]).length).toBe(3);
+  });
+});
+
+it("lists notes with plain properties", () => {
+  write({
+    "One.md":
+      "---\nstatus: active\ncount: 3\ntags: [a]\ndeep: {x: 1}\ndate: 2027-04-12\n---\nText\n",
+    "Two.md": "Other\n",
+  });
+  const one = noteRecords(db).find(({ path }) => path === "One.md");
+  expect(one).toMatchObject({
+    title: "One",
+    tags: ["a"],
+    properties: {
+      status: "active",
+      count: 3,
+      tags: ["a"],
+      date: "2027-04-12",
+    },
+  });
+  expect(one?.properties).not.toHaveProperty("deep");
+  expect(noteRecords(db, "Other").map(({ path }) => path)).toEqual(["Two.md"]);
+});

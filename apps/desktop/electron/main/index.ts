@@ -3,12 +3,27 @@ import { validateInvocation } from "../../src/lib/copper/command-contract";
 import { UPDATE_EVENT_CHANNEL } from "../../src/lib/updates/config";
 import { toCopperError } from "../native/errors";
 import { VaultManager } from "../native/vaults";
+import {
+  ASSISTANT_COMMANDS,
+  ASSISTANT_EVENT_CHANNEL,
+  handleAssistant,
+  startAssistant,
+} from "./assistant";
 import { applyNativeBrand, brandIconPath } from "./brand";
+import {
+  captureInvoke,
+  captureShortcut,
+  installCapture,
+  isCaptureSender,
+  openCapture,
+  syncCaptureShortcut,
+} from "./capture";
 import { focusDesktop, miniAction } from "./focus";
 import { handleCommand } from "./handlers";
 import { APP_IDENTITY, userDataPath } from "./identity";
 import { installApplicationMenu } from "./menu";
 import { exportNote, type NoteExportFormat } from "./note-export";
+import { passwordStore } from "./password-store";
 import { assertTrustedSender, openExternalLink } from "./security";
 import { appState } from "./state";
 import {
@@ -26,6 +41,12 @@ app.setPath(
   "userData",
   userDataPath(app.getPath("appData"), process.env.COPPER_USER_DATA_DIR),
 );
+const keyring = passwordStore(
+  process.platform,
+  process.env.XDG_CURRENT_DESKTOP,
+);
+if (keyring && !app.commandLine.hasSwitch("password-store"))
+  app.commandLine.appendSwitch("password-store", keyring);
 if (process.platform === "win32") {
   app.setAppUserModelId(APP_IDENTITY.appId);
 }
@@ -43,10 +64,21 @@ ipcMain.handle(
     try {
       if (command === "viewer")
         return await viewer.invoke(event, validateInvocation(command, args));
+      if (isCaptureSender(event))
+        return await captureInvoke(
+          event,
+          command,
+          validateInvocation(command, args),
+        );
       assertTrustedSender(event);
       const payload = validateInvocation(command, args);
       if (command === "focus_desktop")
         return focusDesktop(event.sender, payload);
+      if (command === "open_capture") {
+        openCapture();
+        return null;
+      }
+      if (command === "capture_shortcut") return captureShortcut();
       if (command === "export_note")
         return await exportNote(
           event.sender,
@@ -63,7 +95,11 @@ ipcMain.handle(
         await installUpdate();
         return null;
       }
-      return await handleCommand(command, payload);
+      if (ASSISTANT_COMMANDS.has(command))
+        return await handleAssistant(command, payload);
+      const result = await handleCommand(command, payload);
+      if (command === "save_settings") syncCaptureShortcut();
+      return result;
     } catch (error) {
       const copper = toCopperError(error);
       return { __copperError: copper.toJSON() };
@@ -77,7 +113,7 @@ ipcMain.handle("copper:open-external", openExternalLink);
 let main: BrowserWindow | undefined;
 const primary = app.requestSingleInstanceLock();
 if (!primary) app.quit();
-const viewer = installViewer((folder, issue, note) => {
+function showMain(folder?: string, issue?: string, note?: string): void {
   if (!main || main.isDestroyed()) {
     main = createMainWindow();
     setWatchWindow(main);
@@ -92,7 +128,8 @@ const viewer = installViewer((folder, issue, note) => {
     if (target.isLoadingMainFrame()) target.once("did-finish-load", send);
     else send();
   }
-});
+}
+const viewer = installViewer(showMain, openCapture);
 if (primary)
   app.whenReady().then(() => {
     readyPaths();
@@ -105,7 +142,12 @@ if (primary)
       iconPath: brandIconPath(),
     });
     installApplicationMenu();
+    installCapture(() => showMain());
     viewer.start();
+    startAssistant((event) => {
+      if (main && !main.isDestroyed() && !main.webContents.isDestroyed())
+        main.webContents.send(ASSISTANT_EVENT_CHANNEL, event);
+    });
     onUpdateEvent((payload) => {
       for (const target of BrowserWindow.getAllWindows()) {
         if (!target.isDestroyed() && !target.webContents.isDestroyed()) {

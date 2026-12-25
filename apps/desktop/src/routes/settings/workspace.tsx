@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { CaptureSetting } from "@/features/settings/capture-setting";
 import { IssuePrefixSetting } from "@/features/settings/issue-prefix-setting";
 import {
   SettingsPage,
@@ -21,7 +22,7 @@ export function WorkspaceSettings() {
   return (
     <SettingsPage
       title="Workspace"
-      description="Choose one focused way to browse notes in every Vault."
+      description="Choose how you browse notes and capture thoughts in every Vault."
     >
       <SettingsSection title="Navigation layout">
         <SettingsRow
@@ -44,6 +45,9 @@ export function WorkspaceSettings() {
             </SettingsSelect>
           }
         />
+      </SettingsSection>
+      <SettingsSection title="Quick capture">
+        <CaptureSetting />
       </SettingsSection>
       <SettingsSection title="Tasks">
         <IssuePrefixSetting />

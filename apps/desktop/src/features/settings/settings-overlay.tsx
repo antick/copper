@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from "react";
+import { AssistantSettings } from "@/features/assistant/assistant-settings";
 import {
   SETTINGS_NAV,
   SettingsLayout,
@@ -18,6 +19,7 @@ const PAGES: Record<SettingsPath, () => ReactNode> = {
   "/settings/files": () => <FilesSettings />,
   "/settings/workspace": () => <WorkspaceSettings />,
   "/settings/search": () => <SearchSettings />,
+  "/settings/assistant": () => <AssistantSettings />,
   "/settings/hotkeys": () => <HotkeysPage />,
   "/settings/advanced": () => <AboutSettings />,
 };
@@ -25,11 +27,13 @@ const PAGES: Record<SettingsPath, () => ReactNode> = {
 export function SettingsOverlay({
   open,
   onClose,
+  initialPage = SETTINGS_NAV[0].to,
 }: {
   open: boolean;
+  initialPage?: SettingsPath;
   onClose: () => void;
 }) {
-  const [activeTo, setActiveTo] = useState<SettingsPath>(SETTINGS_NAV[0].to);
+  const [activeTo, setActiveTo] = useState<SettingsPath>(initialPage);
   if (!open) {
     return null;
   }

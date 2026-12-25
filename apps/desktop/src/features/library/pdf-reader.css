@@ -1,0 +1,260 @@
+.copper-pdf-reader {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+  background: var(--app-bg);
+}
+
+.copper-pdf-toolbar {
+  display: flex;
+  min-height: 38px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--editor-bg);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.copper-pdf-group,
+.copper-pdf-page,
+.copper-pdf-find {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.copper-pdf-trailing {
+  margin-left: auto;
+}
+
+.copper-pdf-trailing .copper-text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+}
+
+.copper-pdf-trailing .copper-text-button:hover {
+  background: var(--hover-bg);
+}
+
+.copper-pdf-page input {
+  width: 4ch;
+  margin-right: 4px;
+  text-align: center;
+}
+
+.copper-pdf-page input,
+.copper-pdf-find input {
+  height: 26px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--editor-bg);
+  color: var(--text-primary);
+  font: inherit;
+  padding: 0 6px;
+}
+
+.copper-pdf-find input {
+  width: 160px;
+}
+
+.copper-pdf-page input:focus-visible,
+.copper-pdf-find input:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 0;
+}
+
+.copper-pdf-scale {
+  min-width: 4ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.copper-pdf-matches {
+  padding: 0 4px;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+}
+
+.copper-pdf-body {
+  container-type: inline-size;
+  position: relative;
+  min-height: 0;
+  flex: 1;
+}
+
+/* pdf.js requires an absolutely positioned scroll container. */
+.copper-pdf-scroll {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+}
+
+.copper-pdf-scroll:has(~ .copper-pdf-list) {
+  right: 280px;
+}
+
+.copper-pdf-scroll .pdfViewer {
+  padding: 16px 0;
+}
+
+.copper-pdf-scroll .pdfViewer .page {
+  border: 0;
+  margin: 0 auto 16px;
+  box-shadow: var(--shadow-card);
+}
+
+::highlight(copper-pdf-highlight) {
+  background-color: rgba(250, 204, 21, 0.45);
+}
+
+.copper-pdf-list {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 280px;
+  overflow: auto;
+  border-left: 1px solid var(--border-subtle);
+  background: var(--editor-bg);
+}
+
+.copper-pdf-list ul {
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+}
+
+.copper-pdf-list button {
+  display: grid;
+  width: 100%;
+  gap: 4px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  padding: 8px;
+  text-align: left;
+}
+
+.copper-pdf-list button:hover {
+  background: var(--hover-bg);
+}
+
+.copper-pdf-list-quote {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.copper-pdf-list-page {
+  color: var(--text-tertiary);
+}
+
+.copper-pdf-loading {
+  position: absolute;
+  inset: 38px 0 0;
+  display: grid;
+  place-content: center;
+  color: var(--text-tertiary);
+  pointer-events: none;
+}
+
+.copper-pdf-popover {
+  position: absolute;
+  z-index: 30;
+  width: 272px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--elevated-bg);
+  box-shadow: 0 10px 30px rgba(28, 27, 25, 0.16);
+  color: var(--text-primary);
+  font-size: 12px;
+  padding: 6px;
+}
+
+.copper-pdf-popover p {
+  margin: 4px 6px;
+}
+
+.copper-pdf-popover form {
+  display: grid;
+  gap: 6px;
+}
+
+.copper-pdf-popover label {
+  padding: 2px 4px 0;
+  color: var(--text-secondary);
+}
+
+.copper-pdf-popover textarea {
+  resize: vertical;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--editor-bg);
+  color: var(--text-primary);
+  font: inherit;
+  padding: 6px;
+}
+
+.copper-pdf-popover-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.copper-pdf-popover-actions .copper-text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+}
+
+.copper-pdf-popover-actions .copper-text-button:hover {
+  background: var(--hover-bg);
+}
+
+.copper-pdf-status {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 30;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--elevated-bg);
+  box-shadow: var(--shadow-card);
+  color: var(--text-primary);
+  font-size: 12px;
+  padding: 8px 12px;
+}
+
+/* No room beside the page: list the highlights below it. */
+@container (max-width: 560px) {
+  .copper-pdf-scroll:has(~ .copper-pdf-list) {
+    right: 0;
+    bottom: 40%;
+  }
+
+  .copper-pdf-list {
+    top: 60%;
+    left: 0;
+    width: auto;
+    border-top: 1px solid var(--border-subtle);
+    border-left: 0;
+  }
+}

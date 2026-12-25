@@ -1,5 +1,6 @@
 import type { DiskRevision } from "@/lib/copper/files";
 import { copperInvoke } from "@/lib/copper/invoke";
+import type { PropertyScalar } from "../../../shared/moved-value";
 
 export interface Frontmatter {
   raw: string;
@@ -23,5 +24,20 @@ export function update(
     vaultId,
     path,
     values,
+  });
+}
+
+/** Moves a note to another board column. The rest of a list stays. */
+export function move(
+  vaultId: string,
+  path: string,
+  name: string,
+  value: PropertyScalar,
+): Promise<[string, DiskRevision]> {
+  return copperInvoke<[string, DiskRevision]>("move_note_property", {
+    vaultId,
+    path,
+    name,
+    value,
   });
 }

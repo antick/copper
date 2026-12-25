@@ -34,6 +34,58 @@ export const PREVIEW_VAULT_TREE = {
       children: [],
     },
     {
+      name: "Boards",
+      path: "Boards",
+      kind: "directory",
+      children: [
+        {
+          name: "Idea.excalidraw",
+          path: "Boards/Idea.excalidraw",
+          kind: "file",
+          fileKind: "sketch",
+          typeLabel: "EXCALIDRAW",
+          mtimeNs: Date.UTC(2026, 11, 22) * 1_000_000,
+        },
+        {
+          name: "Plan.canvas",
+          path: "Boards/Plan.canvas",
+          kind: "file",
+          fileKind: "canvas",
+          typeLabel: "CANVAS",
+          mtimeNs: Date.UTC(2026, 11, 23) * 1_000_000,
+        },
+      ],
+    },
+    {
+      name: "Library",
+      path: "Library",
+      kind: "directory",
+      children: [
+        {
+          name: "Inbox",
+          path: "Library/Inbox",
+          kind: "directory",
+          children: [
+            {
+              name: "sample.md",
+              path: "Library/Inbox/sample.md",
+              kind: "file",
+              fileKind: "markdown",
+              typeLabel: "MD",
+            },
+            {
+              name: "sample.pdf",
+              path: "Library/Inbox/sample.pdf",
+              kind: "file",
+              fileKind: "pdf",
+              typeLabel: "PDF",
+              mtimeNs: Date.UTC(2026, 11, 22) * 1_000_000,
+            },
+          ],
+        },
+      ],
+    },
+    {
       name: "notes",
       path: "notes",
       kind: "directory",
