@@ -1,0 +1,34 @@
+import { beforeEach, expect, it, vi } from "vitest";
+import { loadNotePreview } from "@/features/editor/load-note-preview";
+
+const read = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/copper", () => ({ copper: { properties: { read } } }));
+beforeEach(() => read.mockReset());
+
+it("shows the title once and loads nothing", async () => {
+  read.mockResolvedValue({
+    values: {},
+    body: "# Garden plan\n\nPlant [beans](beans.md) ![x](https://example.com/x.png)",
+  });
+  const preview = await loadNotePreview("v", "Home/garden.md");
+  expect(preview).toMatchObject({ title: "Garden plan", folder: "Home" });
+  expect(preview.body.querySelector("h1, img, a[href], [id]")).toBeNull();
+  expect(preview.body.textContent).toContain("Plant beans");
+});
+
+it("starts at the heading a link names", async () => {
+  read.mockResolvedValue({
+    values: { title: "Plan" },
+    body: "First\n\n## Next steps\n\nThen",
+  });
+  const preview = await loadNotePreview("v", "plan.md", "next-steps");
+  expect(preview.title).toBe("Plan");
+  expect(preview.body.textContent).not.toContain("First");
+  expect(preview.body.textContent).toContain("Then");
+});
+
+it("says when a note is empty", async () => {
+  read.mockResolvedValue({ values: {}, body: "" });
+  const preview = await loadNotePreview("v", "a.md");
+  expect(preview.body.textContent).toBe("This note is empty.");
+});

@@ -236,4 +236,72 @@ export const copperEditorTheme = EditorView.theme({
     accentColor: "var(--accent)",
     marginRight: "8px",
   },
+  ".cm-copper-bullet": { color: "var(--text-tertiary)" },
+  ".cm-line.cm-copper-quote": {
+    borderLeft: "3px solid var(--border-strong, var(--border-subtle))",
+    paddingLeft: "14px",
+    color: "var(--text-secondary)",
+  },
+  ".cm-line.cm-copper-callout": {
+    borderLeft: "3px solid var(--callout-fg)",
+    backgroundColor: "var(--callout-bg)",
+    padding: "1px 14px",
+  },
+  ".cm-line.cm-copper-callout.cm-copper-quote-first": {
+    borderTopLeftRadius: "4px",
+    borderTopRightRadius: "8px",
+    paddingTop: "8px",
+  },
+  ".cm-line.cm-copper-callout.cm-copper-quote-last": {
+    borderBottomLeftRadius: "4px",
+    borderBottomRightRadius: "8px",
+    paddingBottom: "8px",
+  },
+  ".cm-copper-callout-title": {
+    color: "var(--callout-fg)",
+    fontWeight: "600",
+  },
+  ...Object.fromEntries(
+    ["blue", "green", "orange", "red", "purple"].map((tone) => [
+      `.cm-copper-callout[data-tone="${tone}"]`,
+      {
+        "--callout-bg": `color-mix(in srgb, var(--pill-${tone}-bg) 55%, transparent)`,
+        "--callout-fg": `var(--pill-${tone}-fg)`,
+      },
+    ]),
+  ),
+  ".cm-copper-table-frame": {
+    padding: "8px 0",
+    overflowX: "auto",
+    cursor: "text",
+  },
+  ".cm-copper-table": {
+    minWidth: "min(100%, 320px)",
+    borderCollapse: "separate",
+    borderSpacing: "0",
+    border: "1px solid var(--border-subtle)",
+    borderRadius: "8px",
+    lineHeight: "1.5",
+  },
+  ".cm-copper-table th, .cm-copper-table td": {
+    minWidth: "60px",
+    padding: "6px 12px",
+    borderRight: "1px solid var(--border-subtle)",
+    borderBottom: "1px solid var(--border-subtle)",
+    textAlign: "left",
+    verticalAlign: "top",
+  },
+  ".cm-copper-table th": {
+    fontWeight: "600",
+    backgroundColor: "var(--hover-bg)",
+  },
+  ".cm-copper-table :is(th, td):last-child": { borderRight: "0" },
+  ".cm-copper-table tbody tr:last-child td": { borderBottom: "0" },
+  ".cm-copper-table thead:last-child th, .cm-copper-table tbody:empty": {
+    borderBottom: "0",
+  },
+  ".cm-copper-table code": {
+    fontFamily: "var(--font-mono, monospace)",
+    fontSize: "0.9em",
+  },
 });

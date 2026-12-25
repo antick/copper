@@ -2,6 +2,8 @@ import { codeFences } from "@/features/editor/extensions/code-fences";
 import { headings } from "@/features/editor/extensions/headings";
 import { hiddenFrontmatter } from "@/features/editor/extensions/hidden-frontmatter";
 import { livePreviewDecorations } from "@/features/editor/extensions/live-preview-decorations";
+import { quotes } from "@/features/editor/extensions/quotes";
+import { tables } from "@/features/editor/extensions/tables";
 import { tasks } from "@/features/editor/extensions/tasks";
 
 export function livePreview() {
@@ -9,6 +11,8 @@ export function livePreview() {
     hiddenFrontmatter,
     livePreviewDecorations,
     tasks,
+    quotes,
+    tables,
     headings,
     codeFences,
   ];

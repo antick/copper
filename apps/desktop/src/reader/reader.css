@@ -132,7 +132,37 @@
   padding: 1px 1em;
   color: var(--text-secondary);
 }
-.reader .callout,
+.reader article .callout {
+  --callout-fg: var(--accent);
+  border-left-color: var(--callout-fg);
+  border-radius: 4px 8px 8px 4px;
+  background: var(--pane-bg);
+  color: inherit;
+}
+.reader .callout-title {
+  color: var(--callout-fg);
+  font-weight: 600;
+}
+.reader article .callout[data-tone="blue"] {
+  --callout-fg: var(--pill-blue-fg);
+  background: color-mix(in srgb, var(--pill-blue-bg) 55%, transparent);
+}
+.reader article .callout[data-tone="green"] {
+  --callout-fg: var(--pill-green-fg);
+  background: color-mix(in srgb, var(--pill-green-bg) 55%, transparent);
+}
+.reader article .callout[data-tone="orange"] {
+  --callout-fg: var(--pill-orange-fg);
+  background: color-mix(in srgb, var(--pill-orange-bg) 55%, transparent);
+}
+.reader article .callout[data-tone="red"] {
+  --callout-fg: var(--pill-red-fg);
+  background: color-mix(in srgb, var(--pill-red-bg) 55%, transparent);
+}
+.reader article .callout[data-tone="purple"] {
+  --callout-fg: var(--pill-purple-fg);
+  background: color-mix(in srgb, var(--pill-purple-bg) 55%, transparent);
+}
 .reader th,
 .reader pre,
 .reader code {

@@ -70,6 +70,7 @@ pre { background: #f6f4f0; border: 1px solid #e4dfd6; border-radius: 6px; paddin
 pre code { background: none; padding: 0; }
 blockquote { margin: 1em 0; padding: 0.2em 1em; border-left: 3px solid #d8d1c4; color: #4a463f; }
 blockquote.callout { background: #f6f4f0; border-left-color: #773e25; }
+.callout-title { color: #773e25; font-weight: 600; }
 table { border-collapse: collapse; margin: 1em 0; }
 td, th { border: 1px solid #d8d1c4; padding: 0.35em 0.7em; text-align: left; }
 hr { border: 0; border-top: 1px solid #e4dfd6; margin: 2em 0; }

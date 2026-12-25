@@ -40,6 +40,10 @@ import {
   type EditorLink,
   linkClicks,
 } from "@/features/editor/extensions/link-clicks";
+import {
+  type LinkPreview,
+  linkPreviews,
+} from "@/features/editor/extensions/link-previews";
 import { links } from "@/features/editor/extensions/links";
 import { livePreview } from "@/features/editor/extensions/live-preview";
 import { markdownLanguageSupport } from "@/features/editor/extensions/markdown";
@@ -81,6 +85,8 @@ export interface CreateCopperEditorOptions {
   onPasteImages?: (images: File[]) => void;
   /** Cmd/Ctrl+click on a link. */
   onOpenLink?: (link: EditorLink) => void;
+  /** Loads what a link to a note leads to, shown while pointing at it. */
+  onPreviewLink?: (link: EditorLink) => Promise<LinkPreview | null>;
   /** What the `/` and `[[` menus offer besides Markdown blocks. */
   completions?: EditorCompletions;
   /** Follows the passage that AI is rewriting. */
@@ -104,6 +110,7 @@ export function createCopperEditor({
   onDropPaths,
   onPasteImages,
   onOpenLink,
+  onPreviewLink,
   completions = {},
   onRewrite,
   onBoards,
@@ -169,6 +176,7 @@ export function createCopperEditor({
       markdown ? richPaste(onPasteImages) : [],
       markdown && onRewrite ? rewrites(onRewrite) : [],
       markdown && onOpenLink ? linkClicks(onOpenLink) : [],
+      markdown && onPreviewLink ? linkPreviews(onPreviewLink) : [],
       keymap.of([
         ...(markdown ? markdownFormattingKeymap : []),
         ...(markdown ? blockMoveKeymap : []),

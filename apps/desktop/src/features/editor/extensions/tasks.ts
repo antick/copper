@@ -6,6 +6,11 @@ import {
   type ViewUpdate,
   WidgetType,
 } from "@codemirror/view";
+import {
+  fenceBlocksOf,
+  lineFenceRole,
+} from "@/features/editor/extensions/fence-blocks";
+import { frontmatterEnd } from "@/features/editor/extensions/live-preview-decorations";
 
 class CheckboxWidget extends WidgetType {
   constructor(
@@ -43,6 +48,21 @@ class CheckboxWidget extends WidgetType {
   }
 }
 
+class BulletWidget extends WidgetType {
+  eq() {
+    return true;
+  }
+  toDOM() {
+    const bullet = document.createElement("span");
+    bullet.className = "cm-copper-bullet";
+    bullet.textContent = "•";
+    return bullet;
+  }
+}
+
+const bullet = Decoration.replace({ widget: new BulletWidget() });
+
+/** Draws checkboxes and bullets. Their marks show while the cursor is in them. */
 export const tasks = ViewPlugin.fromClass(
   class {
     decorations = Decoration.none;
@@ -50,7 +70,12 @@ export const tasks = ViewPlugin.fromClass(
       this.decorations = build(view);
     }
     update(update: ViewUpdate) {
-      if (update.docChanged || update.viewportChanged) {
+      if (
+        update.docChanged ||
+        update.viewportChanged ||
+        update.selectionSet ||
+        update.focusChanged
+      ) {
         this.decorations = build(update.view);
       }
     }
@@ -58,26 +83,42 @@ export const tasks = ViewPlugin.fromClass(
   { decorations: (value) => value.decorations },
 );
 
+const LIST_MARK = /^(\s*)([-*+])[ \t]+(?:\[( |x|X)\](?=\s|$))?/;
+const RULE = /^\s*([-*])(?:[ \t]*\1){2,}[ \t]*$/;
+
 function build(view: EditorView) {
   const builder = new RangeSetBuilder<Decoration>();
+  const { doc, selection } = view.state;
+  const fences = fenceBlocksOf(view.state);
+  const skip = frontmatterEnd(doc);
+  const head = view.hasFocus ? selection.main.head : -1;
   for (const visible of view.visibleRanges) {
-    const start = view.state.doc.lineAt(visible.from).number;
-    const end = view.state.doc.lineAt(
-      Math.max(visible.from, visible.to - 1),
-    ).number;
+    const start = doc.lineAt(visible.from).number;
+    const end = doc.lineAt(Math.max(visible.from, visible.to - 1)).number;
     for (let number = start; number <= end; number += 1) {
-      const line = view.state.doc.line(number);
-      const match = /^(?:\s*[-*]\s+)\[( |x|X)\]/.exec(line.text);
-      if (!match) {
+      const line = doc.line(number);
+      const match = LIST_MARK.exec(line.text);
+      if (
+        !match ||
+        line.from <= skip ||
+        RULE.test(line.text) ||
+        lineFenceRole(fences, number, doc.lines)
+      )
+        continue;
+      const from = line.from + (match[1]?.length ?? 0);
+      const to = line.from + match[0].length;
+      const box = match[3];
+      if (box === undefined) {
+        if (head < from || head > from + 1) builder.add(from, from + 1, bullet);
         continue;
       }
-      const from = line.from + (match[0].length - 3);
+      // With the cursor in the marks, only the brackets become the checkbox.
       builder.add(
-        from,
-        from + 3,
+        head >= from && head < to ? to - 3 : from,
+        to,
         Decoration.replace({
           widget: new CheckboxWidget(
-            match[1] !== " ",
+            box !== " ",
             line.text.slice(match[0].length).trim() || "Task",
           ),
         }),
