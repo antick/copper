@@ -327,6 +327,11 @@ Upcoming by day, All by note and Done. To-dos SHALL NOT appear on issue boards.
 - **WHEN** no line has that text any more
 - **THEN** nothing is written, the reason is shown and the list is read again
 
+#### Scenario: Type a due date
+
+- **WHEN** the user types a due date with the keyboard
+- **THEN** it is saved once, after Enter or when the focus leaves, and a half-typed date changes nothing
+
 #### Scenario: Turn into an issue
 
 - **WHEN** the user turns a to-do into an issue

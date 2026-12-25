@@ -117,6 +117,46 @@ describe("to-dos view", () => {
     await waitFor(() => expect(todos[1]?.due).toBeNull());
   });
 
+  it("saves a typed date once, when it is complete", async () => {
+    show();
+    const field =
+      await screen.findByLabelText<HTMLInputElement>("Due date of Now");
+    const type = (key: string, value: string) => {
+      fireEvent.keyDown(field, { key });
+      fireEvent.change(field, { target: { value } });
+    };
+    // What a browser reports while someone types 2028-03-15.
+    type("0", "");
+    type("2", "0002-03-15");
+    type("0", "0020-03-15");
+    expect(mocks.change).not.toHaveBeenCalled();
+    type("8", "2028-03-15");
+    fireEvent.blur(field);
+    await waitFor(() => expect(todos[1]?.due).toBe("2028-03-15"));
+    expect(mocks.change).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the date when typing stops halfway or is canceled", async () => {
+    show();
+    const field =
+      await screen.findByLabelText<HTMLInputElement>("Due date of Now");
+    fireEvent.keyDown(field, { key: "2" });
+    fireEvent.change(field, { target: { value: "0002-03-15" } });
+    fireEvent.blur(field);
+    expect(field).toHaveValue(shifted(0));
+    fireEvent.keyDown(field, { key: "Backspace" });
+    fireEvent.change(field, { target: { value: "" } });
+    fireEvent.keyDown(field, { key: "Escape" });
+    fireEvent.blur(field);
+    expect(field).toHaveValue(shifted(0));
+    expect(mocks.change).not.toHaveBeenCalled();
+    // Clearing the field and leaving it removes the date.
+    fireEvent.keyDown(field, { key: "Delete" });
+    fireEvent.change(field, { target: { value: "" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    await waitFor(() => expect(todos[1]?.due).toBeNull());
+  });
+
   it("reads the list again when a to-do changed in its note", async () => {
     const user = userEvent.setup();
     mocks.change.mockRejectedValue(new Error("This to-do changed"));
