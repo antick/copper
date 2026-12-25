@@ -2,8 +2,21 @@ import { SEARCH_LIMIT } from "../../shared/search-limit";
 import { ARCHIVE_DIR, COPPER_DIR } from "../../shared/task-paths";
 import { openIndex } from "./index/db";
 
-const visibleNotes = (column = "path") =>
+export const visibleNotes = (column = "path") =>
   `(${column} NOT GLOB '${COPPER_DIR}/*' AND ${column} NOT GLOB '${ARCHIVE_DIR}/${COPPER_DIR}/*')`;
+
+/** Leaves out notes in folders the user hid from the Vault. */
+export function visibleFolders(
+  folders: readonly string[],
+  column = "path",
+): string {
+  return folders
+    .map((folder) => {
+      const prefix = `${folder}/`;
+      return ` AND substr(${column}, 1, ${[...prefix].length}) <> '${prefix.replaceAll("'", "''")}'`;
+    })
+    .join("");
+}
 
 export interface SearchHit {
   path: string;
@@ -32,6 +45,7 @@ export function searchNotes(
   dbPath: string,
   query: string,
   archiveOnly = false,
+  hidden: readonly string[] = [],
 ): SearchHit[] {
   const trimmed = query.trim();
   if (!trimmed) {
@@ -51,7 +65,7 @@ export function searchNotes(
            FROM fts_notes
            WHERE fts_notes MATCH ?
              AND ${archiveFilter}
-             AND ${visibleNotes()}
+             AND ${visibleNotes()}${visibleFolders(hidden)}
            ORDER BY rank
            LIMIT ${SEARCH_LIMIT}`,
         )
@@ -71,10 +85,10 @@ export function searchNotes(
     const extra = db
       .prepare(
         `SELECT path, title FROM files
-         WHERE (path LIKE ? ESCAPE '\\' OR title LIKE ? ESCAPE '\\') AND ${fileFilter} AND ${visibleNotes()}
+         WHERE (path LIKE ? ESCAPE '\\' OR title LIKE ? ESCAPE '\\') AND ${fileFilter} AND ${visibleNotes()}${visibleFolders(hidden)}
          UNION
          SELECT file_path, file_path FROM tags
-         WHERE tag LIKE ? ESCAPE '\\' AND ${tagFilter} AND ${visibleNotes("file_path")}
+         WHERE tag LIKE ? ESCAPE '\\' AND ${tagFilter} AND ${visibleNotes("file_path")}${visibleFolders(hidden, "file_path")}
          LIMIT ${SEARCH_LIMIT}`,
       )
       .all(like, like, like) as Array<{ path: string; title: string }>;
@@ -119,7 +133,11 @@ export function notePathByTitle(dbPath: string, title: string): string | null {
   }
 }
 
-export function notesInFolder(dbPath: string, folder: string): SearchHit[] {
+export function notesInFolder(
+  dbPath: string,
+  folder: string,
+  hidden: readonly string[] = [],
+): SearchHit[] {
   const db = openIndex(dbPath);
   try {
     let sql: string;
@@ -139,7 +157,7 @@ export function notesInFolder(dbPath: string, folder: string): SearchHit[] {
         `SELECT f.path, f.title, COALESCE(substr(n.body, 1, 140), '') as snippet, f.mtime_ns
          FROM files f
          LEFT JOIN fts_notes n ON n.path = f.path
-         WHERE ${sql} AND ${visibleNotes("f.path")}
+         WHERE ${sql} AND ${visibleNotes("f.path")}${visibleFolders(hidden, "f.path")}
          ORDER BY f.mtime_ns DESC
          LIMIT 500`,
       )

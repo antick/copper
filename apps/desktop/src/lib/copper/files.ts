@@ -80,12 +80,20 @@ export function createFolder(vaultId: string, path: string): Promise<string> {
   return copperInvoke<string>("create_folder", { vaultId, path });
 }
 
+export interface RenameResult {
+  path: string;
+  /** Notes whose links now lead to the new place. */
+  updated: string[];
+  /** Notes with links that could not be changed. */
+  failed: number;
+}
+
 export function rename(
   vaultId: string,
   from: string,
   to: string,
-): Promise<string> {
-  return copperInvoke<string>("rename_path", { vaultId, from, to });
+): Promise<RenameResult> {
+  return copperInvoke<RenameResult>("rename_path", { vaultId, from, to });
 }
 
 export function archive(vaultId: string, path: string): Promise<string> {

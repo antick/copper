@@ -2,6 +2,7 @@ import { ARCHIVE_DIR } from "../../../shared/task-paths";
 
 export const DEFAULT_ATTACHMENT_FOLDER = "attachments";
 export const DEFAULT_LIBRARY_FOLDER = "Library/Inbox";
+export const DEFAULT_TEMPLATES_FOLDER = "Templates";
 
 export type AttachmentFolderValidation =
   | { valid: true; folder: string }
@@ -95,4 +96,26 @@ export function validateNoteFolder(input: unknown): AttachmentFolderValidation {
 export function normalizeLibraryFolder(input: unknown): string {
   const result = validateNoteFolder(input);
   return result.valid ? result.folder : DEFAULT_LIBRARY_FOLDER;
+}
+
+export function normalizeTemplatesFolder(input: unknown): string {
+  const result = validateNoteFolder(input);
+  return result.valid ? result.folder : DEFAULT_TEMPLATES_FOLDER;
+}
+
+/** Keeps valid folders once each, in the order they were added. */
+export function normalizeHiddenFolders(input: unknown): string[] {
+  if (!Array.isArray(input)) return [];
+  const folders = input.flatMap((item) => {
+    const result = validateAttachmentFolder(item);
+    return result.valid ? [result.folder] : [];
+  });
+  return [...new Set(folders)];
+}
+
+/** Whether a Vault path is a hidden folder or inside one. */
+export function isHiddenPath(path: string, hidden: readonly string[]): boolean {
+  return hidden.some(
+    (folder) => path === folder || path.startsWith(`${folder}/`),
+  );
 }

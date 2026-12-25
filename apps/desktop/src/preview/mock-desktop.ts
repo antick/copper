@@ -208,6 +208,8 @@ let previewSettings = {
   wrapping: true,
   attachmentFolder: "attachments",
   libraryFolder: "Library/Inbox",
+  templatesFolder: "Templates",
+  hiddenFolders: [] as string[],
   navigationLayout: "note-list" as const,
   issueIdPrefix: DEFAULT_ISSUE_ID_PREFIX,
 };
@@ -473,8 +475,40 @@ function dispatch(cmd: string, args?: Record<string, unknown>): unknown {
       NOTES = NOTES.map((note) =>
         note.path === from ? { ...note, path: to } : note,
       );
-      return to;
+      const stem = (path: string) =>
+        path.split("/").at(-1)?.replace(/\.md$/i, "") ?? path;
+      const updated: string[] = [];
+      for (const [path, text] of previewFiles) {
+        const next = text.replaceAll(`[[${stem(from)}`, `[[${stem(to)}`);
+        if (next === text) continue;
+        previewFiles.set(path, next);
+        updated.push(path);
+      }
+      return { path: to, updated, failed: 0 };
     }
+    case "suggest_links": {
+      const query = String(payload.query ?? "").toLowerCase();
+      return notesFor("all")
+        .filter((note) => note.title.toLowerCase().includes(query))
+        .slice(0, 8)
+        .map(({ path, title }) => ({ path, title, link: title }));
+    }
+    case "list_note_records": {
+      const query = String(payload.query ?? "").toLowerCase();
+      return notesFor("all")
+        .filter(
+          (note) =>
+            !note.path.startsWith(".copper/") &&
+            `${note.title} ${note.snippet}`.toLowerCase().includes(query),
+        )
+        .map((note) => ({
+          ...note,
+          properties: frontmatterFor(note.path).values,
+        }));
+    }
+    case "edit_selection":
+      document.execCommand(String(payload.action));
+      return null;
     case "binary_file_metadata": {
       const path = String(payload.path ?? "");
       const bytes = previewBinaryFiles.get(path);

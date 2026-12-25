@@ -8,11 +8,15 @@ import {
 } from "lucide-react";
 import type { CSSProperties } from "react";
 import { TitleRegion } from "@/components/shell/title-region";
+import { JournalCalendar } from "@/features/journal/journal-calendar";
 import type {
   JournalActivity,
   JournalTagNode,
 } from "@/features/journal/journal-model";
-import { JOURNAL_VIEW_LABELS } from "@/features/journal/journal-model";
+import {
+  JOURNAL_VIEW_LABELS,
+  localDayKey,
+} from "@/features/journal/journal-model";
 import type { JournalTarget, JournalView } from "@/lib/copper/settings";
 
 const VIEW_ICONS = {
@@ -88,6 +92,9 @@ export function JournalSidebar({
   tags,
   target,
   onOpen,
+  calendar = false,
+  onCalendarChange,
+  today = localDayKey(new Date()),
 }: {
   platform?: string;
   vaultName?: string;
@@ -98,6 +105,10 @@ export function JournalSidebar({
   tags: JournalTagNode[];
   target: JournalTarget;
   onOpen: (target: JournalTarget) => void;
+  /** Shows a month calendar in place of the activity grid. */
+  calendar?: boolean;
+  onCalendarChange?: (calendar: boolean) => void;
+  today?: string;
 }) {
   return (
     <aside
@@ -127,7 +138,35 @@ export function JournalSidebar({
               <dd>{activity.streak}</dd>
             </div>
           </dl>
-          <JournalHeatmap activity={activity} />
+          <fieldset
+            className="copper-journal-activity-switch"
+            aria-label="Activity view"
+          >
+            <button
+              type="button"
+              aria-pressed={!calendar}
+              onClick={() => onCalendarChange?.(false)}
+            >
+              Activity
+            </button>
+            <button
+              type="button"
+              aria-pressed={calendar}
+              onClick={() => onCalendarChange?.(true)}
+            >
+              Calendar
+            </button>
+          </fieldset>
+          {calendar ? (
+            <JournalCalendar
+              perDay={activity.perDay}
+              today={today}
+              selected={target.kind === "day" ? target.day : undefined}
+              onOpenDay={(day) => onOpen({ kind: "day", day })}
+            />
+          ) : (
+            <JournalHeatmap activity={activity} />
+          )}
         </section>
         <nav aria-label="Journal views">
           <ul className="copper-nav-list">

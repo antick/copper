@@ -1,8 +1,17 @@
 import {
+  DEFAULT_TEMPLATES_FOLDER,
+  normalizeHiddenFolders,
+  normalizeTemplatesFolder,
+} from "@/lib/copper/attachment-folder";
+import {
   DEFAULT_EDITOR_TYPOGRAPHY,
   type EditorTypography,
   normalizeEditorTypography,
 } from "@/lib/copper/editor-typography";
+import {
+  type FolderStyles,
+  normalizeFolderStyles,
+} from "@/lib/copper/folder-styles";
 import { copperInvoke } from "@/lib/copper/invoke";
 import {
   normalizePinnedSearches,
@@ -36,6 +45,10 @@ export interface CopperSettings extends EditorTypography {
   wrapping: boolean;
   attachmentFolder: string;
   libraryFolder: string;
+  /** Folder with notes that new notes can start from. */
+  templatesFolder: string;
+  /** Folders left out of the file tree, note lists, search and links. */
+  hiddenFolders: string[];
   navigationLayout: NavigationLayout;
   issueIdPrefix: string;
 }
@@ -65,7 +78,8 @@ export const JOURNAL_VIEWS: readonly JournalView[] = [
 
 export type JournalTarget =
   | { kind: "view"; view: JournalView }
-  | { kind: "tag"; tag: string };
+  | { kind: "tag"; tag: string }
+  | { kind: "day"; day: string };
 
 /** The Journal view on screen and its back and forward history. */
 export interface JournalNavigation {
@@ -145,6 +159,9 @@ export interface VaultSession {
   journalView: JournalNavigation;
   savedSearches: SavedSearch[];
   pinnedSearches: string[];
+  folderStyles: FolderStyles;
+  /** Journal shows a month calendar in place of the activity grid. */
+  journalCalendar: boolean;
 }
 
 export interface UnnormalizedVaultSession {
@@ -167,6 +184,8 @@ export interface UnnormalizedVaultSession {
   journalView?: unknown;
   savedSearches?: unknown;
   pinnedSearches?: unknown;
+  folderStyles?: unknown;
+  journalCalendar?: unknown;
 }
 
 export const defaultSettings: CopperSettings = {
@@ -178,6 +197,8 @@ export const defaultSettings: CopperSettings = {
   wrapping: true,
   attachmentFolder: "attachments",
   libraryFolder: "Library/Inbox",
+  templatesFolder: DEFAULT_TEMPLATES_FOLDER,
+  hiddenFolders: [],
   navigationLayout: "note-list",
   issueIdPrefix: DEFAULT_ISSUE_ID_PREFIX,
 };
@@ -189,6 +210,8 @@ export function normalizeSettings(
   return {
     ...merged,
     ...normalizeEditorTypography(merged),
+    templatesFolder: normalizeTemplatesFolder(merged.templatesFolder),
+    hiddenFolders: normalizeHiddenFolders(merged.hiddenFolders),
     lightTheme: isLightThemeId(settings?.lightTheme)
       ? settings.lightTheme
       : DEFAULT_LIGHT_THEME,
@@ -396,6 +419,8 @@ export function normalizeVaultSession(
       session?.pinnedSearches,
       savedSearches,
     ),
+    folderStyles: normalizeFolderStyles(session?.folderStyles),
+    journalCalendar: session?.journalCalendar === true,
   };
 }
 
@@ -416,6 +441,13 @@ export function normalizeJournalTarget(
     isJournalTagPath(target.tag.toLowerCase())
   ) {
     return { kind: "tag", tag: target.tag.toLowerCase() };
+  }
+  if (
+    target.kind === "day" &&
+    typeof target.day === "string" &&
+    /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(target.day)
+  ) {
+    return { kind: "day", day: target.day };
   }
   return undefined;
 }

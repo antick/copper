@@ -1,4 +1,4 @@
-import { app, dialog, shell } from "electron";
+import { app, BrowserWindow, dialog, shell } from "electron";
 import { backlinksFor } from "../native/backlinks";
 import { followBoardRename } from "../native/boards";
 import { CopperError } from "../native/errors";
@@ -46,7 +46,10 @@ import {
   importPdf,
   openLibraryNote,
 } from "../native/library/library";
+import { suggestLinks } from "../native/link-suggestions";
 import { parseFrontmatter } from "../native/markdown/frontmatter";
+import { followLinkRename, type LinkRename } from "../native/note-links";
+import { noteRecords } from "../native/note-records";
 import { resolveInVault } from "../native/path";
 import { notePathByTitle, notesInFolder, searchNotes } from "../native/search";
 import {
@@ -102,6 +105,10 @@ function dbPath(vaultId: string): string {
   return indexPathFor(appState.dataDir, vaultId);
 }
 
+function hiddenFolders(): string[] {
+  return loadSettings(appState.configDir).hiddenFolders;
+}
+
 function platformName(): string {
   if (process.platform === "darwin") return "macos";
   if (process.platform === "win32") return "windows";
@@ -121,6 +128,16 @@ export async function handleCommand(
         version: app.getVersion(),
         platform: platformName(),
       };
+    case "edit_selection": {
+      // The page itself may not read the clipboard.
+      const contents = (
+        BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+      )?.webContents;
+      if (args.action === "cut") contents?.cut();
+      else if (args.action === "copy") contents?.copy();
+      else contents?.paste();
+      return null;
+    }
     case "list_recent_vaults":
       return appState.vaults?.listRecent() ?? [];
     case "open_vault": {
@@ -180,9 +197,18 @@ export async function handleCommand(
     case "rename_path": {
       const root = vaultRoot(str("vaultId"));
       const renamed = renamePath(root, str("from"), str("to"));
-      followLibraryRename(root, dbPath(str("vaultId")), str("from"), renamed);
+      const index = dbPath(str("vaultId"));
+      let links: LinkRename = { updated: [], failed: 0 };
+      try {
+        // Both read the index from before the rename, so refresh it last.
+        links = followLinkRename(root, index, str("from"), renamed);
+        followLibraryRename(root, index, str("from"), renamed);
+        if (links.updated.length) indexVault(index, root);
+      } catch {
+        // The file is already renamed. The next scan repairs the index.
+      }
       followBoardRename(root, str("from"), renamed);
-      return renamed;
+      return { path: renamed, ...links };
     }
     case "archive_file":
       return archiveFile(vaultRoot(str("vaultId")), str("path"));
@@ -277,13 +303,27 @@ export async function handleCommand(
         dbPath(str("vaultId")),
         str("query"),
         str("folder") === "Archive",
+        hiddenFolders(),
       );
+    case "suggest_links":
+      return suggestLinks(
+        dbPath(str("vaultId")),
+        str("query"),
+        str("path"),
+        hiddenFolders(),
+      );
+    case "list_note_records":
+      return noteRecords(dbPath(str("vaultId")), str("query"), hiddenFolders());
     case "note_path_by_title":
       vaultRoot(str("vaultId"));
       return notePathByTitle(dbPath(str("vaultId")), str("title"));
     case "list_notes":
       vaultRoot(str("vaultId"));
-      return notesInFolder(dbPath(str("vaultId")), str("folder"));
+      return notesInFolder(
+        dbPath(str("vaultId")),
+        str("folder"),
+        hiddenFolders(),
+      );
     case "read_properties": {
       const [source] = readFile(vaultRoot(str("vaultId")), str("path"));
       return parseFrontmatter(source);

@@ -51,6 +51,7 @@ const ANSWERS: Record<AssistantRequest["task"], string> = {
     "This is a **sample summary** of the text [1].\n\n### Main points\n- The first point [1]\n- A second point [2]",
   explain:
     "In plain words, this passage says that **notes stay on your computer**.",
+  rewrite: "Morning: Alfama. Afternoon: free time. Evening: the river.",
   organize:
     '{"tags":["planning","copper"],"folder":"Projects","steps":["Write the release notes"]}',
 };

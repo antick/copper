@@ -69,6 +69,8 @@ const settings = object({
   wrapping: boolean,
   attachmentFolder: text,
   libraryFolder: optional(text),
+  templatesFolder: optional(text),
+  hiddenFolders: optional(strings),
   navigationLayout: text,
   issueIdPrefix: text,
 });
@@ -99,7 +101,25 @@ const session = object({
   tasksPinnedProjects: strings,
   tasksListColumnWidths: record,
   journalView: optional(record),
-  savedSearches: optional(list(object({ id: text, name: text, query: text }))),
+  savedSearches: optional(
+    list(
+      object({
+        id: text,
+        name: text,
+        query: text,
+        view: optional(text),
+        groupBy: optional(text),
+        sortBy: optional(text),
+        descending: optional(boolean),
+        columns: optional(strings),
+        filters: optional(
+          list(object({ property: text, test: text, value: text })),
+        ),
+      }),
+    ),
+  ),
+  folderStyles: optional(record),
+  journalCalendar: optional(boolean),
   pinnedSearches: optional(strings),
 });
 
@@ -116,6 +136,9 @@ const commands: Record<string, Record<string, Rule>> = {
     hash: optional(text),
   },
   app_info: {},
+  edit_selection: {
+    action: (value) => ["cut", "copy", "paste"].includes(value as string),
+  },
   list_recent_vaults: {},
   pick_vault_folder: {},
   open_vault: { path: text },
@@ -142,6 +165,8 @@ const commands: Record<string, Record<string, Rule>> = {
   index_file_path: file,
   remove_indexed_file: file,
   search_vault: { ...vault, query: text, folder: optional(text) },
+  suggest_links: { ...vault, query: text, path: text },
+  list_note_records: { ...vault, query: optional(text) },
   note_path_by_title: { ...vault, title: text },
   list_notes: { ...vault, folder: optional(text) },
   read_properties: file,
@@ -225,8 +250,9 @@ const commands: Record<string, Record<string, Rule>> = {
   assistant_run: {
     requestId: text,
     task: (value) =>
-      value === "summary" || value === "explain" || value === "organize",
+      ["summary", "explain", "organize", "rewrite"].includes(value as string),
     template: optional(text),
+    instruction: optional(text),
     sources: list(
       object({
         title: text,

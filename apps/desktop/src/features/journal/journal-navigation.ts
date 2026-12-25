@@ -16,6 +16,7 @@ export const initialJournalNavigation: JournalNavigation =
   normalizeJournalNavigation(undefined);
 
 export function journalTargetKey(target: JournalTarget) {
+  if (target.kind === "day") return `day:${target.day}`;
   return target.kind === "tag" ? `tag:${target.tag}` : `view:${target.view}`;
 }
 

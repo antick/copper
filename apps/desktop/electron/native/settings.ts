@@ -3,8 +3,11 @@ import path from "node:path";
 import {
   DEFAULT_ATTACHMENT_FOLDER,
   DEFAULT_LIBRARY_FOLDER,
+  DEFAULT_TEMPLATES_FOLDER,
   normalizeAttachmentFolder,
+  normalizeHiddenFolders,
   normalizeLibraryFolder,
+  normalizeTemplatesFolder,
   validateAttachmentFolder,
   validateNoteFolder,
 } from "../../src/lib/copper/attachment-folder";
@@ -13,6 +16,10 @@ import {
   type EditorTypography,
   normalizeEditorTypography,
 } from "../../src/lib/copper/editor-typography";
+import {
+  type FolderStyles,
+  normalizeFolderStyles,
+} from "../../src/lib/copper/folder-styles";
 import {
   normalizePinnedSearches,
   normalizeSavedSearches,
@@ -39,6 +46,10 @@ export interface CopperSettings extends EditorTypography {
   wrapping: boolean;
   attachmentFolder: string;
   libraryFolder: string;
+  /** Folder with notes that new notes can start from. */
+  templatesFolder: string;
+  /** Folders left out of the file tree, note lists, search and links. */
+  hiddenFolders: string[];
   navigationLayout: string;
   issueIdPrefix: string;
 }
@@ -93,6 +104,9 @@ export interface VaultSession {
   journalView: Record<string, unknown> | null;
   savedSearches: SavedSearch[];
   pinnedSearches: string[];
+  folderStyles: FolderStyles;
+  /** Journal shows a month calendar in place of the activity grid. */
+  journalCalendar: boolean;
 }
 
 export const defaultSettings: CopperSettings = {
@@ -104,6 +118,8 @@ export const defaultSettings: CopperSettings = {
   wrapping: true,
   attachmentFolder: DEFAULT_ATTACHMENT_FOLDER,
   libraryFolder: DEFAULT_LIBRARY_FOLDER,
+  templatesFolder: DEFAULT_TEMPLATES_FOLDER,
+  hiddenFolders: [],
   navigationLayout: "note-list",
   issueIdPrefix: DEFAULT_ISSUE_ID_PREFIX,
 };
@@ -119,6 +135,8 @@ export function normalizeSettings(
     ...normalizeEditorTypography(merged),
     attachmentFolder: normalizeAttachmentFolder(merged.attachmentFolder),
     libraryFolder: normalizeLibraryFolder(merged.libraryFolder),
+    templatesFolder: normalizeTemplatesFolder(merged.templatesFolder),
+    hiddenFolders: normalizeHiddenFolders(merged.hiddenFolders),
     lightTheme: LIGHT_THEMES.has(merged.lightTheme)
       ? merged.lightTheme
       : defaultSettings.lightTheme,
@@ -281,6 +299,8 @@ export function normalizeSession(
         : null,
     savedSearches,
     pinnedSearches: normalizePinnedSearches(raw?.pinnedSearches, savedSearches),
+    folderStyles: normalizeFolderStyles(raw?.folderStyles),
+    journalCalendar: raw?.journalCalendar === true,
   };
 }
 
@@ -313,6 +333,10 @@ export function saveSettings(
   for (const [folder, validate] of [
     [settings.attachmentFolder, validateAttachmentFolder],
     [settings.libraryFolder, validateNoteFolder],
+    [settings.templatesFolder, validateNoteFolder],
+    ...(settings.hiddenFolders ?? []).map(
+      (folder) => [folder, validateAttachmentFolder] as const,
+    ),
   ] as const) {
     if (folder === undefined) continue;
     const validation = validate(folder);

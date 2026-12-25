@@ -13,6 +13,7 @@ export const JOURNAL_VIEW_LABELS: Record<JournalView, string> = {
 export const HEATMAP_WEEKS = 17;
 
 export function journalTargetLabel(target: JournalTarget) {
+  if (target.kind === "day") return journalDayLabel(target.day);
   return target.kind === "tag"
     ? `#${target.tag}`
     : JOURNAL_VIEW_LABELS[target.view];
@@ -56,6 +57,9 @@ export function filterJournalEntries(
         return false;
       if (target.view === "pinned" && !entry.pinned) return false;
       if (target.view === "open" && entry.openTasks === 0) return false;
+    } else if (target.kind === "day") {
+      if (entry.archived || localDayKey(entry.created) !== target.day)
+        return false;
     } else if (entry.archived || !journalTagMatches(entry.tags, target.tag)) {
       return false;
     }
@@ -195,6 +199,8 @@ export interface JournalActivity {
   streak: number;
   /** Days with entries in the heatmap window. */
   activeDays: number;
+  /** Entries for each local day that has any. */
+  perDay: ReadonlyMap<string, number>;
   weeks: Array<Array<{ day: string; count: number; level: number } | null>>;
   months: Array<{ label: string; week: number }>;
 }
@@ -260,6 +266,7 @@ export function journalActivity(
     tagCount: tags.size,
     streak,
     activeDays,
+    perDay,
     weeks,
     // The first column is labelled with its month only when the next month
     // label is far enough away not to collide with it.
@@ -268,4 +275,19 @@ export function journalActivity(
         ? months.slice(1)
         : months,
   };
+}
+
+/** Weeks of a month from Sunday, with the days around it that fill them. */
+export function monthDays(year: number, month: number) {
+  const first = new Date(year, month, 1);
+  const last = new Date(year, month + 1, 0).getDate();
+  const count = Math.ceil((first.getDay() + last) / 7) * 7;
+  return Array.from({ length: count }, (_, index) => {
+    const date = new Date(year, month, 1 - first.getDay() + index);
+    return {
+      day: localDayKey(date),
+      number: date.getDate(),
+      inMonth: date.getMonth() === first.getMonth(),
+    };
+  });
 }

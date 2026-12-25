@@ -218,6 +218,7 @@ export type AssistantTask =
   | "summary"
   | "explain"
   | "organize"
+  | "rewrite"
   | "link"
   | "recap";
 
@@ -234,6 +235,8 @@ export interface AssistantRequest {
   requestId: string;
   task: Exclude<AssistantTask, "link" | "recap">;
   template?: SummaryTemplate;
+  /** What the rewrite task should change. */
+  instruction?: string;
   sources: AssistantSource[];
   /** Folders the organize task may choose from. */
   folders?: string[];

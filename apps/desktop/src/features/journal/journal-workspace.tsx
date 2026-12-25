@@ -134,6 +134,8 @@ export function JournalWorkspace({
   onOpenIssue,
   revealPath,
   onRevealed,
+  calendar,
+  onCalendarChange,
 }: {
   vaultId: string;
   vaultName?: string;
@@ -151,6 +153,9 @@ export function JournalWorkspace({
   /** An entry to scroll to and focus, from a link in a note. */
   revealPath?: string;
   onRevealed?: () => void;
+  /** The sidebar shows a month calendar in place of the activity grid. */
+  calendar?: boolean;
+  onCalendarChange?: (calendar: boolean) => void;
 }) {
   const assistantReady = useAssistantReady();
   const queryClient = useQueryClient();
@@ -727,6 +732,9 @@ export function JournalWorkspace({
             tags={tags}
             target={target}
             onOpen={open}
+            calendar={calendar}
+            onCalendarChange={onCalendarChange}
+            today={localDayKey(now)}
           />
           <PaneResizer
             cssVar="--journal-nav-width"
