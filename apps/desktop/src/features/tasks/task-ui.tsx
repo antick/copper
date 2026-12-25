@@ -5,7 +5,6 @@ import {
   CalendarDays,
   Check,
   Circle,
-  Flag,
   LoaderCircle,
   Tag,
 } from "lucide-react";
@@ -16,23 +15,27 @@ import {
   PROJECT_STATUS_LABELS,
 } from "@/features/tasks/constants";
 import { ProjectIcon } from "@/features/tasks/project-icons";
+import { PriorityMark, StatusMark } from "@/features/tasks/task-marks";
 import { formatTaskDate } from "@/features/tasks/task-selectors";
 import type {
   IssuePriority,
   IssueStatus,
   ProjectStatus,
+  WorkflowCategory,
 } from "@/lib/copper/tasks";
 
 export function TaskStatus({
   value,
   label,
+  category,
 }: {
   value: IssueStatus;
   label: string;
+  category?: WorkflowCategory;
 }) {
   return (
     <span className="copper-task-property" data-status={value}>
-      <Circle size={12} fill="currentColor" aria-hidden />
+      <StatusMark value={value} category={category} />
       {label}
     </span>
   );
@@ -48,14 +51,7 @@ export function TaskProjectStatus({ value }: { value: ProjectStatus }) {
 }
 
 export function TaskPriorityIcon({ value }: { value: IssuePriority }) {
-  return (
-    <Flag
-      className="copper-task-priority-icon"
-      data-priority={value}
-      size={13}
-      aria-hidden
-    />
-  );
+  return <PriorityMark value={value} />;
 }
 
 export const TASK_PRIORITY_OPTIONS = ISSUE_PRIORITIES.map((value) => ({

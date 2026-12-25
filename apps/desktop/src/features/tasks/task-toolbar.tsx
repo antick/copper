@@ -1,11 +1,5 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import {
-  Check,
-  Filter,
-  ListFilter,
-  Search,
-  SlidersHorizontal,
-} from "lucide-react";
+import { Check, Filter, Search, SlidersHorizontal } from "lucide-react";
 import { forwardRef, type ReactNode } from "react";
 import type {
   IssueFilter,
@@ -84,40 +78,61 @@ export const TaskToolbar = forwardRef<
         />
         <kbd>/</kbd>
       </label>
-      <TaskToolbarMenu
-        label="Filter"
-        icon={<Filter size={14} aria-hidden />}
-        value={filter}
-        options={FILTERS}
-        onChange={onFilterChange}
-      />
-      <TaskToolbarMenu
-        label="Group"
-        icon={<ListFilter size={14} aria-hidden />}
-        value={groupBy}
-        options={GROUPS}
-        onChange={onGroupByChange}
-      />
-      <TaskToolbarMenu
-        label="Order"
-        icon={<Filter size={14} aria-hidden />}
-        value={sort}
-        options={SORTS}
-        onChange={onSortChange}
-      />
+      <DropdownMenu.Root>
+        <DropdownMenu.Trigger asChild>
+          <button
+            type="button"
+            className="copper-task-toolbar-button"
+            aria-label={`Filter: ${labelOf(FILTERS, filter)}`}
+            data-active={filter !== "all" || undefined}
+          >
+            <Filter size={14} aria-hidden />
+            {filter === "all" ? "Filter" : labelOf(FILTERS, filter)}
+          </button>
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Portal>
+          <DropdownMenu.Content className="copper-task-menu" sideOffset={5}>
+            <ToolbarChoices
+              label="Status"
+              value={filter}
+              options={FILTERS}
+              onChange={onFilterChange}
+            />
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
       <DropdownMenu.Root>
         <DropdownMenu.Trigger asChild>
           <button
             type="button"
             className="copper-task-toolbar-button"
             aria-label="Display"
+            data-active={groupBy !== "none" || sort !== "rank" || undefined}
           >
             <SlidersHorizontal size={14} aria-hidden />
             Display
           </button>
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
-          <DropdownMenu.Content className="copper-task-menu" sideOffset={5}>
+          <DropdownMenu.Content
+            className="copper-task-menu copper-task-display-menu"
+            align="end"
+            sideOffset={5}
+          >
+            <ToolbarChoices
+              label="Group by"
+              value={groupBy}
+              options={GROUPS}
+              onChange={onGroupByChange}
+            />
+            <DropdownMenu.Separator className="copper-menu-separator" />
+            <ToolbarChoices
+              label="Order by"
+              value={sort}
+              options={SORTS}
+              onChange={onSortChange}
+            />
+            <DropdownMenu.Separator className="copper-menu-separator" />
             <DropdownMenu.Label className="copper-task-menu-label">
               Visible properties
             </DropdownMenu.Label>
@@ -126,6 +141,7 @@ export const TaskToolbar = forwardRef<
                 key={property}
                 className="copper-task-menu-item"
                 checked={visibleProperties.has(property)}
+                onSelect={(event) => event.preventDefault()}
                 onCheckedChange={() => onToggleProperty(property)}
               >
                 <span className="copper-task-menu-check">
@@ -145,55 +161,51 @@ export const TaskToolbar = forwardRef<
   );
 });
 
-function TaskToolbarMenu<T extends string>({
+function labelOf<T extends string>(
+  options: readonly { value: T; label: string }[],
+  value: T,
+) {
+  return options.find((option) => option.value === value)?.label ?? value;
+}
+
+/** One choice of a menu. The menu stays open, so several can change. */
+function ToolbarChoices<T extends string>({
   label,
-  icon,
   value,
   options,
   onChange,
 }: {
   label: string;
-  icon: ReactNode;
   value: T;
   options: readonly { value: T; label: string }[];
   onChange: (value: T) => void;
 }) {
-  const current = options.find((option) => option.value === value)?.label;
   return (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger asChild>
-        <button
-          type="button"
-          className="copper-task-toolbar-button"
-          aria-label={`${label}: ${current}`}
-        >
-          {icon}
-          {label}: {current}
-        </button>
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content className="copper-task-menu" sideOffset={5}>
-          <DropdownMenu.RadioGroup
-            value={value}
-            onValueChange={(next) => onChange(next as T)}
+    <>
+      <DropdownMenu.Label className="copper-task-menu-label">
+        {label}
+      </DropdownMenu.Label>
+      <DropdownMenu.RadioGroup
+        aria-label={label}
+        value={value}
+        onValueChange={(next) => onChange(next as T)}
+      >
+        {options.map((option) => (
+          <DropdownMenu.RadioItem
+            key={option.value}
+            value={option.value}
+            className="copper-task-menu-item"
+            onSelect={(event) => event.preventDefault()}
           >
-            {options.map((option) => (
-              <DropdownMenu.RadioItem
-                key={option.value}
-                value={option.value}
-                className="copper-task-menu-item"
-              >
-                <span className="copper-task-menu-check">
-                  <DropdownMenu.ItemIndicator>
-                    <Check size={13} aria-hidden />
-                  </DropdownMenu.ItemIndicator>
-                </span>
-                {option.label}
-              </DropdownMenu.RadioItem>
-            ))}
-          </DropdownMenu.RadioGroup>
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+            <span className="copper-task-menu-check">
+              <DropdownMenu.ItemIndicator>
+                <Check size={13} aria-hidden />
+              </DropdownMenu.ItemIndicator>
+            </span>
+            {option.label}
+          </DropdownMenu.RadioItem>
+        ))}
+      </DropdownMenu.RadioGroup>
+    </>
   );
 }
