@@ -1,4 +1,8 @@
-import { undo } from "@codemirror/commands";
+import {
+  deleteCharBackward,
+  deleteCharForward,
+  undo,
+} from "@codemirror/commands";
 import type { EditorView } from "@codemirror/view";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -13,6 +17,10 @@ import {
   boardsOf,
   type EditorBoard,
 } from "@/features/editor/extensions/task-boards";
+import {
+  applyMarkdownFormat,
+  toggleLines,
+} from "@/features/editor/markdown-format";
 import { TaskBoardCard, taskLabel } from "@/features/editor/task-board-card";
 import { renderDocument } from "@/reader/render";
 
@@ -135,6 +143,53 @@ describe("a board in a note", () => {
       view.state.doc.sliceString(0, view.state.selection.main.head),
     ).toMatch(/b$/);
     expect(boardsOf(view.state)).toHaveLength(1);
+  });
+
+  it("stays a board when the text beside it is formatted", () => {
+    open();
+    const board = () => boardsOf(view.state)[0];
+    const inside = board().text;
+    view.dispatch({ selection: { anchor: board().from } });
+    applyMarkdownFormat(view, "bold");
+    expect(text()).toContain("\n**bold text**\n<!-- task-board -->\n");
+    view.dispatch({ selection: { anchor: board().to } });
+    toggleLines(view, "heading1");
+    expect(text()).toContain("\n<!-- /task-board -->\n# \n");
+    expect(view.state.sliceDoc(0, view.state.selection.main.head)).toMatch(
+      /-->\n# $/,
+    );
+    view.dispatch({ selection: { anchor: 0, head: view.state.doc.length } });
+    applyMarkdownFormat(view, "italic");
+    toggleLines(view, "list");
+    expect(text()).toContain("- Intro\n");
+    expect(text()).toContain("\n- After\n");
+    expect(boardsOf(view.state)).toHaveLength(1);
+    expect(board().text).toBe(inside);
+    view.dispatch({ selection: { anchor: 0, head: view.state.doc.length } });
+    toggleLines(view, "list");
+    expect(text()).toMatch(/^Intro\n/);
+  });
+
+  it("stays a board when a line break beside it is deleted", () => {
+    const doc = DOC.replaceAll("\n\n<!--", "\n<!--").replace(
+      "-->\n\nAfter",
+      "-->\nAfter",
+    );
+    open(doc);
+    view.dispatch({ selection: { anchor: "Intro".length } });
+    deleteCharForward(view);
+    expect(text()).toBe(doc);
+    view.dispatch({ selection: { anchor: doc.indexOf("After") } });
+    deleteCharBackward(view);
+    expect(text()).toBe(doc);
+    // The rest of a deleted selection still goes.
+    view.dispatch({ selection: { anchor: 2, head: "Intro\n".length } });
+    deleteCharBackward(view);
+    expect(text()).toBe(doc.replace("Intro", "In"));
+    // A selection that holds the board deletes it.
+    view.dispatch({ selection: { anchor: 0, head: text().indexOf("After") } });
+    deleteCharBackward(view);
+    expect(text()).toBe("After\n");
   });
 
   it("keeps the same board while the note around it changes", () => {

@@ -33,7 +33,7 @@
 - Format with the keyboard: headings, lists, tasks, quotes, code and strikethrough. Use a shortcut again to remove the format. Settings → Hotkeys lists them all.
 - Resize an image in a note by dragging a corner or picking a size. The width is kept in the note as `![Map|400](map.png)`.
 - Journal shows formatting, images and link suggestions while you write. Pasted images appear in the entry.
-- Add a **Task board** from the `/` menu: columns of cards inside a note, saved as headings and a checklist. Cards moved to Done are checked.
+- Add a **Task board** from the `/` menu: columns of cards inside a note, saved as headings and a checklist. Cards moved to Done are checked. The board moves as one block with `Alt+↑` and `Alt+↓`.
 - Keep Copper above other windows with the pin in the top bar.
 - Give a note a large first letter from its three-dot menu.
 - Right-click in a note for clipboard actions, formatting, a link to the current heading, AI actions and **Create issue from text**.

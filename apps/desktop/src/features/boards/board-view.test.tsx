@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   type NodeChange,
@@ -159,6 +165,29 @@ it("undoes and redoes a deleted card with its arrow, and saves the result", asyn
   await waitFor(() => expect(mocks.save).toHaveBeenCalled(), { timeout: 2000 });
   expect(saved()).toMatchObject({ other: "kept", edges: [] });
   expect(saved().nodes).toHaveLength(2);
+});
+
+it("saves what was erased when the system takes the pointer away", async () => {
+  mocks.read.mockResolvedValue([
+    JSON.stringify({
+      ...board,
+      copperStrokes: [{ id: "s", size: 4, points: [[0, 0, 0.5]] }],
+    }),
+    revision("h1"),
+  ]);
+  Element.prototype.setPointerCapture ??= () => {};
+  const user = await setup();
+  const undo = screen.getByRole("button", { name: "Undo" });
+  await user.click(screen.getByRole("button", { name: "Eraser" }));
+  const layer = document.querySelector(".copper-board-ink-eraser") as Element;
+  fireEvent.pointerCancel(layer);
+  expect(undo).toBeDisabled();
+  // jsdom has no PointerEvent, and its stand-in loses the button.
+  fireEvent(layer, new MouseEvent("pointerdown", { bubbles: true }));
+  fireEvent.pointerCancel(layer);
+  expect(undo).toBeEnabled();
+  await waitFor(() => expect(mocks.save).toHaveBeenCalled(), { timeout: 2000 });
+  expect(saved().copperStrokes ?? []).toEqual([]);
 });
 
 it("drops redo after a new change", async () => {

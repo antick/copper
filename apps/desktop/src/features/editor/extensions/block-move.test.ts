@@ -17,11 +17,15 @@ afterEach(() => {
 });
 
 /** `|` marks the cursor. */
-function editor(source: string) {
+function editor(source: string, boards = false) {
   const parent = document.createElement("div");
   document.body.append(parent);
   const cursor = source.indexOf("|");
-  const view = createCopperEditor({ parent, doc: source.replace("|", "") });
+  const view = createCopperEditor({
+    parent,
+    doc: source.replace("|", ""),
+    onBoards: boards ? () => {} : undefined,
+  });
   view.dispatch({ selection: EditorSelection.cursor(Math.max(cursor, 0)) });
   views.push(view);
   return view;
@@ -158,5 +162,80 @@ describe("block moves", () => {
     if (!block) return;
     expect(moveBlockTo(view, block, 3)).toBe(true);
     expect(view.state.doc.toString()).toBe("- b\n- c\n- d\n- a\n");
+  });
+});
+
+describe("block moves around a task board", () => {
+  const BOARD =
+    "<!-- task-board -->\n## To do\n\n- [ ] a\n\n## Done\n\n- [x] b\n<!-- /task-board -->";
+
+  it.each([
+    ["a paragraph", `Pa|ra\n\n${BOARD}\n\nAfter\n`],
+    ["a paragraph right above it", `Pa|ra\n${BOARD}\n\nAfter\n`],
+  ])("moves %s below it and back", (_, source) => {
+    const view = editor(source, true);
+    moveBlockDown(view);
+    expect(text(view)).toMatch(/^<!-- task-board -->/);
+    expect(text(view)).toContain(`${BOARD}\n\nPa|ra\n`);
+    moveBlockUp(view);
+    expect(text(view)).toMatch(/^Pa\|ra\n/);
+    expect(view.state.doc.toString()).toContain(BOARD);
+  });
+
+  it("moves a paragraph above it", () => {
+    const view = editor(`Para\n\n${BOARD}\n\nAf|ter\n`, true);
+    moveBlockUp(view);
+    expect(text(view)).toBe(`Para\n\nAf|ter\n\n${BOARD}\n`);
+  });
+
+  it("moves sections past a section that holds it", () => {
+    const view = editor(
+      `## First\n\nText\n\n${BOARD}\n\n## La|st\n\nEnd\n`,
+      true,
+    );
+    moveBlockUp(view);
+    expect(text(view)).toBe(
+      `## La|st\n\nEnd\n\n## First\n\nText\n\n${BOARD}\n`,
+    );
+  });
+
+  it("moves with the section that holds it", () => {
+    const view = editor(
+      `## First\n\nText\n\n## Ta|sks\n\n${BOARD}\n\n## Last\n`,
+      true,
+    );
+    moveBlockUp(view);
+    expect(text(view)).toBe(
+      `## Ta|sks\n\n${BOARD}\n\n## First\n\nText\n\n## Last\n`,
+    );
+  });
+
+  it("moves as a whole when the cursor is beside it", () => {
+    const view = editor(`Para\n\n${BOARD}|\n\nAfter\n`, true);
+    moveBlockUp(view);
+    expect(text(view)).toBe(`${BOARD}|\n\nPara\n\nAfter\n`);
+  });
+
+  it("lets several selected blocks pass it", () => {
+    const view = editor(`${BOARD}\none\n\ntwo\nlast`, true);
+    const from = view.state.doc.toString().indexOf("\none") + 1;
+    view.dispatch({ selection: { anchor: from, head: from + 8 } });
+    press(view, "ArrowUp");
+    expect(view.state.doc.toString()).toBe(`one\n\ntwo\n${BOARD}\nlast`);
+    const { main } = view.state.selection;
+    expect(view.state.sliceDoc(main.from, main.to)).toBe("one\n\ntwo");
+    press(view, "ArrowDown");
+    expect(view.state.doc.toString()).toBe(`${BOARD}\none\n\ntwo\nlast`);
+  });
+
+  it("moves with the blocks selected around it", () => {
+    const view = editor(`top\none\n${BOARD}\ntwo\nlast`, true);
+    const end = view.state.doc.toString().indexOf("two") + 3;
+    view.dispatch({ selection: { anchor: 4, head: end } });
+    press(view, "ArrowUp");
+    expect(view.state.doc.toString()).toBe(`one\n${BOARD}\ntwo\ntop\nlast`);
+    press(view, "ArrowDown");
+    press(view, "ArrowDown");
+    expect(view.state.doc.toString()).toBe(`top\nlast\none\n${BOARD}\ntwo`);
   });
 });

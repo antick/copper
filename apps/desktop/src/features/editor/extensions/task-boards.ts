@@ -1,8 +1,11 @@
 import {
+  ChangeSet,
   type EditorState,
   EditorState as State,
   StateEffect,
   StateField,
+  type Transaction,
+  type TransactionSpec,
 } from "@codemirror/state";
 import {
   Decoration,
@@ -125,36 +128,59 @@ const boardsField = StateField.define<BoardsValue>({
 export const boardsOf = (state: EditorState): readonly EditorBoard[] =>
   state.field(boardsField, false)?.boards ?? [];
 
+/** The boards that hide their Markdown. Each one acts as a single block. */
+export const drawnBoards = (state: EditorState): readonly EditorBoard[] =>
+  boardsOf(state).filter((board) => !board.source);
+
+const EDITS = ["input", "delete", "move"];
+
+/**
+ * Keeps other text off the lines of a drawn board's comments, where it would
+ * turn the board back into Markdown. Text written beside a board gets a line
+ * of its own, and a delete doesn't join a line to a board.
+ */
+function keepBesideBoards(
+  transaction: Transaction,
+): TransactionSpec | readonly TransactionSpec[] {
+  if (
+    !transaction.docChanged ||
+    !EDITS.some((event) => transaction.isUserEvent(event))
+  )
+    return transaction;
+  const boards = drawnBoards(transaction.startState);
+  if (!boards.length) return transaction;
+  const { changes, newDoc, startState } = transaction;
+  const breaks = new Set<number>();
+  for (const { from, to } of boards) {
+    let edited = false;
+    changes.iterChangedRanges((start, end) => {
+      if (start < to && end > from) edited = true;
+    });
+    if (edited) continue;
+    const start = changes.mapPos(from, 1);
+    const end = changes.mapPos(to, -1);
+    if (newDoc.lineAt(start).from < start) breaks.add(start);
+    if (newDoc.lineAt(end).to > end) breaks.add(end);
+  }
+  if (!breaks.size) return transaction;
+  const added = [...breaks]
+    .sort((a, b) => a - b)
+    .map((from) => ({ from, insert: "\n" }));
+  if (transaction.isUserEvent("delete")) {
+    const kept = changes.compose(ChangeSet.of(added, newDoc.length));
+    // Only the line break beside the board was deleted, so nothing changes.
+    if (kept.apply(startState.doc).eq(startState.doc)) return [];
+  }
+  return [transaction, { changes: added, sequential: true }];
+}
+
 /** Shows task boards in place of their Markdown and reports each change. */
 export function taskBoards(
   onChange?: (boards: readonly EditorBoard[]) => void,
 ) {
   return [
     boardsField,
-    // Text typed right beside a board goes on a line of its own. On the line
-    // of a comment it would turn the board back into Markdown.
-    State.transactionFilter.of((transaction) => {
-      if (!transaction.docChanged || !transaction.isUserEvent("input"))
-        return transaction;
-      const boards = boardsOf(transaction.startState).filter(
-        (board) => !board.source,
-      );
-      if (!boards.length) return transaction;
-      const breaks: { from: number; insert: string }[] = [];
-      transaction.changes.iterChanges((from, to, fromB, toB, inserted) => {
-        if (from !== to || !inserted.length) return;
-        const text = inserted.toString();
-        for (const board of boards) {
-          if (from === board.from && !text.endsWith("\n"))
-            breaks.push({ from: toB, insert: "\n" });
-          if (from === board.to && !text.startsWith("\n"))
-            breaks.push({ from: fromB, insert: "\n" });
-        }
-      });
-      return breaks.length
-        ? [transaction, { changes: breaks, sequential: true }]
-        : transaction;
-    }),
+    State.transactionFilter.of(keepBesideBoards),
     EditorView.updateListener.of((update) => {
       const before = update.startState.field(boardsField, false);
       const after = update.state.field(boardsField, false);

@@ -1,4 +1,6 @@
+import type { EditorState } from "@codemirror/state";
 import type { EditorView, KeyBinding } from "@codemirror/view";
+import { drawnBoards } from "@/features/editor/extensions/task-boards";
 
 export type MarkdownFormat =
   | "bold"
@@ -82,6 +84,7 @@ function replaceSelection(
       head: from + before.length + selected.length,
     },
     scrollIntoView: true,
+    userEvent: "input.format",
   });
 }
 
@@ -106,6 +109,26 @@ function prefixLines(view: EditorView, prefix: string, placeholder: string) {
   });
 }
 
+/** Whether a range holds any part of a drawn task board. */
+const holdsBoard = (state: EditorState, from: number, to: number) =>
+  drawnBoards(state).some((board) => from < board.to && to > board.from);
+
+/** Writes a line mark beside a drawn board, on a line of its own. */
+function markBesideBoard(view: EditorView, mark: string): boolean {
+  const { from, to } = view.state.selection.main;
+  const beside = drawnBoards(view.state).some(
+    (board) => from === to && (from === board.from || from === board.to),
+  );
+  if (!beside) return false;
+  view.dispatch({
+    changes: { from, insert: mark },
+    selection: { anchor: from + mark.length },
+    scrollIntoView: true,
+    userEvent: "input.format",
+  });
+  return true;
+}
+
 export function applyMarkdownFormat(view: EditorView, format: MarkdownFormat) {
   const selection = view.state.selection.main;
   const selected = view.state.doc.sliceString(selection.from, selection.to);
@@ -113,6 +136,8 @@ export function applyMarkdownFormat(view: EditorView, format: MarkdownFormat) {
   else if (format === "list") prefixLines(view, "- ", "List item");
   else if (format === "task") prefixLines(view, "- [ ] ", "Task");
   else if (format === "quote") prefixLines(view, "> ", "Quote");
+  // Marks around a board would turn it back into Markdown.
+  else if (holdsBoard(view.state, selection.from, selection.to)) return true;
   else if (format === "bold") toggleMark(view, "**", "bold text");
   else if (format === "italic") toggleMark(view, "*", "italic text");
   else if (format === "strike") toggleMark(view, "~~", "struck text");
@@ -140,32 +165,46 @@ export type LineKind =
 const LINE_MARK =
   /^(\s*)(?:#{1,6}\s+|>\s?|(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)?/;
 
+/** The lines of a range, with the ones a drawn task board holds marked. */
+function linesBetween(state: EditorState, from: number, to: number) {
+  let at = from;
+  return state.doc
+    .sliceString(from, to)
+    .split("\n")
+    .map((text) => {
+      const start = at;
+      at += text.length + 1;
+      return { text, board: holdsBoard(state, start, start + text.length) };
+    });
+}
+
 /** Turns the selected lines into another kind, replacing the old mark. */
 export function turnLinesInto(view: EditorView, kind: LineKind) {
   const { doc, selection } = view.state;
   const { from, to } = selection.main;
   const first = doc.lineAt(from);
   const last = doc.lineAt(to > from ? to - 1 : to);
+  const markOf = (count: number) =>
+    ({
+      text: "",
+      heading1: "# ",
+      heading2: "## ",
+      heading3: "### ",
+      list: "- ",
+      ordered: `${count}. `,
+      task: "- [ ] ",
+      quote: "> ",
+    })[kind];
+  if (markBesideBoard(view, markOf(1))) return;
   let count = 0;
-  const lines = doc
-    .sliceString(first.from, last.to)
-    .split("\n")
-    .map((line) => {
-      if (!line.trim() && first.number !== last.number) return line;
-      const [mark = "", indent = ""] = LINE_MARK.exec(line) ?? [];
+  const lines = linesBetween(view.state, first.from, last.to).map(
+    ({ text, board }) => {
+      if (board || (!text.trim() && first.number !== last.number)) return text;
+      const [mark = "", indent = ""] = LINE_MARK.exec(text) ?? [];
       count += 1;
-      const prefix = {
-        text: "",
-        heading1: "# ",
-        heading2: "## ",
-        heading3: "### ",
-        list: "- ",
-        ordered: `${count}. `,
-        task: "- [ ] ",
-        quote: "> ",
-      }[kind];
-      return `${kind.startsWith("heading") ? "" : indent}${prefix}${line.slice(mark.length)}`;
-    });
+      return `${kind.startsWith("heading") ? "" : indent}${markOf(count)}${text.slice(mark.length)}`;
+    },
+  );
   const insert = lines.join("\n");
   view.dispatch({
     changes: { from: first.from, to: last.to, insert },
@@ -193,10 +232,13 @@ export function toggleLines(
   if (view.state.readOnly) return false;
   const { doc, selection } = view.state;
   const { from, to } = selection.main;
-  const lines = doc
-    .sliceString(doc.lineAt(from).from, doc.lineAt(to > from ? to - 1 : to).to)
-    .split("\n")
-    .filter((line) => line.trim());
+  const lines = linesBetween(
+    view.state,
+    doc.lineAt(from).from,
+    doc.lineAt(to > from ? to - 1 : to).to,
+  )
+    .filter(({ text, board }) => !board && text.trim())
+    .map(({ text }) => text);
   const already =
     lines.length > 0 && lines.every((line) => KIND_MARK[kind].test(line));
   turnLinesInto(view, already ? "text" : kind);

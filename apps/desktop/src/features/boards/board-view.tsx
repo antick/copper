@@ -712,6 +712,12 @@ function BoardCanvas({
     }
   }
 
+  /** The system took the pointer away. What was erased so far is kept. */
+  function onInkCancel() {
+    setDrawing(null);
+    if (tool === "eraser" && erased.current) commit();
+  }
+
   /** Does what a double-click does: writes on an item, or opens its file. */
   const activate = (id: string) => {
     const card = nodesRef.current.find((node) => node.id === id)?.data.card;
@@ -913,7 +919,7 @@ function BoardCanvas({
               onPointerDown={onInkDown}
               onPointerMove={onInkMove}
               onPointerUp={onInkUp}
-              onPointerCancel={() => setDrawing(null)}
+              onPointerCancel={onInkCancel}
               onWheel={(event) => {
                 // Keep panning available while drawing.
                 const viewport = flow.getViewport();

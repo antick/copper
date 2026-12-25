@@ -73,8 +73,8 @@ while it is invalid.
 
 The system SHALL move the Markdown block at the cursor up or down past its neighboring block with
 Alt+Up and Alt+Down, keeping the cursor inside the moved block. A block is a list item with its
-nested items, a heading section, or a top-level paragraph, fenced code block, table, quote or
-thematic break. Frontmatter never moves and nothing moves above it.
+nested items, a heading section, a task board, or a top-level paragraph, fenced code block, table,
+quote or thematic break. Frontmatter never moves and nothing moves above it.
 
 #### Scenario: Move a list item with its children
 
@@ -98,6 +98,11 @@ thematic break. Frontmatter never moves and nothing moves above it.
   Alt+Down
 - **THEN** the whole block swaps places with the next top-level block and the blank lines between
   blocks stay in place
+
+#### Scenario: Move past a task board
+
+- **WHEN** a block or the selected lines move past a task board shown as columns
+- **THEN** they land on its other side and the board's own Markdown stays the same
 
 #### Scenario: Blocks without a blank line between them
 
@@ -319,6 +324,11 @@ into a column named Done, Complete, Completed or Finished, and unchecked when it
 
 - **WHEN** the user chooses Edit as Markdown
 - **THEN** the headings and tasks show as text until the user shows the board again
+
+#### Scenario: Edit beside a board
+
+- **WHEN** the user types, formats or deletes text right beside a board shown as columns
+- **THEN** the text stays on lines of its own and the board stays a board
 
 #### Scenario: Other checklists
 

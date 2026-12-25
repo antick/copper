@@ -5,7 +5,7 @@ import {
   lineFenceRole,
 } from "@/features/editor/extensions/fence-blocks";
 import { frontmatterEnd } from "@/features/editor/extensions/live-preview-decorations";
-import { boardsOf } from "@/features/editor/extensions/task-boards";
+import { drawnBoards } from "@/features/editor/extensions/task-boards";
 
 export interface NoteHeading {
   level: number;
@@ -21,7 +21,7 @@ export function noteHeadings(state: EditorState): NoteHeading[] {
   const fences = fenceBlocksOf(state);
   const skip = frontmatterEnd(doc);
   // The columns of a drawn board are not sections of the note.
-  const boards = boardsOf(state).filter((board) => !board.source);
+  const boards = drawnBoards(state);
   const headings: NoteHeading[] = [];
   for (let number = 1; number <= doc.lines; number += 1) {
     const line = doc.line(number);

@@ -5,6 +5,7 @@ import {
   type Text,
 } from "@codemirror/state";
 import type { Command, EditorView, KeyBinding } from "@codemirror/view";
+import { drawnBoards } from "@/features/editor/extensions/task-boards";
 
 type SyntaxNode = ReturnType<typeof syntaxTree>["topNode"];
 
@@ -26,6 +27,14 @@ export interface MovableBlock {
 
 const HEADING = /^(?:ATXHeading([1-6])|SetextHeading([12]))$/;
 const TREE_TIMEOUT_MS = 100;
+
+/** A block at the top level of the note. */
+interface TopBlock extends BlockRange {
+  /** 1 to 6 for a heading and 0 for anything else. */
+  level: number;
+  /** A drawn task board, which moves as a whole. */
+  board?: boolean;
+}
 
 function headingLevel(node: SyntaxNode): number {
   const match = HEADING.exec(node.name);
@@ -54,14 +63,20 @@ function lineRange(doc: Text, from: number, to: number): BlockRange {
   return { from: start, to: last.to };
 }
 
-function topLevelNodes(state: EditorState, limit: number): SyntaxNode[] {
+function topLevelBlocks(state: EditorState, limit: number): TopBlock[] {
   const tree = ensureSyntaxTree(state, state.doc.length, TREE_TIMEOUT_MS);
   if (!tree) return [];
-  const nodes: SyntaxNode[] = [];
+  const boards = drawnBoards(state);
+  const blocks: TopBlock[] = [];
   for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
-    if (node.from > limit) nodes.push(node);
+    const { from, to } = node;
+    if (from <= limit) continue;
+    const board = boards.find((item) => from >= item.from && from < item.to);
+    if (!board) blocks.push({ from, to, level: headingLevel(node) });
+    else if (blocks.at(-1)?.from !== board.from)
+      blocks.push({ from: board.from, to: board.to, level: 0, board: true });
   }
-  return nodes;
+  return blocks;
 }
 
 function listItemBlock(state: EditorState, item: SyntaxNode): MovableBlock {
@@ -80,30 +95,27 @@ function listItemBlock(state: EditorState, item: SyntaxNode): MovableBlock {
 
 function headingSectionBlock(
   state: EditorState,
-  nodes: SyntaxNode[],
-  heading: SyntaxNode,
+  blocks: TopBlock[],
+  heading: TopBlock,
 ): MovableBlock {
-  const level = headingLevel(heading);
-  const headings = nodes.filter((node) => headingLevel(node) > 0);
-  const at = headings.findIndex((node) => node.from === heading.from);
+  const { level } = heading;
+  const headings = blocks.filter((block) => block.level > 0);
+  const at = headings.indexOf(heading);
   // Sections of the same level under the same parent heading.
   let first = at;
-  while (first > 0 && headingLevel(headings[first - 1]) >= level) first -= 1;
+  while (first > 0 && headings[first - 1].level >= level) first -= 1;
   let last = at;
-  while (
-    last < headings.length - 1 &&
-    headingLevel(headings[last + 1]) >= level
-  ) {
+  while (last < headings.length - 1 && headings[last + 1].level >= level) {
     last += 1;
   }
   const siblings: BlockRange[] = [];
   let index = -1;
   for (let k = first; k <= last; k += 1) {
     const node = headings[k];
-    if (headingLevel(node) !== level) continue;
+    if (node.level !== level) continue;
     const next = headings
       .slice(k + 1)
-      .find((candidate) => headingLevel(candidate) <= level);
+      .find((candidate) => candidate.level <= level);
     const end = next ? next.from : state.doc.length;
     if (node.from === heading.from) index = siblings.length;
     siblings.push(lineRange(state.doc, node.from, end));
@@ -113,7 +125,8 @@ function headingSectionBlock(
 
 /**
  * The block on a line: the innermost list item (with its nested items), a
- * heading section, or a top-level block after the frontmatter.
+ * heading section, a drawn task board, or a top-level block after the
+ * frontmatter.
  */
 export function blockAtLine(
   state: EditorState,
@@ -125,22 +138,24 @@ export function blockAtLine(
   if (indent < 0) return null;
   const limit = frontmatterLimit(doc);
   if (line.from <= limit) return null;
-  const nodes = topLevelNodes(state, limit);
+  const blocks = topLevelBlocks(state, limit);
   const pos = line.from + indent;
-  const top = nodes.find((node) => node.from <= pos && pos <= node.to);
+  const top = blocks.find((block) => block.from <= pos && pos <= block.to);
   if (!top) return null;
-  const tree = ensureSyntaxTree(state, doc.length, TREE_TIMEOUT_MS);
+  const tree = top.board
+    ? null
+    : ensureSyntaxTree(state, doc.length, TREE_TIMEOUT_MS);
   for (
     let node: SyntaxNode | null = tree?.resolveInner(pos, 1) ?? null;
-    node && node !== top;
+    node;
     node = node.parent
   ) {
     if (node.name === "ListItem") return listItemBlock(state, node);
   }
-  if (headingLevel(top) > 0) return headingSectionBlock(state, nodes, top);
+  if (top.level > 0) return headingSectionBlock(state, blocks, top);
   return {
-    index: nodes.indexOf(top),
-    siblings: nodes.map((node) => lineRange(doc, node.from, node.to)),
+    index: blocks.indexOf(top),
+    siblings: blocks.map((node) => lineRange(doc, node.from, node.to)),
     ordered: false,
   };
 }
@@ -300,16 +315,68 @@ export function moveBlockTo(
   return true;
 }
 
+/**
+ * Moves the selected lines past a drawn board as a whole, and a board among
+ * them with them. Returns false when no board is in the way.
+ */
+function moveLinesPastBoard(view: EditorView, direction: -1 | 1): boolean {
+  const { doc, selection } = view.state;
+  const boards = drawnBoards(view.state);
+  const lines = selection.ranges.map((range) => {
+    const last = doc.lineAt(range.to);
+    // A selection that ends at the start of a line leaves that line out.
+    const end =
+      !range.empty && range.to === last.from ? last.from - 1 : last.to;
+    return { from: doc.lineAt(range.from).from, to: end };
+  });
+  const near = lines.some(({ from, to }) =>
+    boards.some((board) => board.from <= to + 1 && board.to >= from - 1),
+  );
+  if (!near) return false;
+  // Several cursors would each need their own way around, so they stay.
+  if (lines.length > 1) return true;
+  let [{ from, to }] = lines;
+  for (const board of boards) {
+    if (board.from > to || board.to < from) continue;
+    from = Math.min(from, board.from);
+    to = Math.max(to, board.to);
+  }
+  if (direction < 0 ? from === 0 : to === doc.length) return true;
+  const edge = direction < 0 ? from - 1 : to + 1;
+  const other =
+    boards.find((board) => board.from <= edge && edge <= board.to) ??
+    doc.lineAt(edge);
+  const moved = doc.sliceString(from, to);
+  const passed = doc.sliceString(other.from, other.to);
+  const shift = direction * (passed.length + 1);
+  const { anchor, head } = selection.main;
+  const place = (pos: number) => Math.min(pos + shift, doc.length);
+  view.dispatch({
+    changes: {
+      from: Math.min(from, other.from),
+      to: Math.max(to, other.to),
+      insert: direction < 0 ? `${moved}\n${passed}` : `${passed}\n${moved}`,
+    },
+    selection: EditorSelection.range(place(anchor), place(head)),
+    scrollIntoView: true,
+    userEvent: "move.line",
+  });
+  return true;
+}
+
 function moveSelectedBlock(view: EditorView, direction: -1 | 1): boolean {
   const state = view.state;
-  if (state.readOnly || state.selection.ranges.length > 1) return false;
+  if (state.readOnly) return false;
+  if (state.selection.ranges.length > 1)
+    return moveLinesPastBoard(view, direction);
   const main = state.selection.main;
   const doc = state.doc;
   const block = blockAtLine(state, doc.lineAt(main.head).number);
-  if (!block || block.index < 0) return false;
+  if (!block || block.index < 0) return moveLinesPastBoard(view, direction);
   const range = block.siblings[block.index];
   // A selection that leaves the block is a plain line move.
-  if (main.from < range.from || main.to > range.to) return false;
+  if (main.from < range.from || main.to > range.to)
+    return moveLinesPastBoard(view, direction);
   const target = block.index + direction;
   if (target < 0 || target >= block.siblings.length) return true;
   return moveBlockTo(view, block, target);

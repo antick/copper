@@ -107,6 +107,11 @@ The system SHALL let the user draw freehand strokes on a board with a pen tool a
 - **THEN** a smooth pressure-aware stroke is shown and saved in the board file in a Copper field that
   other JSON Canvas apps ignore
 
+#### Scenario: Interrupted eraser
+
+- **WHEN** the system takes the pointer away while the user erases strokes
+- **THEN** the strokes erased so far stay erased in the file, as one undo step
+
 ### Requirement: Sketches
 
 The system SHALL open `.excalidraw` files in an embedded Excalidraw editor that follows the app's
