@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => ({
   journalProblems: [] as { path: string; reason: string }[],
   journalEntries: [] as JournalEntry[],
   gitStatus: { kind: "not_git" } as GitStatus,
+  noteText: "# Note\n",
   createFile: vi.fn(async () => undefined),
   createFolder: vi.fn(async (path: string) => path),
   renameFile: vi.fn(
@@ -173,7 +174,7 @@ vi.mock("@/lib/copper", () => ({
       binaryMetadata: async () => ({ mimeType: "image/png", size: 8 }),
       readBinary: async () => new Uint8Array(8),
       read: async () => [
-        "# Note\n",
+        mocks.noteText,
         { path: "Inbox/copper.md", hash: "revision", size: 7, mtimeNs: 1 },
       ],
       save: mocks.saveFile,
@@ -396,6 +397,7 @@ export function resetAppShellMocks() {
     failed: 0,
   }));
   mocks.saveFile.mockClear();
+  mocks.noteText = "# Note\n";
   mocks.loadSession.mockReset();
   mocks.loadSession.mockImplementation(async () => ({
     tabs: [],

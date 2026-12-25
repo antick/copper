@@ -84,9 +84,9 @@ function previewMentions(path: string) {
       contents.toLowerCase().includes(`[[${name.toLowerCase()}`)
     )
       return [];
-    const { count, snippet } = readMentions(contents, [name]);
+    const snippet = readMentions(contents, [name]);
     return snippet
-      ? [{ path: source, title: previewName(source), count, snippet }]
+      ? [{ path: source, title: previewName(source), snippet }]
       : [];
   });
 }
@@ -769,6 +769,7 @@ function dispatch(cmd: string, args?: Record<string, unknown>): unknown {
       );
       return {
         text: "# Copper\n\nA local-first workspace for notes.\n",
+        unreadable: false,
         diff: version?.diff ?? "",
       };
     }

@@ -52,8 +52,9 @@ describe("mentions in text", () => {
 
   it("shows the words around the first mention", () => {
     expect(readMentions("- [ ] Read the plan again, plan", ["Plan"])).toEqual({
-      count: 2,
-      snippet: { before: "Read the ", match: "plan", after: " again, plan" },
+      before: "Read the ",
+      match: "plan",
+      after: " again, plan",
     });
   });
 });

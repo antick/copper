@@ -1,6 +1,6 @@
 /** Turns a list of boxes and arrows into a board. */
 
-import { fenceTracker } from "./markdown-code";
+import { bodyStart, fenceTracker } from "./markdown-code";
 
 export type BoxShape = "rectangle" | "ellipse" | "diamond";
 export interface DiagramBox {
@@ -102,17 +102,13 @@ export function outlineDiagram(
 ): Diagram | null {
   const inFence = fenceTracker();
   const lines = markdown.split(/\r?\n/);
-  let properties = lines[0]?.trimEnd() === "---";
+  const start = bodyStart(lines);
   const nodes: DiagramBox[] = [];
   const edges: DiagramArrow[] = [];
   const parents: { indent: number; id: string }[] = [];
   const top: string[] = [];
   lines.forEach((line, index) => {
-    if (properties) {
-      if (index && /^(?:---|\.\.\.)\s*$/.test(line)) properties = false;
-      return;
-    }
-    if (inFence(line)) return;
+    if (index < start || inFence(line)) return;
     const [, space = "", text = ""] = ITEM.exec(line) ?? [];
     if (!text || /^(?:[-*_]\s*){3,}$/.test(line.trim())) {
       // Text at the margin ends a list, so the next one starts at the top.

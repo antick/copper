@@ -54,6 +54,10 @@ describe("outlines", () => {
     expect(outline?.edges).toHaveLength(3);
   });
 
+  it("reads a note that starts with a divider", () => {
+    expect(outlineDiagram("---\nText\n\n- A\n", "T")?.nodes).toHaveLength(1);
+  });
+
   it("says when there is no list or too much of it", () => {
     expect(outlineDiagram("Just text\n\n---\n* * *", "A")).toBeNull();
     expect(() => outlineDiagram("- a\n".repeat(200), "A")).toThrow("200 cards");

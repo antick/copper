@@ -11,7 +11,6 @@ vi.mock("@/lib/copper", () => ({ copper: { backlinks: mocks } }));
 const mention = (path: string) => ({
   path,
   title: path.replace(".md", ""),
-  count: 1,
   snippet: { before: "See the ", match: "plan", after: " today" },
 });
 beforeEach(() => {

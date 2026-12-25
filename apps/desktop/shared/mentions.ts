@@ -63,15 +63,13 @@ export interface MentionSnippet {
 
 const AROUND = 48;
 
-/** The words around the first mention, and how many there are. */
+/** The words around the first mention, or null without one. */
 export function readMentions(
   source: string,
   names: readonly string[],
-): { count: number; snippet: MentionSnippet | null } {
-  let count = 0;
+): MentionSnippet | null {
   let snippet: MentionSnippet | null = null;
   replaceMentions(source, names, (written, line) => {
-    count += 1;
     if (!snippet) {
       const at = line.indexOf(written);
       const before = line.slice(0, at);
@@ -90,5 +88,5 @@ export function readMentions(
     }
     return written;
   });
-  return { count, snippet };
+  return snippet;
 }

@@ -15,7 +15,6 @@ export function list(vaultId: string, path: string): Promise<Backlink[]> {
 export interface NoteMention {
   path: string;
   title: string;
-  count: number;
   snippet: { before: string; match: string; after: string };
 }
 

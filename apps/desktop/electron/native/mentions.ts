@@ -14,7 +14,6 @@ import { visibleFolders, visibleNotes } from "./search";
 export interface NoteMention {
   path: string;
   title: string;
-  count: number;
   snippet: MentionSnippet;
 }
 
@@ -78,8 +77,8 @@ export function unlinkedMentions(
       // The file went away after it was indexed.
       continue;
     }
-    const { count, snippet } = readMentions(source, names);
-    if (snippet) mentions.push({ ...row, count, snippet });
+    const snippet = readMentions(source, names);
+    if (snippet) mentions.push({ ...row, snippet });
     if (mentions.length === MENTION_LIMIT) break;
   }
   return mentions;

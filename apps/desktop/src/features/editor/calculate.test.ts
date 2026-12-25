@@ -103,6 +103,10 @@ describe("places", () => {
     expect(line.slice(24, 27)).toBe("200");
   });
 
+  it("works below a divider that starts the note", () => {
+    expect(answer("---", "Text", "1 + 1 =")).toBe("2");
+  });
+
   it("leaves out properties and code", () => {
     expect(
       findCalculations(["---", "a = 1 + 1 =", "---", "```", "1 + 1 =", "```"]),

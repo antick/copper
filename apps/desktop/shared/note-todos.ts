@@ -1,6 +1,6 @@
 /** Checkboxes that people write in notes, with their due date and priority. */
 
-import { fenceTracker } from "./markdown-code";
+import { bodyStart, fenceTracker } from "./markdown-code";
 import { findBoards } from "./task-board";
 
 export const TODO_PRIORITIES = ["urgent", "high", "medium", "low"] as const;
@@ -63,13 +63,7 @@ export function findTodos(source: string): NoteTodo[] {
   // Most notes have no checkbox at all.
   if (!/\[[ xX]\]/.test(source)) return [];
   const lines = source.split("\n");
-  let first = 0;
-  if (lines[0]?.startsWith("---")) {
-    const end = lines.findIndex(
-      (line, index) => index > 0 && line.startsWith("---"),
-    );
-    if (end > 0) first = end + 1;
-  }
+  const first = bodyStart(lines);
   const boards = findBoards(lines);
   const inFence = fenceTracker();
   return lines.flatMap((line, index) => {

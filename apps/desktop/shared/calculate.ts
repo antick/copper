@@ -1,6 +1,6 @@
 /** Works out sums written in a note. It reads text and never runs it. */
 
-import { fenceTracker } from "./markdown-code";
+import { bodyStart, fenceTracker } from "./markdown-code";
 
 export interface Quantity {
   value: number;
@@ -486,13 +486,9 @@ function readLine(text: string): Line | null {
 export function findCalculations(lines: readonly string[]): Calculation[] {
   const inFence = fenceTracker();
   const parsed = new Map<number, Line>();
-  let properties = lines[0]?.trimEnd() === "---" && lines.length > 1;
+  const start = bodyStart(lines);
   lines.forEach((text, line) => {
-    if (properties) {
-      if (line && /^(?:---|\.\.\.)\s*$/.test(text)) properties = false;
-      return;
-    }
-    if (inFence(text)) return;
+    if (line < start || inFence(text)) return;
     const read = readLine(text);
     if (read) parsed.set(line, read);
   });
