@@ -246,3 +246,13 @@ plans distinguishable from implementation evidence.
 - [Typed shortcuts](../apps/desktop/shared/quick-issue.ts) and [tests](../apps/desktop/src/features/tasks/quick-issue.test.ts)
 - [Captured notes](../apps/desktop/electron/native/capture-note.ts) and [tests](../apps/desktop/electron/native/capture-note.test.ts)
 - [Electron acceptance script](../apps/desktop/scripts/test-linked-notes.mjs)
+
+## Calculations, command line and boards from outlines
+
+- [Calculation parser](../apps/desktop/shared/calculate.ts) and [tests](../apps/desktop/src/features/editor/calculate.test.ts)
+- [Answers in the editor](../apps/desktop/src/features/editor/extensions/calculations.ts), [offered text](../apps/desktop/src/features/editor/extensions/offers.ts) and [tests](../apps/desktop/src/features/editor/extensions/calculations.test.ts)
+- [Code languages](../apps/desktop/src/features/editor/guess-language.ts) and [tests](../apps/desktop/src/features/editor/guess-language.test.ts)
+- [Boxes, arrows and layout](../apps/desktop/shared/diagram.ts) and [tests](../apps/desktop/src/features/boards/diagram.test.ts)
+- [Commands](../apps/desktop/electron/native/command-line/run.ts), [safe retries](../apps/desktop/electron/native/command-line/receipts.ts), [added command](../apps/desktop/electron/native/command-line/launcher.ts) and [tests](../apps/desktop/electron/native/command-line/run.test.ts)
+- [User guide for the command line](../docs/command-line.md)
+- [Electron acceptance script](../apps/desktop/scripts/test-command-line.mjs)

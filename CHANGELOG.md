@@ -51,6 +51,11 @@
 - Type a date, priority and labels at the end of a new issue's title, such as `Call Sam tomorrow !! #work`.
 - Quick capture can save a note or an issue as well as a Journal entry.
 - Undo a status change of an issue.
+- End a sum with `=` in a note to get its answer, then press `Tab` to add it. Sums can use names such as `Days = 3`, percentages, units, money and functions. Added answers change when their numbers do. Turn it off in Settings → Editor.
+- Use `copper` in a terminal, a script or an AI agent to search and read notes and to add notes, issues, Journal entries and boards. Add the command in Settings → Workspace. See [docs/command-line.md](docs/command-line.md).
+- Make a board from the nested list in a note with **New board from outline**, or let the assistant draw one with **Draw note as board with AI**.
+- Add the text you copied to Quick capture with a button, or start with it.
+- A code block without a language offers the one it looks like.
 
 ### Changed
 
@@ -65,6 +70,7 @@
 
 ### Fixed
 
+- Notes show the signs in `2 * 3` and `snake_case`. They were hidden as if they marked bold or italic text.
 - Copper quits normally after Quick capture was opened. An error message kept it from closing.
 - Link addresses and code in the editor use the theme's colors. They were nearly invisible in dark themes.
 - A heading directly below a note's properties shows at its full size.
