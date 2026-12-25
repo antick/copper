@@ -309,6 +309,16 @@ as base64, which picks the file type from the image's signature. The page itself
 clipboard: it only sees what a paste event carries, and the right-click menu asks the main process to
 paste.
 
+### Task boards in notes
+A board is a block decoration over its Markdown, drawn by React into a container that keeps its
+identity while text around it changes. Each action parses the text, changes it with a pure function and
+writes it back as one editor change, so autosave, undo and conflict handling stay the same. Two HTML
+comments mark a board, because headings with checklists are common in notes that are not boards.
+
+### Journal editor
+Journal uses the note editor in a compact form without block handles, folding and the `/` menu. The
+entry stays Markdown, and drafts, conflicts and saving are unchanged.
+
 ## Risks / Trade-offs
 
 - [Bundle size grows with pdf.js] → Load the reader chunk lazily on first PDF open.

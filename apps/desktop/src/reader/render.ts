@@ -4,6 +4,9 @@ import hl from "highlight.js/lib/common";
 import MarkdownIt from "markdown-it";
 import { full } from "markdown-it-emoji";
 import footnote from "markdown-it-footnote";
+import { wantsDropCap } from "../../shared/drop-cap";
+import { imageAlt } from "../../shared/image-size";
+import { withoutBoardMarks } from "../../shared/task-board";
 import "katex/dist/katex.min.css";
 
 const parser = new MarkdownIt({
@@ -19,19 +22,39 @@ const parser = new MarkdownIt({
   .use(katex, { trust: false, maxSize: 20, throwOnError: false });
 parser.renderer.rules.image = (tokens, i) => {
   const token = tokens[i];
+  const { alt, width } = imageAlt(token.content);
   return (
-    '<img alt="' +
-    parser.utils.escapeHtml(token.content) +
+    "<img" +
+    (width ? ` width="${width}"` : "") +
+    ' alt="' +
+    parser.utils.escapeHtml(alt) +
     '" data-local="' +
     parser.utils.escapeHtml(String(token.attrGet("src") ?? "")) +
     '">'
   );
 };
-export function renderDocument(source: string) {
-  const fragment = DOMPurify.sanitize(parser.render(source), {
-    RETURN_DOM_FRAGMENT: true,
-    FORBID_TAGS: ["style", "iframe", "object"],
-  });
+/**
+ * Empties the lines of a note's properties, which would read as a heading.
+ * The lines stay, so the ones below keep their numbers.
+ */
+function withoutProperties(source: string): string {
+  const block = /^---\r?\n[\s\S]*?\r?\n---[ \t]*(?=\r?\n|$)/.exec(source)?.[0];
+  // Without a property inside, the lines are dividers around text.
+  if (!block || !/\n[\w"'-][^\n:]*:(?:\s|$)/.test(block)) return source;
+  return "\n".repeat(block.split("\n").length - 1) + source.slice(block.length);
+}
+
+export function renderDocument(
+  source: string,
+  { dropCap = wantsDropCap(source) }: { dropCap?: boolean } = {},
+) {
+  const fragment = DOMPurify.sanitize(
+    parser.render(withoutBoardMarks(withoutProperties(source))),
+    {
+      RETURN_DOM_FRAGMENT: true,
+      FORBID_TAGS: ["style", "iframe", "object"],
+    },
+  );
   if (!fragment) throw Error("Cannot render document");
   const ids = new Set<string>();
   const headings = Array.from(
@@ -64,6 +87,16 @@ export function renderDocument(source: string) {
       first.textContent = first.textContent?.slice(3) ?? "";
       paragraph.prepend(box);
     }
+  }
+  if (dropCap) {
+    const first = [...fragment.children].find(
+      (node) => !/^H[R1-6]$/.test(node.tagName),
+    );
+    if (
+      first?.tagName === "P" &&
+      /^["'“‘«(¿¡]?[\p{L}\p{N}]/u.test(first.textContent ?? "")
+    )
+      first.classList.add("drop-cap");
   }
   for (const quote of fragment.querySelectorAll("blockquote")) {
     if (
@@ -98,7 +131,7 @@ export async function diagram(code: Element) {
 // Move complete sibling sections, including any nested headings. The parser
 // excludes heading-like lines in fenced code and leaves text before the first heading in place.
 export function moveSection(source: string, from: number, to: number) {
-  const tokens = parser.parse(source, {});
+  const tokens = parser.parse(withoutProperties(source), {});
   const headings = tokens.filter((t) => t.type === "heading_open");
   const start = headings[from],
     end = headings[to];

@@ -1,3 +1,4 @@
+import { wantsDropCap } from "../../shared/drop-cap";
 import { diagram, renderDocument } from "./render";
 
 export type ExportFormat = "pdf" | "html";
@@ -61,6 +62,8 @@ h1, h2, h3, h4, h5, h6 { line-height: 1.25; margin: 1.6em 0 0.6em; break-after: 
 h1.export-title { margin-top: 0; }
 a { color: #773e25; }
 img { max-width: 100%; height: auto; }
+p.drop-cap { display: flow-root; }
+p.drop-cap::first-letter { float: left; padding: 0.07em 0.1em 0 0; font-size: 5.1em; font-weight: 700; line-height: 0.86; }
 pre, code { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }
 code { background: #f2efea; border-radius: 4px; padding: 0.1em 0.3em; }
 pre { background: #f6f4f0; border: 1px solid #e4dfd6; border-radius: 6px; padding: 0.8em 1em; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -95,7 +98,9 @@ export async function buildExportDocument({
   image: (ref: string) => Promise<string | undefined>;
 }) {
   const body = wikiLinksToText(stripFrontmatter(source));
-  const { fragment } = renderDocument(body);
+  const { fragment } = renderDocument(body, {
+    dropCap: wantsDropCap(source),
+  });
   const container = document.createElement("article");
   container.append(fragment);
 

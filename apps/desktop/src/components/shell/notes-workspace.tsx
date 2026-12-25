@@ -245,6 +245,7 @@ export function NotesWorkspace({
         }}
         reading={paneReading}
         onRead={() => setPaneReading(!paneReading)}
+        vaultId={vaultId}
         folderStyles={folderLooks.folderStyles}
         onOpenFolder={onOpenFolder}
         path={path}

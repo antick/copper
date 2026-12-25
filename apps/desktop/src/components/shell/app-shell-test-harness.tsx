@@ -54,6 +54,7 @@ const mocks = vi.hoisted(() => ({
     path.replace(/^Archive\//, ""),
   ),
   trashFile: vi.fn(async () => undefined),
+  stayOnTop: vi.fn(async (on?: boolean) => on ?? false),
   updateProperties: vi.fn(async () => undefined),
   exportNote: vi.fn(async (): Promise<"saved" | "canceled"> => "saved"),
 }));
@@ -87,6 +88,7 @@ vi.mock("@/lib/copper", () => ({
       subscribe: () => () => undefined,
     },
     system: {
+      stayOnTop: mocks.stayOnTop,
       appInfo: async () => ({
         name: "Copper",
         version: "0.1.0",

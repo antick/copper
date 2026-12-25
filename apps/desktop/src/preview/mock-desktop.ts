@@ -321,6 +321,7 @@ function noteFromFile(path: string) {
   };
 }
 
+let previewOnTop = false;
 let previewShapes: unknown[] = [];
 
 function dispatch(cmd: string, args?: Record<string, unknown>): unknown {
@@ -506,6 +507,10 @@ function dispatch(cmd: string, args?: Record<string, unknown>): unknown {
           properties: frontmatterFor(note.path).values,
         }));
     }
+    case "stay_on_top":
+      previewOnTop =
+        payload.on === undefined ? previewOnTop : payload.on === true;
+      return previewOnTop;
     case "edit_selection":
       document.execCommand(String(payload.action));
       return null;

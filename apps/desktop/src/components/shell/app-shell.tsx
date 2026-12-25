@@ -5,6 +5,7 @@ import { ActivityRail } from "@/components/shell/activity-rail";
 import { NotesWorkspace } from "@/components/shell/notes-workspace";
 import { NoticeBar, showNotice } from "@/components/shell/notice";
 import { StatusBar } from "@/components/shell/status-bar";
+import { useStayOnTop } from "@/components/shell/stay-on-top";
 import { useAppShellCommands } from "@/components/shell/use-app-shell-commands";
 import { useNoteWorkspaceActions } from "@/components/shell/use-note-workspace-actions";
 import { CommandMenu } from "@/components/ui/command-menu";
@@ -267,6 +268,7 @@ export function AppShell({
     },
   });
   const quiet = useQuietMode();
+  const stayOnTop = useStayOnTop();
   const canWriteQuietly =
     workspaceMode === "notes" &&
     !settingsOpen &&
@@ -487,6 +489,7 @@ export function AppShell({
     onNewDrawing: (kind) => void noteActions.createDrawing(kind),
     onNewFromTemplate: () => setTemplateOpen(true),
     onNewView: () => savedSearches.createView(),
+    onStayOnTop: () => void stayOnTop.toggle(),
     onRenameFile: canRenameFile ? noteActions.renameActiveFile : undefined,
     onOpenVault: () => void navigate({ to: "/welcome" }),
     onOpenAssistantSettings: openAssistantSettings,

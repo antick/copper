@@ -8,10 +8,17 @@ export function updateProperties(
 ) {
   const [source, revision] = readFile(root, path);
   const current = parseFrontmatter(source);
-  const next = writeFrontmatter(
-    { ...current, values: { ...current.values, ...values } },
-    source,
+  // An undefined value removes its property.
+  const merged = Object.fromEntries(
+    Object.entries({ ...current.values, ...values }).filter(
+      ([, value]) => value !== undefined,
+    ),
   );
+  const next = Object.keys(merged).length
+    ? writeFrontmatter({ ...current, values: merged }, source)
+    : Object.keys(current.values).length
+      ? current.body
+      : source;
   return [
     next,
     next === source ? revision : saveFile(root, path, next, revision.hash),

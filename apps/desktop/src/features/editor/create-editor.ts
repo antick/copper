@@ -30,6 +30,7 @@ import {
   type EditorCompletions,
   editorCompletions,
 } from "@/features/editor/extensions/completions";
+import { dropCap } from "@/features/editor/extensions/drop-cap";
 import { dropFiles } from "@/features/editor/extensions/drop-files";
 import { fenceBlocksField } from "@/features/editor/extensions/fence-blocks";
 import { folding } from "@/features/editor/extensions/folding";
@@ -51,6 +52,10 @@ import { type Rewrite, rewrites } from "@/features/editor/extensions/rewrite";
 import { richPaste } from "@/features/editor/extensions/rich-paste";
 import { searchReplace } from "@/features/editor/extensions/search";
 import { tags } from "@/features/editor/extensions/tags";
+import {
+  type EditorBoard,
+  taskBoards,
+} from "@/features/editor/extensions/task-boards";
 import { wikiLinks } from "@/features/editor/extensions/wiki-links";
 import { localImageLoader } from "@/features/editor/image-widget";
 import { markdownFormattingKeymap } from "@/features/editor/markdown-format";
@@ -80,8 +85,12 @@ export interface CreateCopperEditorOptions {
   completions?: EditorCompletions;
   /** Follows the passage that AI is rewriting. */
   onRewrite?: (rewrite: Rewrite | null) => void;
+  /** Draws task boards. Without it they stay Markdown. */
+  onBoards?: (boards: readonly EditorBoard[]) => void;
   livePreviewEnabled?: boolean;
   wrapping?: boolean;
+  /** A small field: no line handles, folding or `/` menu. */
+  compact?: boolean;
   ariaLabel?: string;
   placeholder?: string;
 }
@@ -97,9 +106,11 @@ export function createCopperEditor({
   onOpenLink,
   completions = {},
   onRewrite,
+  onBoards,
   loadImage,
   livePreviewEnabled = true,
   wrapping = true,
+  compact = false,
   ariaLabel,
   placeholder,
 }: CreateCopperEditorOptions): EditorView {
@@ -117,6 +128,8 @@ export function createCopperEditor({
           livePreviewEnabled,
           wrapping,
           completions,
+          compact,
+          onBoards,
         ),
       ),
       editable.of([]),
@@ -184,6 +197,8 @@ export function createCopperEditor({
     quiet,
     markdown,
     completions,
+    compact,
+    onBoards,
   });
   if (!markdown && path) {
     void loadSourceLanguage(path).then((support) => {
@@ -218,6 +233,8 @@ const presentations = new WeakMap<
     quiet: Compartment;
     markdown: boolean;
     completions: EditorCompletions;
+    compact: boolean;
+    onBoards: CreateCopperEditorOptions["onBoards"];
   }
 >();
 function presentationExtensions(
@@ -225,13 +242,17 @@ function presentationExtensions(
   preview: boolean,
   wrapping: boolean,
   completions: EditorCompletions,
+  compact: boolean,
+  onBoards: CreateCopperEditorOptions["onBoards"],
 ) {
   return [
     markdown && preview ? [] : [lineNumbers(), highlightActiveLineGutter()],
     markdown && preview ? livePreview() : [],
-    markdown ? editorCompletions(completions, preview) : [],
-    markdown && preview ? blockDragHandle : [],
-    markdown ? folding(!preview) : [],
+    markdown && preview && !compact ? dropCap : [],
+    markdown && preview && onBoards ? taskBoards(onBoards) : [],
+    markdown ? editorCompletions(completions, preview && !compact) : [],
+    markdown && preview && !compact ? blockDragHandle : [],
+    markdown && !compact ? folding(!preview) : [],
     wrapping ? EditorView.lineWrapping : [],
   ];
 }
@@ -249,6 +270,8 @@ export function reconfigureCopperEditor(
           preview,
           wrapping,
           presentation.completions,
+          presentation.compact,
+          presentation.onBoards,
         ),
       ),
     });

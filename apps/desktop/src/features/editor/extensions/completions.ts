@@ -31,6 +31,7 @@ const ICONS: Record<string, string> = {
   code: "M16 18l6-6-6-6M8 6l-6 6 6 6",
   divider: "M4 12h16",
   table: "M3 4h18v16H3zM3 10h18M10 4v16",
+  board: "M3 4h5v16H3zM10 4h5v10h-5zM17 4h4v13h-4z",
   template: "M6 2h12v20H6zM9 7h6M9 11h6M9 15h4",
 };
 const SVG = "http://www.w3.org/2000/svg";

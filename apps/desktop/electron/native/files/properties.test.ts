@@ -44,3 +44,14 @@ it("refuses stale editor writes without changing the external version", () => {
   );
   expect(readFile(root, "Note.md")[0]).toBe("External edit");
 });
+it("removes a property that is set to undefined", () => {
+  const root = fixture();
+  updateProperties(root, "Note.md", { tags: undefined });
+  expect(readFile(root, "Note.md")[0]).toBe(
+    "---\nstatus: todo\n---\nOriginal\n",
+  );
+  updateProperties(root, "Note.md", { status: undefined });
+  expect(readFile(root, "Note.md")[0]).toBe("Original\n");
+  updateProperties(root, "Note.md", { status: undefined });
+  expect(readFile(root, "Note.md")[0]).toBe("Original\n");
+});

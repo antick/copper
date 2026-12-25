@@ -223,3 +223,14 @@
     white-space: pre-wrap;
   }
 }
+.reader p.drop-cap {
+  display: flow-root;
+}
+.reader p.drop-cap::first-letter {
+  float: left;
+  padding: 0.07em 0.1em 0 0;
+  color: var(--syntax-heading);
+  font-size: 5.1em;
+  font-weight: 700;
+  line-height: 0.86;
+}

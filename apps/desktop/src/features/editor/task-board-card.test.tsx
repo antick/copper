@@ -1,0 +1,175 @@
+import { undo } from "@codemirror/commands";
+import type { EditorView } from "@codemirror/view";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useEffect, useRef, useState } from "react";
+import { describe, expect, it } from "vitest";
+import {
+  createCopperEditor,
+  setCopperEditorReadOnly,
+} from "@/features/editor/create-editor";
+import { noteHeadings } from "@/features/editor/extensions/note-headings";
+import {
+  boardsOf,
+  type EditorBoard,
+} from "@/features/editor/extensions/task-boards";
+import { TaskBoardCard, taskLabel } from "@/features/editor/task-board-card";
+import { renderDocument } from "@/reader/render";
+
+const DOC = `Intro
+
+<!-- task-board -->
+## To do
+- [ ] Tram tour (12 Apr)
+- [ ] Buy a jacket
+
+## Done
+- [x] Flights
+<!-- /task-board -->
+
+After
+`;
+
+let view: EditorView;
+function Harness({ doc }: { doc: string }) {
+  const host = useRef<HTMLDivElement>(null);
+  const [boards, setBoards] = useState<readonly EditorBoard[]>([]);
+  const [editor, setEditor] = useState<EditorView | null>(null);
+  useEffect(() => {
+    if (!host.current) return;
+    view = createCopperEditor({
+      parent: host.current,
+      doc,
+      onBoards: setBoards,
+    });
+    setEditor(view);
+    setBoards(boardsOf(view.state));
+    return () => view.destroy();
+  }, [doc]);
+  return (
+    <>
+      <div ref={host} />
+      {editor
+        ? boards.map((board) => (
+            <TaskBoardCard key={board.from} view={editor} board={board} />
+          ))
+        : null}
+    </>
+  );
+}
+const open = (doc = DOC) => {
+  render(<Harness doc={doc} />);
+  return userEvent.setup();
+};
+const text = () => view.state.doc.toString();
+const column = (name: string) => screen.getByRole("region", { name });
+
+describe("a board in a note", () => {
+  it("shows columns and cards and changes the checklist", async () => {
+    const user = open();
+    expect(within(column("To do")).getByText("Tram tour")).toBeVisible();
+    expect(within(column("To do")).getByText("12 Apr")).toBeVisible();
+    await user.click(screen.getByRole("checkbox", { name: "Buy a jacket" }));
+    expect(text()).toContain("- [x] Buy a jacket");
+    await user.click(
+      screen.getByRole("button", { name: "Actions for Buy a jacket" }),
+    );
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Move to Done" }),
+    );
+    expect(text()).toBe(
+      DOC.replace("- [ ] Buy a jacket\n", "").replace(
+        "- [x] Flights",
+        "- [x] Flights\n- [x] Buy a jacket",
+      ),
+    );
+    undo(view);
+    undo(view);
+    expect(text()).toBe(DOC);
+  });
+
+  it("adds several tasks, edits one and cancels with Escape", async () => {
+    const user = open();
+    await user.click(screen.getByRole("button", { name: "Add task to To do" }));
+    await user.keyboard("One{Enter}Two{Enter}{Escape}");
+    expect(text()).toContain("- [ ] Buy a jacket\n- [ ] One\n- [ ] Two\n");
+    await user.click(
+      within(column("To do")).getByRole("button", { name: "One" }),
+    );
+    await user.keyboard("Changed{Enter}");
+    expect(text()).toContain("- [ ] Changed\n- [ ] Two\n");
+    const before = text();
+    await user.click(
+      within(column("To do")).getByRole("button", { name: "Two" }),
+    );
+    await user.keyboard("No{Escape}");
+    expect(text()).toBe(before);
+  });
+
+  it("switches to Markdown and back without a change", async () => {
+    const user = open();
+    expect(noteHeadings(view.state)).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Edit as Markdown" }));
+    expect(view.dom.textContent).toContain("Tram tour (12 Apr)");
+    expect(noteHeadings(view.state)).toHaveLength(2);
+    await user.click(screen.getByRole("button", { name: "Show as board" }));
+    expect(column("Done")).toBeVisible();
+    expect(text()).toBe(DOC);
+  });
+
+  it("keeps text typed right beside it on its own line", () => {
+    open();
+    const type = (at: number, insert: string) =>
+      view.dispatch({
+        changes: { from: at, insert },
+        selection: { anchor: at + insert.length },
+        userEvent: "input.type",
+      });
+    const board = () => boardsOf(view.state)[0];
+    type(board().from, "a");
+    expect(text()).toContain("\na\n<!-- task-board -->");
+    expect(view.state.selection.main.head).toBe(board().from - 1);
+    type(board().to, "b");
+    expect(text()).toContain("<!-- /task-board -->\nb\n");
+    expect(
+      view.state.doc.sliceString(0, view.state.selection.main.head),
+    ).toMatch(/b$/);
+    expect(boardsOf(view.state)).toHaveLength(1);
+  });
+
+  it("keeps the same board while the note around it changes", () => {
+    open();
+    const { container } = boardsOf(view.state)[0];
+    view.dispatch({ changes: { from: 0, insert: "More\n" } });
+    expect(boardsOf(view.state)[0].container).toBe(container);
+  });
+
+  it("draws an image and a link beside a board only once", () => {
+    open(`${DOC}[[Note]] ![Map](https://a.b/m.png)\n`);
+    expect(view.dom.querySelectorAll(".copper-inline-image-load")).toHaveLength(
+      1,
+    );
+  });
+
+  it("can't be changed in a read-only note", async () => {
+    const user = open();
+    setCopperEditorReadOnly(view, true);
+    await user.click(screen.getByRole("checkbox", { name: "Buy a jacket" }));
+    expect(text()).toBe(DOC);
+  });
+
+  it("reads as headings and tasks in reading mode", () => {
+    const { fragment } = renderDocument(DOC);
+    expect(fragment.textContent).not.toContain("task-board");
+    expect(fragment.querySelectorAll("h2")).toHaveLength(2);
+    expect(fragment.querySelectorAll("li")).toHaveLength(3);
+  });
+});
+
+it("shows a task without its marks", () => {
+  expect(taskLabel("**Buy** [[Food|bread]] and [milk](x) (Fri)")).toEqual({
+    text: "Buy bread and milk",
+    note: "Fri",
+  });
+  expect(taskLabel("snake_case_name *now*").text).toBe("snake_case_name now");
+});

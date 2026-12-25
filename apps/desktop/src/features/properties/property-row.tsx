@@ -13,7 +13,10 @@ export function PropertyRow({
   onChange: (value: unknown) => void;
   suggestions?: readonly Suggestion[];
 }) {
-  const label = name.charAt(0).toUpperCase() + name.slice(1);
+  const words = name.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+  const label = /[a-z][A-Z]/.test(name)
+    ? words.charAt(0).toUpperCase() + words.slice(1)
+    : name.charAt(0).toUpperCase() + name.slice(1);
   const key = name.toLowerCase();
 
   if (key === "type" || key === "status") {

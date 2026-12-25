@@ -332,7 +332,11 @@ export const JournalEntryCard = memo(function JournalEntryCard({
                 This entry changed on disk while you were editing. The latest
                 version is shown below; your text is kept in the editor.
               </p>
-              <JournalMarkdown source={entry.body} tasksDisabled />
+              <JournalMarkdown
+                source={entry.body}
+                tasksDisabled
+                vaultId={vaultId}
+              />
               <div className="copper-journal-conflict-actions">
                 <button
                   type="button"
@@ -355,6 +359,7 @@ export const JournalEntryCard = memo(function JournalEntryCard({
             </div>
           ) : null}
           <JournalTextArea
+            vaultId={vaultId}
             label="Edit journal entry"
             value={draft}
             onChange={setDraft}
@@ -386,6 +391,7 @@ export const JournalEntryCard = memo(function JournalEntryCard({
       ) : (
         <JournalMarkdown
           source={entry.body}
+          vaultId={vaultId}
           tasksDisabled={busy || entry.archived}
           onToggleTask={(line) => handlers.onToggleTask(entry, line)}
           onSelectTag={handlers.onSelectTag}

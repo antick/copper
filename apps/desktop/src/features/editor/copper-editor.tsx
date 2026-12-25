@@ -33,6 +33,10 @@ import {
   type Rewrite,
   startRewrite,
 } from "@/features/editor/extensions/rewrite";
+import {
+  boardsOf,
+  type EditorBoard,
+} from "@/features/editor/extensions/task-boards";
 import { ExternalChangeBanner } from "@/features/editor/external-change-banner";
 import { loadVaultImage } from "@/features/editor/load-vault-image";
 import {
@@ -48,6 +52,7 @@ import { NoteOutline } from "@/features/editor/note-outline";
 import { QuietBar } from "@/features/editor/quiet-bar";
 import { useQuietMode } from "@/features/editor/quiet-mode";
 import { RewriteCard } from "@/features/editor/rewrite-card";
+import { TaskBoardCard } from "@/features/editor/task-board-card";
 import { UnavailableDocumentDraft } from "@/features/editor/unavailable-document-draft";
 import {
   type DocumentSaveStatus,
@@ -121,6 +126,7 @@ export function CopperEditor({
   const viewRef = useRef<EditorView | null>(null);
   const [view, setView] = useState<EditorView | null>(null);
   const [rewrite, setRewrite] = useState<Rewrite | null>(null);
+  const [boards, setBoards] = useState<readonly EditorBoard[]>([]);
   const quiet = useQuietMode();
   const settings = useSettings();
   const document = useEditorDocument(vaultId, path, onSaveStatus);
@@ -377,6 +383,7 @@ export function CopperEditor({
         );
       },
       onRewrite: setRewrite,
+      onBoards: setBoards,
       completions: {
         path,
         suggestLinks: (text) => copper.search.suggestLinks(vaultId, text, path),
@@ -427,6 +434,7 @@ export function CopperEditor({
     });
     viewRef.current = view;
     setView(view);
+    setBoards(boardsOf(view.state));
     setCopperEditorReadOnly(view, isDocumentWriteLocked(vaultId, path));
   }, [
     document.query.data,
@@ -448,6 +456,7 @@ export function CopperEditor({
     viewRef.current = null;
     setView(null);
     setRewrite(null);
+    setBoards([]);
   }, [document.missing]);
 
   useLayoutEffect(() => {
@@ -578,6 +587,15 @@ export function CopperEditor({
         <NoteOutline view={view} />
       ) : null}
       {view && quietHere ? <QuietBar view={view} /> : null}
+      {view
+        ? boards.map((board) => (
+            <TaskBoardCard
+              key={boardKey(board.container)}
+              view={view}
+              board={board}
+            />
+          ))
+        : null}
       {view && rewrite ? (
         <RewriteCard
           key={rewrite.original}
@@ -588,6 +606,15 @@ export function CopperEditor({
       ) : null}
     </div>
   );
+}
+
+const boardKeys = new WeakMap<HTMLElement, number>();
+let lastBoardKey = 0;
+/** A board keeps its key while the note around it changes. */
+function boardKey(container: HTMLElement) {
+  const key = boardKeys.get(container) ?? ++lastBoardKey;
+  boardKeys.set(container, key);
+  return key;
 }
 
 const messageOf = (cause: unknown) =>

@@ -88,6 +88,11 @@ All work lands in one pull request, one commit per task group.
 - [x] 11.10 #45 Hidden folders; tests
 - [x] 11.11 #46 Paste images and formatted text, and paste as plain text; tests
 - [x] 11.12 #47 Formatting shortcuts that no longer clash with app shortcuts; tests
+- [x] 11.13 #48 Resize images in notes; tests
+- [x] 11.14 #49 Write Journal entries in the note editor, with pasted images shown in entries; tests
+- [x] 11.15 #50 Task boards in notes; tests
+- [x] 11.16 #51 Stay on top
+- [x] 11.17 #52 Large first letter; tests
 
 ## 9. Verification
 

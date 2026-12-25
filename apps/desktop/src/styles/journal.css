@@ -258,24 +258,44 @@
   box-shadow: none;
 }
 
-.copper-journal-textarea {
-  display: block;
-  width: 100%;
-  min-height: 72px;
-  max-height: 50vh;
-  padding: 12px 14px 4px;
-  border: 0;
-  outline: 0;
+.copper-journal-text .cm-editor {
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
   background: transparent;
   color: var(--text-primary);
-  font: inherit;
-  font-size: 14px;
-  line-height: 1.55;
-  resize: none;
 }
 
-.copper-journal-textarea::placeholder {
+.copper-journal-text .cm-scroller {
+  min-height: 72px;
+  max-height: 50vh;
+  overflow: auto;
+}
+
+.copper-journal-text .cm-content {
+  max-width: none;
+  margin: 0;
+  padding: 12px 8px 4px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.copper-journal-text .cm-placeholder {
   color: var(--text-tertiary);
+}
+
+.copper-journal-image {
+  display: block;
+  margin: 6px 0;
+}
+
+.copper-journal-image img {
+  display: block;
+  max-width: 100%;
+  max-height: 420px;
+  border-radius: 9px;
+}
+
+.copper-journal-image img[style] {
+  max-height: none;
 }
 
 .copper-journal-format-actions {

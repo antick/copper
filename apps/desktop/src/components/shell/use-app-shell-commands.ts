@@ -45,6 +45,7 @@ export function useAppShellCommands({
   onNewDrawing,
   onNewFromTemplate,
   onNewView,
+  onStayOnTop,
   onRenameFile,
   onOpenVault,
   onOpenAssistantSettings,
@@ -65,6 +66,7 @@ export function useAppShellCommands({
   onNewDrawing: (kind: "canvas" | "sketch") => void;
   onNewFromTemplate: () => void;
   onNewView: () => void;
+  onStayOnTop: () => void;
   onRenameFile?: () => void;
   onOpenVault: () => void;
   onOpenAssistantSettings: () => void;
@@ -92,6 +94,7 @@ export function useAppShellCommands({
       registerCommand("new-note-from-template", onNewFromTemplate),
       registerCommand("new-view", onNewView),
       registerCommand("quiet-writing", toggleQuietMode),
+      registerCommand("stay-on-top", onStayOnTop),
       registerCommand("assistant-rewrite", () =>
         dispatchTaskEvent(REWRITE_SELECTION_EVENT),
       ),

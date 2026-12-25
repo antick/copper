@@ -64,6 +64,11 @@ feature exists but the adopted behavior is missing. **New** means it is not in C
 | 45 | Hide folders from the Vault | New | notes-workspace, settings-session |
 | 46 | Paste images and formatted text into a note | New | markdown-editor |
 | 47 | Shortcuts for more formats | Partial (bold, italic and link) | markdown-editor |
+| 48 | Resize images in a note | New | markdown-editor |
+| 49 | Formatting and images while writing in Journal | New | journal |
+| 50 | Task boards inside a note | New | markdown-editor |
+| 51 | Keep the window on top | New | desktop-platform |
+| 52 | Large first letter | New | markdown-editor |
 
 ## What Changes
 
@@ -99,7 +104,8 @@ feature exists but the adopted behavior is missing. **New** means it is not in C
 - `markdown-editor`: invalid frontmatter errors, block moves and opening links with Cmd/Ctrl+click.
 - `notes-workspace`: folder counts, saved searches and PDFs in the note list.
 - `settings-session`: new Library, Assistant, Templates and Hidden folders settings sections.
-- `journal`: month calendar and day view.
+- `journal`: month calendar, day view, and formatting and images while writing.
+- `desktop-platform`: keep the window on top.
 - `properties-backlinks`: property suggestions and labelled links.
 
 ## Non-goals

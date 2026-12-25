@@ -6,6 +6,8 @@ import type {
 import type { EditorView } from "@codemirror/view";
 import { frontmatterEnd } from "@/features/editor/extensions/live-preview-decorations";
 
+import { NEW_BOARD } from "../../../../shared/task-board";
+
 const SLASH_ITEMS = [
   { label: "Heading 1", apply: "# ", type: "heading" },
   { label: "Heading 2", apply: "## ", type: "heading" },
@@ -21,6 +23,7 @@ const SLASH_ITEMS = [
     apply: "| Column | Column |\n| --- | --- |\n|  |  |\n",
     type: "table",
   },
+  { label: "Task board", apply: NEW_BOARD, type: "board" },
 ] as const;
 
 export interface EditorTemplate {

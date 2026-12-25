@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, shell } from "electron";
+import { app, dialog, shell } from "electron";
 import { backlinksFor } from "../native/backlinks";
 import { followBoardRename } from "../native/boards";
 import { CopperError } from "../native/errors";
@@ -91,6 +91,7 @@ import type {
   UpdateProjectWorkflowInput,
 } from "../native/tasks/types";
 import { APP_IDENTITY } from "./identity";
+import { mainWindow } from "./security";
 import { appState } from "./state";
 import { stopVaultWatcher, watchVault } from "./watch";
 
@@ -128,11 +129,13 @@ export async function handleCommand(
         version: app.getVersion(),
         platform: platformName(),
       };
+    case "stay_on_top": {
+      if (typeof args.on === "boolean") mainWindow()?.setAlwaysOnTop(args.on);
+      return mainWindow()?.isAlwaysOnTop() ?? false;
+    }
     case "edit_selection": {
       // The page itself may not read the clipboard.
-      const contents = (
-        BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
-      )?.webContents;
+      const contents = mainWindow()?.webContents;
       if (args.action === "cut") contents?.cut();
       else if (args.action === "copy") contents?.copy();
       else if (args.action === "paste-plain") contents?.pasteAndMatchStyle();

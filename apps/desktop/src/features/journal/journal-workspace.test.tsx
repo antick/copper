@@ -40,6 +40,10 @@ const mocks = vi.hoisted(() => ({
   })),
 }));
 
+vi.mock(
+  "@/features/journal/journal-editor",
+  () => import("@/features/journal/journal-editor-test-double"),
+);
 vi.mock("@/lib/copper", async () => {
   const service = await import("@/preview/preview-journal-service");
   const call =

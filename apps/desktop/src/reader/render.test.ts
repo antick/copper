@@ -31,3 +31,16 @@ it("moves nested content with its parent and ignores fenced headings", () => {
   );
   expect(moveSection(text, 0, 1)).toBe(text);
 });
+
+it("leaves a note's properties out of the text and of section moves", () => {
+  const source = "---\ntype: trip\ntags: [a]\n---\n# One\n\nx\n\n# Two\n";
+  const { fragment, headings } = renderDocument(source);
+  expect(headings.map(({ label }) => label)).toEqual(["One", "Two"]);
+  expect(fragment.textContent).not.toContain("trip");
+  expect(moveSection(source, 1, 0)).toBe(
+    "---\ntype: trip\ntags: [a]\n---\n# Two\n# One\n\nx\n\n",
+  );
+  expect(
+    renderDocument("---\nJust text\n---\nMore").fragment.textContent,
+  ).toContain("Just text");
+});

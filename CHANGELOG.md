@@ -29,6 +29,11 @@
 - Paste screenshots and copied images into a note. They are saved in your attachments folder.
 - Text pasted from web pages and documents keeps its headings, lists, links, tables and code as Markdown. `Ctrl+Shift+V` or `⇧⌘V` pastes plain text.
 - Format with the keyboard: headings, lists, tasks, quotes, code and strikethrough. Use a shortcut again to remove the format. Settings → Hotkeys lists them all.
+- Resize an image in a note by dragging a corner or picking a size. The width is kept in the note as `![Map|400](map.png)`.
+- Journal shows formatting, images and link suggestions while you write. Pasted images appear in the entry.
+- Add a **Task board** from the `/` menu: columns of cards inside a note, saved as headings and a checklist. Cards moved to Done are checked.
+- Keep Copper above other windows with the pin in the top bar.
+- Give a note a large first letter from its three-dot menu.
 - Right-click in a note for clipboard actions, formatting, a link to the current heading, AI actions and **Create issue from text**.
 - The Properties panel suggests names and values you already use.
 - Give folders an icon and color, see a note's folders above its title and jump between headings with the mini outline at the note's edge.
@@ -43,6 +48,7 @@
 
 ### Fixed
 
+- Reading mode no longer shows a note's properties as a heading.
 - `Ctrl+B` in a note no longer hides the left sidebar as well, and `Ctrl+K` no longer adds a link and opens the command palette at once. `Ctrl+K` links selected text, and opens the palette when nothing is selected.
 - `Ctrl+/` in a note no longer adds a comment while it switches Live Preview.
 - Links to files dropped into a note in a folder now open, and names with spaces or brackets work.

@@ -206,7 +206,8 @@ your templates. Templates are the notes in the `Templates` folder; they can use
 `{{title}}`, `{{date}}` and `{{time}}`. Choose **New view…** from the Folders **+**
 menu to see notes as a table or board, filtered and grouped by their properties.
 Paste images and formatted text straight into a note; `Ctrl+Shift+V` pastes plain
-text. **Quiet writing** in the three-dot menu hides everything but the note.
+text. Click an image to change its size, or type `/` and choose **Task board** for
+columns of tasks inside a note. **Quiet writing** in the three-dot menu hides everything but the note.
 
 `Archive/` at the Vault root is reserved and hidden from the tree. **Archive**
 moves a Markdown note to `Archive/<original-relative-path>` in the same Vault;

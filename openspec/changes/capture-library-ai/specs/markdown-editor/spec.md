@@ -241,3 +241,51 @@ key is used again. A key the editor used SHALL NOT also run an app command.
 
 - **WHEN** the user presses Ctrl+K in the editor
 - **THEN** selected text becomes a link, and without a selection the command palette opens
+
+### Requirement: Image sizes
+
+The system SHALL let the user resize an image in a note by dragging a corner or choosing a size, and
+SHALL store the width after the image's text, such as `![Map|400](map.png)`. Reading mode and exports
+SHALL use the width.
+
+#### Scenario: Drag a corner
+
+- **WHEN** the user drags a corner until the image is 400 pixels wide
+- **THEN** the image's text ends in `|400` and one undo brings the old size back
+
+#### Scenario: Back to the default
+
+- **WHEN** the user chooses Auto
+- **THEN** the width is removed from the note
+
+### Requirement: Task boards
+
+The system SHALL show a checklist between `<!-- task-board -->` and `<!-- /task-board -->` as columns
+of cards, one column for each heading. Tasks and columns can be added, edited, moved and deleted, by
+pointer and by menu. Lines the board does not know SHALL be kept. A task SHALL be checked when it moves
+into a column named Done, Complete, Completed or Finished, and unchecked when it leaves.
+
+#### Scenario: Drag a task to Done
+
+- **WHEN** the user drags a card from To do to Done
+- **THEN** its line moves under the Done heading as `- [x]`, and one undo puts it back
+
+#### Scenario: Edit as Markdown
+
+- **WHEN** the user chooses Edit as Markdown
+- **THEN** the headings and tasks show as text until the user shows the board again
+
+#### Scenario: Other checklists
+
+- **WHEN** a checklist is not between the comments
+- **THEN** it stays an ordinary checklist
+
+### Requirement: Large first letter
+
+The system SHALL draw the first letter of a note's first paragraph large when the property `dropCap`
+is true, in the editor, reading mode and exports. The note's menu SHALL turn it on and off.
+
+#### Scenario: Turn off
+
+- **WHEN** the user turns the large first letter off
+- **THEN** the property is removed and the text does not change

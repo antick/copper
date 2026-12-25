@@ -6,6 +6,7 @@ export type CommandId =
   | "new-note-from-template"
   | "new-view"
   | "quiet-writing"
+  | "stay-on-top"
   | "assistant-rewrite"
   | "open-vault"
   | "quick-open"
@@ -222,6 +223,11 @@ export const commandDefinitions: CommandDefinition[] = [
   {
     id: "quiet-writing",
     label: "Quiet writing",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "stay-on-top",
+    label: "Stay on top of other windows",
     shortcut: { mac: "", default: "" },
   },
   {

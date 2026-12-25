@@ -25,7 +25,9 @@ import {
 import type React from "react";
 import { type ReactNode, useRef, useState } from "react";
 import { DocumentTitle } from "@/components/shell/document-title";
+import { DropCapItem } from "@/components/shell/drop-cap-item";
 import { focusEditorPane } from "@/components/shell/editor-pane-focus";
+import { StayOnTopButton } from "@/components/shell/stay-on-top";
 import { WorkspaceTopBar } from "@/components/shell/workspace-top-bar";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -122,11 +124,13 @@ export function EditorPane({
   onDropTabOnEditor,
   folderStyles,
   onOpenFolder,
+  vaultId,
 }: {
   children?: ReactNode;
   label?: string;
   folderStyles?: FolderStyles;
   onOpenFolder?: (folder: string) => void;
+  vaultId?: string;
   paneId?: number;
   onClosePane?: () => void;
   canAddPane?: boolean;
@@ -232,6 +236,7 @@ export function EditorPane({
         onToggleNavigation={onToggleNoteList}
         actions={
           <>
+            {navigationControls ? <StayOnTopButton /> : null}
             {path && (
               <FocusLink
                 target={{
@@ -419,6 +424,9 @@ export function EditorPane({
                         <PenLine size={14} strokeWidth={1.75} />
                         Quiet writing
                       </DropdownMenu.Item>
+                      {vaultId && path && !archived ? (
+                        <DropCapItem vaultId={vaultId} path={path} />
+                      ) : null}
                       {onExport ? (
                         <>
                           <DropdownMenu.Separator className="copper-menu-separator" />

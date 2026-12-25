@@ -16,3 +16,8 @@ export function editSelection(
 ) {
   return copperInvoke<null>("edit_selection", { action });
 }
+
+/** Keeps the window above others, or only asks when `on` is left out. */
+export function stayOnTop(on?: boolean): Promise<boolean> {
+  return copperInvoke<boolean>("stay_on_top", on === undefined ? {} : { on });
+}

@@ -136,6 +136,7 @@ const commands: Record<string, Record<string, Rule>> = {
     hash: optional(text),
   },
   app_info: {},
+  stay_on_top: { on: optional(boolean) },
   edit_selection: {
     action: (value) =>
       ["cut", "copy", "paste", "paste-plain"].includes(value as string),

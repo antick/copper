@@ -5,6 +5,11 @@ import { contentSecurityPolicy, trustedRendererUrl } from "./security-policy";
 let trustedWindow: BrowserWindow | undefined;
 let trustedLocation = "";
 
+/** The window that commands come from. */
+export function mainWindow(): BrowserWindow | undefined {
+  return trustedWindow?.isDestroyed() ? undefined : trustedWindow;
+}
+
 export function assertTrustedSender(event: IpcMainInvokeEvent): void {
   if (
     !trustedWindow ||
