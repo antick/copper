@@ -81,7 +81,7 @@ try {
   await button(/All Notes/).waitFor();
 
   // Palette: finds a note by its text, and runs with the keyboard alone.
-  await page.keyboard.press("Control+k");
+  await page.keyboard.press("ControlOrMeta+k");
   await page.keyboard.type("runner");
   const palette = dialogOf("Command palette");
   await palette.getByRole("group", { name: "In notes" }).waitFor();
@@ -105,7 +105,7 @@ try {
   console.log("ok mentions");
 
   // Editor: a drawn table and a preview of the linked note.
-  await page.keyboard.press("Control+p");
+  await page.keyboard.press("ControlOrMeta+p");
   await page.keyboard.type("plan");
   await page.keyboard.press("Enter");
   await page.locator(".cm-copper-table td", { hasText: "North" }).waitFor();
@@ -162,7 +162,7 @@ try {
   // History: Git is off until it is allowed. A restore can be undone.
   const before = read("Plan.md");
   await openPlan();
-  await page.keyboard.press("Control+k");
+  await page.keyboard.press("ControlOrMeta+k");
   await page.keyboard.type("version history");
   await page.keyboard.press("Enter");
   const history = dialogOf("Version history");
@@ -182,7 +182,7 @@ try {
 
   // Capture: the small window saves an issue and a note, and nothing else.
   const opened = app.waitForEvent("window", { timeout: 8000 });
-  await page.keyboard.press("Control+k");
+  await page.keyboard.press("ControlOrMeta+k");
   await page.keyboard.type("quick capture");
   await page.keyboard.press("Enter");
   const capture = await opened;
@@ -191,7 +191,7 @@ try {
   await capture.locator(".cm-content").click();
   await capture.keyboard.type("Water beans tomorrow !!! #garden");
   await capture.getByText("High", { exact: true }).waitFor();
-  await capture.keyboard.press("Control+Enter");
+  await capture.keyboard.press("ControlOrMeta+Enter");
   const issues = path.join(vault, ".copper", "tasks", "issues");
   await until(
     () => fs.readdirSync(issues).some((name) => name.includes("water-beans")),
@@ -226,7 +226,7 @@ try {
   console.log("ok capture");
 
   async function openPlan() {
-    await page.keyboard.press("Control+p");
+    await page.keyboard.press("ControlOrMeta+p");
     await page.keyboard.type("plan");
     await page.keyboard.press("Enter");
     await page.locator(".cm-content", { hasText: "Beans in May" }).waitFor();
@@ -238,13 +238,14 @@ try {
   throw error;
 } finally {
   const exited = new Promise((resolve) => app.process().once("exit", resolve));
-  // Playwright's close waits for the capture window, which only hides.
+  // Playwright's close waits for the capture window, which only hides. Under
+  // Playwright, quitting can take some seconds on macOS.
   await app
     .evaluate(({ app: copper }) => void setTimeout(() => copper.quit(), 50))
     .catch(() => {});
   quit = await Promise.race([
     exited.then(() => true),
-    new Promise((resolve) => setTimeout(() => resolve(false), 8000)),
+    new Promise((resolve) => setTimeout(() => resolve(false), 15_000)),
   ]);
   if (!quit) app.process().kill("SIGKILL");
   await exited;
