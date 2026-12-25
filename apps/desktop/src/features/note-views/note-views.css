@@ -172,6 +172,12 @@
   text-align: left;
 }
 
+.copper-note-table tbody td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .copper-note-table tbody tr:hover {
   background: var(--hover-bg);
 }

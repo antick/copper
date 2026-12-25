@@ -8,17 +8,21 @@ import {
 } from "@codemirror/view";
 
 class CheckboxWidget extends WidgetType {
-  constructor(private readonly checked: boolean) {
+  constructor(
+    private readonly checked: boolean,
+    private readonly label: string,
+  ) {
     super();
   }
   eq(other: CheckboxWidget) {
-    return this.checked === other.checked;
+    return this.checked === other.checked && this.label === other.label;
   }
   toDOM(view: EditorView) {
     const input = document.createElement("input");
     input.type = "checkbox";
     input.checked = this.checked;
     input.className = "cm-copper-task";
+    input.setAttribute("aria-label", this.label);
     input.addEventListener("mousedown", (event) => event.preventDefault());
     input.addEventListener("click", (event) => {
       event.preventDefault();
@@ -71,7 +75,12 @@ function build(view: EditorView) {
       builder.add(
         from,
         from + 3,
-        Decoration.replace({ widget: new CheckboxWidget(match[1] !== " ") }),
+        Decoration.replace({
+          widget: new CheckboxWidget(
+            match[1] !== " ",
+            line.text.slice(match[0].length).trim() || "Task",
+          ),
+        }),
       );
     }
   }

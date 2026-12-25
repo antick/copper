@@ -44,11 +44,9 @@ function build(state: EditorState): DecorationSet {
   if (head > 0 && head <= end) {
     return Decoration.none;
   }
-  const to = Math.min(end + 1, state.doc.length);
-  if (to <= 0) {
-    return Decoration.none;
-  }
-  return Decoration.set([hideFrontmatter.range(0, to)]);
+  // Whole lines only: with the line break included, the next line would lose
+  // its own look, such as a heading's size.
+  return Decoration.set([hideFrontmatter.range(0, end)]);
 }
 
 export const hiddenFrontmatter = StateField.define<DecorationSet>({

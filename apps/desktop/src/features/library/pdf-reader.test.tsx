@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
     | undefined,
   readBinary: vi.fn(),
   fs: undefined as ((event: unknown) => void) | undefined,
+  resize: () => {},
 }));
 const PAGE = "The cat sat. The cat ran.";
 // pdf.js needs a real canvas, so the page and its text layer are drawn here.
@@ -113,6 +114,17 @@ async function setup() {
   };
   return { select, user: userEvent.setup() };
 }
+
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    constructor(callback: () => void) {
+      mocks.resize = callback;
+    }
+    observe() {}
+    disconnect() {}
+  },
+);
 
 beforeEach(() => {
   mocks.readBinary.mockReset().mockImplementation(async () => new Uint8Array());
@@ -279,4 +291,21 @@ it("opens at a page asked for while the PDF is still loading", async () => {
   expect(mocks.viewer?.currentPageNumber).toBe(2);
   requestPdfPage({ vaultId: "v", path: "Library/paper.pdf", page: 1 });
   expect(mocks.viewer?.currentPageNumber).toBe(1);
+});
+
+it("keeps the page as wide as the reader until the user zooms", async () => {
+  await setup();
+  let scale = "page-width";
+  const set = vi.fn((value: string) => {
+    scale = value;
+  });
+  Object.defineProperty(mocks.viewer, "currentScaleValue", {
+    get: () => scale,
+    set,
+  });
+  mocks.resize();
+  expect(set).toHaveBeenCalledWith("page-width");
+  scale = "1.2";
+  mocks.resize();
+  expect(set).toHaveBeenCalledTimes(1);
 });

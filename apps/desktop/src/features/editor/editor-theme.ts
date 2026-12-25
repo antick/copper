@@ -233,6 +233,7 @@ export const copperEditorTheme = EditorView.theme({
   },
   ".cm-copper-h3": { fontSize: "1.1em", fontWeight: 600 },
   ".cm-copper-task": {
+    accentColor: "var(--accent)",
     marginRight: "8px",
   },
 });

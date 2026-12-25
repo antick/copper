@@ -892,6 +892,10 @@ textarea,
   flex-shrink: 0;
 }
 
+[aria-current="true"] > .copper-note-body .copper-note-time {
+  color: var(--text-secondary);
+}
+
 .copper-chip {
   border-radius: 999px;
   background: var(--accent-muted);
@@ -1002,6 +1006,15 @@ textarea,
     width: min(var(--properties-width), calc(100% - 24px));
     border-left: 1px solid var(--border-subtle);
     box-shadow: -12px 0 28px rgba(28, 27, 25, 0.12);
+  }
+}
+
+/* Leave the note enough room for its text and top bar. */
+@media (max-width: 960px) {
+  .copper-panes:not(.copper-panes-tasks) {
+    grid-template-columns:
+      min(var(--left-sidebar-width), 168px) 1px
+      min(var(--note-list-width), 208px) 1px minmax(0, 1fr) 0 0;
   }
 }
 

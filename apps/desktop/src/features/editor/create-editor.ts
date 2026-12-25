@@ -1,7 +1,6 @@
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import {
   bracketMatching,
-  defaultHighlightStyle,
   indentOnInput,
   syntaxHighlighting,
 } from "@codemirror/language";
@@ -22,6 +21,7 @@ import {
   lineNumbers,
   rectangularSelection,
 } from "@codemirror/view";
+import { copperHighlightStyle } from "@/features/editor/editor-highlight";
 import { copperEditorTheme } from "@/features/editor/editor-theme";
 import { editorTypography } from "@/features/editor/editor-typography";
 import { blockDragHandle } from "@/features/editor/extensions/block-drag-handle";
@@ -147,7 +147,7 @@ export function createCopperEditor({
       rectangularSelection(),
       indentOnInput(),
       bracketMatching(),
-      syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+      syntaxHighlighting(copperHighlightStyle),
       language.of(markdown ? markdownLanguageSupport() : []),
       copperEditorTheme,
       editorTypography(),

@@ -419,7 +419,8 @@
 .copper-hidden-folders {
   display: grid;
   gap: 6px;
-  min-width: 220px;
+  width: 100%;
+  max-width: 220px;
 }
 
 .copper-hidden-folders ul {

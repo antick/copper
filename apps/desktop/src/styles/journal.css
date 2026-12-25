@@ -822,7 +822,6 @@
 
 .copper-journal-calendar td button[data-outside] {
   color: var(--text-tertiary);
-  opacity: 0.6;
 }
 
 .copper-journal-calendar td button[data-entries]::after {

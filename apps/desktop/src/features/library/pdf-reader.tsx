@@ -236,6 +236,13 @@ export function PdfReader({
     bus.on("textlayerrendered", (event: { pageNumber: number }) =>
       drawPage(event.pageNumber),
     );
+    // Opening a panel or resizing the window keeps the page as wide as the
+    // reader, until the user picks another zoom.
+    const resized = new ResizeObserver(() => {
+      if (viewer.pagesCount && viewer.currentScaleValue === "page-width")
+        viewer.currentScaleValue = "page-width";
+    });
+    resized.observe(container);
     const onMatches = (event: {
       matchesCount?: { current: number; total: number };
     }) => {
@@ -270,6 +277,7 @@ export function PdfReader({
 
     return () => {
       disposed = true;
+      resized.disconnect();
       clearHighlightGroups(readerId);
       pdfViewer.current = null;
       eventBus.current = null;

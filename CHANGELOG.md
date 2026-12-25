@@ -48,6 +48,10 @@
 
 ### Fixed
 
+- Link addresses and code in the editor use the theme's colors. They were nearly invisible in dark themes.
+- A heading directly below a note's properties shows at its full size.
+- In a small window, the note keeps enough room for its text and its top bar buttons.
+- Checkboxes in notes have names for screen readers.
 - Reading mode no longer shows a note's properties as a heading.
 - `Ctrl+B` in a note no longer hides the left sidebar as well, and `Ctrl+K` no longer adds a link and opens the command palette at once. `Ctrl+K` links selected text, and opens the palette when nothing is selected.
 - `Ctrl+/` in a note no longer adds a comment while it switches Live Preview.

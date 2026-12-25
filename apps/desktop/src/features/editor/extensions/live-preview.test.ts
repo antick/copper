@@ -23,4 +23,19 @@ describe("live preview markers", () => {
     view.destroy();
     parent.remove();
   });
+
+  it("keeps a heading's size right after the properties, and names tasks", () => {
+    const parent = document.createElement("div");
+    document.body.append(parent);
+    const view = createCopperEditor({
+      parent,
+      doc: "---\ntype: essay\n---\n# Title\n\n- [ ] Buy milk\n",
+    });
+    expect(view.dom.querySelector(".cm-copper-h1")).toHaveTextContent("Title");
+    expect(
+      view.dom.querySelector('input[aria-label="Buy milk"]'),
+    ).not.toBeNull();
+    view.destroy();
+    parent.remove();
+  });
 });
