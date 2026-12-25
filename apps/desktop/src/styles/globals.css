@@ -1215,49 +1215,119 @@ textarea,
   inset: 0;
   z-index: 80;
   background: rgba(28, 27, 25, 0.24);
-  display: flex;
-  justify-content: center;
-  padding-top: 12vh;
 }
 
 .copper-command-menu {
-  width: min(520px, calc(100% - 32px));
+  position: fixed;
+  z-index: 81;
+  top: 12vh;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  width: min(600px, calc(100% - 32px));
+  max-height: min(520px, 76vh);
+  transform: translateX(-50%);
   border: 1px solid var(--border-subtle);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--elevated-bg);
+  box-shadow: 0 16px 48px rgba(28, 27, 25, 0.22);
   overflow: hidden;
 }
 
-.copper-command-menu input {
-  width: 100%;
-  border: 0;
+.copper-command-input {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
   border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+.copper-command-input input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
   background: transparent;
-  padding: 10px 12px;
+  padding: 13px 0;
+  color: var(--text-primary);
+  font-size: 15px;
   outline: none;
 }
 
-.copper-command-menu ul {
-  margin: 0;
-  padding: 4px;
-  list-style: none;
-  max-height: 320px;
+.copper-command-list {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 6px 8px;
   overflow: auto;
   overscroll-behavior: contain;
 }
 
-.copper-command-menu button {
-  display: flex;
-  width: 100%;
-  justify-content: space-between;
-  border: 0;
-  background: transparent;
-  padding: 6px 8px;
-  border-radius: 4px;
+.copper-command-group {
+  padding: 8px 8px 4px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 500;
 }
 
-.copper-command-menu button:hover {
+.copper-command-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.copper-command-item > svg {
+  flex: none;
+  color: var(--text-secondary);
+}
+
+.copper-command-item[aria-selected="true"] {
   background: var(--hover-bg);
+}
+
+.copper-command-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.copper-command-detail {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.copper-command-item kbd {
+  margin-left: auto;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.copper-command-footer {
+  display: flex;
+  gap: 16px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.copper-command-footer kbd {
+  margin-right: 2px;
+}
+
+@media (forced-colors: active) {
+  .copper-command-item[aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }
 
 .copper-search-overlay {

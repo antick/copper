@@ -24,6 +24,7 @@ import {
   collectSupportedFilePaths,
   type FileTreeNode,
 } from "@/features/file-tree/types";
+import { journalNotePath } from "@/features/journal/journal-notes";
 import {
   companionNote,
   NOTE_RESTORED_EVENT,
@@ -292,6 +293,35 @@ export function useNoteWorkspaceActions({
     }
   }
 
+  /** Creates a note called after what the user typed, and opens it. */
+  async function createNamedNote(title: string) {
+    if (!vaultId) return;
+    const targetFolder = nav === "folder" && folder ? `${folder}/` : "";
+    const tree = queryClient.getQueryData<FileTreeNode>(
+      vaultKeys.tree(vaultId),
+    );
+    const names = [
+      ...collectSupportedFilePaths(tree),
+      ...notes.map((note) => note.path),
+    ].flatMap((path) =>
+      path.startsWith(targetFolder) ? [path.slice(targetFolder.length)] : [],
+    );
+    const path = `${targetFolder}${journalNotePath(title, new Set(names))}`;
+    try {
+      // A name the file can't have still shows in full as the title.
+      await copper.files.createFile(
+        vaultId,
+        path,
+        fileStem(path) === title ? "" : `# ${title}\n\n`,
+      );
+      await copper.search.indexFile(vaultId, path);
+      await refreshVaultData();
+      openPinned(path);
+    } catch (error) {
+      window.alert(operationError("Couldn’t create a note", error));
+    }
+  }
+
   /** Creates a note from a template, named by the user. */
   async function createFromTemplate(templatePath: string, name: string) {
     if (!vaultId) return;
@@ -405,6 +435,7 @@ export function useNoteWorkspaceActions({
     renameActiveFile,
     moveActiveArchive,
     createNote,
+    createNamedNote,
   };
 }
 

@@ -1,6 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { type ReactNode, useEffect, useReducer, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 import { ActivityRail } from "@/components/shell/activity-rail";
 import { NotesWorkspace } from "@/components/shell/notes-workspace";
 import { NoticeBar, showNotice } from "@/components/shell/notice";
@@ -509,6 +516,15 @@ export function AppShell({
     onOpenAssistantSettings: openAssistantSettings,
   });
 
+  const searchPalette = useCallback(
+    (query: string) =>
+      vaultId ? copper.search.query(vaultId, query) : Promise.resolve([]),
+    [vaultId],
+  );
+
+  const createNamedNote = (title: string) =>
+    void noteActions.createNamedNote(title);
+
   const favoriteNotes = favoriteHits(session.favorites, allNotes.data ?? []);
   const listTitle = searchInput
     ? "Search"
@@ -888,15 +904,11 @@ export function AppShell({
           setQuickOpen(false);
         }}
         platform={appInfo.data?.platform}
-        extraItems={
-          quickOpen
-            ? (allNotes.data ?? []).map((note) => ({
-                id: `note:${note.path}`,
-                label: note.title || note.path,
-                run: () => noteActions.openPinned(note.path),
-              }))
-            : []
-        }
+        first={quickOpen ? "notes" : "commands"}
+        notes={allNotes.data}
+        searchText={searchPalette}
+        onOpenNote={noteActions.openPinned}
+        onCreateNote={vaultId ? createNamedNote : undefined}
       />
       <VaultSearchDialog
         open={vaultSearchOpen}
