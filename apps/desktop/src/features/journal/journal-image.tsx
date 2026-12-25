@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { loadVaultImage } from "@/features/editor/load-vault-image";
+import { useVaultImage } from "@/features/editor/use-vault-image";
 import { imageAlt } from "../../../shared/image-size";
+
+function decoded(target: string) {
+  try {
+    return decodeURIComponent(target);
+  } catch {
+    // A stray percent sign is part of the name.
+    return target;
+  }
+}
 
 /** Shows a Vault image in an entry. Other addresses stay as their text. */
 export function JournalImage({
@@ -13,8 +22,6 @@ export function JournalImage({
   text: string;
 }) {
   const { alt, width } = imageAlt(text);
-  const [url, setUrl] = useState<string>();
-  const [failed, setFailed] = useState(false);
   const [near, setNear] = useState(false);
   const place = useRef<HTMLSpanElement>(null);
   const local =
@@ -35,31 +42,10 @@ export function JournalImage({
     return () => observer.disconnect();
   }, [local]);
 
-  useEffect(() => {
-    if (!vaultId || !local || !near) return;
-    let live = true;
-    let loaded: string | undefined;
-    let path = target;
-    try {
-      path = decodeURIComponent(target);
-    } catch {
-      // A stray percent sign is part of the name.
-    }
-    setFailed(false);
-    loadVaultImage(vaultId, path).then(
-      (image) => {
-        if (!live) return URL.revokeObjectURL(image.url);
-        loaded = image.url;
-        setUrl(image.url);
-      },
-      () => live && setFailed(true),
-    );
-    return () => {
-      live = false;
-      setUrl(undefined);
-      if (loaded) URL.revokeObjectURL(loaded);
-    };
-  }, [vaultId, local, near, target]);
+  const { url, failed } = useVaultImage(
+    vaultId ?? "",
+    local && near ? decoded(target) : undefined,
+  );
 
   if (!local) return <span>{alt}</span>;
   return (

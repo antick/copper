@@ -333,6 +333,11 @@ Markdown. Entries SHALL show images from the Vault. Web images SHALL NOT be load
 - **WHEN** the user pastes an image and saves the entry
 - **THEN** the timeline shows the image in the entry
 
+#### Scenario: Image arrives after its entry
+
+- **WHEN** an entry shows an image that is not in the Vault yet and the file then appears
+- **THEN** the entry shows the image without opening Journal again
+
 #### Scenario: Save with the keyboard
 
 - **WHEN** the user presses Ctrl+Enter or Command+Enter
