@@ -5,6 +5,7 @@ export type CommandId =
   | "quick-capture"
   | "new-board"
   | "new-sketch"
+  | "board-from-outline"
   | "new-note-from-template"
   | "new-view"
   | "quiet-writing"
@@ -49,6 +50,7 @@ export type CommandId =
   | "assistant-explain"
   | "assistant-organize"
   | "assistant-links"
+  | "assistant-diagram"
   | "assistant-settings";
 
 export interface CommandDefinition {
@@ -220,6 +222,11 @@ export const commandDefinitions: CommandDefinition[] = [
     shortcut: { mac: "", default: "" },
   },
   {
+    id: "board-from-outline",
+    label: "New board from outline",
+    shortcut: { mac: "", default: "" },
+  },
+  {
     id: "new-sketch",
     label: "New sketch",
     shortcut: { mac: "", default: "" },
@@ -297,6 +304,11 @@ export const commandDefinitions: CommandDefinition[] = [
   {
     id: "assistant-organize",
     label: "Suggest tags, folder and issues with AI",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "assistant-diagram",
+    label: "Draw note as board with AI",
     shortcut: { mac: "", default: "" },
   },
   {

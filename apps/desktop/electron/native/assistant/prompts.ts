@@ -106,6 +106,14 @@ Keep the language and Markdown style of the text. Answer with the new text only:
         system: cited,
         prompt: `${content}\n\nThese are the user's journal entries for ${options.period}. Write a recap addressed to them. Use ## headings, choosing only those that apply: Highlights, Progress, Decisions, Open threads. Use short bullets, and cite every bullet.`,
       };
+    case "diagram":
+      return {
+        system: RULES,
+        prompt: `${content}\n\nDraw this as a diagram of its main ideas or steps. Answer with one JSON object and nothing else:
+{"nodes": [{"id": "a", "text": "", "shape": "rectangle"}], "edges": [{"from": "a", "to": "b", "label": ""}]}
+- "nodes": 3 to 25 boxes. Each has a short unique id and a text of a few words. "shape" is "rectangle", "ellipse" for a start or an end, or "diamond" for a decision.
+- "edges": arrows between two different ids. Add a "label" only where the arrow needs one, such as "yes".`,
+      };
     case "organize":
       return {
         system: RULES,

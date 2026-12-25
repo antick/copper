@@ -184,6 +184,9 @@ const commands: Record<string, Record<string, Rule>> = {
   cancel_web_clip: { requestId: text },
   capture_note: { ...vault, body: text },
   open_capture: {},
+  terminal_command: {
+    action: optional((value) => value === "add" || value === "remove"),
+  },
   capture_shortcut: {},
   capture_state: {},
   capture_close: {},
@@ -303,7 +306,7 @@ const commands: Record<string, Record<string, Rule>> = {
   assistant_run: {
     requestId: text,
     task: (value) =>
-      ["summary", "explain", "organize", "rewrite"].includes(
+      ["summary", "explain", "organize", "diagram", "rewrite"].includes(
         value as string,
       ),
     template: optional(text),

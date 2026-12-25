@@ -4,7 +4,7 @@ import type { JournalEntry } from "@/lib/copper/journal";
 /** What the assistant panel works on. */
 export type AssistantTarget =
   | {
-      kind: "summary" | "organize" | "links";
+      kind: "summary" | "organize" | "links" | "diagram";
       path: string;
     }
   | { kind: "explain"; path: string; quote: string; page?: number }

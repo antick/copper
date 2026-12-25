@@ -537,6 +537,7 @@ export function AppShell({
     onCreateNote: () => void noteActions.createNote(),
     onAddPdfToLibrary: () => void noteActions.addPdfToLibrary(),
     onNewDrawing: (kind) => void noteActions.createDrawing(kind),
+    onBoardFromOutline: (path) => void noteActions.createOutlineBoard(path),
     onNewFromTemplate: () => setTemplateOpen(true),
     onClipPage: () => setClipOpen(true),
     onNewView: () => savedSearches.createView(),
@@ -899,6 +900,7 @@ export function AppShell({
             ? []
             : ([
                 "note-history",
+                "board-from-outline",
                 "export-note-pdf",
                 "export-note-html",
               ] as const)),
@@ -929,7 +931,11 @@ export function AppShell({
           ...(canWriteQuietly ? [] : (["quiet-writing"] as const)),
           ...(assistant.ready && workspaceMode === "notes" && activeIsMarkdown
             ? []
-            : (["assistant-organize", "assistant-links"] as const)),
+            : ([
+                "assistant-organize",
+                "assistant-links",
+                "assistant-diagram",
+              ] as const)),
           ...(workspaceMode === "notes" && session.split
             ? []
             : ([

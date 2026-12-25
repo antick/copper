@@ -8,6 +8,7 @@ import {
 } from "react";
 import { showNotice } from "@/components/shell/notice";
 import { renameAssistantPath } from "@/features/assistant/assistant-store";
+import { createDiagramBoard } from "@/features/boards/create-diagram-board";
 import {
   type DrawingKind,
   emptyDrawing,
@@ -43,6 +44,7 @@ import { flushOpenDocuments } from "@/lib/copper/events";
 import type { RenameResult } from "@/lib/copper/files";
 import type { SearchHit } from "@/lib/copper/search";
 import { fileName, fileStem } from "@/lib/paths";
+import { outlineDiagram } from "../../../shared/diagram";
 import type { WebClipResult } from "../../../shared/web-clip";
 
 const UNCHECKED =
@@ -369,6 +371,23 @@ export function useNoteWorkspaceActions({
     }
   }
 
+  /** Makes a board from the nested list in a note and opens it. */
+  async function createOutlineBoard(path: string) {
+    if (!vaultId) return;
+    try {
+      await flushOpenDocuments(vaultId);
+      const [contents] = await copper.files.read(vaultId, path);
+      const outline = outlineDiagram(contents, fileStem(path));
+      if (!outline) {
+        showNotice({ text: "This note has no list to make a board from." });
+        return;
+      }
+      openPinned(await createDiagramBoard(queryClient, vaultId, path, outline));
+    } catch (error) {
+      showNotice({ text: operationError("Couldn’t create a board", error) });
+    }
+  }
+
   /** Copies a PDF chosen in a native dialog into the library folder. */
   async function addPdfToLibrary() {
     if (!vaultId) return;
@@ -413,6 +432,7 @@ export function useNoteWorkspaceActions({
 
   return {
     createDrawing,
+    createOutlineBoard,
     createFromTemplate,
     reportLinks,
     addPdfToLibrary,

@@ -218,6 +218,7 @@ export type AssistantTask =
   | "summary"
   | "explain"
   | "organize"
+  | "diagram"
   | "rewrite"
   | "link"
   | "recap";

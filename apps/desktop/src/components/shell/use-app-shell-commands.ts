@@ -45,6 +45,7 @@ export function useAppShellCommands({
   onCreateNote,
   onAddPdfToLibrary,
   onNewDrawing,
+  onBoardFromOutline,
   onNewFromTemplate,
   onClipPage,
   onNewView,
@@ -68,6 +69,7 @@ export function useAppShellCommands({
   onCreateNote: () => void;
   onAddPdfToLibrary: () => void;
   onNewDrawing: (kind: "canvas" | "sketch") => void;
+  onBoardFromOutline: (path: string) => void;
   onNewFromTemplate: () => void;
   onClipPage: () => void;
   onNewView: () => void;
@@ -99,6 +101,9 @@ export function useAppShellCommands({
       registerCommand("quick-capture", () => void copper.capture.open()),
       registerCommand("new-board", () => onNewDrawing("canvas")),
       registerCommand("new-sketch", () => onNewDrawing("sketch")),
+      registerCommand("board-from-outline", () => {
+        if (session.activePath) onBoardFromOutline(session.activePath);
+      }),
       registerCommand("new-note-from-template", onNewFromTemplate),
       registerCommand("new-view", onNewView),
       registerCommand("quiet-writing", toggleQuietMode),
@@ -210,6 +215,10 @@ export function useAppShellCommands({
       registerCommand("assistant-organize", () => {
         if (session.activePath)
           openAssistant({ kind: "organize", path: session.activePath });
+      }),
+      registerCommand("assistant-diagram", () => {
+        if (session.activePath)
+          openAssistant({ kind: "diagram", path: session.activePath });
       }),
       registerCommand("assistant-links", () => {
         if (session.activePath)

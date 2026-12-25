@@ -20,6 +20,7 @@ const mock = vi.hoisted(() => ({
   read: vi.fn(async () => ["---\ntags: [old]\n---\nBody", { hash: "h" }]),
   save: vi.fn(async () => ({ hash: "h2" })),
   updateProperties: vi.fn(async () => ["", { hash: "h2" }]),
+  createFile: vi.fn(async () => ""),
   createIssue: vi.fn(async () => ({ id: "COP-1" })),
 }));
 vi.mock("@/features/settings/settings-provider", async (original) => {
@@ -45,6 +46,7 @@ vi.mock("@/lib/copper", () => ({
     files: {
       read: mock.read,
       save: mock.save,
+      createFile: mock.createFile,
       tree: async () => ({
         name: "",
         path: "",
@@ -242,6 +244,29 @@ describe("AssistantPanel", () => {
       title: "Call Sam",
       body: "From [a.md](../../../Projects/a.md)",
     });
+  });
+
+  it("makes a board only when asked, and refuses an answer it can't read", async () => {
+    mock.run.mockResolvedValueOnce(answer("Sorry, no."));
+    const user = setup({ kind: "diagram", path: "Notes/a.md" });
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "could not be read",
+    );
+    mock.run.mockResolvedValueOnce(
+      answer(
+        '{"nodes":[{"id":"a","text":"Idea"},{"id":"b","text":"Plan"}],"edges":[{"from":"a","to":"b"}]}',
+      ),
+    );
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("2 cards, 1 arrow")).toBeInTheDocument();
+    expect(mock.createFile).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Create board" }));
+    expect(await screen.findByText("Saved as a board.canvas")).toBeVisible();
+    expect(mock.createFile).toHaveBeenCalledWith(
+      "v",
+      "Notes/a board.canvas",
+      expect.stringContaining('"text": "Idea"'),
+    );
   });
 
   it.each([

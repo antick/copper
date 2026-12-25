@@ -31,12 +31,14 @@ export function uniqueDrawingPath(
   kind: DrawingKind,
   folder: string,
   existing: ReadonlySet<string>,
+  name?: string,
 ): string {
-  const { stem, extension } = NAMES[kind];
+  const { extension } = NAMES[kind];
+  const stem = name || NAMES[kind].stem;
   const lower = new Set([...existing].map((path) => path.toLowerCase()));
   for (let n = 1; ; n += 1) {
-    const name = `${stem}${n === 1 ? "" : ` ${n}`}${extension}`;
-    const path = folder ? `${folder}/${name}` : name;
+    const file = `${stem}${n === 1 ? "" : ` ${n}`}${extension}`;
+    const path = folder ? `${folder}/${file}` : file;
     if (!lower.has(path.toLowerCase())) return path;
   }
 }

@@ -32,6 +32,7 @@ import {
 } from "@/features/assistant/note-insertions";
 import { useAssistantState } from "@/features/assistant/queries";
 import { useAssistantRun } from "@/features/assistant/use-assistant-run";
+import { createDiagramBoard } from "@/features/boards/create-diagram-board";
 import { MarkdownBlock } from "@/features/boards/markdown-block";
 import { withDocumentWriteLock } from "@/features/editor/document-write-lock";
 import { fileKeys } from "@/features/editor/file-keys";
@@ -62,6 +63,7 @@ import {
   SUMMARY_TEMPLATES,
   type SummaryTemplate,
 } from "../../../shared/assistant";
+import { type Diagram, parseDiagram } from "../../../shared/diagram";
 import {
   isArchivedPath,
   isHiddenTaskContent,
@@ -99,6 +101,7 @@ export function AssistantPanel({
     organize: "Organize",
     entry: "Organize",
     links: "Summarize links",
+    diagram: "Draw as board",
   };
   const subject =
     target.kind === "entry"
@@ -152,6 +155,8 @@ function TargetView({
       return <LinksView path={target.path} {...props} />;
     case "organize":
       return <OrganizeView path={target.path} {...props} />;
+    case "diagram":
+      return <DiagramView path={target.path} {...props} />;
     case "entry":
       return <OrganizeView entry={target.entry} {...props} />;
   }
@@ -261,17 +266,21 @@ function useWrite() {
       setState({ error: errorText(error) });
     }
   }, []);
-  return { ...state, run, reset: () => setState({}) };
+  const reset = useCallback(() => setState({}), []);
+  return { ...state, run, reset };
 }
 
 function WriteButton({
   write,
   label,
+  done = "Added to",
   onWrite,
   onOpenPath,
 }: {
   write: ReturnType<typeof useWrite>;
   label: string;
+  /** What the note says before the name of the file. */
+  done?: string;
   onWrite: () => Promise<string>;
   onOpenPath: (path: string) => void;
 }) {
@@ -281,7 +290,9 @@ function WriteButton({
       {path ? (
         <div className="copper-assistant-actions" role="status">
           <Check size={14} aria-hidden />
-          <span>Added to {fileName(path)}</span>
+          <span>
+            {done} {fileName(path)}
+          </span>
           <button
             type="button"
             className="copper-settings-action"
@@ -579,6 +590,89 @@ function ExplainView({
           onWrite={insert}
           onOpenPath={onOpenPath}
         />
+      ) : null}
+    </>
+  );
+}
+
+const count = (amount: number, word: string) =>
+  `${amount} ${word}${amount === 1 ? "" : "s"}`;
+
+function DiagramView({
+  path,
+  vaultId,
+  onOpenPath,
+  onOpenSettings,
+}: PanelProps & { path: string }) {
+  const queryClient = useQueryClient();
+  const { status, result, error, code, start, cancel } =
+    useAssistantRun<AssistantResult>();
+  const write = useWrite();
+  const { reset } = write;
+  const draw = useCallback(() => {
+    reset();
+    void start(async (requestId, signal) => {
+      const sources = await readSources(vaultId, path);
+      signal.throwIfAborted();
+      return copper.assistant.run({ requestId, task: "diagram", sources });
+    });
+  }, [path, reset, start, vaultId]);
+  // Runs once, not again when the file moves.
+  const firstRun = useRef(draw);
+  useEffect(() => firstRun.current(), []);
+
+  const parsed = useMemo<{ value?: Diagram; error?: string }>(() => {
+    if (!result) return {};
+    try {
+      return { value: parseDiagram(result.text) };
+    } catch {
+      return { error: "The model’s answer could not be read. Try again." };
+    }
+  }, [result]);
+  const { value } = parsed;
+  return (
+    <>
+      <p className="copper-assistant-note">
+        Nothing is saved until you create the board.
+      </p>
+      {status === "running" ? (
+        <Running label="Finding boxes and arrows…" onCancel={cancel} />
+      ) : (
+        <button type="button" className="copper-settings-action" onClick={draw}>
+          Draw again
+        </button>
+      )}
+      {error || parsed.error ? (
+        <RunError
+          message={error ?? parsed.error ?? ""}
+          code={code}
+          onRetry={draw}
+          onOpenSettings={onOpenSettings}
+        />
+      ) : null}
+      {value ? (
+        <>
+          <section>
+            <h3>
+              {count(value.nodes.length, "card")},{" "}
+              {count(value.edges.length, "arrow")}
+            </h3>
+            <ul className="copper-assistant-list">
+              {value.nodes.map(({ id, text }) => (
+                <li key={id}>{text}</li>
+              ))}
+            </ul>
+          </section>
+          <WriteButton
+            write={write}
+            label="Create board"
+            done="Saved as"
+            onWrite={() =>
+              createDiagramBoard(queryClient, vaultId, path, value)
+            }
+            onOpenPath={onOpenPath}
+          />
+        </>
       ) : null}
     </>
   );
