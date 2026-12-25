@@ -42,8 +42,22 @@
 - Switch the Journal activity grid to a month calendar and choose a day to see its entries.
 - Hide folders from the file tree, lists, search and link suggestions, from the folder's menu or in Settings → Files & Links.
 
+- See the checkboxes of all your notes under **To-dos**: due today, upcoming, all or done. Give one a date or priority, move overdue ones to today, or turn one into an issue. Dates are kept in the note as `[due:: 2026-12-31]`.
+- Read earlier versions of a note with **Version history…** in a Vault that uses Git. Compare what changed, restore a version and undo it.
+- Rest the pointer on a link to preview the note behind it.
+- Tables and callouts are drawn while you write. Click a table cell to edit it.
+- The Properties panel lists notes that mention the open note without a link. Link them one at a time or all at once.
+- Type a date, priority and labels at the end of a new issue's title, such as `Call Sam tomorrow !! #work`.
+- Quick capture can save a note or an issue as well as a Journal entry.
+- Undo a status change of an issue.
+
 ### Changed
 
+- `⌘K` and `⌘P`, or `Ctrl+K` and `Ctrl+P`, open one list of commands and notes. It finds the text of notes, works with the arrow keys and can create a note.
+- The note list shows each note's folder, first image and finished to-dos.
+- The sidebar and the work have calmer surfaces without dividers. Issue status and priority have their own marks, and grouping and order moved into **Display**.
+- Wiki links show the note's name while the cursor is on another line. Links to issues open the issue in Tasks.
+- The search index rebuilds once on upgrade.
 - The `/` menu matches Copper's other menus.
 - Journal entries sit on a timeline: a rail with a dot per entry, pill-shaped day labels, timestamps in small monospace capitals and rounder cards. The rail follows every light and dark theme and turns solid when the system asks for more contrast.
 - Invalid frontmatter now shows the line and reason in the editor and the Properties panel, and live preview keeps the broken block visible until it is fixed.

@@ -345,14 +345,14 @@ Markdown. Entries SHALL show images from the Vault. Web images SHALL NOT be load
 
 ### Requirement: Quick capture
 
-The system SHALL offer a small window that saves a Journal entry without opening the main window. It
-SHALL open from the shortcut in Settings, the command palette and `copper --capture`.
+The system SHALL offer a small window that saves a Journal entry, a note or an issue without opening
+the main window. It SHALL open from the shortcut in Settings, the command palette and `copper --capture`.
 
 #### Scenario: Capture from another app
 
 - **WHEN** the user opens the capture window, writes text and saves it
-- **THEN** a Journal entry is added to the Vault on screen, or to the last one used, and the window
-  closes
+- **THEN** it is added as a Journal entry, unless another kind was chosen, to the Vault on screen or
+  the last one used, and the window closes
 
 #### Scenario: Copper is not running
 
@@ -378,3 +378,20 @@ SHALL open from the shortcut in Settings, the command palette and `copper --capt
 
 - **WHEN** the capture window asks for another Vault or for a command that it does not need
 - **THEN** the main process refuses
+
+#### Scenario: Save as a note
+
+- **WHEN** the user picks Note
+- **THEN** a new note named after the first line is created in the Inbox folder, or at the top of the
+  Vault without one, and an existing note never changes
+
+#### Scenario: Save as an issue
+
+- **WHEN** the user picks Issue
+- **THEN** the first line becomes the title, with typed shortcuts read from it, and the rest the
+  description
+
+#### Scenario: Next capture
+
+- **WHEN** the window opens again
+- **THEN** it saves the same kind as the last time
