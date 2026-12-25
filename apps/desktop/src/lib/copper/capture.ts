@@ -13,6 +13,11 @@ export function shortcut(): Promise<CaptureShortcutState> {
   return copperInvoke<CaptureShortcutState>("capture_shortcut");
 }
 
+/** Saves the text as a new note and returns its path. */
+export function note(vaultId: string, body: string): Promise<string> {
+  return copperInvoke<string>("capture_note", { vaultId, body });
+}
+
 /** Only the capture window itself can use the rest. */
 export function state(): Promise<CaptureState> {
   return copperInvoke<CaptureState>("capture_state");

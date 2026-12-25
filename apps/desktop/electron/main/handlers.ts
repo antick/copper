@@ -9,6 +9,7 @@ import {
 import type { WebClip } from "../../shared/web-clip";
 import { followRecapFolders } from "../native/assistant/config";
 import { backlinksFor } from "../native/backlinks";
+import { captureNote } from "../native/capture-note";
 import { CopperError } from "../native/errors";
 import { importAttachment, savePastedImage } from "../native/files/attachments";
 import { moveProperty, updateProperties } from "../native/files/properties";
@@ -330,6 +331,12 @@ export async function handleCommand(
     case "cancel_web_clip":
       clips.get(str("requestId"))?.abort();
       return null;
+    case "capture_note":
+      return captureNote(
+        vaultRoot(str("vaultId")),
+        dbPath(str("vaultId")),
+        str("body"),
+      );
     case "create_library_note":
       return ensureCompanionNote(
         vaultRoot(str("vaultId")),

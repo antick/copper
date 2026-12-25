@@ -25,6 +25,8 @@ import { pinWindowTitle } from "./window-title";
 /** What the capture editor needs. Nothing here can change an existing note. */
 const VAULT_COMMANDS = new Set([
   "binary_file_metadata",
+  "capture_note",
+  "create_issue",
   "create_journal_entry",
   "read_binary_file",
   "save_pasted_image",

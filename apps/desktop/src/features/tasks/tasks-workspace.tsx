@@ -19,6 +19,7 @@ import {
   useUpdateIssue,
   useUpdateProject,
 } from "@/features/tasks/queries";
+import { rememberStatus } from "@/features/tasks/status-undo";
 import {
   TaskManagementDialogs,
   useTaskManagement,
@@ -51,7 +52,11 @@ import { useTaskWorkspaceIssueControls } from "@/features/tasks/use-task-workspa
 import { useTaskWorkspaceModel } from "@/features/tasks/use-task-workspace-model";
 import { isBaseBoardStatus, projectWorkflow } from "@/features/tasks/workflow";
 import type { IssueColumnId } from "@/lib/copper/task-settings";
-import type { CreateIssueInput, CreateProjectInput } from "@/lib/copper/tasks";
+import type {
+  CreateIssueInput,
+  CreateProjectInput,
+  UpdateIssueInput,
+} from "@/lib/copper/tasks";
 
 export function TasksWorkspace({
   vaultId,
@@ -122,6 +127,23 @@ export function TasksWorkspace({
   const { failure: bulkFailure, updateIssues } = useIssueBulkUpdate(
     (id, input) => updateIssue.mutateAsync({ id, input }),
   );
+  /** Restores the status and the place an issue had. */
+  const statusUndo = (ids: string[]) =>
+    rememberStatus(issuesQuery.data ?? [], ids, (id, input) =>
+      updateIssue.mutateAsync({ id, input }),
+    );
+  async function changeIssues(ids: string[], input: UpdateIssueInput) {
+    const offerUndo = statusUndo(ids);
+    const failed = await updateIssues(ids, input);
+    offerUndo(input, failed);
+    return failed;
+  }
+  async function changeIssue(id: string, input: UpdateIssueInput) {
+    const offerUndo = statusUndo([id]);
+    const changed = await updateIssue.mutateAsync({ id, input });
+    offerUndo(input);
+    return changed;
+  }
   const updateProject = useUpdateProject(vaultId);
   const moveIssue = useMoveIssue(vaultId);
   const createIssue = useCreateIssue(vaultId);
@@ -214,7 +236,7 @@ export function TasksWorkspace({
     onCloseIssue: closeIssue,
     onOpenIssue: openIssue,
     onNavigateView: navigateView,
-    onUpdateIssue: (id, input) => updateIssue.mutateAsync({ id, input }),
+    onUpdateIssue: changeIssue,
     openLabels,
     onClearSelection: () => dispatchSelection({ type: "clear" }),
     onToggleSelection: (id) => dispatchSelection({ type: "toggle", id }),
@@ -283,14 +305,17 @@ export function TasksWorkspace({
         dispatchSelection({ type: "range", id, order })
       }
       onContextIssue={(id) => dispatchSelection({ type: "context", id })}
-      onUpdateIssues={(ids, input) => void updateIssues(ids, input)}
+      onUpdateIssues={(ids, input) => void changeIssues(ids, input)}
       onEditLabels={editLabels}
       onDuplicate={(issue) => {
         void createIssue.mutateAsync(duplicateIssueInput(issue));
       }}
       columnWidths={listColumnWidths}
       onColumnWidthsChange={onListColumnWidthsChange}
-      onMove={(id, input) => moveIssue.mutate({ id, input })}
+      onMove={(id, input) => {
+        const offerUndo = statusUndo([id]);
+        moveIssue.mutate({ id, input }, { onSuccess: () => offerUndo(input) });
+      }}
       onMoveRejected={setWorkspaceError}
       onNewIssue={(status) => {
         setWorkspaceError(null);
@@ -381,9 +406,7 @@ export function TasksWorkspace({
             onClose={() =>
               onTabsAction({ type: "close", id: tabsState.activeTabId })
             }
-            onUpdate={(input) =>
-              updateIssue.mutateAsync({ id: issueTabId, input })
-            }
+            onUpdate={(input) => changeIssue(issueTabId, input)}
             commentActions={commentActions(issueTabId)}
           />
         ) : issueQuery.isError ? (
@@ -465,9 +488,7 @@ export function TasksWorkspace({
         onCloseIssue={closeIssue}
         onOpenIssueTab={() => peekIssueId && openIssueTab(peekIssueId)}
         onUpdateIssue={(input) =>
-          peekIssueId
-            ? updateIssue.mutateAsync({ id: peekIssueId, input })
-            : Promise.resolve()
+          peekIssueId ? changeIssue(peekIssueId, input) : Promise.resolve()
         }
         commentActions={commentActions(peekIssueId)}
         onCloseComposer={closeComposer}

@@ -179,6 +179,7 @@ const commands: Record<string, Record<string, Rule>> = {
     }),
   },
   cancel_web_clip: { requestId: text },
+  capture_note: { ...vault, body: text },
   open_capture: {},
   capture_shortcut: {},
   capture_state: {},

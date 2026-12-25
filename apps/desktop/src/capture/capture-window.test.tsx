@@ -14,10 +14,13 @@ const mock = vi.hoisted(() => ({
   close: vi.fn(async () => null),
   openMain: vi.fn(async () => null),
   createEntry: vi.fn(),
+  note: vi.fn(async () => "Inbox/An idea.md"),
+  createIssue: vi.fn(async () => ({})),
 }));
 vi.mock("@/lib/copper", () => ({
   copper: {
     capture: mock,
+    tasks: { createIssue: mock.createIssue },
     journal: { createEntry: mock.createEntry },
     system: { appInfo: async () => ({ platform: "linux" }) },
   },
@@ -49,7 +52,7 @@ it("saves an entry, clears the text and closes", async () => {
   open();
   const user = userEvent.setup();
   await user.type(await box(), "An idea");
-  expect(screen.getByText("Journal in Home")).toBeInTheDocument();
+  expect(screen.getByText("Home")).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() => expect(mock.close).toHaveBeenCalled());
   expect(mock.createEntry).toHaveBeenCalledWith("v1", "An idea");
@@ -87,4 +90,43 @@ it("asks for a Vault when there is none", async () => {
     await screen.findByRole("button", { name: "Open Copper" }),
   );
   expect(mock.openMain).toHaveBeenCalled();
+});
+
+it("saves a note, and remembers where text goes", async () => {
+  const { unmount } = open();
+  const user = userEvent.setup();
+  await user.type(await box(), "An idea");
+  await user.keyboard("{Control>}2{/Control}");
+  expect(screen.getByRole("button", { name: "Note" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(mock.close).toHaveBeenCalled());
+  expect(mock.note).toHaveBeenCalledWith("v1", "An idea");
+  expect(mock.createEntry).not.toHaveBeenCalled();
+  unmount();
+  open();
+  expect(await screen.findByRole("textbox", { name: "Note" })).toHaveValue("");
+});
+
+it("saves an issue with what the first line says", async () => {
+  open();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Issue" }));
+  await user.type(
+    await screen.findByRole("textbox", { name: "Issue" }),
+    "Call Sam 2027-01-05 !!! #work{Enter}About the lease",
+  );
+  await user.click(
+    screen.getByRole("button", { name: "Keep “#work” in the title" }),
+  );
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(mock.close).toHaveBeenCalled());
+  expect(mock.createIssue).toHaveBeenCalledWith("v1", {
+    title: "Call Sam 2027-01-05 !!! #work",
+    due: null,
+    labels: [],
+    body: "About the lease",
+  });
 });
