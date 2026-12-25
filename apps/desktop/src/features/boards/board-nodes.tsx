@@ -23,6 +23,10 @@ import { MarkdownBlock } from "@/features/boards/markdown-block";
 import { useLiveText } from "@/features/boards/use-live-text";
 import { loadVaultImage } from "@/features/editor/load-vault-image";
 import { copper } from "@/lib/copper";
+import { subscribeToVaultFs } from "@/lib/copper/events";
+
+/** Waits for the rest of a file that is still being written. */
+const IMAGE_RELOAD_DELAY_MS = 300;
 
 export interface BoardActions {
   vaultId: string;
@@ -230,6 +234,25 @@ function ImagePreview({ path }: { path: string }) {
   const { vaultId } = useBoardActions();
   const [url, setUrl] = useState<string>();
   const [failed, setFailed] = useState(false);
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    let timer: number | undefined;
+    const stop = subscribeToVaultFs((event) => {
+      const paths = "path" in event ? [event.path] : [event.from, event.to];
+      if (!paths.includes(path)) return;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(
+        () => setVersion((current) => current + 1),
+        IMAGE_RELOAD_DELAY_MS,
+      );
+    });
+    return () => {
+      window.clearTimeout(timer);
+      stop();
+    };
+  }, [path]);
+  // `version` reads the file again after it changed, went away or came back.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   useEffect(() => {
     let disposed = false;
     let objectUrl: string | undefined;
@@ -238,13 +261,14 @@ function ImagePreview({ path }: { path: string }) {
         if (disposed) return URL.revokeObjectURL(image.url);
         objectUrl = image.url;
         setUrl(image.url);
+        setFailed(false);
       })
       .catch(() => !disposed && setFailed(true));
     return () => {
       disposed = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [path, vaultId]);
+  }, [path, vaultId, version]);
   if (failed)
     return <span className="copper-board-placeholder">Image not found</span>;
   return url ? (

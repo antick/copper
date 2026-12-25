@@ -74,6 +74,11 @@ images and web links, and move, resize, recolor and delete them.
 - **WHEN** the user adds a text card, sticky note or shape
 - **THEN** it is ready to type in
 
+#### Scenario: Image comes back
+
+- **WHEN** a card says its image is not found and the image appears in the Vault
+- **THEN** the card shows the image without opening the board again
+
 #### Scenario: Referenced file renamed
 
 - **WHEN** a file on a board is renamed through Copper
