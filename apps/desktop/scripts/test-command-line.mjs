@@ -136,7 +136,10 @@ try {
   console.log("ok pipes and no display");
 
   // The command that Settings adds.
-  assert.equal(await app.evaluate((e) => e.app.getPath("home")), profile);
+  assert.equal(
+    fs.realpathSync(await app.evaluate((e) => e.app.getPath("home"))),
+    profile,
+  );
   await page.evaluate(() =>
     window.copperDesktop.invoke("terminal_command", { action: "add" }),
   );
