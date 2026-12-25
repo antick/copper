@@ -4,6 +4,7 @@ import {
   SettingsButton,
   SettingsRow,
   SettingsStatus,
+  SettingsSwitch,
 } from "@/features/settings/settings-controls";
 import {
   useSaveSettings,
@@ -114,6 +115,19 @@ export function CaptureSetting() {
               </SettingsStatus>
             ) : null}
           </div>
+        }
+      />
+      <SettingsRow
+        label="Start with copied text"
+        description="Fills in the text you copied last. Text from password managers that mark it as private is left out."
+        control={
+          <SettingsSwitch
+            label="Start with copied text"
+            checked={settings.captureCopiedText}
+            onCheckedChange={(captureCopiedText) =>
+              save.mutate({ ...settings, captureCopiedText })
+            }
+          />
         }
       />
       {state.data?.command ? (

@@ -70,6 +70,19 @@ export function EditorSettings() {
             />
           }
         />
+        <SettingsRow
+          label="Calculations"
+          description="End a sum with = to get its answer. Answers change when their numbers do."
+          control={
+            <SettingsSwitch
+              label="Calculations"
+              checked={settings.calculations}
+              onCheckedChange={(calculations) =>
+                save.mutate({ ...settings, calculations })
+              }
+            />
+          }
+        />
       </SettingsSection>
     </SettingsPage>
   );

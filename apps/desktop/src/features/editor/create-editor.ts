@@ -26,6 +26,8 @@ import { copperEditorTheme } from "@/features/editor/editor-theme";
 import { editorTypography } from "@/features/editor/editor-typography";
 import { blockDragHandle } from "@/features/editor/extensions/block-drag-handle";
 import { blockMoveKeymap } from "@/features/editor/extensions/block-move";
+import { calculations } from "@/features/editor/extensions/calculations";
+import { codeLanguage } from "@/features/editor/extensions/code-language";
 import {
   type EditorCompletions,
   editorCompletions,
@@ -98,6 +100,8 @@ export interface CreateCopperEditorOptions {
   onBoards?: (boards: readonly EditorBoard[]) => void;
   livePreviewEnabled?: boolean;
   wrapping?: boolean;
+  /** Offers answers to sums and keeps them right. On unless it is false. */
+  calculate?: boolean;
   /** A small field: no line handles, folding or `/` menu. */
   compact?: boolean;
   ariaLabel?: string;
@@ -120,6 +124,7 @@ export function createCopperEditor({
   loadImage,
   livePreviewEnabled = true,
   wrapping = true,
+  calculate = true,
   compact = false,
   ariaLabel,
   placeholder,
@@ -129,6 +134,7 @@ export function createCopperEditor({
   const presentation = new Compartment();
   const editable = new Compartment();
   const quiet = new Compartment();
+  const sums = new Compartment();
   const state = EditorState.create({
     doc,
     extensions: [
@@ -144,6 +150,7 @@ export function createCopperEditor({
       ),
       editable.of([]),
       quiet.of([]),
+      sums.of(markdown && calculate ? calculations : []),
       EditorState.transactionFilter.of((transaction) =>
         transaction.docChanged &&
         transaction.startState.readOnly &&
@@ -168,6 +175,7 @@ export function createCopperEditor({
       placeholder ? editorPlaceholder(placeholder) : [],
       markdown ? frontmatterErrors() : [],
       markdown ? fenceBlocksField : [],
+      markdown ? codeLanguage : [],
       markdown ? images : [],
       loadImage ? localImageLoader.of(loadImage) : [],
       markdown ? wikiLinks : [],
@@ -216,6 +224,7 @@ export function createCopperEditor({
     compartment: presentation,
     editable,
     quiet,
+    sums,
     markdown,
     completions,
     compact,
@@ -252,6 +261,7 @@ const presentations = new WeakMap<
     compartment: Compartment;
     editable: Compartment;
     quiet: Compartment;
+    sums: Compartment;
     markdown: boolean;
     completions: EditorCompletions;
     compact: boolean;
@@ -295,6 +305,15 @@ export function reconfigureCopperEditor(
           presentation.onBoards,
         ),
       ),
+    });
+}
+
+/** Turns answers to sums on or off. */
+export function setCopperEditorCalculations(view: EditorView, on: boolean) {
+  const presentation = presentations.get(view);
+  if (presentation?.markdown)
+    view.dispatch({
+      effects: presentation.sums.reconfigure(on ? calculations : []),
     });
 }
 

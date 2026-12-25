@@ -1,8 +1,15 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileText, NotebookPen, SquareKanban, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import {
+  ClipboardPaste,
+  FileText,
+  NotebookPen,
+  SquareKanban,
+  X,
+} from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { NoticeBar } from "@/components/shell/notice";
 import { IconButton } from "@/components/ui/icon-button";
+import { Tooltip } from "@/components/ui/tooltip";
 import {
   JournalTextArea,
   type JournalTextAreaHandle,
@@ -51,13 +58,21 @@ export function CaptureWindow() {
     queryFn: () => copper.system.appInfo(),
   });
   const [state, setState] = useState<CaptureState>();
-  const [text, setText] = useState("");
+  const [text, showText] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [target, setTarget] = useState(lastTarget);
   /** Words of an issue's title that stay words. */
   const [kept, setKept] = useState<string[]>([]);
+  /** Copied text that was filled in and has not been changed. */
+  const [filled, setFilled] = useState("");
   const editor = useRef<JournalTextAreaHandle>(null);
+  /** The text and its Vault now, for answers that come later. */
+  const current = useRef({ text: "", vaultId: "" });
+  const setText = useCallback((next: string) => {
+    current.current.text = next;
+    showText(next);
+  }, []);
   const vault = state?.vault;
   const vaultId = vault?.id;
 
@@ -66,22 +81,44 @@ export function CaptureWindow() {
       setState({ vault: null });
       setError(cause instanceof Error ? cause.message : String(cause));
     };
-    copper.capture.state().then(setState, failed);
+    const start = (next: CaptureState) => {
+      setState(next);
+      const id = next.vault?.id ?? "";
+      if (id !== current.current.vaultId) {
+        current.current.vaultId = id;
+        setError("");
+        setFilled("");
+        setText(id ? (localStorage.getItem(draftKey(id)) ?? "") : "");
+      }
+      if (!id || current.current.text) return;
+      copper.capture.copiedText(true).then(
+        (copied) => {
+          // The user can have typed in the meantime.
+          const now = current.current;
+          if (!copied || now.text || now.vaultId !== id) return;
+          setText(copied);
+          setFilled(copied);
+        },
+        // The window works without it.
+        () => undefined,
+      );
+    };
+    copper.capture.state().then(start, failed);
     return window.copperDesktop?.on(CAPTURE_SHOW_CHANNEL, (next) => {
-      setState(next as CaptureState);
+      start(next as CaptureState);
       // Settings, such as the theme, can have changed while it was hidden.
       void queryClient.invalidateQueries({ queryKey: ["settings"] });
       editor.current?.focus();
     });
-  }, [queryClient]);
+  }, [queryClient, setText]);
 
   useEffect(() => {
-    setError("");
-    setText(vaultId ? (localStorage.getItem(draftKey(vaultId)) ?? "") : "");
-  }, [vaultId]);
+    if (filled) editor.current?.selectAll();
+  }, [filled]);
 
   function change(next: string) {
     setText(next);
+    setFilled("");
     if (!next) setKept([]);
     if (!vaultId) return;
     if (next) localStorage.setItem(draftKey(vaultId), next);
@@ -122,7 +159,20 @@ export function CaptureWindow() {
   }
 
   const chosen = TARGETS.find(({ id }) => id === target) ?? TARGETS[0];
-  const close = () => void copper.capture.close();
+  const close = () => {
+    // Text that nobody touched is not kept: it can be private.
+    if (filled) change("");
+    void copper.capture.close();
+  };
+  async function addCopied() {
+    try {
+      const copied = await copper.capture.copiedText(false);
+      if (copied) editor.current?.insert(copied);
+      setError(copied ? "" : "There is no copied text.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    }
+  }
   if (!state) return null;
   return (
     <main
@@ -193,6 +243,15 @@ export function CaptureWindow() {
                 onKeep={(words) => setKept((current) => [...current, words])}
               />
             ) : null}
+            <Tooltip content="Add copied text">
+              <IconButton
+                label="Add copied text"
+                disabled={saving}
+                onClick={() => void addCopied()}
+              >
+                <ClipboardPaste size={15} strokeWidth={1.75} />
+              </IconButton>
+            </Tooltip>
             <span className="copper-journal-hint" aria-hidden>
               {isMacPlatform(appInfo.data?.platform) ? "⌘↩" : "Ctrl+Enter"} to
               save

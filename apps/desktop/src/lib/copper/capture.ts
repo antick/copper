@@ -23,6 +23,14 @@ export function state(): Promise<CaptureState> {
   return copperInvoke<CaptureState>("capture_state");
 }
 
+/**
+ * The text on the clipboard. At the `start` it is empty unless the setting is
+ * on, and also for private text and for text that was given before.
+ */
+export function copiedText(start: boolean): Promise<string> {
+  return copperInvoke<string>("capture_copied_text", { start });
+}
+
 export function close(): Promise<null> {
   return copperInvoke<null>("capture_close");
 }

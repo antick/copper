@@ -3,6 +3,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import { showNotice } from "@/components/shell/notice";
 import {
   createCopperEditor,
+  setCopperEditorCalculations,
   setCopperEditorReadOnly,
   syncCopperEditorDocument,
 } from "@/features/editor/create-editor";
@@ -13,6 +14,7 @@ import { linkTarget } from "../../../shared/vault-links";
 
 export interface JournalEditorHandle {
   focus: () => void;
+  selectAll: () => void;
   /** Adds text around the selection, or on a line of its own. */
   insert: (before: string, after?: string, linePrefix?: boolean) => void;
 }
@@ -37,9 +39,9 @@ export const JournalEditor = forwardRef<
   const { vaultId, value, label, placeholder, readOnly } = props;
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
-  const { attachmentFolder } = useSettings();
-  const latest = useRef({ ...props, attachmentFolder });
-  latest.current = { ...props, attachmentFolder };
+  const { attachmentFolder, calculations } = useSettings();
+  const latest = useRef({ ...props, attachmentFolder, calculations });
+  latest.current = { ...props, attachmentFolder, calculations };
 
   useEffect(() => {
     if (!host.current) return;
@@ -49,6 +51,7 @@ export const JournalEditor = forwardRef<
       ariaLabel: label,
       placeholder,
       compact: true,
+      calculate: latest.current.calculations,
       onDocChanged: (text) => latest.current.onChange(text),
       completions: {
         suggestLinks: (text) => copper.search.suggestLinks(vaultId, text, ""),
@@ -93,10 +96,21 @@ export const JournalEditor = forwardRef<
     if (view.current) syncCopperEditorDocument(view.current, value);
   }, [value]);
   useEffect(() => {
+    if (view.current) setCopperEditorCalculations(view.current, calculations);
+  }, [calculations]);
+  useEffect(() => {
     if (view.current) setCopperEditorReadOnly(view.current, Boolean(readOnly));
   }, [readOnly]);
   useImperativeHandle(forwarded, () => ({
     focus: () => view.current?.focus(),
+    selectAll: () => {
+      const editor = view.current;
+      if (!editor) return;
+      editor.dispatch({
+        selection: { anchor: 0, head: editor.state.doc.length },
+      });
+      editor.focus();
+    },
     insert: (before, after = "", linePrefix = false) => {
       const editor = view.current;
       if (!editor || editor.state.readOnly) return;

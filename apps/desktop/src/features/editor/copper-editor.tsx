@@ -13,6 +13,7 @@ import { showNotice } from "@/components/shell/notice";
 import {
   createCopperEditor,
   reconfigureCopperEditor,
+  setCopperEditorCalculations,
   setCopperEditorQuiet,
   setCopperEditorReadOnly,
   syncCopperEditorDocument,
@@ -382,6 +383,7 @@ export function CopperEditor({
       mode: fileKind === "markdown" ? "markdown" : "source",
       livePreviewEnabled: fileKind === "markdown" && livePreviewEnabled,
       wrapping: settings.wrapping,
+      calculate: current.current.settings.calculations,
       loadImage: (imagePath) => loadNoteImage(vaultId, path, imagePath),
       onDocChanged: (contents) => {
         current.current.onInteraction?.();
@@ -494,6 +496,11 @@ export function CopperEditor({
         settings.wrapping,
       );
   }, [livePreviewEnabled, settings.wrapping]);
+
+  useEffect(() => {
+    if (viewRef.current)
+      setCopperEditorCalculations(viewRef.current, settings.calculations);
+  }, [settings.calculations]);
   useLayoutEffect(
     () => () => {
       viewRef.current?.destroy();

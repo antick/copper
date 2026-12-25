@@ -68,6 +68,7 @@ const settings = object({
   tabSize: number,
   wrapping: boolean,
   formatBar: optional(boolean),
+  calculations: optional(boolean),
   attachmentFolder: text,
   libraryFolder: optional(text),
   templatesFolder: optional(text),
@@ -75,6 +76,7 @@ const settings = object({
   navigationLayout: text,
   issueIdPrefix: text,
   captureShortcut: optional(text),
+  captureCopiedText: optional(boolean),
 });
 const sessionTabs = list(object({ path: text, preview: boolean }));
 const session = object({
@@ -185,6 +187,7 @@ const commands: Record<string, Record<string, Rule>> = {
   capture_shortcut: {},
   capture_state: {},
   capture_close: {},
+  capture_copied_text: { start: boolean },
   capture_open_main: {},
   create_library_note: file,
   find_library_note: file,
@@ -300,7 +303,9 @@ const commands: Record<string, Record<string, Rule>> = {
   assistant_run: {
     requestId: text,
     task: (value) =>
-      ["summary", "explain", "organize", "rewrite"].includes(value as string),
+      ["summary", "explain", "organize", "rewrite"].includes(
+        value as string,
+      ),
     template: optional(text),
     instruction: optional(text),
     sources: list(

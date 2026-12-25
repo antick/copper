@@ -17,12 +17,16 @@ import {
   useState,
 } from "react";
 import { Tooltip } from "@/components/ui/tooltip";
-import { createCopperEditor } from "@/features/editor/create-editor";
+import {
+  createCopperEditor,
+  setCopperEditorCalculations,
+} from "@/features/editor/create-editor";
 import {
   applyMarkdownFormat,
   type MarkdownFormat,
 } from "@/features/editor/markdown-format";
 import { useDocumentSave } from "@/features/editor/use-document-save";
+import { useSettings } from "@/features/settings/settings-provider";
 import type { FlushDocumentsDetail } from "@/lib/copper/events";
 
 const FORMAT_ACTIONS: Array<{
@@ -63,6 +67,9 @@ export const TaskDescriptionEditor = forwardRef<
   { vaultId, documentId, body, ariaLabel, compact = false, onSave },
   ref,
 ) {
+  const { calculations } = useSettings();
+  const calculate = useRef(calculations);
+  calculate.current = calculations;
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<ReturnType<typeof createCopperEditor> | null>(null);
   const mountedIdentity = useRef({ vaultId, documentId });
@@ -125,6 +132,7 @@ export const TaskDescriptionEditor = forwardRef<
       doc: initialBody.current,
       path: documentId,
       mode: "markdown",
+      calculate: calculate.current,
       ariaLabel,
       placeholder: "Add context, links, checklists, or acceptance criteria…",
       onDocChanged: (contents) => {
@@ -139,6 +147,11 @@ export const TaskDescriptionEditor = forwardRef<
       viewRef.current = null;
     };
   }, [ariaLabel, documentId, persisted, scheduleSave]);
+
+  useEffect(() => {
+    if (viewRef.current)
+      setCopperEditorCalculations(viewRef.current, calculations);
+  }, [calculations]);
 
   return (
     <section

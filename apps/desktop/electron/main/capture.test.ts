@@ -32,6 +32,7 @@ const mocks = vi.hoisted(() => {
       this.visible = false;
     }
     focus() {}
+    isFocused = () => true;
     isVisible = () => {
       if (this.destroyed) throw new TypeError("Object has been destroyed");
       return this.visible;
@@ -47,6 +48,15 @@ const mocks = vi.hoisted(() => {
   return {
     FakeWindow,
     app,
+    copied: false,
+    clipboard: {
+      text: "",
+      mark: "",
+      readText: async () => mocks.clipboard.text,
+      has: async (type: string) =>
+        type ===
+        `electron application/osclipboard;format="${mocks.clipboard.mark}"`,
+    },
     register: vi.fn(),
     unregister: vi.fn(),
     handle: vi.fn(async () => "done"),
@@ -61,6 +71,7 @@ vi.mock("electron", () => ({
       mocks.app.set(name, handler),
   },
   BrowserWindow: mocks.FakeWindow,
+  clipboard: mocks.clipboard,
   globalShortcut: { register: mocks.register, unregister: mocks.unregister },
 }));
 vi.mock("./handlers", () => ({ handleCommand: mocks.handle }));
@@ -73,7 +84,10 @@ vi.mock("./state", () => ({
   appState: { configDir: "", vaults: { forCapture: () => mocks.vault } },
 }));
 vi.mock("../native/settings", () => ({
-  loadSettings: () => ({ captureShortcut: mocks.shortcut }),
+  loadSettings: () => ({
+    captureShortcut: mocks.shortcut,
+    captureCopiedText: mocks.copied,
+  }),
 }));
 
 import {
@@ -130,6 +144,29 @@ it("gives the capture window only what it needs, in its own Vault", async () => 
   await expect(
     captureInvoke(other as never, "capture_state", {}),
   ).rejects.toThrow("Untrusted");
+});
+
+it("gives copied text on request, and at the start only when it may", async () => {
+  openCapture();
+  const read = (start: boolean) =>
+    captureInvoke(sender(), "capture_copied_text", { start });
+  mocks.copied = false;
+  mocks.clipboard.text = " One\r\nTwo\n";
+  expect(await read(true)).toBe("");
+  expect(await read(false)).toBe("One\nTwo");
+  mocks.copied = true;
+  expect(await read(true)).toBe("");
+  mocks.clipboard.text = "Three";
+  expect(await read(true)).toBe("Three");
+  expect(await read(true)).toBe("");
+  expect(await read(false)).toBe("Three");
+  mocks.clipboard.text = "hunter2";
+  mocks.clipboard.mark = "x-kde-passwordManagerHint";
+  expect(await read(true)).toBe("");
+  mocks.clipboard.mark = "";
+  mocks.clipboard.text = "a".repeat(500_001);
+  expect(await read(true)).toBe("");
+  await expect(read(false)).rejects.toThrow("too long");
 });
 
 it("stays ready behind other windows and leaves with the last one", async () => {

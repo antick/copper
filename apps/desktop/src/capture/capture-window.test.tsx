@@ -14,6 +14,7 @@ const mock = vi.hoisted(() => ({
   close: vi.fn(async () => null),
   openMain: vi.fn(async () => null),
   createEntry: vi.fn(),
+  copiedText: vi.fn(async (_start: boolean) => ""),
   note: vi.fn(async () => "Inbox/An idea.md"),
   createIssue: vi.fn(async () => ({})),
 }));
@@ -32,6 +33,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mock.state.mockResolvedValue({ vault: { id: "v1", name: "Home" } });
   mock.createEntry.mockResolvedValue({});
+  mock.copiedText.mockResolvedValue("");
   if (window.copperDesktop)
     window.copperDesktop.on = (_channel, handler) => {
       show = handler;
@@ -129,4 +131,39 @@ it("saves an issue with what the first line says", async () => {
     labels: [],
     body: "About the lease",
   });
+});
+
+it("starts with copied text and forgets it when it was not changed", async () => {
+  mock.copiedText.mockResolvedValueOnce("A quote");
+  open();
+  await waitFor(async () => expect(await box()).toHaveValue("A quote"));
+  expect(localStorage).toHaveLength(0);
+  await userEvent.click(screen.getByRole("button", { name: /^Close/ }));
+  expect(mock.close).toHaveBeenCalled();
+  expect(await box()).toHaveValue("");
+  mock.copiedText.mockResolvedValueOnce("Another");
+  act(() => show({ vault: { id: "v1", name: "Home" } }));
+  await waitFor(async () => expect(await box()).toHaveValue("Another"));
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect(mock.createEntry).toHaveBeenCalledWith("v1", "Another");
+});
+
+it("keeps unsaved text instead of copied text", async () => {
+  localStorage.setItem("copper:capture-draft:v1", "Mine");
+  mock.copiedText.mockResolvedValue("Copied");
+  open();
+  await waitFor(async () => expect(await box()).toHaveValue("Mine"));
+  expect(mock.copiedText).not.toHaveBeenCalled();
+});
+
+it("adds copied text at the cursor, or says there is none", async () => {
+  open();
+  await userEvent.type(await box(), "See: ");
+  const add = screen.getByRole("button", { name: "Add copied text" });
+  mock.copiedText.mockResolvedValue("");
+  await userEvent.click(add);
+  expect(await screen.findByRole("alert")).toHaveTextContent("no copied text");
+  mock.copiedText.mockResolvedValue("a quote");
+  await userEvent.click(add);
+  await waitFor(async () => expect(await box()).toHaveValue("See: a quote"));
 });

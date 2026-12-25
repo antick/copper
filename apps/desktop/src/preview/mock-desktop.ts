@@ -281,6 +281,7 @@ let previewSettings = {
   tabSize: 2,
   wrapping: true,
   formatBar: true,
+  calculations: true,
   attachmentFolder: "attachments",
   libraryFolder: "Library/Inbox",
   templatesFolder: "Templates",
@@ -288,6 +289,7 @@ let previewSettings = {
   navigationLayout: "note-list" as const,
   issueIdPrefix: DEFAULT_ISSUE_ID_PREFIX,
   captureShortcut: "",
+  captureCopiedText: false,
 };
 
 let NOTES = [

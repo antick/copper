@@ -236,6 +236,13 @@ export const copperEditorTheme = EditorView.theme({
     accentColor: "var(--accent)",
     marginRight: "8px",
   },
+  ".cm-copper-offer": {
+    color: "var(--text-tertiary, #6f675e)",
+    cursor: "pointer",
+    fontStyle: "italic",
+    textDecoration: "underline dotted",
+    textUnderlineOffset: "3px",
+  },
   ".cm-copper-field": {
     display: "inline-block",
     borderRadius: "5px",

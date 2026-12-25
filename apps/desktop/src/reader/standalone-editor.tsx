@@ -21,6 +21,8 @@ export default function Editor({
       parent: host.current,
       doc: draft,
       path: name,
+      // This window has no settings to turn it off.
+      calculate: false,
       onDocChanged: (text) =>
         current.current.changed(
           current.current.tab.draft.includes("\r\n")
