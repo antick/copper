@@ -7,6 +7,8 @@ import { useMemo } from "react";
 import { withDocumentWriteLock } from "@/features/editor/document-write-lock";
 import { fileKeys } from "@/features/editor/file-keys";
 import { useNoteList } from "@/features/search/queries";
+import { useSettings } from "@/features/settings/settings-provider";
+import { withoutTemplates } from "@/features/templates/template";
 import { vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 import { flushOpenDocuments } from "@/lib/copper/events";
@@ -52,11 +54,23 @@ export function useSavedSearchNotes(
     viewed ? "" : (search?.query ?? ""),
   );
   const records = useNoteRecords(vaultId, search?.query ?? "", viewed);
-  const found = useMemo(
-    () =>
-      search && records.data ? applyNoteView(records.data, search) : undefined,
-    [records.data, search],
-  );
+  const { templatesFolder } = useSettings();
+  const found = useMemo(() => {
+    if (!search || !records.data) return undefined;
+    // Looking for text or for a folder can still find templates.
+    const asked =
+      search.query ||
+      search.filters?.some(
+        (filter) =>
+          filter.property === "folder" &&
+          filter.value.trim() &&
+          (filter.test === "is" || filter.test === "contains"),
+      );
+    return applyNoteView(
+      asked ? records.data : withoutTemplates(records.data, templatesFolder),
+      search,
+    );
+  }, [records.data, search, templatesFolder]);
   return viewed ? { data: found, records: found } : { data: plain.data };
 }
 

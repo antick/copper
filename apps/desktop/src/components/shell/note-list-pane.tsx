@@ -12,6 +12,7 @@ import {
 import { useNoteList } from "@/features/search/queries";
 import { SearchResults } from "@/features/search/search-results";
 import { useSettings } from "@/features/settings/settings-provider";
+import { withoutTemplates } from "@/features/templates/template";
 import type { SearchHit } from "@/lib/copper/search";
 
 export function NoteListPane({
@@ -60,7 +61,7 @@ export function NoteListPane({
 }) {
   const notes = useNoteList(vaultId, scope, searchQuery ?? "");
   const tree = useVaultTree(vaultId);
-  const { hiddenFolders } = useSettings();
+  const { hiddenFolders, templatesFolder } = useSettings();
   // PDFs, boards and sketches are listed with the notes of a folder.
   const files = useMemo(
     () =>
@@ -82,8 +83,13 @@ export function NoteListPane({
     onSearchOpen?.(open);
   }
   const sorted = useMemo(() => {
-    const source = notesOverride ?? [...(notes.data ?? []), ...files];
     const query = (searchQuery ?? "").trim().toLowerCase();
+    const listed = [...(notes.data ?? []), ...files];
+    const source =
+      notesOverride ??
+      (scope === "all" && !query
+        ? withoutTemplates(listed, templatesFolder)
+        : listed);
     const rows = query
       ? source.filter(
           (note) =>
@@ -97,7 +103,15 @@ export function NoteListPane({
       rows.sort((a, b) => b.mtimeNs - a.mtimeNs);
     }
     return rows;
-  }, [notes.data, notesOverride, files, searchQuery, sort]);
+  }, [
+    notes.data,
+    notesOverride,
+    files,
+    scope,
+    searchQuery,
+    sort,
+    templatesFolder,
+  ]);
 
   return (
     <section className="copper-pane copper-pane-list" aria-label="Note list">

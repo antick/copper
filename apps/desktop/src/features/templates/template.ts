@@ -40,6 +40,14 @@ export function fillTemplate(
   );
 }
 
+/** Templates are for making notes, so lists of the whole Vault leave them out. */
+export function withoutTemplates<T extends { path: string }>(
+  notes: readonly T[],
+  folder: string,
+): T[] {
+  return notes.filter((note) => !note.path.startsWith(`${folder}/`));
+}
+
 /** Notes in the templates folder, by name. */
 export function templatePaths(
   paths: readonly string[],

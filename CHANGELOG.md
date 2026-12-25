@@ -22,7 +22,7 @@
 - Move whole Markdown blocks with `Alt+↑` and `Alt+↓`: a list item with its nested items, a heading with its section, or a paragraph, code block, table or quote. Numbered lists keep counting in order. In live preview, drag a block by the handle beside it.
 - Links now follow a renamed or moved note, PDF, image or folder in every note, Journal entries and issues included. A message says how many notes changed and offers **Undo**.
 - Type `[[` to pick a note, one of its other names (`aliases`) or a heading. Links such as `[[Note#Heading]]` open at the heading.
-- Start notes from templates. Notes in the `Templates` folder show in the `/` menu and in **New note from template…**, with `{{title}}`, `{{date}}`, `{{time}}` and `{{date:FORMAT}}` filled in.
+- Start notes from templates. Notes in the `Templates` folder show in the `/` menu and in **New note from template…**, with `{{title}}`, `{{date}}`, `{{time}}` and `{{date:FORMAT}}` filled in. Templates stay out of All Notes and of views that don't ask for them.
 - Show notes as a table or a board. **New view…** or the switch on a saved search adds filters, columns, sorting and grouping by any property. Dragging a card changes that property in the note.
 - **Quiet writing** hides everything but your note, fades all but the current sentence or paragraph and keeps the cursor centered. `Esc` leaves it.
 - **Rewrite with AI…** changes selected text by your instruction. The old and new text show side by side in the note, and nothing changes until you accept.

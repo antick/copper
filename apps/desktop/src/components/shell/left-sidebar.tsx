@@ -23,6 +23,8 @@ import type { FileTreeNode } from "@/features/file-tree/types";
 import { useNoteList } from "@/features/search/queries";
 import { SavedSearchNavList } from "@/features/search/saved-search-nav-list";
 import type { SavedSearchesModel } from "@/features/search/use-saved-searches";
+import { useSettings } from "@/features/settings/settings-provider";
+import { withoutTemplates } from "@/features/templates/template";
 import type { SavedSearch } from "@/lib/copper/saved-searches";
 import type { SearchHit } from "@/lib/copper/search";
 import { fileName } from "@/lib/paths";
@@ -99,8 +101,9 @@ export function LeftSidebar({
   const { requestName, nameDialog } = useFileNameDialog();
   const addButton = useRef<HTMLButtonElement>(null);
   const all = useNoteList(vaultId, "all", "");
+  const { templatesFolder } = useSettings();
   const counts = {
-    all: all.data?.length ?? 0,
+    all: withoutTemplates(all.data ?? [], templatesFolder).length,
     favorites: favorites?.length ?? 0,
   };
   const pinnedEmpty =

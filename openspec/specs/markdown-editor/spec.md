@@ -200,6 +200,11 @@ a template into a note that already has text SHALL leave out the template's prop
 - **WHEN** the user picks a template and names the note `Kickoff`
 - **THEN** a note `Kickoff.md` opens with the template's text, its fields filled in
 
+#### Scenario: Templates among other notes
+
+- **WHEN** the user opens All Notes, or a view without a search text or a folder filter
+- **THEN** templates are not listed or counted, while search and the templates folder still show them
+
 #### Scenario: No templates yet
 
 - **WHEN** the templates folder has no notes
