@@ -280,6 +280,7 @@ let previewSettings = {
   lineHeight: 1.65,
   tabSize: 2,
   wrapping: true,
+  formatBar: true,
   attachmentFolder: "attachments",
   libraryFolder: "Library/Inbox",
   templatesFolder: "Templates",

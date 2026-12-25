@@ -63,7 +63,10 @@ import {
 import { wikiLinks } from "@/features/editor/extensions/wiki-links";
 import { localImageLoader } from "@/features/editor/image-widget";
 import { markdownFormattingKeymap } from "@/features/editor/markdown-format";
-import { OUTLINE_EVENT } from "@/features/editor/outline-event";
+import {
+  OUTLINE_EVENT,
+  SELECTION_EVENT,
+} from "@/features/editor/outline-event";
 
 /** Keys of the editor library that Copper uses for its own commands. */
 const APP_KEYS = new Set(["Mod-/", "Shift-Mod-\\"]);
@@ -172,6 +175,14 @@ export function createCopperEditor({
       markdown ? links : [],
       searchReplace(),
       performanceMode,
+      // Keeps the line being written above the format bar.
+      EditorView.scrollMargins.of((view) =>
+        view.dom
+          .closest(".copper-editor-document")
+          ?.querySelector(".copper-format-bar")
+          ? { bottom: 64 }
+          : null,
+      ),
       markdown && onDropPaths ? dropFiles(onDropPaths) : [],
       markdown ? richPaste(onPasteImages) : [],
       markdown && onRewrite ? rewrites(onRewrite) : [],
@@ -186,6 +197,8 @@ export function createCopperEditor({
       EditorView.updateListener.of((update) => {
         if (update.docChanged)
           update.view.dom.dispatchEvent(new Event(OUTLINE_EVENT));
+        if (update.docChanged || update.selectionSet)
+          update.view.dom.dispatchEvent(new Event(SELECTION_EVENT));
         if (
           update.docChanged &&
           !update.transactions.some((transaction) =>

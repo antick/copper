@@ -239,6 +239,7 @@ plans distinguishable from implementation evidence.
 
 - [Palette](../apps/desktop/src/components/ui/command-menu.tsx) and [tests](../apps/desktop/src/components/ui/command-menu.test.tsx)
 - [Drawn tables](../apps/desktop/src/features/editor/extensions/tables.ts), [callouts](../apps/desktop/src/features/editor/extensions/quotes.ts), [link previews](../apps/desktop/src/features/editor/extensions/link-previews.ts) and [tests](../apps/desktop/src/features/editor/extensions/drawn-blocks.test.ts)
+- [Format bar](../apps/desktop/src/features/editor/format-bar.tsx) and [tests](../apps/desktop/src/features/editor/format-bar.test.tsx)
 - [Mentions](../apps/desktop/electron/native/mentions.ts) and [tests](../apps/desktop/electron/native/mentions.test.ts)
 - [Note history](../apps/desktop/electron/native/git/history.ts), [tests](../apps/desktop/electron/native/git/history.test.ts) and [window](../apps/desktop/src/features/git/note-history-dialog.tsx)
 - [To-do format](../apps/desktop/shared/note-todos.ts), [index and edits](../apps/desktop/electron/native/note-todos.ts), [tests](../apps/desktop/electron/native/note-todos.test.ts) and [view](../apps/desktop/src/features/note-todos/todos-pane.tsx)

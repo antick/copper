@@ -57,6 +57,19 @@ export function EditorSettings() {
             />
           }
         />
+        <SettingsRow
+          label="Format bar"
+          description="Show formatting controls at the bottom of a note."
+          control={
+            <SettingsSwitch
+              label="Format bar"
+              checked={settings.formatBar}
+              onCheckedChange={(formatBar) =>
+                save.mutate({ ...settings, formatBar })
+              }
+            />
+          }
+        />
       </SettingsSection>
     </SettingsPage>
   );

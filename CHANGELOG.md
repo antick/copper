@@ -45,6 +45,7 @@
 - See the checkboxes of all your notes under **To-dos**: due today, upcoming, all or done. Give one a date or priority, move overdue ones to today, or turn one into an issue. Dates are kept in the note as `[due:: 2026-12-31]`.
 - Read earlier versions of a note with **Version history…** in a Vault that uses Git. Compare what changed, restore a version and undo it.
 - Rest the pointer on a link to preview the note behind it.
+- Format text from a bar at the bottom of the note. It shows what applies at the cursor. Turn it off in the note's three-dot menu or in Settings → Editor.
 - Tables and callouts are drawn while you write. Click a table cell to edit it.
 - The Properties panel lists notes that mention the open note without a link. Link them one at a time or all at once.
 - Type a date, priority and labels at the end of a new issue's title, such as `Call Sam tomorrow !! #work`.

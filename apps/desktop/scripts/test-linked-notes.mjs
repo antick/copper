@@ -1,5 +1,5 @@
 // Run from apps/desktop after pnpm build with a graphical session.
-// Checks the palette, link previews, tables, to-dos, mentions, version history
+// Checks the palette, link previews, tables, format bar, to-dos, mentions, version history
 // and quick capture against real files, the real index and a real repository.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -114,6 +114,28 @@ try {
     .waitFor();
   console.log("ok editor");
 
+  // Format bar: a click formats the text on disk, and the choice is saved.
+  await page.locator(".cm-line", { hasText: "Beans in May" }).dblclick({
+    position: { x: 12, y: 8 },
+  });
+  const bar = page.getByRole("toolbar", { name: "Formatting" });
+  await bar.getByRole("button", { name: "Bold" }).click();
+  await until(() => read("Plan.md").includes("**Beans** in May"), "bold text");
+  await bar.getByRole("button", { name: "Bold" }).click();
+  await until(() => read("Plan.md").includes("\nBeans in May"), "plain text");
+  await button("More file actions").click();
+  await page.getByRole("menuitemcheckbox", { name: "Format bar" }).click();
+  await bar.waitFor({ state: "detached" });
+  const settings = fs
+    .readdirSync(profile)
+    .find((name) => /settings.*\.json$/.test(name));
+  assert.equal(
+    JSON.parse(fs.readFileSync(path.join(profile, settings ?? ""), "utf8"))
+      .formatBar,
+    false,
+  );
+  console.log("ok format bar");
+
   // To-dos: checking one changes its line, and undo changes it back.
   await button(/^To-dos/).click();
   const overdue = page.getByRole("region", { name: "Overdue" });
@@ -214,11 +236,10 @@ try {
   console.error(`See ${picture}`);
   throw error;
 } finally {
-  // The capture window hides when it is closed, so quit like a user does.
+  // Quitting can take long once the capture window exists. This script checks
+  // the features, so it does not wait for that.
   const exited = new Promise((resolve) => app.process().once("exit", resolve));
-  await app.evaluate(({ app }) => {
-    setTimeout(() => app.quit(), 50);
-  });
+  app.process().kill("SIGKILL");
   await exited;
   clearTimeout(watchdog);
   fs.rmSync(profile, { recursive: true, force: true });

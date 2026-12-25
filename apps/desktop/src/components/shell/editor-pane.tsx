@@ -28,6 +28,7 @@ import { type ReactNode, useRef, useState } from "react";
 import { DocumentTitle } from "@/components/shell/document-title";
 import { DropCapItem } from "@/components/shell/drop-cap-item";
 import { focusEditorPane } from "@/components/shell/editor-pane-focus";
+import { FormatBarItem } from "@/components/shell/format-bar-item";
 import { StayOnTopButton } from "@/components/shell/stay-on-top";
 import { WorkspaceTopBar } from "@/components/shell/workspace-top-bar";
 import { IconButton } from "@/components/ui/icon-button";
@@ -415,6 +416,7 @@ export function EditorPane({
                         <Type size={14} strokeWidth={1.75} />
                         Editor settings…
                       </DropdownMenu.Item>
+                      <FormatBarItem />
                       <DropdownMenu.Item
                         className="copper-menu-item copper-menu-item-with-icon"
                         onSelect={() => {

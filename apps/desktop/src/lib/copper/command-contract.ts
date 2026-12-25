@@ -67,6 +67,7 @@ const settings = object({
   lineHeight: number,
   tabSize: number,
   wrapping: boolean,
+  formatBar: optional(boolean),
   attachmentFolder: text,
   libraryFolder: optional(text),
   templatesFolder: optional(text),

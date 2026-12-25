@@ -44,6 +44,8 @@ export interface CopperSettings extends EditorTypography {
   darkTheme: DarkThemeId;
   tabSize: number;
   wrapping: boolean;
+  /** Shows formatting controls over the bottom of a note. */
+  formatBar: boolean;
   attachmentFolder: string;
   libraryFolder: string;
   /** Folder with notes that new notes can start from. */
@@ -198,6 +200,7 @@ export const defaultSettings: CopperSettings = {
   ...DEFAULT_EDITOR_TYPOGRAPHY,
   tabSize: 2,
   wrapping: true,
+  formatBar: true,
   attachmentFolder: "attachments",
   libraryFolder: "Library/Inbox",
   templatesFolder: DEFAULT_TEMPLATES_FOLDER,
@@ -214,6 +217,7 @@ export function normalizeSettings(
   return {
     ...merged,
     ...normalizeEditorTypography(merged),
+    formatBar: merged.formatBar !== false,
     templatesFolder: normalizeTemplatesFolder(merged.templatesFolder),
     hiddenFolders: normalizeHiddenFolders(merged.hiddenFolders),
     lightTheme: isLightThemeId(settings?.lightTheme)

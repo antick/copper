@@ -38,6 +38,7 @@ import {
   type EditorBoard,
 } from "@/features/editor/extensions/task-boards";
 import { ExternalChangeBanner } from "@/features/editor/external-change-banner";
+import { FormatBar } from "@/features/editor/format-bar";
 import { loadNotePreview } from "@/features/editor/load-note-preview";
 import { loadVaultImage } from "@/features/editor/load-vault-image";
 import {
@@ -611,6 +612,14 @@ export function CopperEditor({
       )}
       {view && !reading && !quietHere && fileKind === "markdown" ? (
         <NoteOutline view={view} />
+      ) : null}
+      {view &&
+      settings.formatBar &&
+      focused &&
+      !reading &&
+      !quietHere &&
+      fileKind === "markdown" ? (
+        <FormatBar view={view} />
       ) : null}
       {view && quietHere ? <QuietBar view={view} /> : null}
       {view
