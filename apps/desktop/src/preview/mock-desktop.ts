@@ -616,6 +616,13 @@ function dispatch(cmd: string, args?: Record<string, unknown>): unknown {
         registered: Boolean(previewSettings.captureShortcut),
         command: "copper --capture",
       };
+    case "terminal_command":
+      return {
+        name: "copper",
+        path: "~/.local/bin/copper",
+        added: payload.action === "add",
+        supported: true,
+      };
     case "open_capture":
     case "cancel_web_clip":
       return null;
