@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { normalizeAccelerator } from "../../shared/accelerator";
 import {
   DEFAULT_ATTACHMENT_FOLDER,
   DEFAULT_LIBRARY_FOLDER,
@@ -52,6 +53,8 @@ export interface CopperSettings extends EditorTypography {
   hiddenFolders: string[];
   navigationLayout: string;
   issueIdPrefix: string;
+  /** Opens the capture window from any app. Empty when it is off. */
+  captureShortcut: string;
 }
 
 export interface SessionTab {
@@ -122,6 +125,7 @@ export const defaultSettings: CopperSettings = {
   hiddenFolders: [],
   navigationLayout: "note-list",
   issueIdPrefix: DEFAULT_ISSUE_ID_PREFIX,
+  captureShortcut: "",
 };
 
 export function normalizeSettings(
@@ -145,6 +149,7 @@ export function normalizeSettings(
       : defaultSettings.darkTheme,
     navigationLayout: merged.navigationLayout === "tree" ? "tree" : "note-list",
     issueIdPrefix: normalizeIssueIdPrefix(merged.issueIdPrefix),
+    captureShortcut: normalizeAccelerator(merged.captureShortcut),
   };
 }
 

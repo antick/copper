@@ -1,4 +1,5 @@
 import { copperInvoke } from "@/lib/copper/invoke";
+import type { WebClip, WebClipResult, WebPage } from "../../../shared/web-clip";
 
 export interface LibraryItem {
   pdfPath: string;
@@ -40,4 +41,30 @@ export function findNote(
 /** Opens a Vault PDF in the operating system's default viewer. */
 export function openExternally(vaultId: string, path: string): Promise<void> {
   return copperInvoke<void>("open_pdf_externally", { vaultId, path });
+}
+
+/** Downloads a public web page. `cancelClip` with the same id stops it. */
+export function fetchPage(
+  vaultId: string,
+  requestId: string,
+  url: string,
+): Promise<WebPage> {
+  return copperInvoke<WebPage>("clip_web_page", { vaultId, requestId, url });
+}
+
+/** Saves a clipped page and its pictures. */
+export function saveClip(
+  vaultId: string,
+  requestId: string,
+  clip: WebClip,
+): Promise<WebClipResult> {
+  return copperInvoke<WebClipResult>("save_web_clip", {
+    vaultId,
+    requestId,
+    clip,
+  });
+}
+
+export function cancelClip(requestId: string): Promise<null> {
+  return copperInvoke<null>("cancel_web_clip", { requestId });
 }

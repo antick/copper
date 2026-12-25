@@ -438,3 +438,43 @@
   gap: 8px;
   font-size: 13px;
 }
+
+.copper-file-name-form .copper-clip-pictures {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.copper-file-name-form .copper-clip-pictures input {
+  width: auto;
+  accent-color: var(--accent);
+}
+
+.copper-clip-status {
+  min-height: 18px;
+  margin: 12px 0 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.copper-capture-setting {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.copper-capture-setting code {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  user-select: text;
+}
+
+.copper-capture-setting .copper-settings-status {
+  flex-basis: 100%;
+}

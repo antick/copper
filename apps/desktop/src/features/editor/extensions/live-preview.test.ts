@@ -24,6 +24,20 @@ describe("live preview markers", () => {
     parent.remove();
   });
 
+  it("shows every character of an address", () => {
+    const parent = document.createElement("div");
+    document.body.append(parent);
+    const view = createCopperEditor({
+      parent,
+      doc: "\nA *b* [c](https://a.com/x_y_z) https://b.com/x_y_z",
+    });
+    expect(view.contentDOM.textContent).toBe(
+      "A b [c](https://a.com/x_y_z) https://b.com/x_y_z",
+    );
+    view.destroy();
+    parent.remove();
+  });
+
   it("keeps a heading's size right after the properties, and names tasks", () => {
     const parent = document.createElement("div");
     document.body.append(parent);

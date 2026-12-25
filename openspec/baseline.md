@@ -26,7 +26,7 @@ in this adoption. See the PR validation report for commands actually run.
 | Settings and session | settings-session | Every settings route and migration of legacy session fields |
 | Commands and palette | commands | Complete shortcut matrix across Notes and Tasks |
 | Git publish in vault | git-integration | Live remote credentials, trust prompts and case renames |
-| Electron IPC, watcher, updates | desktop-platform | Packaged update acceptance on every release platform; Stay on top on each window manager |
+| Electron IPC, watcher, updates | desktop-platform | Packaged update acceptance on every release platform; Stay on top and the capture shortcut on each window manager |
 | PDF Library, reader, highlights | library | Very large, scanned and password-protected PDFs in the packaged app |
 | Boards and sketches | boards | Native image export dialog, touch and pen input, very large drawings |
 | Assistant | assistant | Real ChatGPT, Claude and API key accounts: checked only with stand-in servers |

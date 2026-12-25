@@ -1,4 +1,5 @@
 import { app, dialog, shell } from "electron";
+import type { WebClip } from "../../shared/web-clip";
 import { backlinksFor } from "../native/backlinks";
 import { followBoardRename } from "../native/boards";
 import { CopperError } from "../native/errors";
@@ -46,6 +47,7 @@ import {
   importPdf,
   openLibraryNote,
 } from "../native/library/library";
+import { saveWebClip } from "../native/library/web-clip";
 import { suggestLinks } from "../native/link-suggestions";
 import { parseFrontmatter } from "../native/markdown/frontmatter";
 import { followLinkRename, type LinkRename } from "../native/note-links";
@@ -90,6 +92,7 @@ import type {
   UpdateProjectInput,
   UpdateProjectWorkflowInput,
 } from "../native/tasks/types";
+import { downloadPage } from "../native/web-fetch";
 import { APP_IDENTITY } from "./identity";
 import { mainWindow } from "./security";
 import { appState } from "./state";
@@ -114,6 +117,20 @@ function platformName(): string {
   if (process.platform === "darwin") return "macos";
   if (process.platform === "win32") return "windows";
   return "linux";
+}
+
+const clips = new Map<string, AbortController>();
+async function withClip<T>(
+  requestId: string,
+  run: (signal: AbortSignal) => Promise<T>,
+): Promise<T> {
+  const controller = new AbortController();
+  clips.set(requestId, controller);
+  try {
+    return await run(controller.signal);
+  } finally {
+    clips.delete(requestId);
+  }
 }
 
 export async function handleCommand(
@@ -270,6 +287,21 @@ export async function handleCommand(
       if (picked.canceled || !source) return null;
       return importPdf(root, str("libraryFolder"), source, localDay());
     }
+    case "clip_web_page":
+      return withClip(str("requestId"), (signal) =>
+        downloadPage(str("url"), { signal }),
+      );
+    case "save_web_clip": {
+      const root = vaultRoot(str("vaultId"));
+      return withClip(str("requestId"), async (signal) => {
+        const saved = await saveWebClip(root, args.clip as WebClip, { signal });
+        indexFilePath(dbPath(str("vaultId")), root, saved.path);
+        return saved;
+      });
+    }
+    case "cancel_web_clip":
+      clips.get(str("requestId"))?.abort();
+      return null;
     case "create_library_note":
       return ensureCompanionNote(
         vaultRoot(str("vaultId")),

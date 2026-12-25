@@ -1,6 +1,6 @@
-# PDF Library
+# Library
 
-Copper keeps PDFs in your Vault, next to your notes. You read and highlight them in Copper, and
+Copper keeps PDFs and web pages in your Vault, next to your notes. You read and highlight PDFs in Copper, and
 your highlights are saved as Markdown in a note you own. The PDF file itself is never changed.
 
 ![A PDF in the reader with one highlight and the list of highlights](images/library.png)
@@ -17,6 +17,18 @@ to any other folder later.
 
 A PDF that is already in the Vault opens from the file tree, the note list or a link in a note. If it
 has no companion note yet, choose **Create note** in the reader. The PDF stays where it is.
+
+## Clip a web page
+
+Choose **Clip web page…** from the command palette or the **+** menu beside Folders, and enter the
+address. Copper downloads the page and saves the article as a note in the library folder, without
+menus and ads. The note keeps the address and the date in its properties.
+
+- **Save its pictures too** puts up to 50 pictures in your attachment folder. A picture that can't be
+  saved stays a link to the site.
+- Pages behind a sign-in don't work, and neither do pages that build their text with scripts.
+- Copper asks the site for the page once, without your browser's cookies. It never opens addresses on
+  your own network.
 
 ## Read
 

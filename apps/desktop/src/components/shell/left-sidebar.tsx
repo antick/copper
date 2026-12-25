@@ -2,6 +2,7 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
   FilePlus2,
   FolderPlus,
+  Globe,
   NotepadText,
   Plus,
   Star,
@@ -67,6 +68,7 @@ export function LeftSidebar({
   selectedSearchId,
   onOpenSavedSearch,
   onNewFromTemplate,
+  onClipPage,
   onNewView,
   ...folderProps
 }: {
@@ -94,6 +96,7 @@ export function LeftSidebar({
   selectedSearchId?: string;
   onOpenSavedSearch?: (search: SavedSearch) => void;
   onNewFromTemplate?: () => void;
+  onClipPage?: () => void;
   onNewView?: () => void;
 } & FolderLookProps) {
   const tree = useVaultTree(vaultId);
@@ -230,6 +233,15 @@ export function LeftSidebar({
                   >
                     <NotepadText size={14} strokeWidth={1.75} />
                     New note from template…
+                  </DropdownMenu.Item>
+                ) : null}
+                {onClipPage ? (
+                  <DropdownMenu.Item
+                    className="copper-menu-item copper-menu-item-with-icon"
+                    onSelect={onClipPage}
+                  >
+                    <Globe size={14} strokeWidth={1.75} />
+                    Clip web page…
                   </DropdownMenu.Item>
                 ) : null}
                 {onNewView ? (

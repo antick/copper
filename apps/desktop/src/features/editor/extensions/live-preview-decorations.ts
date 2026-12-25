@@ -55,6 +55,9 @@ export const livePreviewDecorations = ViewPlugin.fromClass(
   { decorations: (value) => value.decorations },
 );
 
+/** An underscore in an address is part of it, not a mark. */
+const ADDRESS_RE = /(?<=\]\()[^)\s]+|https?:\/\/[^\s)>]+/g;
+
 export function frontmatterEnd(doc: Text): number {
   if (doc.lines < 3) {
     return -1;
@@ -117,11 +120,19 @@ function build(view: EditorView) {
       if (heading) {
         builder.add(line.from, line.from + heading[1].length + 1, hideMark);
       }
+      const addresses = [...line.text.matchAll(ADDRESS_RE)].map((match) => [
+        match.index,
+        match.index + match[0].length,
+      ]);
       MARKER_RE.lastIndex = 0;
       for (const match of line.text.matchAll(MARKER_RE)) {
         const from = line.from + (match.index ?? 0);
         const to = from + match[0].length;
         if (heading && from < line.from + heading[1].length + 1) {
+          continue;
+        }
+        const at = from - line.from;
+        if (addresses.some(([start, end]) => at >= start && at < end)) {
           continue;
         }
         builder.add(from, to, hideMark);

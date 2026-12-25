@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { SettingsButton } from "@/features/settings/settings-controls";
 import { SettingsDialog } from "@/features/settings/settings-dialog";
 import { templateName } from "@/features/templates/template";
@@ -39,6 +39,7 @@ export function NewFromTemplateDialog({
 }) {
   const [template, setTemplate] = useState(templates[0] ?? "");
   const [name, setName] = useState("");
+  const field = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -67,6 +68,7 @@ export function NewFromTemplateDialog({
           : `Notes in your ${folder} folder work as templates. You don’t have any yet.`
       }
       open
+      initialFocusRef={field}
       onOpenChange={(open) => {
         if (!open && !busy) onClose();
       }}
@@ -98,7 +100,7 @@ export function NewFromTemplateDialog({
             <label htmlFor="copper-template-note">Note name</label>
             <input
               id="copper-template-note"
-              autoFocus
+              ref={field}
               value={name}
               disabled={busy}
               onChange={(event) => setName(event.target.value)}

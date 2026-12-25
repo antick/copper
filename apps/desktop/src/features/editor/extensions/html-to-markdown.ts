@@ -43,6 +43,9 @@ const inLink = (url: string) =>
     character === "(" ? "%28" : character === ")" ? "%29" : "%20",
   );
 
+/** How a picture's address is written in the Markdown made here. */
+export const imageTarget = inLink;
+
 const cellText = (content: string) =>
   content
     .trim()

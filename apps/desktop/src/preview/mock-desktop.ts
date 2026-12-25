@@ -212,6 +212,7 @@ let previewSettings = {
   hiddenFolders: [] as string[],
   navigationLayout: "note-list" as const,
   issueIdPrefix: DEFAULT_ISSUE_ID_PREFIX,
+  captureShortcut: "",
 };
 
 let NOTES = [
@@ -533,6 +534,16 @@ function dispatch(cmd: string, args?: Record<string, unknown>): unknown {
       );
       return path;
     }
+    case "capture_shortcut":
+      return {
+        registered: Boolean(previewSettings.captureShortcut),
+        command: "copper --capture",
+      };
+    case "open_capture":
+    case "cancel_web_clip":
+      return null;
+    case "clip_web_page":
+      throw new Error("The demo can’t download pages");
     case "add_pdf_to_library":
       return null;
     case "open_pdf_externally":

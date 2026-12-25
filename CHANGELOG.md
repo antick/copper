@@ -14,6 +14,8 @@
 - Draw on boards: **New board** creates a JSON Canvas (`.canvas`) file with text cards, sticky notes, shapes, cards for Vault notes, PDFs, images and web links, labelled arrows, groups that move their cards, and pen strokes. Double-click a file card, or press `Enter` on it, to open it beside the board. `Enter` also starts writing on a card, group or arrow. Links in a card open Vault files beside the board. Boards open in other JSON Canvas apps, and renaming a file in Copper updates the boards that show it. Unsaved board and sketch changes are kept as drafts, like notes.
 - Sketch freely with **New sketch**, which opens an embedded Excalidraw editor saved as an `.excalidraw` file. Its fonts ship with Copper, so sketches work offline and make no network requests. Shapes you add to the sketch library are kept for every sketch.
 - Add PDFs to a Library with **Add PDF to Library…**. Copper copies the PDF into `Library/Inbox` (editable in Settings → Files & Links) and creates a companion note beside it. PDFs in the Vault now show in the file tree and open in a reader with page navigation, zoom and find.
+- Capture a thought from any app with **Quick capture**. Set its shortcut in Settings → Workspace, or bind `copper --capture` in your desktop's key settings. The text is saved as a Journal entry, and unsaved text is kept.
+- Save an article from the web with **Clip web page…**. It becomes a note in the Library with its source, date and pictures, without menus and ads.
 - Open links from the editor with `⌘`-click or `Ctrl`-click: Markdown links to Vault files, `[[wiki links]]`, PDF page links and web links. A plain click still places the cursor.
 - PDFs now appear in the note list with the notes of their folder.
 - Highlight text in a PDF, optionally with a comment. Highlights are saved in the companion note as quotes with a `file.pdf#page=N` link, which opens the reader at that page from reading mode. The reader's Highlights list jumps to each one and marks any whose text is no longer on its page. Renaming or moving the PDF, its note or their folder keeps these links working. Archiving the note keeps its highlights in the reader, and **Restore note** or a new highlight brings it back.
@@ -51,6 +53,8 @@
 - Link addresses and code in the editor use the theme's colors. They were nearly invisible in dark themes.
 - A heading directly below a note's properties shows at its full size.
 - In a small window, the note keeps enough room for its text and its top bar buttons.
+- Web addresses in notes show their underscores.
+- **New note from template…** starts in the name field when you open it from the **+** menu.
 - Checkboxes in notes have names for screen readers.
 - Reading mode no longer shows a note's properties as a heading.
 - `Ctrl+B` in a note no longer hides the left sidebar as well, and `Ctrl+K` no longer adds a link and opens the command palette at once. `Ctrl+K` links selected text, and opens the palette when nothing is selected.

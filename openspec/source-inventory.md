@@ -108,6 +108,9 @@ plans distinguishable from implementation evidence.
 - [PDF reader](../apps/desktop/src/features/library/pdf-reader.tsx)
 - [PDF reader tests](../apps/desktop/src/features/library/pdf-reader.test.tsx)
 - [Highlights in Markdown](../apps/desktop/src/features/library/pdf-highlights.ts)
+- [Web clip service](../apps/desktop/electron/native/library/web-clip.ts) and [tests](../apps/desktop/electron/native/library/web-clip.test.ts)
+- [Guarded downloads](../apps/desktop/electron/native/web-fetch.ts)
+- [Article extraction](../apps/desktop/src/features/library/clip-page.ts) and [tests](../apps/desktop/src/features/library/clip-page.test.ts)
 - [Highlight tests](../apps/desktop/src/features/library/pdf-highlights.test.ts)
 
 ## Boards and sketches
@@ -132,6 +135,8 @@ plans distinguishable from implementation evidence.
 - [Journal conversion retry tests](../apps/desktop/electron/native/tasks/service.test.ts)
 - [Watcher refresh tests](../apps/desktop/src/lib/copper/events.test.ts)
 - [Notes backlink separation tests](../apps/desktop/electron/native/backlinks.test.ts)
+- [Capture window](../apps/desktop/electron/main/capture.ts) and [tests](../apps/desktop/electron/main/capture.test.ts)
+- [Capture editor](../apps/desktop/src/capture/capture-window.tsx) and [tests](../apps/desktop/src/capture/capture-window.test.tsx)
 - [Month calendar](../apps/desktop/src/features/journal/journal-calendar.tsx)
 - [Entry editor](../apps/desktop/src/features/journal/journal-editor.tsx)
 

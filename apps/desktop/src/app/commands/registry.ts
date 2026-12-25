@@ -1,6 +1,8 @@
 export type CommandId =
   | "new-note"
   | "add-pdf-to-library"
+  | "clip-web-page"
+  | "quick-capture"
   | "new-board"
   | "new-sketch"
   | "new-note-from-template"
@@ -238,6 +240,16 @@ export const commandDefinitions: CommandDefinition[] = [
   {
     id: "add-pdf-to-library",
     label: "Add PDF to Library…",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "clip-web-page",
+    label: "Clip web page…",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "quick-capture",
+    label: "Quick capture",
     shortcut: { mac: "", default: "" },
   },
   {

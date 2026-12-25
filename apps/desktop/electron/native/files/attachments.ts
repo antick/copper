@@ -63,6 +63,20 @@ function addToFolder(
   }
 }
 
+/** Text that is safe in a file name on every system. It can be empty. */
+export function safeStem(text: string, unsafe = '<>:"|?*'): string {
+  return [...text]
+    .map((character) =>
+      character.charCodeAt(0) < 32 || unsafe.includes(character)
+        ? " "
+        : character,
+    )
+    .join("")
+    .replace(/^[.\s]+|[.\s]+$/g, "")
+    .slice(0, 80)
+    .trim();
+}
+
 const IMAGE_NAMES = ["a.png", "a.jpg", "a.gif", "a.webp", "a.bmp"];
 
 /**
@@ -92,16 +106,9 @@ export function savePastedImage(
     throw CopperError.invalid(
       "Copper can paste PNG, JPEG, GIF, WebP and BMP images.",
     );
-  const stem = [...path.parse(path.basename(name.replaceAll("\\", "/"))).name]
-    .map((character) =>
-      character.charCodeAt(0) < 32 || '<>:"|?*'.includes(character)
-        ? " "
-        : character,
-    )
-    .join("")
-    .replace(/^[.\s]+|[.\s]+$/g, "")
-    .slice(0, 80)
-    .trim();
+  const stem = safeStem(
+    path.parse(path.basename(name.replaceAll("\\", "/"))).name,
+  );
   return addToFolder(
     root,
     attachmentFolder,

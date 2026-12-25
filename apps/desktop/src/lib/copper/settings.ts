@@ -33,6 +33,7 @@ import {
   isLightThemeId,
   type LightThemeId,
 } from "@/lib/copper/themes";
+import { normalizeAccelerator } from "../../../shared/accelerator";
 import { isJournalTagPath } from "../../../shared/journal";
 
 export type NavigationLayout = "note-list" | "tree";
@@ -51,6 +52,8 @@ export interface CopperSettings extends EditorTypography {
   hiddenFolders: string[];
   navigationLayout: NavigationLayout;
   issueIdPrefix: string;
+  /** Opens the capture window from any app. Empty when it is off. */
+  captureShortcut: string;
 }
 
 export interface SessionTab {
@@ -201,6 +204,7 @@ export const defaultSettings: CopperSettings = {
   hiddenFolders: [],
   navigationLayout: "note-list",
   issueIdPrefix: DEFAULT_ISSUE_ID_PREFIX,
+  captureShortcut: "",
 };
 
 export function normalizeSettings(
@@ -221,6 +225,7 @@ export function normalizeSettings(
     navigationLayout:
       settings?.navigationLayout === "tree" ? "tree" : "note-list",
     issueIdPrefix: normalizeIssueIdPrefix(settings?.issueIdPrefix),
+    captureShortcut: normalizeAccelerator(settings?.captureShortcut),
   };
 }
 

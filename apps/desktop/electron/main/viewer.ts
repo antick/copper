@@ -8,6 +8,7 @@ import {
   type IpcMainInvokeEvent,
   shell,
 } from "electron";
+import { wantsCapture } from "../../shared/capture";
 import type { ViewerEvent } from "../../shared/viewer";
 import { safeExternalUrl } from "../../src/lib/safe-url";
 import {
@@ -26,6 +27,7 @@ import { appState } from "./state";
 
 export function installViewer(
   workspace: (folder?: string, issue?: string, note?: string) => void,
+  capture: () => void,
 ) {
   let win: BrowserWindow | undefined;
   let ready = false;
@@ -239,6 +241,7 @@ export function installViewer(
     process.cwd(),
   );
   let started = false;
+  let capturing = wantsCapture(process.argv);
   app.on("open-file", (event, file) => {
     event.preventDefault();
     if (started) launch([file]);
@@ -246,8 +249,13 @@ export function installViewer(
   });
   app.on("second-instance", (_, args, cwd) => {
     const paths = launchFiles(args.slice(1), cwd);
-    if (started) launch(paths);
-    else initial.push(...paths);
+    if (!started) {
+      initial.push(...paths);
+      capturing ||= wantsCapture(args);
+      return;
+    }
+    if (wantsCapture(args)) capture();
+    if (paths.length || !wantsCapture(args)) launch(paths);
   });
   app.on("activate", () => {
     if (started && !win) workspace();
@@ -256,7 +264,9 @@ export function installViewer(
     invoke,
     start: () => {
       started = true;
-      launch([...new Set(initial)]);
+      // Capturing alone opens only its small window, and Copper quits after it.
+      if (capturing) capture();
+      if (initial.length || !capturing) launch([...new Set(initial)]);
     },
   };
 }

@@ -10,6 +10,14 @@ import {
   startAssistant,
 } from "./assistant";
 import { applyNativeBrand, brandIconPath } from "./brand";
+import {
+  captureInvoke,
+  captureShortcut,
+  installCapture,
+  isCaptureSender,
+  openCapture,
+  syncCaptureShortcut,
+} from "./capture";
 import { focusDesktop, miniAction } from "./focus";
 import { handleCommand } from "./handlers";
 import { APP_IDENTITY, userDataPath } from "./identity";
@@ -56,10 +64,21 @@ ipcMain.handle(
     try {
       if (command === "viewer")
         return await viewer.invoke(event, validateInvocation(command, args));
+      if (isCaptureSender(event))
+        return await captureInvoke(
+          event,
+          command,
+          validateInvocation(command, args),
+        );
       assertTrustedSender(event);
       const payload = validateInvocation(command, args);
       if (command === "focus_desktop")
         return focusDesktop(event.sender, payload);
+      if (command === "open_capture") {
+        openCapture();
+        return null;
+      }
+      if (command === "capture_shortcut") return captureShortcut();
       if (command === "export_note")
         return await exportNote(
           event.sender,
@@ -78,7 +97,9 @@ ipcMain.handle(
       }
       if (ASSISTANT_COMMANDS.has(command))
         return await handleAssistant(command, payload);
-      return await handleCommand(command, payload);
+      const result = await handleCommand(command, payload);
+      if (command === "save_settings") syncCaptureShortcut();
+      return result;
     } catch (error) {
       const copper = toCopperError(error);
       return { __copperError: copper.toJSON() };
@@ -92,7 +113,7 @@ ipcMain.handle("copper:open-external", openExternalLink);
 let main: BrowserWindow | undefined;
 const primary = app.requestSingleInstanceLock();
 if (!primary) app.quit();
-const viewer = installViewer((folder, issue, note) => {
+function showMain(folder?: string, issue?: string, note?: string): void {
   if (!main || main.isDestroyed()) {
     main = createMainWindow();
     setWatchWindow(main);
@@ -107,7 +128,8 @@ const viewer = installViewer((folder, issue, note) => {
     if (target.isLoadingMainFrame()) target.once("did-finish-load", send);
     else send();
   }
-});
+}
+const viewer = installViewer(showMain, openCapture);
 if (primary)
   app.whenReady().then(() => {
     readyPaths();
@@ -120,6 +142,7 @@ if (primary)
       iconPath: brandIconPath(),
     });
     installApplicationMenu();
+    installCapture(() => showMain());
     viewer.start();
     startAssistant((event) => {
       if (main && !main.isDestroyed() && !main.webContents.isDestroyed())

@@ -1,12 +1,8 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  fetchPageText,
-  htmlToText,
-  isPrivateAddress,
-  publicLookup,
-} from "./page-text";
+import { isPrivateAddress, publicLookup } from "../web-fetch";
+import { fetchPageText, htmlToText } from "./page-text";
 
 let base = "";
 const server = http.createServer((request, response) => {
@@ -59,7 +55,7 @@ describe("fetchPageText", () => {
 
   it("enforces each limit", async () => {
     await expect(open("/loop")).rejects.toThrow("redirected too many");
-    await expect(open("/file")).rejects.toThrow("Only http and https");
+    await expect(open("/file")).rejects.toThrow("only opens http and https");
     await expect(open("/big", { maxBytes: 1_000 })).rejects.toThrow(
       "too large",
     );

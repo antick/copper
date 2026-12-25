@@ -40,7 +40,7 @@ export function FilesSettings() {
         <FolderSettingRow
           setting="libraryFolder"
           label="Library folder"
-          description="Relative Vault folder where Add PDF to Library copies PDFs and their notes. Existing items stay where they are."
+          description="Relative Vault folder where Add PDF to Library and Clip web page save their files. Existing items stay where they are."
           noun="library folder"
         />
       </SettingsSection>

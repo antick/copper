@@ -12,7 +12,7 @@ folder. There is no account and no cloud. The SQLite search index lives in app d
 
 ![A PDF in the reader with a highlighted sentence and the list of highlights](docs/images/library.png)
 
-*Read PDFs and keep highlights as Markdown. See [PDF Library](docs/library.md).*
+*Read PDFs and keep highlights as Markdown. See [Library](docs/library.md).*
 
 ![A board with cards, a sticky note, a shape and an arrow to a note](docs/images/board.png)
 
@@ -155,6 +155,19 @@ For the desktop smoke test, run `pnpm build:desktop` and then
 `pnpm --dir apps/desktop exec node scripts/test-viewer.mjs` in a graphical session.
 Set `COPPER_TEST_BINARY` to an absolute packaged executable path to test it.
 
+## Quick capture and web pages
+
+**Quick capture** opens a small window over any app and saves what you write as a Journal entry. Set
+its shortcut in **Settings → Workspace**. Some Linux desktops, such as Hyprland, let only their own
+settings bind keys. There, bind the command that Settings shows, for example:
+
+```conf
+bind = SUPER SHIFT, J, exec, copper --capture
+```
+
+The command also works while Copper is closed. **Clip web page…** saves an article as a note, see
+[Library](docs/library.md#clip-a-web-page).
+
 ## AI assistant
 
 The optional assistant summarizes and explains notes and PDFs, suggests tags and next steps, and
@@ -178,7 +191,7 @@ Copper’s full file tree intentionally opens a fixed set of local formats:
   `.svelte`
 - **Read-only raster images:** `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.bmp`
 - **Read-only documents:** `.pdf` (highlights are saved in a companion note, see
-  [PDF Library](docs/library.md))
+  [Library](docs/library.md))
 - **Boards:** `.canvas` ([JSON Canvas](https://jsoncanvas.org))
 - **Sketches:** `.excalidraw`
 

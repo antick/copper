@@ -73,6 +73,7 @@ const settings = object({
   hiddenFolders: optional(strings),
   navigationLayout: text,
   issueIdPrefix: text,
+  captureShortcut: optional(text),
 });
 const sessionTabs = list(object({ path: text, preview: boolean }));
 const session = object({
@@ -165,6 +166,24 @@ const commands: Record<string, Record<string, Rule>> = {
     data: text,
   },
   add_pdf_to_library: { ...vault, libraryFolder: text },
+  clip_web_page: { ...vault, requestId: text, url: text },
+  save_web_clip: {
+    ...vault,
+    requestId: text,
+    clip: object({
+      title: text,
+      folder: text,
+      attachmentFolder: text,
+      contents: text,
+      pictures: list(object({ url: text, target: text })),
+    }),
+  },
+  cancel_web_clip: { requestId: text },
+  open_capture: {},
+  capture_shortcut: {},
+  capture_state: {},
+  capture_close: {},
+  capture_open_main: {},
   create_library_note: file,
   find_library_note: file,
   open_pdf_externally: file,

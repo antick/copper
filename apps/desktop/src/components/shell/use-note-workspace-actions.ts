@@ -42,6 +42,7 @@ import { flushOpenDocuments } from "@/lib/copper/events";
 import type { RenameResult } from "@/lib/copper/files";
 import type { SearchHit } from "@/lib/copper/search";
 import { fileName, fileStem } from "@/lib/paths";
+import type { WebClipResult } from "../../../shared/web-clip";
 
 export function useNoteWorkspaceActions({
   vaultId,
@@ -353,6 +354,16 @@ export function useNoteWorkspaceActions({
     }
   }
 
+  /** Shows a page that was just saved as a note. */
+  async function openClippedPage({ path, missed }: WebClipResult) {
+    await refreshVaultData();
+    openPinned(path);
+    if (missed)
+      showNotice({
+        text: `Page saved. ${missed === 1 ? "One picture is still a link" : `${missed} pictures are still links`} to the site, because Copper couldn’t save ${missed === 1 ? "it" : "them"}.`,
+      });
+  }
+
   /** Opens the companion note of a PDF beside it, creating or restoring it if needed. */
   async function openLibraryNote(pdfPath: string) {
     if (!vaultId) return;
@@ -369,6 +380,7 @@ export function useNoteWorkspaceActions({
     createFromTemplate,
     reportLinks,
     addPdfToLibrary,
+    openClippedPage,
     openLibraryNote,
     nameDialog,
     renameFileTo,

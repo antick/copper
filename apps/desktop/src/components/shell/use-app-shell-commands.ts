@@ -22,6 +22,7 @@ import {
   type TaskTabsAction,
   type TaskTabsState,
 } from "@/features/tasks/task-tabs";
+import { copper } from "@/lib/copper";
 import type { WorkspaceMode } from "@/lib/copper/settings";
 
 function dispatchTaskEvent(name: string) {
@@ -44,6 +45,7 @@ export function useAppShellCommands({
   onAddPdfToLibrary,
   onNewDrawing,
   onNewFromTemplate,
+  onClipPage,
   onNewView,
   onStayOnTop,
   onRenameFile,
@@ -65,6 +67,7 @@ export function useAppShellCommands({
   onAddPdfToLibrary: () => void;
   onNewDrawing: (kind: "canvas" | "sketch") => void;
   onNewFromTemplate: () => void;
+  onClipPage: () => void;
   onNewView: () => void;
   onStayOnTop: () => void;
   onRenameFile?: () => void;
@@ -89,6 +92,8 @@ export function useAppShellCommands({
       registerCommand("global-search", () => setVaultSearchOpen(true)),
       registerCommand("new-note", onCreateNote),
       registerCommand("add-pdf-to-library", onAddPdfToLibrary),
+      registerCommand("clip-web-page", onClipPage),
+      registerCommand("quick-capture", () => void copper.capture.open()),
       registerCommand("new-board", () => onNewDrawing("canvas")),
       registerCommand("new-sketch", () => onNewDrawing("sketch")),
       registerCommand("new-note-from-template", onNewFromTemplate),

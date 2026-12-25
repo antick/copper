@@ -71,6 +71,7 @@
     "@electron/rebuild": "4.2.1",
     "@excalidraw/excalidraw": "0.18.1",
     "@mdit/plugin-katex": "1.2.1",
+    "@mozilla/readability": "0.6.0",
     "@tailwindcss/vite": "4.3.3",
     "@tanstack/router-plugin": "1.168.35",
     "@testing-library/jest-dom": "6.9.1",

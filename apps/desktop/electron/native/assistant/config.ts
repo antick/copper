@@ -10,7 +10,7 @@ import {
 import { validateNoteFolder } from "../../../src/lib/copper/attachment-folder";
 import { atomicWrite } from "../atomic-write";
 import { CopperError } from "../errors";
-import { isPrivateAddress } from "./page-text";
+import { isPrivateAddress } from "../web-fetch";
 
 const MAX_ROUTINES = 50;
 

@@ -4,6 +4,7 @@ declare global {
       pathForFile?: (file: File) => string;
       setFocusSaving?: (pending: boolean) => void;
       packaged: boolean;
+      capture?: boolean;
       updatesSupported: boolean;
       invoke: <T>(
         command: string,

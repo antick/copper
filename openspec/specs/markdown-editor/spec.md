@@ -334,3 +334,12 @@ is true, in the editor, reading mode and exports. The note's menu SHALL turn it 
 
 - **WHEN** the user turns the large first letter off
 - **THEN** the property is removed and the text does not change
+
+### Requirement: Whole web addresses
+
+Live preview SHALL show every character of a web address or link target.
+
+#### Scenario: Underscores
+
+- **WHEN** a note has `https://example.com/a_b_c`
+- **THEN** the underscores stay visible

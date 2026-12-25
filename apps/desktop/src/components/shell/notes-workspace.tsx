@@ -98,6 +98,7 @@ export function NotesWorkspace({
   onUpdateProperty,
   onNewInView,
   onNewFromTemplate,
+  onClipPage,
   onNewView,
   onOpenFolder,
   folderLooks = {},
@@ -146,6 +147,7 @@ export function NotesWorkspace({
   onUpdateProperty?: (path: string, name: string, value: string) => void;
   onNewInView?: (search: SavedSearch, values: Record<string, string>) => void;
   onNewFromTemplate?: () => void;
+  onClipPage?: () => void;
   onNewView?: () => void;
   onOpenFolder?: (folder: string) => void;
   /** How folders look in the sidebar and above a note's title. */
@@ -406,6 +408,7 @@ export function NotesWorkspace({
             selectedSearchId={activeSavedSearchId}
             onOpenSavedSearch={onOpenSavedSearch}
             onNewFromTemplate={onNewFromTemplate}
+            onClipPage={onClipPage}
             onNewView={onNewView}
             onLinksUpdated={actions.reportLinks}
             {...folderLooks}

@@ -65,3 +65,25 @@ it("reopens a valid recent vault but rejects a root replaced by a link", () => {
   expect(() => manager.openVault(original)).toThrow();
   expect(manager.listRecent()).toHaveLength(0);
 });
+
+it("captures into the Vault on screen, or the last one used", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "copper-vault-capture-"));
+  temps.push(root);
+  const config = path.join(root, "config");
+  const manager = new VaultManager(config);
+  expect(manager.forCapture()).toBeNull();
+  const [first, second] = ["first", "second"].map((name) => {
+    fs.mkdirSync(path.join(root, name));
+    manager.grantSelection(path.join(root, name));
+    return manager.openVault(path.join(root, name));
+  });
+  manager.openVault(first.path);
+  expect(manager.forCapture()?.id).toBe(first.id);
+
+  const restarted = new VaultManager(config);
+  expect(restarted.forCapture()?.id).toBe(first.id);
+  // It can be written to, but the window still shows no Vault.
+  expect(restarted.get(first.id).path).toBe(first.path);
+  expect(restarted.isShown(first.id)).toBe(false);
+  expect(() => restarted.get(second.id)).toThrow();
+});

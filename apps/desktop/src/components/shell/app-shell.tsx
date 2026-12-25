@@ -36,6 +36,7 @@ import {
   resolveNoteLink,
 } from "@/features/journal/journal-notes";
 import { JournalWorkspace } from "@/features/journal/journal-workspace";
+import { ClipPageDialog } from "@/features/library/clip-page-dialog";
 import {
   useSavedSearchNotes,
   useUpdateNoteProperties,
@@ -135,6 +136,7 @@ export function AppShell({
   /** A saved search is on screen as a table or board, not behind a note. */
   const [viewOpen, setViewOpen] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
+  const [clipOpen, setClipOpen] = useState(false);
   const [folderStyles, setFolderStyles] = useState<FolderStyles>({});
   const [journalCalendar, setJournalCalendar] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
@@ -488,6 +490,7 @@ export function AppShell({
     onAddPdfToLibrary: () => void noteActions.addPdfToLibrary(),
     onNewDrawing: (kind) => void noteActions.createDrawing(kind),
     onNewFromTemplate: () => setTemplateOpen(true),
+    onClipPage: () => setClipOpen(true),
     onNewView: () => savedSearches.createView(),
     onStayOnTop: () => void stayOnTop.toggle(),
     onRenameFile: canRenameFile ? noteActions.renameActiveFile : undefined,
@@ -699,6 +702,7 @@ export function AppShell({
             }
             onNewInView={createInView}
             onNewFromTemplate={() => setTemplateOpen(true)}
+            onClipPage={() => setClipOpen(true)}
             onNewView={() => savedSearches.createView()}
             onOpenFolder={
               settings.navigationLayout === "note-list"
@@ -917,6 +921,13 @@ export function AppShell({
             noteActions.openPinned(path);
           }}
           onClose={() => setTemplateOpen(false)}
+        />
+      ) : null}
+      {clipOpen && vaultId ? (
+        <ClipPageDialog
+          vaultId={vaultId}
+          onSaved={noteActions.openClippedPage}
+          onClose={() => setClipOpen(false)}
         />
       ) : null}
       <NoticeBar />

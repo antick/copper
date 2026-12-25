@@ -52,6 +52,18 @@ export class VaultManager {
     return info;
   }
 
+  /**
+   * The Vault that a quick capture goes to: the one on screen, or the last one
+   * used. It becomes reachable without being shown.
+   */
+  forCapture(): VaultInfo | null {
+    const shown = this.shown ? this.open.get(this.shown) : undefined;
+    const info = shown ?? this.listRecent()[0];
+    if (!info) return null;
+    this.open.set(info.id, info);
+    return info;
+  }
+
   close(vaultId: string): void {
     const info = this.open.get(vaultId);
     if (info) this.grants.delete(info.path);
