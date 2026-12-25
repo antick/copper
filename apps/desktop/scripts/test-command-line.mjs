@@ -37,8 +37,14 @@ fs.writeFileSync(
   path.join(profile, "settings.json"),
   JSON.stringify({ captureCopiedText: true }),
 );
-// HOME keeps the added command out of the real one.
-const env = { ...process.env, COPPER_USER_DATA_DIR: profile, HOME: profile };
+// A home of its own keeps the added command out of the real one. macOS does not
+// look at HOME for that.
+const env = {
+  ...process.env,
+  COPPER_USER_DATA_DIR: profile,
+  HOME: profile,
+  CFFIXED_USER_HOME: profile,
+};
 delete env.ELECTRON_RUN_AS_NODE;
 
 const app = await _electron.launch({
@@ -130,6 +136,7 @@ try {
   console.log("ok pipes and no display");
 
   // The command that Settings adds.
+  assert.equal(await app.evaluate((e) => e.app.getPath("home")), profile);
   await page.evaluate(() =>
     window.copperDesktop.invoke("terminal_command", { action: "add" }),
   );
