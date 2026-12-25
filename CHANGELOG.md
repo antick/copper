@@ -70,6 +70,7 @@
 
 ### Fixed
 
+- The text cursor is visible in dark themes.
 - Notes show the signs in `2 * 3` and `snake_case`. They were hidden as if they marked bold or italic text.
 - Copper quits normally after Quick capture was opened. An error message kept it from closing.
 - Link addresses and code in the editor use the theme's colors. They were nearly invisible in dark themes.

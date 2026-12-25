@@ -236,6 +236,10 @@ export const copperEditorTheme = EditorView.theme({
     accentColor: "var(--accent)",
     marginRight: "8px",
   },
+  // The editor draws its own cursor, which is black unless it gets a color.
+  ".cm-cursor, .cm-dropCursor": {
+    borderLeftColor: "var(--accent, #2563eb)",
+  },
   ".cm-copper-offer": {
     color: "var(--text-tertiary, #6f675e)",
     cursor: "pointer",
