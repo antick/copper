@@ -1,10 +1,9 @@
 /** Changes the links in a note while leaving its code alone. */
 
 import { mapOutsideFences, mapOutsideInlineCode } from "./markdown-code";
-import { bareDestination, LINK_DESTINATION, linkTarget } from "./vault-links";
+import { bareDestination, LINK_TARGET, linkTarget } from "./vault-links";
 
 const WIKI_LINK = /\[\[([^[\]\n]+)\]\]/g;
-const MARKDOWN_LINK = new RegExp(String.raw`(\]\()(${LINK_DESTINATION})`, "g");
 
 export interface WikiLinkParts {
   note: string;
@@ -58,7 +57,7 @@ function changeWiki(text: string, change: LinkChanges["wiki"]): string {
 }
 
 function changePaths(text: string, change: LinkChanges["path"]): string {
-  return text.replace(MARKDOWN_LINK, (whole, open: string, raw: string) => {
+  return text.replace(LINK_TARGET, (whole, open: string, raw: string) => {
     const target = bareDestination(raw);
     if (/^([a-z][a-z\d+.-]*:|[#/])/i.test(target)) return whole;
     const cut = target.search(/[?#]/);

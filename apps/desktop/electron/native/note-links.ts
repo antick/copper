@@ -120,7 +120,9 @@ export function followLinkRename(
         sources.add(link.source);
     // The index does not list Markdown links, so read the notes that have any.
     for (const row of db
-      .prepare("SELECT path FROM fts_notes WHERE body LIKE '%](%'")
+      .prepare(
+        "SELECT path FROM fts_notes WHERE body LIKE '%](%' OR body LIKE '%]:%'",
+      )
       .iterate() as Iterable<{ path: string }>)
       sources.add(row.path);
   } finally {

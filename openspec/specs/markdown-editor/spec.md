@@ -292,6 +292,11 @@ key is used again. A key the editor used SHALL NOT also run an app command.
 - **WHEN** the user presses Ctrl+B in the editor
 - **THEN** the text becomes bold and the left sidebar stays as it is
 
+#### Scenario: Italic beside italic
+
+- **WHEN** the selected text touches other italic text and the user presses Ctrl+I twice
+- **THEN** the text becomes italic on its own and then goes back to how it was
+
 #### Scenario: Link or command palette
 
 - **WHEN** the user presses Ctrl+K in the editor

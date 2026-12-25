@@ -69,6 +69,11 @@ SHALL say how many notes changed and offer Undo.
 - **WHEN** `Food.md` is renamed to `Places.md` and another note has `[[Food#Bakeries|bread]]`
 - **THEN** that link becomes `[[Places#Bakeries|bread]]`
 
+#### Scenario: Address on a line of its own
+
+- **WHEN** `Food.md` is renamed to `Places.md` and another note has `[it][f]` with `[f]: Food.md`
+- **THEN** that line becomes `[f]: Places.md`
+
 #### Scenario: New name already in use
 
 - **WHEN** a note is renamed to the name of a note in another folder

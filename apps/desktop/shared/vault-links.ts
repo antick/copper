@@ -62,7 +62,14 @@ export function resolveVaultPath(
  * brackets, or text without spaces whose brackets come in pairs.
  */
 export const LINK_DESTINATION = String.raw`<[^<>\n]+>|(?:\\.|[^\s()\\]|\([^\s()]*\))+`;
-const LINK_TARGET = new RegExp(String.raw`(\]\()(${LINK_DESTINATION})`, "g");
+/**
+ * What comes before a link's destination, and the destination: `](path` or a
+ * line that names one, `[name]: path`. Footnotes start with `[^` instead.
+ */
+export const LINK_TARGET = new RegExp(
+  String.raw`(\]\(|^ {0,3}\[[^\]^\n][^\]\n]*\]:[ \t]*)(${LINK_DESTINATION})`,
+  "gm",
+);
 
 /** A link destination without the angle brackets around it. */
 export function bareDestination(raw: string): string {

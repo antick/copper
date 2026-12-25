@@ -1,3 +1,4 @@
+import { syntaxTree } from "@codemirror/language";
 import type { EditorState } from "@codemirror/state";
 import type { EditorView, KeyBinding } from "@codemirror/view";
 import { drawnBoards } from "@/features/editor/extensions/task-boards";
@@ -34,6 +35,51 @@ const trimEnd = (text: string, character: string) => {
   return text.slice(0, at);
 };
 
+const MARK_NODES: Record<string, string> = {
+  "*": "Emphasis",
+  "**": "StrongEmphasis",
+  "~~": "Strikethrough",
+  "`": "InlineCode",
+};
+
+/** The marks of a format that holds the selection and nothing else. */
+function ownMarks(state: EditorState, mark: string) {
+  const { from, to } = state.selection.main;
+  if (from === to) return null;
+  let node: ReturnType<typeof syntaxTree>["topNode"] | null = syntaxTree(
+    state,
+  ).resolveInner(from, 1);
+  for (; node; node = node.parent) {
+    if (node.name !== MARK_NODES[mark] || node.to < to) continue;
+    const around =
+      state.sliceDoc(node.from, from) + state.sliceDoc(to, node.to);
+    // Other formats can stand between these marks and the text.
+    if (!/^[*_~`]+$/.test(around)) continue;
+    const { firstChild: first, lastChild: last } = node;
+    if (first && last && first.to <= from && last.from >= to)
+      return [first, last].map((end) => ({ from: end.from, to: end.to }));
+  }
+  return null;
+}
+
+/** Whether other bold or italic text ends or starts right at the selection. */
+function touchesEmphasis(state: EditorState): boolean {
+  const { from, to } = state.selection.main;
+  const at = (pos: number, side: -1 | 1) => {
+    let node: ReturnType<typeof syntaxTree>["topNode"] | null = syntaxTree(
+      state,
+    ).resolveInner(pos, side);
+    for (; node; node = node.parent)
+      if (
+        node.name.endsWith("Emphasis") &&
+        (side < 0 ? node.to : node.from) === pos
+      )
+        return true;
+    return false;
+  };
+  return at(from, -1) || at(to, 1);
+}
+
 /** Wraps the selection in a mark, or takes the mark away again. */
 function toggleMark(view: EditorView, mark: string, placeholder: string) {
   const { doc, selection } = view.state;
@@ -43,7 +89,17 @@ function toggleMark(view: EditorView, mark: string, placeholder: string) {
   const line = doc.lineAt(from);
   const before = doc.sliceString(line.from, from);
   const after = doc.sliceString(to, doc.lineAt(to).to);
-  if (hasMark(before, mark, "end") && hasMark(after, mark, "start")) {
+  const own = ownMarks(view.state, mark);
+  if (own) {
+    view.dispatch({ changes: own, userEvent: "input.format" });
+    return;
+  }
+  const touches = touchesEmphasis(view.state);
+  if (
+    !touches &&
+    hasMark(before, mark, "end") &&
+    hasMark(after, mark, "start")
+  ) {
     view.dispatch({
       changes: [
         { from: from - size, to: from },
@@ -66,7 +122,12 @@ function toggleMark(view: EditorView, mark: string, placeholder: string) {
     });
     return;
   }
-  replaceSelection(view, mark, mark, placeholder);
+  // Asterisks next to other asterisks would read as one longer mark.
+  const inWord =
+    /[\p{L}\p{N}_]$/u.test(before) || /^[\p{L}\p{N}_]/u.test(after);
+  const wrap =
+    touches && !inWord && from !== to ? mark.replaceAll("*", "_") : mark;
+  replaceSelection(view, wrap, wrap, placeholder);
 }
 
 function replaceSelection(

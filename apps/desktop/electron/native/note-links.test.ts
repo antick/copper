@@ -57,6 +57,18 @@ describe("links after a rename", () => {
     );
   });
 
+  it("updates links that name their address on a line of its own", () => {
+    write({
+      "Food.md": "a\n",
+      "Plan.md":
+        'See [it][f] and [that].\n\n[f]: Food.md#a "Eat"\n[that]: <Food.md>\n[^1]: Food.md\n[web]: https://a.b/Food.md\n```\n[f]: Food.md\n```\n',
+    });
+    expect(rename("Food.md", "Good food.md").updated).toEqual(["Plan.md"]);
+    expect(read("Plan.md")).toBe(
+      'See [it][f] and [that].\n\n[f]: Good%20food.md#a "Eat"\n[that]: Good%20food.md\n[^1]: Food.md\n[web]: https://a.b/Food.md\n```\n[f]: Food.md\n```\n',
+    );
+  });
+
   it("leaves code and unrelated links alone", () => {
     const text = "`[[Food]]`\n\n```\n[[Food]] [a](Food.md)\n```\n[[Other]]\n";
     write({ "Food.md": "a\n", "Other.md": "b\n", "Plan.md": text });
