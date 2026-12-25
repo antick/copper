@@ -20,7 +20,17 @@ import {
 } from "@/preview/preview-task-service";
 import { PREVIEW_VAULT_TREE } from "@/preview/preview-vault-tree";
 import { parseFocus } from "../../shared/focus";
+import { localDay } from "../../shared/local-day";
+import { readMentions, replaceMentions } from "../../shared/mentions";
 import { movedValue, type PropertyScalar } from "../../shared/moved-value";
+import {
+  changeTodoLine,
+  findTodoLine,
+  findTodos,
+  parseTodo,
+  replaceTodo,
+  type TodoChange,
+} from "../../shared/note-todos";
 import {
   isArchivedTaskPath,
   isTaskSourcePath,
@@ -29,6 +39,57 @@ import {
 } from "../../shared/task-paths";
 import { isArchivedNote } from "../../shared/vault-links";
 import SAMPLE_PDF from "../../tests/fixtures/library/sample.pdf?raw";
+
+const PREVIEW_VERSIONS = [
+  {
+    commit: "a".repeat(40),
+    date: "2026-12-24T16:38:00+05:30",
+    subject: "Describe tasks and projects",
+    path: "Inbox/copper.md",
+    added: 2,
+    removed: 1,
+    diff: "@@ -1,5 +1,6 @@\n # Copper\n \n-A local-first workspace for notes.\n+A local-first workspace for notes, tasks, and projects.\n+\n Markdown files in this folder are the source of truth.\n@@ -12,2 +13,2 @@\n - [x] Open a Vault\n - [ ] Write notes\n",
+  },
+  {
+    commit: "b".repeat(40),
+    date: "2026-12-24T10:27:00+05:30",
+    subject: "Copper: 3 files updated",
+    path: "Inbox/start.md",
+    from: "Inbox/draft.md",
+    added: 0,
+    removed: 0,
+    diff: "",
+  },
+  {
+    commit: "c".repeat(40),
+    date: "2026-12-20T09:12:00+05:30",
+    subject: "First note",
+    path: "Inbox/draft.md",
+    added: 3,
+    removed: 0,
+    diff: "@@ -0,0 +1,3 @@\n+# Copper\n+\n+A local-first workspace for notes.\n",
+  },
+];
+
+const previewName = (path: string) =>
+  path.split("/").at(-1)?.replace(/\.md$/i, "") ?? path;
+
+function previewMentions(path: string) {
+  const name = previewName(path);
+  return [...previewFiles].flatMap(([source, contents]) => {
+    if (
+      source === path ||
+      !source.endsWith(".md") ||
+      /^(\.copper|Archive)\//.test(source) ||
+      contents.toLowerCase().includes(`[[${name.toLowerCase()}`)
+    )
+      return [];
+    const { count, snippet } = readMentions(contents, [name]);
+    return snippet
+      ? [{ path: source, title: previewName(source), count, snippet }]
+      : [];
+  });
+}
 
 const PREVIEW_BOARD =
   '{\n  "nodes": [\n    {\n      "id": "group1",\n      "type": "group",\n      "label": "Launch plan",\n      "x": -40,\n      "y": -80,\n      "width": 620,\n      "height": 340\n    },\n    {\n      "id": "text1",\n      "type": "text",\n      "text": "# Goals\\n- Ship the **Library**\\n- Draw boards",\n      "x": 0,\n      "y": -20,\n      "width": 240,\n      "height": 140\n    },\n    {\n      "id": "sticky1",\n      "type": "text",\n      "text": "Remember the demo",\n      "x": 300,\n      "y": -20,\n      "width": 200,\n      "height": 160,\n      "color": "3",\n      "copperShape": "sticky"\n    },\n    {\n      "id": "file1",\n      "type": "file",\n      "file": "Inbox/copper.md",\n      "x": 700,\n      "y": -40,\n      "width": 300,\n      "height": 220\n    },\n    {\n      "id": "link1",\n      "type": "link",\n      "url": "https://example.com/docs",\n      "x": 700,\n      "y": 240,\n      "width": 280,\n      "height": 90\n    },\n    {\n      "id": "shape1",\n      "type": "text",\n      "text": "Decision",\n      "x": 120,\n      "y": 330,\n      "width": 180,\n      "height": 110,\n      "copperShape": "diamond",\n      "color": "5"\n    }\n  ],\n  "edges": [\n    {\n      "id": "edge1",\n      "fromNode": "text1",\n      "fromSide": "right",\n      "toNode": "file1",\n      "toSide": "left",\n      "toEnd": "arrow",\n      "label": "details"\n    }\n  ]\n}\n';
@@ -90,6 +151,18 @@ status: active
 # Daily
 
 What moved today, what is blocked, and what to write tomorrow.
+
+- [ ] Send the release notes to Sam #release [due:: 2026-12-22] [priority:: high]
+- [ ] Review the Architecture note with the team [due:: ${localDay()}]
+- [ ] Book the **studio** for the demo [due:: 2027-01-04] [priority:: low]
+
+> [!warning] Waiting on design
+> The new icons are not final. Ship with the old ones if they slip.
+
+| Area | Owner | Status |
+| --- | --- | --- |
+| Notes | Mina | On track |
+| Tasks | [[Copper]] | **Blocked** |
 `;
 
 const OUTLINE_MD = `# Outline
@@ -629,8 +702,78 @@ function dispatch(cmd: string, args?: Record<string, unknown>): unknown {
         },
       ];
     }
+    case "list_mentions":
+      return previewMentions(String(payload.path));
+    case "link_mentions": {
+      const path = String(payload.path);
+      const name = previewName(path);
+      const linked = payload.sources as string[];
+      for (const source of linked)
+        previewFiles.set(
+          source,
+          replaceMentions(
+            previewFiles.get(source) ?? "",
+            [name],
+            (written) => `[[${name}|${written}]]`,
+          ),
+        );
+      return { linked, failed: 0 };
+    }
+    case "list_note_todos":
+      return [...previewFiles].flatMap(([path, contents]) =>
+        path.endsWith(".md") && !/^(\.copper|Archive)\//.test(path)
+          ? findTodos(contents).map((todo) => ({
+              path,
+              title: previewName(path),
+              ...todo,
+            }))
+          : [],
+      );
+    case "change_note_todo":
+    case "note_todo_to_issue": {
+      const path = String(payload.path);
+      const lines = (previewFiles.get(path) ?? "").split("\n");
+      const at = findTodoLine(lines, Number(payload.line), String(payload.raw));
+      const todo = parseTodo(lines[at] ?? "", at + 1);
+      if (!todo) throw new Error("This to-do changed in its note.");
+      const issue =
+        cmd === "note_todo_to_issue"
+          ? (dispatch("create_issue", {
+              title: todo.text,
+              due: todo.due,
+              labels: todo.tags,
+            }) as { id: string; path: string })
+          : null;
+      lines[at] = issue
+        ? replaceTodo(todo.raw, `${todo.text} ([${issue.id}](${issue.path}))`)
+        : changeTodoLine(todo.raw, payload.change as TodoChange);
+      dispatch("save_file", { path, contents: lines.join("\n") });
+      const note = dispatch("read_file", { path });
+      return issue ? { issue, note } : note;
+    }
+    case "git_history":
+      return PREVIEW_VERSIONS;
+    case "git_version": {
+      const version = PREVIEW_VERSIONS.find(
+        (item) => item.commit === payload.commit,
+      );
+      return {
+        text: "# Copper\n\nA local-first workspace for notes.\n",
+        diff: version?.diff ?? "",
+      };
+    }
     case "git_status":
-      return { kind: "not_git" };
+      return {
+        kind: "git",
+        branch: "main",
+        host: "github",
+        dirtyCount: 0,
+        ahead: 0,
+        behind: 0,
+        noteCount: 0,
+        paths: [],
+        blockReason: null,
+      };
     case "git_diff":
       return { path: String(payload.path ?? ""), text: "", binary: false };
     case "git_publish":

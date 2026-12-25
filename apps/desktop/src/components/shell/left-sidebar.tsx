@@ -3,6 +3,7 @@ import {
   FilePlus2,
   FolderPlus,
   Globe,
+  ListTodo,
   NotepadText,
   Plus,
   Star,
@@ -21,6 +22,7 @@ import {
 } from "@/features/file-tree/note-context-menu";
 import { useVaultTree } from "@/features/file-tree/queries";
 import type { FileTreeNode } from "@/features/file-tree/types";
+import { TODOS_NAV, useNoteTodos } from "@/features/note-todos/queries";
 import { useNoteList } from "@/features/search/queries";
 import { SavedSearchNavList } from "@/features/search/saved-search-nav-list";
 import type { SavedSearchesModel } from "@/features/search/use-saved-searches";
@@ -33,6 +35,7 @@ import { fileName } from "@/lib/paths";
 const NAV = [
   { id: "all", label: "All Notes", icon: StickyNote },
   { id: "favorites", label: "Favorites", icon: Star },
+  { id: TODOS_NAV, label: "To-dos", icon: ListTodo },
 ] as const;
 
 type FolderLookProps = Pick<
@@ -104,10 +107,12 @@ export function LeftSidebar({
   const { requestName, nameDialog } = useFileNameDialog();
   const addButton = useRef<HTMLButtonElement>(null);
   const all = useNoteList(vaultId, "all", "");
+  const todos = useNoteTodos(vaultId);
   const { templatesFolder } = useSettings();
   const counts = {
     all: withoutTemplates(all.data ?? [], templatesFolder).length,
     favorites: favorites?.length ?? 0,
+    [TODOS_NAV]: (todos.data ?? []).filter((todo) => !todo.done).length,
   };
   const pinnedEmpty =
     !favorites?.length && !savedSearches?.pinnedSearches.length;

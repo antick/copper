@@ -37,6 +37,8 @@ export type CommandId =
   | "next-issue"
   | "previous-issue"
   | "toggle-tasks-view"
+  | "note-history"
+  | "open-todos"
   | "export-note-pdf"
   | "export-note-html"
   | "open-to-side"
@@ -190,6 +192,16 @@ export const commandDefinitions: CommandDefinition[] = [
   {
     id: "toggle-tasks-view",
     label: "Toggle issue list and board",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "note-history",
+    label: "Version history",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "open-todos",
+    label: "Open To-dos",
     shortcut: { mac: "", default: "" },
   },
   {

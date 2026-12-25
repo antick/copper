@@ -7,6 +7,7 @@ import { SettingsProvider } from "@/features/settings/settings-provider";
 import type { RenameResult } from "@/lib/copper/files";
 import type { GitStatus } from "@/lib/copper/git";
 import type { JournalEntry } from "@/lib/copper/journal";
+import type { NoteTodoItem } from "@/lib/copper/note-todos";
 
 export function uniqueNotePathForTest(
   existing: ReadonlySet<string>,
@@ -19,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   navigationLayout: "note-list" as "note-list" | "tree",
   emptyTree: false,
   notePathByTitle: vi.fn(async (): Promise<string | null> => null),
+  todos: [] as NoteTodoItem[],
   journalProblems: [] as { path: string; reason: string }[],
   journalEntries: [] as JournalEntry[],
   gitStatus: { kind: "not_git" } as GitStatus,
@@ -272,6 +274,10 @@ vi.mock("@/lib/copper", () => ({
     },
     backlinks: {
       list: async () => [],
+      mentions: async () => [],
+    },
+    noteTodos: {
+      list: async () => mocks.todos,
     },
     tasks: {
       listIssues: async () => [

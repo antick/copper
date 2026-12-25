@@ -8,6 +8,7 @@ import {
   Columns2,
   FileCode2,
   FileDown,
+  History,
   LoaderCircle,
   MoreHorizontal,
   PanelRight,
@@ -40,6 +41,7 @@ import type { NoteExportFormat } from "@/features/export/note-export";
 import type { NoteExportMessage } from "@/features/export/use-note-export";
 import type { SupportedFileKind } from "@/features/file-tree/types";
 import { FocusLink } from "@/features/focus/links";
+import { showNoteHistory } from "@/features/git/note-history-dialog";
 import { EditorTypographyControls } from "@/features/settings/editor-typography-controls";
 import { SettingsDialog } from "@/features/settings/settings-dialog";
 import type { EditorTab } from "@/features/tabs/types";
@@ -426,6 +428,15 @@ export function EditorPane({
                       </DropdownMenu.Item>
                       {vaultId && path && !archived ? (
                         <DropCapItem vaultId={vaultId} path={path} />
+                      ) : null}
+                      {path ? (
+                        <DropdownMenu.Item
+                          className="copper-menu-item copper-menu-item-with-icon"
+                          onSelect={() => showNoteHistory(path)}
+                        >
+                          <History size={14} strokeWidth={1.75} />
+                          Version history…
+                        </DropdownMenu.Item>
                       ) : null}
                       {onExport ? (
                         <>

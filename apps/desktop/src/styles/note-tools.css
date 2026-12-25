@@ -478,3 +478,48 @@
 .copper-capture-setting .copper-settings-status {
   flex-basis: 100%;
 }
+
+.copper-mentions {
+  margin: 0;
+  padding: 0 12px 8px;
+  list-style: none;
+}
+
+.copper-mentions li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.copper-mention-open {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 1px;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  padding: 0;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.copper-mention-open strong {
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.copper-mention-open mark {
+  border-radius: 3px;
+  background: var(--selected-bg);
+  color: var(--text-primary);
+}
+
+.copper-mention-all {
+  margin-right: 12px;
+}

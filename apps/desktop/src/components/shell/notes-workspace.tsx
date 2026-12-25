@@ -27,6 +27,8 @@ import {
 import type { NoteFileActions } from "@/features/file-tree/note-context-menu";
 import type { SupportedFileKind } from "@/features/file-tree/types";
 import { PdfReaderPane } from "@/features/library/pdf-reader-pane";
+import { TODOS_NAV } from "@/features/note-todos/queries";
+import { TodosPane } from "@/features/note-todos/todos-pane";
 import {
   NoteViewPane,
   NoteViewSwitch,
@@ -95,6 +97,9 @@ export function NotesWorkspace({
   onToggleNoteList,
   onOpenInTasks,
   view,
+  todosOpen = false,
+  onOpenTodos,
+  onOpenIssue,
   onChangeView,
   onMoveNote,
   onNewInView,
@@ -144,6 +149,10 @@ export function NotesWorkspace({
   onOpenInTasks?: () => void;
   /** The saved search that fills the workspace as a table or board. */
   view?: { search: SavedSearch; notes?: NoteRecord[] };
+  /** The to-dos of all notes fill the workspace. */
+  todosOpen?: boolean;
+  onOpenTodos?: () => void;
+  onOpenIssue?: (id: string) => void;
   onChangeView?: (search: SavedSearch, view: NoteView) => void;
   onMoveNote?: (path: string, name: string, value: PropertyScalar) => void;
   onNewInView?: (
@@ -165,6 +174,8 @@ export function NotesWorkspace({
   const [saveStatus, setSaveStatus] = useState<Record<number, SaveStatus>>({});
   const activeSavedSearch = savedSearches?.find(activeSavedSearchId);
   const panesRef = useRef<HTMLDivElement>(null);
+  // A view takes the place of the note list and the editor.
+  const filled = Boolean(view) || todosOpen;
   const panes = editorPanes(session);
   const split = panes.length > 1;
   const sizes =
@@ -379,6 +390,10 @@ export function NotesWorkspace({
           <LeftSidebar
             selectedNav={nav}
             onSelectNav={(id) => {
+              if (id === TODOS_NAV) {
+                onOpenTodos?.();
+                return;
+              }
               setNav(id);
               setFolder("");
               setSearchInput("");
@@ -458,7 +473,28 @@ export function NotesWorkspace({
           />
         </div>
       ) : null}
-      {!view && settings.navigationLayout === "note-list" ? (
+      {todosOpen && vaultId ? (
+        <div className="copper-note-view-pane">
+          <WorkspaceTopBar
+            title="To-dos"
+            canGoBack={false}
+            canGoForward={false}
+            firstVisible={session.leftCollapsed}
+            onRestoreSidebar={
+              session.leftCollapsed
+                ? () => updateSession({ type: "toggle-left" })
+                : undefined
+            }
+            onSearch={onSearch}
+          />
+          <TodosPane
+            vaultId={vaultId}
+            onOpen={(path) => actions.openPinned(path)}
+            onOpenIssue={onOpenIssue}
+          />
+        </div>
+      ) : null}
+      {!filled && settings.navigationLayout === "note-list" ? (
         <>
           <NoteListPane
             viewSwitch={
@@ -507,7 +543,7 @@ export function NotesWorkspace({
           <PaneResizer cssVar="--note-list-width" min={220} max={480} />
         </>
       ) : null}
-      <div className="copper-editor-group" hidden={Boolean(view)}>
+      <div className="copper-editor-group" hidden={filled}>
         <div
           className="copper-editor-panes"
           ref={panesRef}
@@ -537,7 +573,7 @@ export function NotesWorkspace({
         </div>
       </div>
       {actions.nameDialog}
-      {!view && activeIsMarkdown && !session.rightCollapsed ? (
+      {!filled && activeIsMarkdown && !session.rightCollapsed ? (
         <>
           <PaneResizer cssVar="--properties-width" min={220} max={420} invert />
           <PropertiesPane

@@ -33,6 +33,7 @@ import {
 } from "@/features/file-tree/types";
 import { FocusNavigationGuard, FocusProvider } from "@/features/focus/provider";
 import { FocusWorkspace } from "@/features/focus/workspace";
+import { NoteHistoryDialog } from "@/features/git/note-history-dialog";
 import {
   initialJournalNavigation,
   journalNavigationReducer,
@@ -44,6 +45,7 @@ import {
 } from "@/features/journal/journal-notes";
 import { JournalWorkspace } from "@/features/journal/journal-workspace";
 import { ClipPageDialog } from "@/features/library/clip-page-dialog";
+import { TODOS_NAV } from "@/features/note-todos/queries";
 import {
   useMoveNote,
   useSavedSearchNotes,
@@ -231,6 +233,33 @@ export function AppShell({
       ? { search: activeSavedSearch, notes: savedSearchResults.records }
       : undefined;
   const moveNote = useMoveNote(vaultId);
+  const todosOpen = nav === TODOS_NAV && viewOpen;
+  function openTodos() {
+    showNotes();
+    setNav(TODOS_NAV);
+    setFolder("");
+    setSearchInput("");
+    setViewOpen(true);
+  }
+
+  /** Opens an issue file in Tasks, or false when it is not an issue. */
+  async function openIssueFile(path: string) {
+    if (!vaultId) return false;
+    const issues = await copper.tasks.listIssues(vaultId);
+    const issue = issues.find((item) => item.path === path);
+    if (!issue) return false;
+    openIssue(issue.id);
+    return true;
+  }
+  function openIssue(id: string) {
+    setSettingsOpen(false);
+    setWorkspaceMode("tasks");
+    dispatchTaskTabs({
+      type: "open-pinned",
+      id: taskTabId(),
+      target: { kind: "issue", issue: id },
+    });
+  }
 
   function changeView(search: SavedSearch, view: NoteView) {
     savedSearches.changeView(search.id, view);
@@ -293,6 +322,7 @@ export function AppShell({
     workspaceMode === "notes" &&
     !settingsOpen &&
     !shownView &&
+    !todosOpen &&
     activeIsMarkdown;
   useEffect(() => {
     if (quiet.on && !canWriteQuietly) setQuietMode(false);
@@ -510,6 +540,7 @@ export function AppShell({
     onNewFromTemplate: () => setTemplateOpen(true),
     onClipPage: () => setClipOpen(true),
     onNewView: () => savedSearches.createView(),
+    onOpenTodos: openTodos,
     onStayOnTop: () => void stayOnTop.toggle(),
     onRenameFile: canRenameFile ? noteActions.renameActiveFile : undefined,
     onOpenVault: () => void navigate({ to: "/welcome" }),
@@ -541,6 +572,15 @@ export function AppShell({
 
   /** Opens a file link, or shows a Journal entry in Journal. */
   function openLinkedPath(path: string) {
+    if (isTaskSourcePath(path)) {
+      // A link to an issue shows the issue, not its Markdown file.
+      void openIssueFile(path)
+        .catch(() => false)
+        .then((opened) => {
+          if (!opened) noteActions.openPinned(path);
+        });
+      return;
+    }
     if (!isJournalSourcePath(path)) {
       noteActions.openPinned(path);
       return;
@@ -664,14 +704,7 @@ export function AppShell({
             onRevealed={() => setRevealedEntry(undefined)}
             calendar={journalCalendar}
             onCalendarChange={setJournalCalendar}
-            onOpenIssue={(id) => {
-              setWorkspaceMode("tasks");
-              dispatchTaskTabs({
-                type: "open-pinned",
-                id: taskTabId(),
-                target: { kind: "issue", issue: id },
-              });
-            }}
+            onOpenIssue={openIssue}
           />
         ) : workspaceMode === "tasks" && vaultId ? (
           <TaskSourceProvider
@@ -718,6 +751,9 @@ export function AppShell({
             }
             onOpenSavedSearch={openSavedSearch}
             view={shownView}
+            todosOpen={todosOpen}
+            onOpenTodos={openTodos}
+            onOpenIssue={openIssue}
             onChangeView={changeView}
             onMoveNote={(path, name, value) =>
               void moveNote(path, name, value).catch((cause: unknown) =>
@@ -861,7 +897,11 @@ export function AppShell({
         unavailableCommands={[
           ...(workspaceMode === "notes" && activeIsMarkdown
             ? []
-            : (["export-note-pdf", "export-note-html"] as const)),
+            : ([
+                "note-history",
+                "export-note-pdf",
+                "export-note-html",
+              ] as const)),
           ...(workspaceMode === "notes" &&
           session.activePath &&
           (session.split || session.tabs.length > 1)
@@ -952,6 +992,7 @@ export function AppShell({
           onClose={() => setClipOpen(false)}
         />
       ) : null}
+      {vaultId ? <NoteHistoryDialog vaultId={vaultId} /> : null}
       <NoticeBar />
     </div>
   );

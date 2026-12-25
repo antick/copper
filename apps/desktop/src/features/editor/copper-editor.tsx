@@ -44,6 +44,7 @@ import {
   NOTE_HEADING_EVENT,
   requestNoteHeading,
   takeNoteHeading,
+  takeNoteLine,
 } from "@/features/editor/note-heading-requests";
 import {
   loadFirstCandidate,
@@ -87,6 +88,7 @@ import {
   MISSING_DOCUMENT_MESSAGE,
 } from "../../../shared/document-save";
 
+import { findTodoLine } from "../../../shared/note-todos";
 import {
   linkTarget,
   relativePath as relativeLink,
@@ -324,6 +326,11 @@ export function CopperEditor({
       const name = takeNoteHeading(vaultId, path);
       const heading = name && findHeading(view.state, name);
       if (heading) goToHeading(view, heading.from);
+      const line = takeNoteLine(vaultId, path);
+      const at = line
+        ? findTodoLine(view.state.doc.toJSON(), line.line, line.raw)
+        : -1;
+      if (at >= 0) goToHeading(view, view.state.doc.line(at + 1).from);
     };
     show();
     window.addEventListener(NOTE_HEADING_EVENT, show);

@@ -86,7 +86,8 @@ export const updateNoteProperties = (
     copper.properties.update(vaultId, path, values),
   );
 
-async function changeNote(
+/** Writes one note, shows it in open editors and refreshes the lists. */
+export async function changeNote(
   queryClient: QueryClient,
   vaultId: string,
   path: string,
