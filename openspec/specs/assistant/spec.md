@@ -278,6 +278,11 @@ the note that contains the link.
 - **THEN** Copper fetches the page in the main process and shows a short summary, and Insert below
   link adds it to the note with the source URL
 
+#### Scenario: Link on a task board
+
+- **WHEN** the user inserts the summary of a link on a task board's card
+- **THEN** it goes below the board, where the note shows it
+
 #### Scenario: Link in a code block
 
 - **WHEN** a link appears only inside a code block, whatever the note's line endings are

@@ -194,6 +194,11 @@ link. Code SHALL get no suggestions.
 - **WHEN** the user opens `[[Note#Heading]]`
 - **THEN** the note opens with that heading at the top
 
+#### Scenario: Note with a task board
+
+- **WHEN** the user types `[[Note#` and the note has a task board
+- **THEN** the note's headings are suggested without the board's columns
+
 ### Requirement: Templates
 
 The system SHALL offer the Markdown notes in the templates folder in the `/` menu and in New note
@@ -329,6 +334,16 @@ into a column named Done, Complete, Completed or Finished, and unchecked when it
 
 - **WHEN** the user types, formats or deletes text right beside a board shown as columns
 - **THEN** the text stays on lines of its own and the board stays a board
+
+#### Scenario: Delete the line of a board
+
+- **WHEN** the cursor is right beside a board shown as columns and the user deletes the line
+- **THEN** the whole board is deleted in one undo step
+
+#### Scenario: Fold or reorder sections
+
+- **WHEN** the user folds a section that holds a board, or reorders sections in reading mode
+- **THEN** the board stays whole and with its section, and its columns are not listed as sections
 
 #### Scenario: Other checklists
 

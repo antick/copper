@@ -1,6 +1,7 @@
 import {
   ChangeSet,
   type EditorState,
+  Prec,
   EditorState as State,
   StateEffect,
   StateField,
@@ -11,6 +12,7 @@ import {
   Decoration,
   type DecorationSet,
   EditorView,
+  keymap,
   WidgetType,
 } from "@codemirror/view";
 import { shouldLimitDecorations } from "@/features/editor/extensions/performance-mode";
@@ -132,6 +134,52 @@ export const boardsOf = (state: EditorState): readonly EditorBoard[] =>
 export const drawnBoards = (state: EditorState): readonly EditorBoard[] =>
   boardsOf(state).filter((board) => !board.source);
 
+/**
+ * The whole lines each selected range covers. A drawn board counts as one
+ * line, so a range that touches a board holds all of it.
+ */
+export function selectedLines(state: EditorState) {
+  const { doc, selection } = state;
+  const boards = drawnBoards(state);
+  return selection.ranges.map((range) => {
+    const last = doc.lineAt(range.to);
+    let { from } = doc.lineAt(range.from);
+    // A selection that ends at the start of a line leaves that line out.
+    let to = !range.empty && range.to === last.from ? last.from - 1 : last.to;
+    let board = false;
+    for (const item of boards) {
+      if (item.from > to || item.to < from) continue;
+      from = Math.min(from, item.from);
+      to = Math.max(to, item.to);
+      board = true;
+    }
+    return { from, to, board };
+  });
+}
+
+/** Deletes the selected lines when a drawn board is one of them. */
+function deleteLinesWithBoard(view: EditorView): boolean {
+  const { state } = view;
+  const lines = selectedLines(state);
+  if (state.readOnly || !lines.some(({ board }) => board)) return false;
+  const spans: { from: number; to: number }[] = [];
+  for (const { from, to } of lines) {
+    const last = spans.at(-1);
+    if (last && from <= last.to + 1) last.to = Math.max(last.to, to);
+    else spans.push({ from, to });
+  }
+  const end = state.doc.length;
+  view.dispatch({
+    // The line break goes too, and at the end of the note the one before.
+    changes: spans.map(({ from, to }) =>
+      to < end ? { from, to: to + 1 } : { from: Math.max(0, from - 1), to },
+    ),
+    scrollIntoView: true,
+    userEvent: "delete.line",
+  });
+  return true;
+}
+
 const EDITS = ["input", "delete", "move"];
 
 /**
@@ -181,6 +229,7 @@ export function taskBoards(
   return [
     boardsField,
     State.transactionFilter.of(keepBesideBoards),
+    Prec.high(keymap.of([{ key: "Shift-Mod-k", run: deleteLinesWithBoard }])),
     EditorView.updateListener.of((update) => {
       const before = update.startState.field(boardsField, false);
       const after = update.state.field(boardsField, false);

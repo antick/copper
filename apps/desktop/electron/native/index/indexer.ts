@@ -13,6 +13,7 @@ import {
   journalIdDate,
 } from "../../../shared/journal";
 import { fenceTracker } from "../../../shared/markdown-code";
+import { findBoards } from "../../../shared/task-board";
 import { MAX_SUPPORTED_FILE_SIZE } from "../constants";
 import { CopperError } from "../errors";
 import { validateTextBytes } from "../files/classification";
@@ -211,12 +212,18 @@ function writeFileIndex(
   const inFence = fenceTracker();
   const bodyStart = source.length - parsed.body.length;
   let offset = 0;
-  for (const [lineNo, line] of source.split("\n").entries()) {
+  const lines = source.split("\n");
+  const boards = findBoards(lines);
+  for (const [lineNo, line] of lines.entries()) {
     const code = inFence(line);
+    // The columns of a task board are not sections a link can open.
+    const column = boards.some(
+      ({ start, end }) => start < lineNo && lineNo < end,
+    );
     const inBody = offset >= bodyStart;
     offset += line.length + 1;
     const heading = /^ {0,3}(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/.exec(line);
-    if (heading && inBody && !code) {
+    if (heading && inBody && !code && !column) {
       const hashes = heading[1].length;
       const text = heading[2];
       if (text) {

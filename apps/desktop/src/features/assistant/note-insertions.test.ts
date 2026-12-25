@@ -94,6 +94,19 @@ https://a.test/x_(y)`;
     );
   });
 
+  it("puts the summary of a link on a card below its task board", () => {
+    const board =
+      "<!-- task-board -->\n## To do\n- [ ] Read https://a.test\n- [ ] b\n\n## Done\n- [x] https://z.test\n<!-- /task-board -->";
+    const text = `See https://top.test\n${board}\nAfter\n`;
+    for (const url of ["https://a.test", "https://z.test"])
+      expect(insertBelowLink(text, url, "T", "Sum.")).toBe(
+        `See https://top.test\n${board}\n\n> **T**: Sum. *(AI summary of <${url}>)*\n\nAfter\n`,
+      );
+    expect(insertBelowLink(text, "https://top.test", "T", "Sum.")).toBe(
+      `See https://top.test\n\n> **T**: Sum. *(AI summary of <https://top.test>)*\n\n${board}\nAfter\n`,
+    );
+  });
+
   it("reports a link that was removed meanwhile", () => {
     expect(insertBelowLink("gone", "https://c.test", "", "")).toBeNull();
   });

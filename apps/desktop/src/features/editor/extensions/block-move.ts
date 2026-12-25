@@ -5,7 +5,10 @@ import {
   type Text,
 } from "@codemirror/state";
 import type { Command, EditorView, KeyBinding } from "@codemirror/view";
-import { drawnBoards } from "@/features/editor/extensions/task-boards";
+import {
+  drawnBoards,
+  selectedLines,
+} from "@/features/editor/extensions/task-boards";
 
 type SyntaxNode = ReturnType<typeof syntaxTree>["topNode"];
 
@@ -322,25 +325,14 @@ export function moveBlockTo(
 function moveLinesPastBoard(view: EditorView, direction: -1 | 1): boolean {
   const { doc, selection } = view.state;
   const boards = drawnBoards(view.state);
-  const lines = selection.ranges.map((range) => {
-    const last = doc.lineAt(range.to);
-    // A selection that ends at the start of a line leaves that line out.
-    const end =
-      !range.empty && range.to === last.from ? last.from - 1 : last.to;
-    return { from: doc.lineAt(range.from).from, to: end };
-  });
+  const lines = selectedLines(view.state);
   const near = lines.some(({ from, to }) =>
     boards.some((board) => board.from <= to + 1 && board.to >= from - 1),
   );
   if (!near) return false;
   // Several cursors would each need their own way around, so they stay.
   if (lines.length > 1) return true;
-  let [{ from, to }] = lines;
-  for (const board of boards) {
-    if (board.from > to || board.to < from) continue;
-    from = Math.min(from, board.from);
-    to = Math.max(to, board.to);
-  }
+  const [{ from, to }] = lines;
   if (direction < 0 ? from === 0 : to === doc.length) return true;
   const edge = direction < 0 ? from - 1 : to + 1;
   const other =

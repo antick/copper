@@ -4,6 +4,7 @@ import {
   type SummaryTemplate,
 } from "../../../shared/assistant";
 import { fenceTracker, mapOutsideFences } from "../../../shared/markdown-code";
+import { findBoards } from "../../../shared/task-board";
 import { linkTarget, relativePath } from "../../../shared/vault-links";
 
 /** Markdown the assistant adds to notes, and the text it reads from them. */
@@ -83,7 +84,8 @@ export function webLinks(markdown: string): string[] {
 
 /**
  * Adds a link summary below the paragraph, list item or table that contains
- * the link. Returns null when the link is no longer in the note.
+ * the link. A task board shows only its tasks, so the summary of a link on a
+ * card goes below the board. Returns null when the link is no longer in the note.
  */
 export function insertBelowLink(
   markdown: string,
@@ -98,9 +100,12 @@ export function insertBelowLink(
     (line) => !inFence(line) && urlsIn(line).includes(url),
   );
   if (at < 0) return null;
-  const item = /^(\s*)([-*+]|\d+[.)])\s+/.exec(lines[at] ?? "");
-  let end = at;
-  while (end + 1 < lines.length) {
+  const boards = findBoards(lines);
+  const board = boards.find(({ start, end }) => start < at && at < end);
+  const item = board ? null : /^(\s*)([-*+]|\d+[.)])\s+/.exec(lines[at] ?? "");
+  let end = board?.end ?? at;
+  while (!board && end + 1 < lines.length) {
+    if (boards.some(({ start }) => start === end + 1)) break;
     const next = lines[end + 1] ?? "";
     if (!next.trim() || /^\s*(#{1,6}\s|[-*+]\s|\d+[.)]\s)/.test(next)) break;
     end += 1;

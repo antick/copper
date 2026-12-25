@@ -148,6 +148,14 @@ describe("link suggestions", () => {
   it("gives notes that share a name their path", () => {
     expect(links("same").sort()).toEqual(["A/Same", "B/Same"]);
   });
+  it("leaves out the columns of a task board", () => {
+    write({
+      "Board.md":
+        "## Tasks\n\n<!-- task-board -->\n## To do\n- [ ] a\n<!-- /task-board -->\n\n## After\n",
+    });
+    expect(links("Board#")).toEqual(["Board#Tasks", "Board#After"]);
+  });
+
   it("finds headings, also of one note and of this note", () => {
     expect(links("baker")).toEqual(["Lisbon food#Bakeries"]);
     expect(links("Lisbon food#sea")).toEqual(["Lisbon food#Seafood"]);

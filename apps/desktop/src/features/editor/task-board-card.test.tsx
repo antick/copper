@@ -3,6 +3,7 @@ import {
   deleteCharForward,
   undo,
 } from "@codemirror/commands";
+import { foldable } from "@codemirror/language";
 import type { EditorView } from "@codemirror/view";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -190,6 +191,41 @@ describe("a board in a note", () => {
     view.dispatch({ selection: { anchor: 0, head: text().indexOf("After") } });
     deleteCharBackward(view);
     expect(text()).toBe("After\n");
+  });
+
+  it("goes as a whole when its line is deleted", () => {
+    open();
+    const press = () =>
+      view.contentDOM.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "K",
+          keyCode: 75,
+          ctrlKey: true,
+          shiftKey: true,
+          bubbles: true,
+        }),
+      );
+    view.dispatch({ selection: { anchor: boardsOf(view.state)[0].to } });
+    press();
+    expect(text()).toBe("Intro\n\n\nAfter\n");
+    undo(view);
+    expect(text()).toBe(DOC);
+    view.dispatch({ selection: { anchor: 0 } });
+    press();
+    expect(text()).toBe(DOC.slice("Intro\n".length));
+    expect(boardsOf(view.state)).toHaveLength(1);
+  });
+
+  it("folds with the section that holds it", () => {
+    const section = DOC.replace("Intro", "## Tasks").trimEnd();
+    open(`${section}\n\n## Last\n\nEnd\n`);
+    const fold = (number: number) => {
+      const line = view.state.doc.line(number);
+      const range = foldable(view.state, line.from, line.to);
+      return range && view.state.sliceDoc(range.from, range.to);
+    };
+    expect(fold(1)).toBe(section.slice("## Tasks".length));
+    expect(fold(view.state.doc.lines - 3)).toBe("\n\nEnd");
   });
 
   it("keeps the same board while the note around it changes", () => {
