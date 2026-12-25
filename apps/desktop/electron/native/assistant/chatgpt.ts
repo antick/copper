@@ -84,7 +84,8 @@ function page(message: string): string {
 }
 
 export class ChatGptSession {
-  private refreshing: Promise<string> | null = null;
+  /** Renewals in progress, by account. */
+  private readonly refreshing = new Map<string, Promise<string>>();
   private stop: (() => void) | null = null;
 
   constructor(
@@ -299,8 +300,6 @@ export class ChatGptSession {
 
   /** A valid access token for the active account, renewed when needed. */
   async accessToken(): Promise<string> {
-    // One refresh at a time: each one replaces the refresh token.
-    if (this.refreshing) return this.refreshing;
     const { accounts, active } = this.secrets.read().chatgpt;
     const account = accounts.find((item) => item.clientId === active);
     if (!account?.refreshToken || !account.accessToken)
@@ -315,12 +314,14 @@ export class ChatGptSession {
       );
     if ((account.expiresAt ?? 0) > Date.now() + 120_000)
       return account.accessToken;
-    this.refreshing = this.refresh(account, account.refreshToken).finally(
-      () => {
-        this.refreshing = null;
-      },
+    // One at a time for each account: a renewal replaces the refresh token.
+    const running = this.refreshing.get(account.clientId);
+    if (running) return running;
+    const renewal = this.refresh(account, account.refreshToken).finally(() =>
+      this.refreshing.delete(account.clientId),
     );
-    return this.refreshing;
+    this.refreshing.set(account.clientId, renewal);
+    return renewal;
   }
 
   private change(

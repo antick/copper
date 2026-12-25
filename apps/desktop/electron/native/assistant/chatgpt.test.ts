@@ -174,6 +174,29 @@ describe("ChatGPT sign-in", () => {
     expect(secrets.read().chatgpt.accounts[0]?.refreshToken).toBe("refresh-1");
   });
 
+  it("uses the chosen account while another one is renewed", async () => {
+    const { session, secrets, server, expire } = setup();
+    await session.signIn();
+    expire();
+    secrets.update(({ chatgpt }) => {
+      const [first] = chatgpt.accounts;
+      if (first)
+        chatgpt.accounts.push({
+          ...first,
+          clientId: "oaiapp_2",
+          accessToken: "other",
+          expiresAt: Date.now() + 3_600_000,
+        });
+    });
+    const renewal = session.accessToken();
+    session.use("oaiapp_2");
+    await expect(session.accessToken()).resolves.toBe("other");
+    session.use("oaiapp_1");
+    await expect(session.accessToken()).resolves.toBe("access-1");
+    await expect(renewal).resolves.toBe("access-1");
+    expect(server.refreshes).toBe(1);
+  });
+
   it("keeps the sign-in through an outage and ends it when revoked", async () => {
     const { session, server, expire } = setup();
     await session.signIn();

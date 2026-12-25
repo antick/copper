@@ -52,6 +52,11 @@ permission before use.
 - **WHEN** the user signs in without allowing plan use
 - **THEN** no assistant request is sent with that account, and Copper says how to allow it
 
+#### Scenario: Switch accounts
+
+- **WHEN** the user switches to another account while access for the first one is being renewed
+- **THEN** the next request uses the account that is active now
+
 #### Scenario: Usage limit
 
 - **WHEN** OpenAI reports a usage limit
