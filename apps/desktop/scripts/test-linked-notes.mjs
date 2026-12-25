@@ -49,6 +49,7 @@ const app = await _electron.launch({
   env,
   timeout: 15000,
 });
+let quit = false;
 // Closing can wait for an answer that nobody gives, so never hang.
 const watchdog = setTimeout(() => {
   console.error("The check took too long.");
@@ -236,11 +237,18 @@ try {
   console.error(`See ${picture}`);
   throw error;
 } finally {
-  // Quitting can take long once the capture window exists. This script checks
-  // the features, so it does not wait for that.
   const exited = new Promise((resolve) => app.process().once("exit", resolve));
-  app.process().kill("SIGKILL");
+  // Playwright's close waits for the capture window, which only hides.
+  await app
+    .evaluate(({ app: copper }) => void setTimeout(() => copper.quit(), 50))
+    .catch(() => {});
+  quit = await Promise.race([
+    exited.then(() => true),
+    new Promise((resolve) => setTimeout(() => resolve(false), 8000)),
+  ]);
+  if (!quit) app.process().kill("SIGKILL");
   await exited;
   clearTimeout(watchdog);
   fs.rmSync(profile, { recursive: true, force: true });
 }
+assert.ok(quit, "Copper must quit after the capture window was used");

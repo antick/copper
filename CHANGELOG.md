@@ -65,6 +65,7 @@
 
 ### Fixed
 
+- Copper quits normally after Quick capture was opened. An error message kept it from closing.
 - Link addresses and code in the editor use the theme's colors. They were nearly invisible in dark themes.
 - A heading directly below a note's properties shows at its full size.
 - In a small window, the note keeps enough room for its text and its top bar buttons.

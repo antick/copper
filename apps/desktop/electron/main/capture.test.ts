@@ -2,22 +2,25 @@ import type { IpcMainInvokeEvent } from "electron";
 import { beforeEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => {
-  type Handler = (...args: never[]) => void;
+  type Handler = () => void;
+  const app = new Map<string, (...args: unknown[]) => void>();
   class FakeWindow {
     static all: FakeWindow[] = [];
     static getAllWindows = () => FakeWindow.all;
-    handlers = new Map<string, Handler>();
+    handlers: [string, Handler][] = [];
     visible = false;
     destroyed = false;
     webContents = { mainFrame: { url: "" }, send: vi.fn() };
     constructor() {
       FakeWindow.all.push(this);
+      // Electron tells the app before the constructor returns.
+      app.get("browser-window-created")?.({}, this);
     }
     on(name: string, handler: Handler) {
-      this.handlers.set(name, handler);
+      this.handlers.push([name, handler]);
     }
     once(name: string, handler: Handler) {
-      this.handlers.set(name, handler);
+      this.on(name, handler);
     }
     async loadURL(url: string) {
       this.webContents.mainFrame.url = url;
@@ -29,17 +32,21 @@ const mocks = vi.hoisted(() => {
       this.visible = false;
     }
     focus() {}
-    isVisible = () => this.visible;
+    isVisible = () => {
+      if (this.destroyed) throw new TypeError("Object has been destroyed");
+      return this.visible;
+    };
     isDestroyed = () => this.destroyed;
     destroy() {
       this.destroyed = true;
       FakeWindow.all = FakeWindow.all.filter((window) => window !== this);
-      (this.handlers.get("closed") as (() => void) | undefined)?.();
+      for (const [name, handler] of this.handlers)
+        if (name === "closed") handler();
     }
   }
   return {
     FakeWindow,
-    app: new Map<string, (...args: unknown[]) => void>(),
+    app,
     register: vi.fn(),
     unregister: vi.fn(),
     handle: vi.fn(async () => "done"),
@@ -127,7 +134,6 @@ it("gives the capture window only what it needs, in its own Vault", async () => 
 
 it("stays ready behind other windows and leaves with the last one", async () => {
   const main = new mocks.FakeWindow();
-  mocks.app.get("browser-window-created")?.({}, main);
   openCapture();
   const capture = windows()[1];
   capture.show();
@@ -141,6 +147,22 @@ it("stays ready behind other windows and leaves with the last one", async () => 
   expect(capture.destroyed).toBe(false);
   await captureInvoke(sender(), "capture_close", {});
   expect(capture.destroyed).toBe(process.platform !== "darwin");
+});
+
+it("closes without an error when Copper quits", () => {
+  // An error here opens a dialog, and Copper waits for it instead of quitting.
+  openCapture();
+  const [alone] = windows();
+  expect(() => alone.destroy()).not.toThrow();
+  const main = new mocks.FakeWindow();
+  openCapture();
+  const capture = windows()[1];
+  mocks.app.get("before-quit")?.();
+  expect(() => {
+    main.destroy();
+    if (!capture.destroyed) capture.destroy();
+  }).not.toThrow();
+  expect(windows()).toEqual([]);
 });
 
 it("follows the shortcut in the settings and says when it is refused", () => {

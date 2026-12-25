@@ -196,7 +196,10 @@ export function installCapture(showMain: () => void): void {
     if (registered) globalShortcut.unregister(registered);
   });
   app.on("browser-window-created", (_event, window) => {
-    if (window !== win) window.on("closed", releaseIfAlone);
+    // This runs while the window is being made, before `win` is set to it.
+    window.on("closed", () => {
+      if (window !== win) releaseIfAlone();
+    });
   });
   syncCaptureShortcut();
 }

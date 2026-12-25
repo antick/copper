@@ -359,6 +359,11 @@ the main window. It SHALL open from the shortcut in Settings, the command palett
 - **WHEN** the user runs `copper --capture` while Copper is closed
 - **THEN** only the capture window opens, and Copper quits after it closes
 
+#### Scenario: Quit after a capture
+
+- **WHEN** the user quits Copper after the capture window was opened
+- **THEN** every window closes and Copper exits without an error
+
 #### Scenario: Closed without saving
 
 - **WHEN** the user presses Escape or closes the window with unsaved text
