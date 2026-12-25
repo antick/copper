@@ -6,7 +6,6 @@ import {
 import { pillTone } from "@/lib/pills";
 
 const LABELS: Record<string, string> = {
-  name: "Name",
   folder: "Folder",
   tags: "Tags",
   updated: "Updated",

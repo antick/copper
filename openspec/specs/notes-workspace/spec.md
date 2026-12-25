@@ -257,6 +257,11 @@ be stored in the Vault session and never in Markdown.
 - **WHEN** the user drags a card from `draft` to `active`, or chooses it in the card's Move menu
 - **THEN** only the `status` property of that note changes
 
+#### Scenario: Property called name
+
+- **WHEN** notes have a `name` property and the user shows, filters, sorts or groups by it
+- **THEN** the view uses that property, and the note's title stays in a Title column of its own
+
 #### Scenario: Open a note from a view
 
 - **WHEN** the user opens a note from a table

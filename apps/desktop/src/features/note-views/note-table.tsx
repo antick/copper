@@ -9,6 +9,7 @@ import {
   DEFAULT_COLUMNS,
   type NoteRecord,
   type NoteView,
+  TITLE_FIELD,
 } from "@/lib/copper/note-views";
 
 const PAGE = 200;
@@ -31,7 +32,7 @@ export function NoteTable({
   fileActions?: NoteFileActions;
 }) {
   const [limit, setLimit] = useState(PAGE);
-  const columns = ["name", ...(search.columns ?? DEFAULT_COLUMNS)];
+  const columns = [TITLE_FIELD, ...(search.columns ?? DEFAULT_COLUMNS)];
   const sortBy = search.sortBy ?? "updated";
   // Without a chosen order the newest notes come first.
   const descending = search.sortBy ? Boolean(search.descending) : true;
@@ -82,7 +83,7 @@ export function NoteTable({
             >
               <tr>
                 {columns.map((property) =>
-                  property === "name" ? (
+                  property === TITLE_FIELD ? (
                     <th key={property} scope="row">
                       <button
                         type="button"

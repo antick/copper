@@ -16,6 +16,12 @@ export interface NoteRecord {
 /** How a saved search shows its notes. */
 export type NoteViewMode = "list" | "table" | "board";
 
+/**
+ * The note's title as a field. Records leave out a property of that name, so
+ * it never stands for one of the note's own, as `name` could.
+ */
+export const TITLE_FIELD = "title";
+
 /** Fields every note has, next to its own properties. */
 export const NOTE_FIELDS = ["folder", "tags", "updated"] as const;
 
@@ -96,7 +102,7 @@ const dayOf = (mtimeNs: number) => localDay(new Date(mtimeNs / 1_000_000));
 
 /** The values of a field, as text. A list has one for each item. */
 export function noteValues(note: NoteRecord, property: string): string[] {
-  if (property === "name") return [note.title];
+  if (property === TITLE_FIELD) return [note.title];
   if (property === "folder") return [noteFolder(note.path)].filter(Boolean);
   if (property === "tags") return note.tags;
   if (property === "updated") return [dayOf(note.mtimeNs)];
