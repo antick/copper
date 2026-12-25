@@ -59,7 +59,7 @@ export function CaptureSetting() {
     <>
       <SettingsRow
         label="Shortcut"
-        description="Opens a small window over any app. What you write there is saved as a Journal entry in the Vault you used last."
+        description="Opens a small window over any app. What you write there is saved as a Journal entry, a note or an issue in the Vault you used last."
         control={
           <div className="copper-capture-setting">
             <SettingsButton

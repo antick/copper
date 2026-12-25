@@ -148,6 +148,18 @@ it("starts with copied text and forgets it when it was not changed", async () =>
   expect(mock.createEntry).toHaveBeenCalledWith("v1", "Another");
 });
 
+it("forgets untouched copied text when the desktop closed the window", async () => {
+  mock.copiedText.mockResolvedValueOnce("Old");
+  open();
+  await waitFor(async () => expect(await box()).toHaveValue("Old"));
+  mock.copiedText.mockResolvedValueOnce("New");
+  act(() => show({ vault: { id: "v1", name: "Home" } }));
+  await waitFor(async () => expect(await box()).toHaveValue("New"));
+  await userEvent.type(await box(), "!");
+  act(() => show({ vault: { id: "v1", name: "Home" } }));
+  expect(await box()).toHaveValue("New!");
+});
+
 it("keeps unsaved text instead of copied text", async () => {
   localStorage.setItem("copper:capture-draft:v1", "Mine");
   mock.copiedText.mockResolvedValue("Copied");

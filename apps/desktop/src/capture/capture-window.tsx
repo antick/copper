@@ -65,13 +65,17 @@ export function CaptureWindow() {
   /** Words of an issue's title that stay words. */
   const [kept, setKept] = useState<string[]>([]);
   /** Copied text that was filled in and has not been changed. */
-  const [filled, setFilled] = useState("");
+  const [filled, showFilled] = useState("");
   const editor = useRef<JournalTextAreaHandle>(null);
   /** The text and its Vault now, for answers that come later. */
-  const current = useRef({ text: "", vaultId: "" });
+  const current = useRef({ text: "", vaultId: "", filled: "" });
   const setText = useCallback((next: string) => {
     current.current.text = next;
     showText(next);
+  }, []);
+  const setFilled = useCallback((next: string) => {
+    current.current.filled = next;
+    showFilled(next);
   }, []);
   const vault = state?.vault;
   const vaultId = vault?.id;
@@ -89,6 +93,11 @@ export function CaptureWindow() {
         setError("");
         setFilled("");
         setText(id ? (localStorage.getItem(draftKey(id)) ?? "") : "");
+      }
+      // The desktop can close the window too, which only hides it.
+      if (current.current.filled) {
+        setFilled("");
+        setText("");
       }
       if (!id || current.current.text) return;
       copper.capture.copiedText(true).then(
@@ -110,7 +119,7 @@ export function CaptureWindow() {
       void queryClient.invalidateQueries({ queryKey: ["settings"] });
       editor.current?.focus();
     });
-  }, [queryClient, setText]);
+  }, [queryClient, setFilled, setText]);
 
   useEffect(() => {
     if (filled) editor.current?.selectAll();
