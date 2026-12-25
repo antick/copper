@@ -90,3 +90,22 @@ properties above issues.
 
 - **WHEN** the user picks a grouping
 - **THEN** the menu stays open for the next choice
+
+### Requirement: Typed dates
+
+The system SHALL save a date of an issue or project once it is complete, also when it is typed.
+
+#### Scenario: Type a date
+
+- **WHEN** the user types a date and presses Enter or leaves the field
+- **THEN** it is saved once
+
+#### Scenario: Half a date
+
+- **WHEN** the user leaves the field with half a date, or presses Escape
+- **THEN** the date that was there stays
+
+#### Scenario: Remove the date
+
+- **WHEN** the user clears the whole field and leaves it
+- **THEN** the date is removed

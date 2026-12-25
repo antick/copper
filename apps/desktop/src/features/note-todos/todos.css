@@ -183,7 +183,7 @@
 }
 
 /* While someone types a date, the field itself shows. */
-.copper-todo-due[data-typing] input {
+.copper-todo-due input[data-typing] {
   position: static;
   width: auto;
   border: 0;
@@ -193,7 +193,7 @@
   opacity: 1;
 }
 
-.copper-todo-due[data-typing] > :not(input) {
+.copper-todo-due:has(input[data-typing]) > :not(input) {
   display: none;
 }
 

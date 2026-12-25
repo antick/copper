@@ -8,7 +8,8 @@ import {
   LoaderCircle,
   Tag,
 } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
+import { DateField } from "@/components/ui/date-field";
 import {
   ISSUE_PRIORITIES,
   PRIORITY_LABELS,
@@ -246,6 +247,7 @@ export function TaskDatePopover({
   value: string;
   onChange: (value: string) => void;
 }) {
+  const id = useId();
   return (
     <Popover.Root>
       <Popover.Trigger asChild>
@@ -260,15 +262,10 @@ export function TaskDatePopover({
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content className="copper-task-popover" sideOffset={5}>
-          <label className="copper-task-field">
-            <span>{label}</span>
-            <input
-              autoFocus
-              type="date"
-              value={value}
-              onChange={(event) => onChange(event.target.value)}
-            />
-          </label>
+          <div className="copper-task-field">
+            <label htmlFor={id}>{label}</label>
+            <DateField id={id} autoFocus value={value} onChange={onChange} />
+          </div>
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

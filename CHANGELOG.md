@@ -70,6 +70,7 @@
 
 ### Fixed
 
+- Dates of issues and projects can be typed. Half-typed dates were saved, and removed the date that was there.
 - The text cursor is visible in dark themes.
 - Notes show the signs in `2 * 3` and `snake_case`. They were hidden as if they marked bold or italic text.
 - Copper quits normally after Quick capture was opened. An error message kept it from closing.

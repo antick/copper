@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { showNotice } from "@/components/shell/notice";
+import { DateField } from "@/components/ui/date-field";
 import { inlineMarkdown } from "@/features/editor/extensions/inline-markdown";
 import { requestNoteLine } from "@/features/editor/note-heading-requests";
 import { useLocalDay } from "@/features/journal/use-local-day";
@@ -275,74 +276,6 @@ function TodoText({ text }: { text: string }) {
   return <span ref={host}>{text}</span>;
 }
 
-/**
- * A day from the calendar is saved at once. Typing makes half dates on the
- * way, which are empty or in the year 2, so a typed date waits for Enter or
- * for the focus to leave.
- */
-function DueDate({
-  todo: { text, due, done },
-  today,
-  onChange,
-}: {
-  todo: NoteTodoItem;
-  today: string;
-  onChange: (due: string | null) => void;
-}) {
-  const field = useRef<HTMLInputElement>(null);
-  const [typing, setTyping] = useState(false);
-  useEffect(() => {
-    if (field.current) field.current.value = due ?? "";
-  }, [due]);
-
-  function save(input: HTMLInputElement) {
-    setTyping(false);
-    const next = input.value || null;
-    if (next === due) return;
-    // A part is missing, or the year is not all there yet.
-    if (input.validity.badInput || (next && next < "1000")) {
-      input.value = due ?? "";
-      return;
-    }
-    onChange(next);
-  }
-
-  return (
-    <span
-      className="copper-todo-due"
-      data-set={Boolean(due)}
-      data-overdue={!done && due !== null && due < today}
-      data-typing={typing || undefined}
-    >
-      <CalendarDays size={13} strokeWidth={1.75} aria-hidden />
-      <span aria-hidden>{due ? dayLabel(due, today) : "Set date"}</span>
-      <input
-        ref={field}
-        type="date"
-        aria-label={`Due date of ${text}`}
-        defaultValue={due ?? ""}
-        onClick={() => field.current?.showPicker?.()}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") save(event.currentTarget);
-          else if (event.key === "Escape") {
-            event.currentTarget.value = due ?? "";
-            setTyping(false);
-          } else if (
-            /^(?:\d|Backspace|Delete|Arrow(?:Up|Down))$/.test(event.key)
-          )
-            setTyping(true);
-        }}
-        onChange={(event) => {
-          if (!typing) save(event.currentTarget);
-        }}
-        onBlur={(event) => {
-          if (typing) save(event.currentTarget);
-        }}
-      />
-    </span>
-  );
-}
-
 function TodoRow({
   todo,
   today,
@@ -386,11 +319,22 @@ function TodoRow({
           <span className="sr-only">{todo.priority} priority</span>
         </span>
       ) : null}
-      <DueDate
-        todo={todo}
-        today={today}
-        onChange={(due) => onChange({ due })}
-      />
+      <span
+        className="copper-todo-due"
+        data-set={Boolean(todo.due)}
+        data-overdue={!todo.done && todo.due !== null && todo.due < today}
+      >
+        <CalendarDays size={13} strokeWidth={1.75} aria-hidden />
+        <span aria-hidden>
+          {todo.due ? dayLabel(todo.due, today) : "Set date"}
+        </span>
+        <DateField
+          aria-label={`Due date of ${todo.text}`}
+          value={todo.due ?? ""}
+          onClick={(event) => event.currentTarget.showPicker?.()}
+          onChange={(due) => onChange({ due: due || null })}
+        />
+      </span>
       <DropdownMenu.Root>
         <DropdownMenu.Trigger asChild>
           <button
