@@ -243,10 +243,14 @@ try {
   await app
     .evaluate(({ app: copper }) => void setTimeout(() => copper.quit(), 50))
     .catch(() => {});
+  let limit;
   quit = await Promise.race([
     exited.then(() => true),
-    new Promise((resolve) => setTimeout(() => resolve(false), 15_000)),
+    new Promise((resolve) => {
+      limit = setTimeout(() => resolve(false), 15_000);
+    }),
   ]);
+  clearTimeout(limit);
   if (!quit) app.process().kill("SIGKILL");
   await exited;
   clearTimeout(watchdog);
