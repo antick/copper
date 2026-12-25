@@ -260,6 +260,31 @@ textarea,
   border-bottom-left-radius: 12px;
 }
 
+/* Without the sidebar, the window buttons lie over the top of this edge. */
+.copper-shell[data-platform="macos"]
+  .copper-workspace
+  > :is(.copper-panes, .copper-panes-journal)
+  > :first-child:not(aside) {
+  position: relative;
+  border-left: 0;
+}
+
+.copper-shell[data-platform="macos"]
+  .copper-workspace
+  > :is(.copper-panes, .copper-panes-journal)
+  > :first-child:not(aside)::before {
+  position: absolute;
+  z-index: 1;
+  top: var(--header-height);
+  bottom: 0;
+  left: 0;
+  width: 12px;
+  border-left: 1px solid var(--border-subtle);
+  border-bottom-left-radius: 12px;
+  content: "";
+  pointer-events: none;
+}
+
 .copper-workspace
   > :is(.copper-panes, .copper-panes-journal)
   > :last-child:not(:first-child) {
