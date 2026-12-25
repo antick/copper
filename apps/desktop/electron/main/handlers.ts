@@ -634,5 +634,3 @@ export async function handleCommand(
       throw CopperError.invalid(`Unknown command: ${command}`);
   }
 }
-
-/** Today's date in the local time zone, as YYYY-MM-DD. */
