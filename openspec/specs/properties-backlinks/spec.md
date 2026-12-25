@@ -80,3 +80,23 @@ it, and SHALL turn those mentions into links on request.
 
 - **WHEN** a note is archived, hidden, a template or a Journal entry
 - **THEN** its mentions are not listed
+
+### Requirement: Date property
+
+The system SHALL change the Date property only when the user picks, completes or clears a date, and
+SHALL save a property in the note where it was changed.
+
+#### Scenario: Half a date
+
+- **WHEN** the user leaves the field with half a date, or presses Escape
+- **THEN** the property stays as it was
+
+#### Scenario: Only visited
+
+- **WHEN** the property has a time or is written in words, and the user goes through the field
+- **THEN** nothing is written
+
+#### Scenario: Another note opens
+
+- **WHEN** another note opens while a change is being saved
+- **THEN** the change goes to the note where it was made

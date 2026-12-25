@@ -154,3 +154,58 @@ it("suggests property names and values already used in other notes", async () =>
     }),
   );
 });
+
+function mountDate(date: string) {
+  mocks.read.mockResolvedValue({ raw: "", body: "", values: { date } });
+  const panel = (path: string) => (
+    <QueryClientProvider client={client}>
+      <PropertiesPanel vaultId="v" path={path} />
+    </QueryClientProvider>
+  );
+  const client = new QueryClient();
+  const view = render(panel("Note.md"));
+  return { openNote: (path: string) => view.rerender(panel(path)) };
+}
+const typeDate = (field: HTMLElement, value: string) => {
+  fireEvent.keyDown(field, { key: "2" });
+  fireEvent.change(field, { target: { value } });
+};
+
+it("saves a complete date once and keeps the old one after half a date", async () => {
+  mountDate("2027-01-04");
+  const field = await screen.findByLabelText("Date");
+  typeDate(field, "0002-03-15");
+  fireEvent.blur(field);
+  expect(field).toHaveValue("2027-01-04");
+  expect(mocks.update).not.toHaveBeenCalled();
+  typeDate(field, "2028-03-15");
+  fireEvent.blur(field);
+  await waitFor(() =>
+    expect(mocks.update).toHaveBeenCalledWith("v", "Note.md", {
+      date: "2028-03-15",
+    }),
+  );
+  expect(mocks.update).toHaveBeenCalledTimes(1);
+});
+
+it.each(["next week", "2026-12-25T10:30", "2026-12-25"])(
+  "leaves the date %s alone when the field is only visited",
+  async (date) => {
+    mountDate(date);
+    const field = await screen.findByLabelText("Date");
+    fireEvent.focus(field);
+    fireEvent.blur(field);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(mocks.update).not.toHaveBeenCalled();
+  },
+);
+
+it("saves a typed date to its own note when another note opens", async () => {
+  const { openNote } = mountDate("2027-01-04");
+  typeDate(await screen.findByLabelText("Date"), "2028-03-15");
+  openNote("Other.md");
+  await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1));
+  expect(mocks.update).toHaveBeenCalledWith("v", "Note.md", {
+    date: "2028-03-15",
+  });
+});

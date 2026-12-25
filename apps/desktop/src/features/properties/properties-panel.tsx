@@ -38,9 +38,17 @@ export function PropertiesPanel({
   });
   const update = useMutation({
     scope: { id: `properties:${vaultId}:${path}` },
-    mutationFn: async (values: Record<string, unknown>) => {
-      if (!vaultId || !path) throw new Error("Select a note in a Vault first.");
-      await updateNoteProperties(queryClient, vaultId, path, values);
+    // A save that still waits gets the function of the latest render, so the
+    // note comes with it. Another note can be open by then.
+    mutationFn: async ({
+      note,
+      values,
+    }: {
+      note: string;
+      values: Record<string, unknown>;
+    }) => {
+      if (!vaultId) throw new Error("Select a note in a Vault first.");
+      await updateNoteProperties(queryClient, vaultId, note, values);
     },
   });
   // Names and values already in use are only read once a field needs them.
@@ -78,11 +86,11 @@ export function PropertiesPanel({
   ];
 
   function commit(key: string, value: unknown) {
-    if (!query.data) {
+    if (!query.data || !path) {
       return;
     }
     onInteraction?.();
-    update.mutate({ [key]: value });
+    update.mutate({ note: path, values: { [key]: value } });
   }
 
   function addProperty() {
@@ -105,10 +113,11 @@ export function PropertiesPanel({
         if (trigger instanceof HTMLElement) trigger.focus();
       },
       onSubmit: async (key) => {
-        const latest = await copper.properties.read(vaultId ?? "", path ?? "");
+        if (!path) return;
+        const latest = await copper.properties.read(vaultId ?? "", path);
         if (key in latest.values) throw new Error(`“${key}” already exists.`);
         onInteraction?.();
-        await update.mutateAsync({ [key]: "" });
+        await update.mutateAsync({ note: path, values: { [key]: "" } });
       },
     });
   }

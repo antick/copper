@@ -70,7 +70,9 @@
 
 ### Fixed
 
-- Dates of issues and projects can be typed. Half-typed dates were saved, and removed the date that was there.
+- Dates of notes, issues and projects can be typed. Half-typed dates were saved, and removed the date that was there.
+- Visiting the Date property no longer rewrites it. A date with a time, or in words, was shortened or erased.
+- A property is always saved in the note where it was changed, also when another note opens at that moment.
 - The text cursor is visible in dark themes.
 - Notes show the signs in `2 * 3` and `snake_case`. They were hidden as if they marked bold or italic text.
 - Copper quits normally after Quick capture was opened. An error message kept it from closing.
