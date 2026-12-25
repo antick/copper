@@ -55,7 +55,7 @@
 - In a small window, the note keeps enough room for its text and its top bar buttons.
 - Web addresses in notes show their underscores.
 - A rename rebuilds a damaged search index first, so links still follow, and says when it couldn't check them.
-- Hidden folders stay hidden, and templates keep working, when a folder above them is renamed.
+- Hidden folders stay hidden when a folder above them is renamed. Templates, the Library and Journal recaps follow their renamed folder.
 - **New note from template…** starts in the name field when you open it from the **+** menu.
 - Checkboxes in notes have names for screen readers.
 - Reading mode no longer shows a note's properties as a heading.

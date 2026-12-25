@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   flow: { current: undefined as unknown },
   read: vi.fn(),
   save: vi.fn(),
+  hidden: ["Private"],
 }));
 // jsdom has no layout, so the canvas is replaced and its callbacks are called
 // the way React Flow calls them.
@@ -54,6 +55,13 @@ vi.mock("@xyflow/react", async (original) => ({
   MiniMap: () => null,
   ViewportPortal: () => null,
 }));
+vi.mock("@/features/settings/settings-provider", async (original) => {
+  const { defaultSettings } = await import("@/lib/copper/settings");
+  return {
+    ...(await original<object>()),
+    useSettings: () => ({ ...defaultSettings, hiddenFolders: mocks.hidden }),
+  };
+});
 vi.mock("@/lib/copper", () => ({
   copper: {
     files: {
@@ -63,7 +71,19 @@ vi.mock("@/lib/copper", () => ({
         name: "",
         path: "",
         kind: "directory",
-        children: [],
+        children: ["Trips", "Private"].map((name) => ({
+          name,
+          path: name,
+          kind: "directory",
+          children: [
+            {
+              name: `${name}.md`,
+              path: `${name}/${name}.md`,
+              kind: "file",
+              fileKind: "markdown",
+            },
+          ],
+        })),
       }),
     },
   },
@@ -315,4 +335,14 @@ it("ignores undo and redo keys while a conflict pauses editing", async () => {
   act(() => screen.getByTestId("out").focus());
   await user.keyboard("{Control>}z{/Control}");
   expect(ids()).toHaveLength((before?.length ?? 0) - 1);
+});
+
+it("offers no files from hidden folders", async () => {
+  const user = await setup();
+  await user.click(
+    screen.getByRole("button", { name: "Add a file from the Vault" }),
+  );
+  const files = await screen.findByRole("list", { name: "Files" });
+  await waitFor(() => expect(files).toHaveTextContent("Trips"));
+  expect(files).not.toHaveTextContent("Private");
 });

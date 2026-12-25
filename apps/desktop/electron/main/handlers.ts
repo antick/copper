@@ -2,6 +2,7 @@ import { app, dialog, shell } from "electron";
 import { localDay } from "../../shared/local-day";
 import type { PropertyScalar } from "../../shared/moved-value";
 import type { WebClip } from "../../shared/web-clip";
+import { followRecapFolders } from "../native/assistant/config";
 import { backlinksFor } from "../native/backlinks";
 import { CopperError } from "../native/errors";
 import { importAttachment, savePastedImage } from "../native/files/attachments";
@@ -214,13 +215,26 @@ export async function handleCommand(
       );
     case "create_folder":
       return createFolder(vaultRoot(str("vaultId")), str("path"));
-    case "rename_path":
-      return renameWithLinks(
+    case "rename_path": {
+      const renamed = renameWithLinks(
         vaultRoot(str("vaultId")),
         dbPath(str("vaultId")),
         str("from"),
         str("to"),
       );
+      try {
+        followRecapFolders(
+          appState.configDir,
+          str("vaultId"),
+          str("from"),
+          renamed.path,
+        );
+      } catch (error) {
+        // The rename worked. Settings still show the folder a recap uses.
+        console.error("Couldn’t update the recap folders:", error);
+      }
+      return renamed;
+    }
     case "archive_file":
       return archiveFile(vaultRoot(str("vaultId")), str("path"));
     case "restore_file":

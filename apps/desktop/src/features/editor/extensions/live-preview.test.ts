@@ -44,6 +44,12 @@ describe("live preview markers", () => {
     ["*see https://a.com/x*, then", "see https://a.com/x, then"],
     ["~~https://a.com~~.", "https://a.com."],
     ["(**https://a.com/x**)", "(https://a.com/x)"],
+    ["~~**https://a.com/x**~~", "https://a.com/x"],
+    ["**https://a.com/__main__**", "https://a.com/__main__"],
+    // Without a mark before it, the end is part of the address.
+    ["https://a.com/__main__", "https://a.com/__main__"],
+    ["https://a.com/a_ https://b.com/b_", "https://a.com/a_ https://b.com/b_"],
+    ["*b* https://a.com/a*", "b https://a.com/a*"],
   ])("hides the marks around the address in %s", (doc, shown) => {
     const parent = document.createElement("div");
     document.body.append(parent);

@@ -13,6 +13,7 @@ import { vaultKeys } from "@/features/vault/queries";
 import type { AssistantEvent } from "../../../shared/assistant";
 
 const mock = vi.hoisted(() => ({
+  hidden: [] as string[],
   emit: (_event: unknown): void => undefined,
   run: vi.fn(),
   cancel: vi.fn(async () => null),
@@ -21,6 +22,13 @@ const mock = vi.hoisted(() => ({
   updateProperties: vi.fn(async () => ["", { hash: "h2" }]),
   createIssue: vi.fn(async () => ({ id: "COP-1" })),
 }));
+vi.mock("@/features/settings/settings-provider", async (original) => {
+  const { defaultSettings } = await import("@/lib/copper/settings");
+  return {
+    ...(await original<object>()),
+    useSettings: () => ({ ...defaultSettings, hiddenFolders: mock.hidden }),
+  };
+});
 vi.mock("@/lib/copper", () => ({
   copper: {
     assistant: {
@@ -43,6 +51,14 @@ vi.mock("@/lib/copper", () => ({
         kind: "directory",
         children: [
           { name: "Projects", path: "Projects", kind: "directory" },
+          {
+            name: "Private",
+            path: "Private",
+            kind: "directory",
+            children: [
+              { name: "Health", path: "Private/Health", kind: "directory" },
+            ],
+          },
           { name: "Archive", path: "Archive", kind: "directory" },
         ],
       }),
@@ -89,6 +105,7 @@ const answer = (text: string) => ({ text, model: "gpt", provider: "chatgpt" });
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mock.hidden = ["Private"];
   act(() => closeAssistant());
 });
 
@@ -261,6 +278,22 @@ describe("AssistantPanel", () => {
     expect(mock.run.mock.lastCall?.[0].folders).toEqual([]);
     expect(
       screen.queryByRole("button", { name: "Accept Projects" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("tells the model no names of hidden folders", async () => {
+    mock.hidden = ["Private/Health"];
+    mock.run.mockResolvedValue(
+      answer('{"tags":["new"],"folder":"Private/Health","steps":[]}'),
+    );
+    setup({ kind: "organize", path: "Notes/a.md" });
+    await screen.findByRole("button", { name: "Accept #new" });
+    expect(mock.run.mock.lastCall?.[0].folders).toEqual([
+      "Projects",
+      "Private",
+    ]);
+    expect(
+      screen.queryByRole("button", { name: /Private/ }),
     ).not.toBeInTheDocument();
   });
 

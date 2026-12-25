@@ -16,7 +16,7 @@ import {
   selectedText,
   useAssistant,
 } from "@/features/assistant/assistant-store";
-import { useAssistantSetup } from "@/features/assistant/queries";
+import { ASSISTANT_KEY, useAssistantSetup } from "@/features/assistant/queries";
 import { setQuietMode, useQuietMode } from "@/features/editor/quiet-mode";
 import { useVaultTree } from "@/features/file-tree/queries";
 import {
@@ -276,6 +276,8 @@ export function AppShell({
       savedSearches.renameFolder(from, to);
       const next = renameSettingFolders(settings, from, to);
       if (next !== settings) saveSettings.mutate(next);
+      // Recaps in a renamed folder follow it.
+      void queryClient.invalidateQueries({ queryKey: ASSISTANT_KEY });
     },
   });
   const quiet = useQuietMode();

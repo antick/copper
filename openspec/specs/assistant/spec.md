@@ -237,6 +237,11 @@ the Vault at a chosen time while Copper is running, and run a missed routine onc
 - **THEN** Copper tries again after 5, 15 and 60 minutes, then marks it as failed, and Run now
   writes the recap for the period that failed
 
+#### Scenario: Recap folder renamed
+
+- **WHEN** the folder of a recap or a folder above it is renamed in Copper
+- **THEN** the next recap is written to the renamed folder
+
 ### Requirement: Assistant panel scope
 
 The system SHALL keep the panel's answer while another workspace or Settings is shown, and SHALL

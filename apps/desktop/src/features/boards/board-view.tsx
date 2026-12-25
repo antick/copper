@@ -78,7 +78,11 @@ import {
 import { UnavailableDocumentDraft } from "@/features/editor/unavailable-document-draft";
 import { useFileNameDialog } from "@/features/file-tree/file-name-dialog";
 import { useVaultTree } from "@/features/file-tree/queries";
-import { collectSupportedFilePaths } from "@/features/file-tree/types";
+import {
+  collectSupportedFilePaths,
+  withoutHiddenFolders,
+} from "@/features/file-tree/types";
+import { useSettings } from "@/features/settings/settings-provider";
 import { safeExternalUrl } from "@/lib/safe-url";
 
 import "./board.css";
@@ -246,9 +250,13 @@ function BoardCanvas({
   const [editing, setEditing] = useState<string | null>(null);
   const { requestName, nameDialog } = useFileNameDialog();
   const tree = useVaultTree(vaultId);
+  const { hiddenFolders } = useSettings();
   const filePaths = useMemo(
-    () => collectSupportedFilePaths(tree.data),
-    [tree.data],
+    () =>
+      collectSupportedFilePaths(
+        tree.data && withoutHiddenFolders(tree.data, hiddenFolders ?? []),
+      ),
+    [tree.data, hiddenFolders],
   );
   const readOnly = saveState === "conflict";
 

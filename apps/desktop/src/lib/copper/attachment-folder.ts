@@ -120,23 +120,32 @@ export function isHiddenPath(path: string, hidden: readonly string[]): boolean {
   );
 }
 
+/** Where a folder is after it, or one above it, was renamed. */
+export const folderAfterRename = (folder: string, from: string, to: string) =>
+  folder === from || folder.startsWith(`${from}/`)
+    ? `${to}${folder.slice(from.length)}`
+    : folder;
+
 /**
  * Follows a renamed folder in the settings for folders. The settings are the
  * same for every Vault, so the old name of a hidden folder stays hidden too:
  * another Vault can still have it.
  */
 export function renameSettingFolders<
-  T extends { templatesFolder: string; hiddenFolders?: string[] },
+  T extends {
+    libraryFolder: string;
+    templatesFolder: string;
+    hiddenFolders?: string[];
+  },
 >(settings: T, from: string, to: string): T {
-  const renamed = (folder: string) =>
-    folder === from || folder.startsWith(`${from}/`)
-      ? `${to}${folder.slice(from.length)}`
-      : folder;
+  const renamed = (folder: string) => folderAfterRename(folder, from, to);
   const hidden = settings.hiddenFolders ?? [];
+  const libraryFolder = renamed(settings.libraryFolder);
   const templatesFolder = renamed(settings.templatesFolder);
   const hiddenFolders = [...new Set([...hidden, ...hidden.map(renamed)])];
-  return templatesFolder === settings.templatesFolder &&
+  return libraryFolder === settings.libraryFolder &&
+    templatesFolder === settings.templatesFolder &&
     hiddenFolders.length === hidden.length
     ? settings
-    : { ...settings, templatesFolder, hiddenFolders };
+    : { ...settings, libraryFolder, templatesFolder, hiddenFolders };
 }

@@ -7,7 +7,10 @@ import {
   assistantProvider,
   DEFAULT_OLLAMA_URL,
 } from "../../../shared/assistant";
-import { validateNoteFolder } from "../../../src/lib/copper/attachment-folder";
+import {
+  folderAfterRename,
+  validateNoteFolder,
+} from "../../../src/lib/copper/attachment-folder";
 import { atomicWrite } from "../atomic-write";
 import { CopperError } from "../errors";
 import { isPrivateAddress } from "../web-fetch";
@@ -136,4 +139,25 @@ export function saveAssistantConfig(
   const config = normalizeAssistantConfig(value);
   atomicWrite(configPath(dir), `${JSON.stringify(config, null, 2)}\n`);
   return config;
+}
+
+/** Keeps a Vault's recaps in their folder after it was renamed. */
+export function followRecapFolders(
+  dir: string,
+  vaultId: string,
+  from: string,
+  to: string,
+): void {
+  const config = loadAssistantConfig(dir);
+  let changed = false;
+  const routines = config.routines.map((item) => {
+    if (item.vaultId !== vaultId) return item;
+    const folder = folderAfterRename(item.folder, from, to);
+    // A recap can't be written to Archive, so it keeps its old folder then.
+    if (folder === item.folder || !validateNoteFolder(folder).valid)
+      return item;
+    changed = true;
+    return { ...item, folder };
+  });
+  if (changed) saveAssistantConfig(dir, { ...config, routines });
 }

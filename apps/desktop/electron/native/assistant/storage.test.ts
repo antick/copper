@@ -3,7 +3,12 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { usesSecureStorage } from "../../../shared/assistant";
-import { loadAssistantConfig, saveAssistantConfig, serverUrl } from "./config";
+import {
+  followRecapFolders,
+  loadAssistantConfig,
+  saveAssistantConfig,
+  serverUrl,
+} from "./config";
 import { SecretStore } from "./secrets";
 
 let dir = "";
@@ -45,6 +50,40 @@ describe("assistant config", () => {
       models: { deepseek: "deepseek-flash" },
       routines: [routine],
     });
+  });
+
+  it("keeps recaps in a renamed folder, for the Vault it is in", () => {
+    const [vault, other] = ["a".repeat(64), "b".repeat(64)];
+    const routine = (id: string, vaultId: string, folder: string) => ({
+      id,
+      vaultId,
+      cadence: "daily",
+      time: "18:00",
+      weekday: 0,
+      folder,
+      enabled: true,
+      created: "2026-12-01T00:00:00.000Z",
+    });
+    saveAssistantConfig(dir, {
+      routines: [
+        routine("r1", vault, "Recaps"),
+        routine("r2", vault, "Recaps/Weekly"),
+        routine("r3", vault, "Recapsy"),
+        routine("r4", other, "Recaps"),
+      ],
+    });
+    const folders = () =>
+      loadAssistantConfig(dir).routines.map(({ folder }) => folder);
+    followRecapFolders(dir, vault, "Recaps", "Journal recaps");
+    expect(folders()).toEqual([
+      "Journal recaps",
+      "Journal recaps/Weekly",
+      "Recapsy",
+      "Recaps",
+    ]);
+    // A routine with a folder that isn't allowed would be dropped.
+    followRecapFolders(dir, vault, "Journal recaps", "Archive/Recaps");
+    expect(folders()[0]).toBe("Journal recaps");
   });
 
   it("allows plain http only on the user's own network", () => {

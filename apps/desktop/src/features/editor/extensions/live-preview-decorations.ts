@@ -55,9 +55,36 @@ export const livePreviewDecorations = ViewPlugin.fromClass(
   { decorations: (value) => value.decorations },
 );
 
-/** An underscore in an address is part of it, not a mark. Marks after it are. */
-const ADDRESS_RE =
-  /(?<=\]\()[^)\s]+|https?:\/\/[^\s)>`]+?(?=[*_~`.,;:!?'"\]]*(?:[\s)>`]|$))/g;
+const ADDRESS_RE = /(?<=\]\()[^)\s]+|https?:\/\/[^\s)>`]+/g;
+const LAST_MARK_RE = /(\*+|_+|~+)[.,;:!?'"\]]*$/;
+
+/**
+ * Where the addresses of a line are. Their underscores are not marks. Marks at
+ * the end belong to an address too, unless they close one opened before it.
+ */
+function addressesIn(text: string): { from: number; to: number }[] {
+  const found: { from: number; to: number }[] = [];
+  // The line so far without its addresses, which leaves only real marks.
+  let before = "";
+  let at = 0;
+  for (const match of text.matchAll(ADDRESS_RE)) {
+    const from = match.index;
+    let address = match[0];
+    before += text.slice(at, from);
+    for (;;) {
+      const last = LAST_MARK_RE.exec(address);
+      const mark = last?.[1];
+      if (!last || !mark) break;
+      const same = before.match(/\*+|_+|~+/g)?.filter((run) => run === mark);
+      if ((same?.length ?? 0) % 2 === 0) break;
+      address = address.slice(0, last.index);
+      before += mark;
+    }
+    at = from + match[0].length;
+    found.push({ from, to: from + address.length });
+  }
+  return found;
+}
 
 export function frontmatterEnd(doc: Text): number {
   if (doc.lines < 3) {
@@ -121,10 +148,7 @@ function build(view: EditorView) {
       if (heading) {
         builder.add(line.from, line.from + heading[1].length + 1, hideMark);
       }
-      const addresses = [...line.text.matchAll(ADDRESS_RE)].map((match) => [
-        match.index,
-        match.index + match[0].length,
-      ]);
+      const addresses = addressesIn(line.text);
       MARKER_RE.lastIndex = 0;
       for (const match of line.text.matchAll(MARKER_RE)) {
         const from = line.from + (match.index ?? 0);
@@ -133,7 +157,9 @@ function build(view: EditorView) {
           continue;
         }
         const at = from - line.from;
-        if (addresses.some(([start, end]) => at >= start && at < end)) {
+        if (
+          addresses.some((address) => at >= address.from && at < address.to)
+        ) {
           continue;
         }
         builder.add(from, to, hideMark);

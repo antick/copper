@@ -70,6 +70,11 @@ The system SHALL place new library items in a configurable inbox folder until th
 - **WHEN** the user adds an item and has not changed library settings
 - **THEN** the PDF and note are written under `Library/Inbox/` in the Vault
 
+#### Scenario: Folder renamed
+
+- **WHEN** the library folder or a folder above it is renamed in Copper
+- **THEN** new items go to the renamed folder
+
 ### Requirement: PDF reader
 
 The system SHALL open PDF files from the Vault in a reader tab with page navigation, zoom, text

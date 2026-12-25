@@ -296,3 +296,8 @@ suggestions without moving or changing files. Links to notes in them SHALL still
 
 - **WHEN** a folder that contains a hidden folder is renamed in Copper
 - **THEN** the hidden folder stays hidden under its new path
+
+#### Scenario: Other places that list folders and files
+
+- **WHEN** the assistant suggests a folder, or the user adds a file to a board
+- **THEN** hidden folders are not offered, and their names are not sent to the provider

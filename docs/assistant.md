@@ -49,8 +49,9 @@ rely on Claude Code, use an Anthropic API key.
 ## Privacy
 
 - **What is sent:** only the text needed for the action you choose, such as the note, the PDF's
-  text or the entries in view. Properties are left out. Suggestions also send your folder names and
-  existing tags. A rewrite sends only the selected text, the note's name and your instruction.
+  text or the entries in view. Properties are left out. Suggestions also send your folder names,
+  except hidden ones, and existing tags. A rewrite sends only the selected text, the note's name and
+  your instruction.
 - **Where it goes:** straight from your computer to the provider you chose. Copper has no server in
   between. The provider's own terms and retention apply.
 - **Keys and sign-ins** are encrypted with your system's secure storage, outside your Vaults, and

@@ -36,10 +36,14 @@ import { MarkdownBlock } from "@/features/boards/markdown-block";
 import { withDocumentWriteLock } from "@/features/editor/document-write-lock";
 import { fileKeys } from "@/features/editor/file-keys";
 import { useVaultTree } from "@/features/file-tree/queries";
-import type { FileTreeNode } from "@/features/file-tree/types";
+import {
+  type FileTreeNode,
+  withoutHiddenFolders,
+} from "@/features/file-tree/types";
 import { journalNotePath } from "@/features/journal/journal-notes";
 import { changeNote } from "@/features/library/change-note";
 import { companionNote } from "@/features/library/companion-note";
+import { useSettings } from "@/features/settings/settings-provider";
 import { vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 import { flushOpenDocuments } from "@/lib/copper/events";
@@ -712,7 +716,12 @@ function OrganizeView({
   const { status, text, result, error, code, start, cancel } = useAssistantRun<
     AssistantResult & { folders: string[] }
   >();
-  const treeData = tree.data;
+  const { hiddenFolders } = useSettings();
+  // The names of hidden folders are not for a model, or a place to move to.
+  const treeData = useMemo(
+    () => tree.data && withoutHiddenFolders(tree.data, hiddenFolders ?? []),
+    [tree.data, hiddenFolders],
+  );
   const treeReady = !tree.isPending;
 
   const suggest = useCallback(() => {
