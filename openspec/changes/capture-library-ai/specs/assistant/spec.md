@@ -283,3 +283,19 @@ the note that contains the link.
 
 - **WHEN** a link or a redirect leads to a private or loopback address
 - **THEN** Copper refuses it without connecting
+
+### Requirement: Rewrite in place
+
+The system SHALL rewrite a selected passage by an instruction or preset and show the new text beside
+the old one in the note. Only the selected text, the note's name and the instruction SHALL be sent.
+The note SHALL change only when the user accepts, as one undo step.
+
+#### Scenario: Discard
+
+- **WHEN** the user discards the proposal or presses Escape
+- **THEN** the note is unchanged and a running request is canceled
+
+#### Scenario: Passage edited meanwhile
+
+- **WHEN** the passage changes while a proposal is open
+- **THEN** the proposal closes without a change to the note

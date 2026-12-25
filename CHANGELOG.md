@@ -20,14 +20,27 @@
 - Folders in the file tree show how many notes, PDFs, boards and sketches they hold, nested folders included, and the counts update as files change.
 - Save a Vault search as a list with **Save as list**. Saved searches appear in the Notes sidebar with their current result count. Open one to see its matching notes, and pin, rename, reorder by dragging or delete it. Lists are remembered per Vault and never change your notes.
 - Move whole Markdown blocks with `Alt+↑` and `Alt+↓`: a list item with its nested items, a heading with its section, or a paragraph, code block, table or quote. Numbered lists keep counting in order. In live preview, drag a block by the handle beside it.
+- Links now follow a renamed or moved note, PDF, image or folder in every note, Journal entries and issues included. A message says how many notes changed and offers **Undo**.
+- Type `[[` to pick a note, one of its other names (`aliases`) or a heading. Links such as `[[Note#Heading]]` open at the heading.
+- Start notes from templates. Notes in the `Templates` folder show in the `/` menu and in **New note from template…**, with `{{title}}`, `{{date}}`, `{{time}}` and `{{date:FORMAT}}` filled in.
+- Show notes as a table or a board. **New view…** or the switch on a saved search adds filters, columns, sorting and grouping by any property. Dragging a card changes that property in the note.
+- **Quiet writing** hides everything but your note, fades all but the current sentence or paragraph and keeps the cursor centered. `Esc` leaves it.
+- **Rewrite with AI…** changes selected text by your instruction. The old and new text show side by side in the note, and nothing changes until you accept.
+- Right-click in a note for clipboard actions, formatting, a link to the current heading, AI actions and **Create issue from text**.
+- The Properties panel suggests names and values you already use.
+- Give folders an icon and color, see a note's folders above its title and jump between headings with the mini outline at the note's edge.
+- Switch the Journal activity grid to a month calendar and choose a day to see its entries.
+- Hide folders from the file tree, lists, search and link suggestions, from the folder's menu or in Settings → Files & Links.
 
 ### Changed
 
+- The `/` menu matches Copper's other menus.
 - Journal entries sit on a timeline: a rail with a dot per entry, pill-shaped day labels, timestamps in small monospace capitals and rounder cards. The rail follows every light and dark theme and turns solid when the system asks for more contrast.
 - Invalid frontmatter now shows the line and reason in the editor and the Properties panel, and live preview keeps the broken block visible until it is fixed.
 
 ### Fixed
 
+- Count links with their own text, such as `[[Note|label]]`, as backlinks.
 - Offer to reload or keep your version when a note, Journal entry or drawing changed on disk. The desktop app lost the reason for the failed save and showed only a message.
 
 ## 0.3.0 — 2026-12-20

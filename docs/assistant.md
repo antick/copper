@@ -8,6 +8,8 @@ off, Copper shows no AI actions and makes no AI requests.
 - **Summarize** a note, a PDF or the Journal entries in view, with five templates. PDF summaries
   cite pages, and Journal summaries cite entries.
 - **Explain** text you select in a note or PDF.
+- **Rewrite** text you select in a note, such as making it shorter or fixing its spelling. The new
+  text shows next to the old one, and your note changes only when you accept.
 - **Suggest** tags, a folder and next-step issues. Nothing changes until you accept a suggestion.
 - **Summarize web links** in a note. Copper downloads the page you pick, never one you didn't.
 - **Recap** your Journal daily or weekly. Recaps run while Copper and the Vault are open, and a
@@ -15,7 +17,8 @@ off, Copper shows no AI actions and makes no AI requests.
   tries again up to three times, and **Run now** writes the recap that failed.
   Each recap covers the entries since the previous one, also after days when Copper was closed.
 
-Everything it writes is plain Markdown marked as AI text. A result is added to a note only when you
+Everything it writes is plain Markdown marked as AI text, except a rewrite, which replaces your own
+words without a mark. A result is added to a note only when you
 choose to, except recaps, which create a new note at the time you set.
 
 ## Providers
@@ -47,7 +50,7 @@ rely on Claude Code, use an Anthropic API key.
 
 - **What is sent:** only the text needed for the action you choose, such as the note, the PDF's
   text or the entries in view. Properties are left out. Suggestions also send your folder names and
-  existing tags.
+  existing tags. A rewrite sends only the selected text, the note's name and your instruction.
 - **Where it goes:** straight from your computer to the provider you chose. Copper has no server in
   between. The provider's own terms and retention apply.
 - **Keys and sign-ins** are encrypted with your system's secure storage, outside your Vaults, and

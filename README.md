@@ -195,10 +195,17 @@ in Copper’s app data and do not change your Markdown files.
 
 New notes start with an empty body; Copper does not insert a duplicate title
 heading. Click the title above the editor to rename the file, press Enter to
-save, or Escape to cancel. The file extension is preserved. Existing Markdown
+save, or Escape to cancel. The file extension is preserved. Links to the note in
+other notes follow the new name, and a message offers **Undo**. Existing Markdown
 headings stay in your content. Right-click notes in the list or Pinned section
 to open a tab, rename, archive, or move them to Trash. File and folder naming
 uses app dialogs, including in the folder tree.
+
+Type `[[` in a note to link to another note or heading, and `/` for blocks and
+your templates. Templates are the notes in the `Templates` folder; they can use
+`{{title}}`, `{{date}}` and `{{time}}`. Choose **New view…** from the Folders **+**
+menu to see notes as a table or board, filtered and grouped by their properties.
+**Quiet writing** in the three-dot menu hides everything but the note.
 
 `Archive/` at the Vault root is reserved and hidden from the tree. **Archive**
 moves a Markdown note to `Archive/<original-relative-path>` in the same Vault;

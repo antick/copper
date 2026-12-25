@@ -59,3 +59,45 @@ file name, sorted with notes and opening in the PDF reader.
 - **WHEN** the user selects a folder that contains `paper.pdf` and `paper.md`
 - **THEN** the note list shows both rows, `paper.pdf` and `paper`, and the PDF row has no Archive
   action
+
+### Requirement: Table and board views
+
+The system SHALL show a saved search as a list, a table or a board. A view SHALL support filters on
+properties, tags, folder and modified day that all have to match, sorting by a table column, chosen
+columns and board columns by one property. A view can cover every note without a search. Views SHALL
+be stored in the Vault session and never in Markdown.
+
+#### Scenario: Move a card
+
+- **WHEN** the user drags a card from `draft` to `active`, or chooses it in the card's Move menu
+- **THEN** only the `status` property of that note changes
+
+#### Scenario: Open a note from a view
+
+- **WHEN** the user opens a note from a table
+- **THEN** the editor shows it and one click brings the view back
+
+#### Scenario: New note in a view
+
+- **WHEN** the user creates a note in a view filtered to a folder and a status
+- **THEN** the note is created in that folder with that status
+
+### Requirement: Folder looks and path
+
+The system SHALL let the user give a folder an icon and color, stored in the Vault session, and SHALL
+show a note's folders above its title. In the note-list layout a folder there opens its notes.
+
+#### Scenario: Rename a styled folder
+
+- **WHEN** a folder with an icon is renamed in Copper
+- **THEN** it keeps its icon and color
+
+### Requirement: Hidden folders
+
+The system SHALL leave folders the user hides out of the file tree, note lists, search and link
+suggestions without moving or changing files. Links to notes in them SHALL still open.
+
+#### Scenario: Show again
+
+- **WHEN** the user removes a folder from the hidden folders in Settings
+- **THEN** its notes are listed and found again

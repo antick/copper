@@ -125,3 +125,75 @@ it in the editor, while a plain click keeps placing the cursor.
 
 - **WHEN** the user clicks a link without the modifier
 - **THEN** the cursor moves into the link and nothing opens
+
+### Requirement: Link suggestions
+
+The system SHALL suggest notes after `[[` in a Markdown note, matched by title, file name, `aliases`
+and path, and headings by their text. `Note#` SHALL list the headings of that note and `#` those of
+the current note. The inserted link SHALL lead to the chosen note: the file name when no other note
+answers to it, the Vault path otherwise, and a Markdown link when the name does not fit in a wiki
+link. Code SHALL get no suggestions.
+
+#### Scenario: Another name
+
+- **WHEN** a note `Packing` has the alias `Luggage` and the user types `[[lug` and accepts
+- **THEN** the note contains `[[Packing|Luggage]]`
+
+#### Scenario: Two notes with one name
+
+- **WHEN** `A/Same.md` and `B/Same.md` exist and the user picks the second
+- **THEN** the note contains `[[B/Same]]`
+
+#### Scenario: Heading link
+
+- **WHEN** the user opens `[[Note#Heading]]`
+- **THEN** the note opens with that heading at the top
+
+### Requirement: Templates
+
+The system SHALL offer the Markdown notes in the templates folder in the `/` menu and in New note
+from template. `{{title}}`, `{{date}}`, `{{time}}` and `{{date:FORMAT}}` SHALL be filled in. Inserting
+a template into a note that already has text SHALL leave out the template's properties.
+
+#### Scenario: New note from a template
+
+- **WHEN** the user picks a template and names the note `Kickoff`
+- **THEN** a note `Kickoff.md` opens with the template's text, its fields filled in
+
+#### Scenario: No templates yet
+
+- **WHEN** the templates folder has no notes
+- **THEN** the dialog explains the folder and can create a sample template
+
+### Requirement: Quiet writing
+
+The system SHALL offer a mode that shows only the note being written, fades everything but the
+current sentence or paragraph, keeps the cursor in the middle of the screen while typing, and ends
+with Escape.
+
+#### Scenario: Leave
+
+- **WHEN** the user presses Escape and no menu or search in the note is open
+- **THEN** the normal window comes back with the cursor where it was
+
+### Requirement: Editor context menu
+
+The system SHALL offer clipboard actions, formats, line kinds, a link to the current heading, AI
+actions when a provider is set up and Create issue from text when a Markdown note is right-clicked.
+Right-clicking a selection SHALL keep it.
+
+#### Scenario: Copy a heading link
+
+- **WHEN** the user right-clicks in a section and chooses Copy link to this heading
+- **THEN** the clipboard holds `[[Note#Heading]]`
+
+### Requirement: Mini outline
+
+The system SHALL show a mark for each heading at the edge of a note with two or more headings,
+highlight the section on screen and list the headings on hover or keyboard focus. Choosing one SHALL
+go to it.
+
+#### Scenario: Headings in code
+
+- **WHEN** a code block contains a line that starts with `#`
+- **THEN** the outline leaves it out

@@ -277,6 +277,31 @@ pill day dividers. Reduced
 transparency and high-contrast settings keep solid surfaces. No new palette is added, and the
 42px top bar is unchanged.
 
+### Links that follow renames
+`followLinkRename` runs in the main process right after the file moved, while the index still
+describes the Vault from before. It resolves every indexed wiki link before and after the move with
+the resolver the index uses and rewrites the ones that would lead somewhere else, so a link to a note
+whose name was just taken is fixed too. Markdown links are not in the index, so notes that contain
+any are read. Text in fences and inline code is skipped. Every note is written with its revision
+checked, and a failure is counted instead of stopping the rest. Undo is a rename back through the
+same path. The index schema moves to version 7, because headings now leave out code and tags, and
+labelled links resolve; it rebuilds itself.
+
+### Note views
+A view is a saved search with optional filters, sorting, columns and grouping, so there is one list
+of saved items. The main process returns notes with their plain frontmatter values, and the renderer
+filters, sorts and groups them. Dropping a card uses the same property update as the Properties
+panel. The views never store anything in notes besides that property.
+
+### Hidden folders and templates
+Both are app settings like the attachment folder. The main process filters notes in SQL, before
+result limits, and the renderer filters the tree only where it is shown, so restoring tabs and
+finding free file names still see every file.
+
+### Rewrite in place
+The passage and the controls are editor decorations, so autosave never sees a proposal. Accepting is
+one ordinary editor change.
+
 ## Risks / Trade-offs
 
 - [Bundle size grows with pdf.js] → Load the reader chunk lazily on first PDF open.

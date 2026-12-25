@@ -21,3 +21,13 @@ the library folder and assistant provider.
 
 - **WHEN** the user sets the library folder or a recap's folder to Archive or a folder inside it
 - **THEN** Copper says that Archive is reserved, keeps the previous value, and copies or sends nothing
+
+### Requirement: Templates and hidden folder settings
+
+The system SHALL keep the templates folder and the hidden folders in Settings, Files & Links, and
+reject folder paths outside the Vault.
+
+#### Scenario: Invalid folder
+
+- **WHEN** the user enters `../notes`
+- **THEN** the setting is not saved and the reason is shown

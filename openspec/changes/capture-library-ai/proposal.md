@@ -52,6 +52,16 @@ feature exists but the adopted behavior is missing. **New** means it is not in C
 | 33 | Paid AI credits | Not adopted (bring your own key or local model only) | non-goal |
 | 34 | Clear error for invalid frontmatter YAML, with the line and reason | Partial (Properties panel shows a generic "Malformed frontmatter" message; the editor hides the broken block) | markdown-editor |
 | 35 | Move blocks: list items with their children, paragraphs, fences and tables by keyboard, heading sections, and a drag handle | Partial (Alt+Up/Down moves single lines only) | markdown-editor |
+| 36 | Links in other notes follow a renamed or moved note | Partial (only companion notes and boards) | vault |
+| 37 | Suggest notes and headings after `[[` | New | markdown-editor |
+| 38 | Templates for new notes and in the `/` menu | New | markdown-editor |
+| 39 | Notes as a table or board by property | New | notes-workspace |
+| 40 | Quiet writing mode | New | markdown-editor |
+| 41 | Rewrite selected text with AI in place | New | assistant |
+| 42 | Editor right-click menu and property suggestions | New | markdown-editor, properties-backlinks |
+| 43 | Folder icons and colors, path above the title, mini outline | New | notes-workspace, markdown-editor |
+| 44 | Month calendar in Journal | New (next to the activity grid) | journal |
+| 45 | Hide folders from the Vault | New | notes-workspace, settings-session |
 
 ## What Changes
 
@@ -83,10 +93,12 @@ feature exists but the adopted behavior is missing. **New** means it is not in C
 - `boards`: boards stored as JSON Canvas files and sketches stored as Excalidraw files.
 
 ### Modified Capabilities
-- `vault`: the tree lists PDF files as openable items.
+- `vault`: the tree lists PDF files as openable items, and links follow renames.
 - `markdown-editor`: invalid frontmatter errors, block moves and opening links with Cmd/Ctrl+click.
 - `notes-workspace`: folder counts, saved searches and PDFs in the note list.
-- `settings-session`: new Library and Assistant settings sections.
+- `settings-session`: new Library, Assistant, Templates and Hidden folders settings sections.
+- `journal`: month calendar and day view.
+- `properties-backlinks`: property suggestions and labelled links.
 
 ## Non-goals
 

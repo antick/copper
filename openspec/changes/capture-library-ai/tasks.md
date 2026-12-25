@@ -74,6 +74,19 @@ All work lands in one pull request, one commit per task group.
 - [x] 8.8 #14 Renames through Copper update board file cards, including folder renames; tests
 - [x] 8.9 #14 Sketch view with Excalidraw: load and save `.excalidraw`, theme, bundled fonts, no network, hidden outside load and save actions; tests for the file format
 
+## 11. Writing and organizing notes
+
+- [x] 11.1 #36 Links follow renames of files and folders, with a message and Undo; tests
+- [x] 11.2 #37 `[[` suggestions for notes, aliases and headings; heading links open at the heading; tests
+- [x] 11.3 #38 Templates in the `/` menu and New note from template; tests
+- [x] 11.4 #39 Table and board views of saved searches with filters, sorting and grouping; tests
+- [x] 11.5 #40 Quiet writing; tests
+- [x] 11.6 #41 Rewrite a selection with AI in place; tests
+- [x] 11.7 #42 Editor context menu and property suggestions; tests
+- [x] 11.8 #43 Folder icons and colors, folder path above the title, mini outline; tests
+- [x] 11.9 #44 Journal month calendar; tests
+- [x] 11.10 #45 Hidden folders; tests
+
 ## 9. Verification
 
 - [ ] 9.1 Focused tests per group, then `pnpm test`, `pnpm typecheck`, `pnpm lint`
