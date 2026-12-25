@@ -126,6 +126,52 @@ describe("a board in a note", () => {
     expect(text()).toBe(DOC);
   });
 
+  it("says when it hides lines and deletes them only by name", async () => {
+    const doc = DOC.replace(
+      "-->\n## To do",
+      "-->\nAbove\n## To do\nWhy\n",
+    ).replace(
+      "(12 Apr)\n",
+      "(12 Apr)\n  - [ ] Ask about seats\n\n  Phone 555\n",
+    );
+    const user = open(doc);
+    expect(screen.getAllByRole("button", { name: /more line/ })).toHaveLength(
+      3,
+    );
+    expect(
+      screen.getByRole("button", { name: /^1 more line above the columns/ }),
+    ).toBeVisible();
+    // Clearing the text of such a task leaves it as it is.
+    await user.click(screen.getByRole("button", { name: /^Tram tour/ }));
+    await user.clear(screen.getByRole("textbox", { name: "Task" }));
+    await user.keyboard("{Enter}");
+    expect(text()).toBe(doc);
+    await user.click(screen.getByRole("button", { name: "Actions for To do" }));
+    expect(
+      await screen.findByRole("menuitem", {
+        name: "Delete column with its tasks and 3 more lines",
+      }),
+    ).toBeVisible();
+    await user.keyboard("{Escape}");
+    await user.click(
+      screen.getByRole("button", { name: "Actions for Tram tour" }),
+    );
+    await user.click(
+      await screen.findByRole("menuitem", {
+        name: "Delete task and 2 lines below it",
+      }),
+    );
+    expect(text()).not.toMatch(/Tram|seats|555/);
+    undo(view);
+    await user.click(
+      await screen.findByRole("button", {
+        name: /^2 more lines below Tram tour/,
+      }),
+    );
+    expect(view.dom.textContent).toContain("Ask about seats");
+    expect(text()).toBe(doc);
+  });
+
   it("keeps text typed right beside it on its own line", () => {
     open();
     const type = (at: number, insert: string) =>

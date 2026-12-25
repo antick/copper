@@ -125,6 +125,38 @@ function TaskFace({ task }: { task: BoardTask }) {
   );
 }
 
+const filled = (lines: readonly string[]) =>
+  lines.filter((line) => line.trim()).length;
+const countOf = (lines: number, kind = "") =>
+  `${lines} ${kind}${lines === 1 ? "line" : "lines"}`;
+
+/** Says that the note has lines here that the board doesn't show. */
+function HiddenLines({
+  lines,
+  place,
+  onShow,
+}: {
+  lines: readonly string[];
+  /** Where they are, for screen readers. */
+  place: string;
+  onShow: () => void;
+}) {
+  const count = filled(lines);
+  if (!count) return null;
+  const label = countOf(count, "more ");
+  return (
+    <button
+      type="button"
+      className="copper-task-board-hidden"
+      aria-label={`${label} ${place}, show as Markdown`}
+      title={lines.join("\n")}
+      onClick={onShow}
+    >
+      {label}
+    </button>
+  );
+}
+
 function Card({
   board,
   column,
@@ -133,6 +165,7 @@ function Card({
   editing,
   onEdit,
   onChange,
+  onSource,
 }: {
   board: TaskBoard;
   column: number;
@@ -141,9 +174,11 @@ function Card({
   editing: boolean;
   onEdit: (editing: boolean) => void;
   onChange: (board: TaskBoard) => void;
+  onSource: () => void;
 }) {
   const task = board.columns[column].tasks[index];
   const { text } = taskLabel(task.text);
+  const hidden = filled(task.rest);
   const place: Place = { column, task: index };
   const drag = useDraggable({
     id: `${column}:${index}`,
@@ -182,19 +217,28 @@ function Card({
           initial={task.text}
           onDone={(value) => {
             onEdit(false);
-            if (value !== null && value.trim() !== task.text)
+            // Lines below the task go only when the user asks for that.
+            if (value === null || (hidden && !value.trim())) return;
+            if (value.trim() !== task.text)
               onChange(editTask(board, column, index, { text: value }));
           }}
         />
       ) : (
-        <button
-          type="button"
-          className="copper-task-board-open"
-          disabled={readOnly}
-          onClick={() => onEdit(true)}
-        >
-          <TaskFace task={task} />
-        </button>
+        <div className="copper-task-board-main">
+          <button
+            type="button"
+            className="copper-task-board-open"
+            disabled={readOnly}
+            onClick={() => onEdit(true)}
+          >
+            <TaskFace task={task} />
+          </button>
+          <HiddenLines
+            lines={task.rest}
+            place={`below ${text}`}
+            onShow={onSource}
+          />
+        </div>
       )}
       {readOnly || editing ? null : (
         <Menu label={`Actions for ${text}`}>
@@ -229,7 +273,9 @@ function Card({
               onChange(editTask(board, column, index, { text: "" }))
             }
           >
-            Delete task
+            {hidden
+              ? `Delete task and ${countOf(hidden)} below it`
+              : "Delete task"}
           </Item>
         </Menu>
       )}
@@ -288,6 +334,7 @@ function Column({
   editing,
   onEdit,
   onChange,
+  onSource,
 }: {
   board: TaskBoard;
   index: number;
@@ -296,6 +343,7 @@ function Column({
   editing: string | null;
   onEdit: (field: string | null) => void;
   onChange: (board: TaskBoard) => void;
+  onSource: () => void;
 }) {
   const column = board.columns[index];
   const drop = useDroppable({
@@ -303,6 +351,13 @@ function Column({
     data: { column: index } satisfies Place,
   });
   const title = column.title || "Untitled column";
+  const hidden =
+    filled(column.rest) +
+    column.tasks.reduce((sum, task) => sum + filled(task.rest), 0);
+  const contents = [
+    ...(column.tasks.length ? ["its tasks"] : []),
+    ...(hidden ? [countOf(hidden, "more ")] : []),
+  ].join(" and ");
   return (
     <section
       ref={drop.setNodeRef}
@@ -346,8 +401,8 @@ function Column({
                   danger
                   onSelect={() => onChange(removeColumn(board, index))}
                 >
-                  {column.tasks.length
-                    ? "Delete column and its tasks"
+                  {contents
+                    ? `Delete column with ${contents}`
                     : "Delete column"}
                 </Item>
               </Menu>
@@ -355,6 +410,11 @@ function Column({
           </>
         )}
       </header>
+      <HiddenLines
+        lines={column.rest}
+        place={`in ${title}`}
+        onShow={onSource}
+      />
       <ul>
         {column.tasks.map((task, at) => (
           <Card
@@ -368,6 +428,7 @@ function Column({
             editing={editing === `task:${at}`}
             onEdit={(open) => onEdit(open ? `task:${at}` : null)}
             onChange={onChange}
+            onSource={onSource}
           />
         ))}
       </ul>
@@ -414,6 +475,7 @@ export function TaskBoardCard({
   const change = (next: TaskBoard) => {
     if (next !== board) writeBoardText(view, container, writeBoard(next));
   };
+  const showSource = () => showBoardSource(view, container, true);
   // The editor measures lines by itself, but not what React draws in one.
   useEffect(() => {
     view.requestMeasure();
@@ -436,6 +498,11 @@ export function TaskBoardCard({
       </div>
     ) : (
       <section className="copper-task-board" aria-label="Task board">
+        <HiddenLines
+          lines={board.rest}
+          place="above the columns"
+          onShow={showSource}
+        />
         <DndContext
           sensors={sensors}
           collisionDetection={nearestPlace}
@@ -472,6 +539,7 @@ export function TaskBoardCard({
                   setEditing(field === null ? null : `${index}/${field}`)
                 }
                 onChange={change}
+                onSource={showSource}
               />
             ))}
           </div>
@@ -503,10 +571,7 @@ export function TaskBoardCard({
                 <Plus size={13} aria-hidden /> Add column
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => showBoardSource(view, container, true)}
-            >
+            <button type="button" onClick={showSource}>
               <Code size={13} aria-hidden /> Edit as Markdown
             </button>
             <button type="button" onClick={() => removeBoard(view, container)}>

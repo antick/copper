@@ -103,9 +103,36 @@
   accent-color: var(--accent);
 }
 
-.copper-task-board-open {
+.copper-task-board-main {
   min-width: 0;
   flex: 1;
+}
+
+.copper-task-board-hidden {
+  display: block;
+  margin: 2px 0 0 -4px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-secondary);
+  padding: 1px 4px;
+  font: inherit;
+  font-size: 11.5px;
+}
+
+.copper-task-board-hidden:hover {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.copper-task-board > .copper-task-board-hidden,
+.copper-task-board-column > .copper-task-board-hidden {
+  margin: 0 0 6px;
+}
+
+.copper-task-board-open {
+  display: block;
+  width: 100%;
   border: 0;
   background: transparent;
   color: inherit;

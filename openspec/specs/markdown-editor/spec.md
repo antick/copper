@@ -322,13 +322,20 @@ SHALL use the width.
 
 The system SHALL show a checklist between `<!-- task-board -->` and `<!-- /task-board -->` as columns
 of cards, one column for each heading. Tasks and columns can be added, edited, moved and deleted, by
-pointer and by menu. Lines the board does not know SHALL be kept. A task SHALL be checked when it moves
+pointer and by menu. Lines the board does not know SHALL be kept, counted where they are and named
+when deleting would remove them. A task SHALL be checked when it moves
 into a column named Done, Complete, Completed or Finished, and unchecked when it leaves.
 
 #### Scenario: Drag a task to Done
 
 - **WHEN** the user drags a card from To do to Done
 - **THEN** its line moves under the Done heading as `- [x]`, and one undo puts it back
+
+#### Scenario: Lines below a task
+
+- **WHEN** a task has two lines of notes or subtasks below it
+- **THEN** its card says 2 more lines, choosing that shows the board as Markdown, and the menu offers
+  Delete task and 2 lines below it
 
 #### Scenario: Edit as Markdown
 
