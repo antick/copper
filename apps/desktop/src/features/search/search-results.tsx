@@ -23,6 +23,7 @@ export function SearchResults({
   selectedPath,
   onOpen,
   onPin,
+  onDoubleClick,
   emptyLabel = "No notes in this view.",
   fileActions,
   vaultId,
@@ -32,6 +33,7 @@ export function SearchResults({
   selectedPath?: string;
   onOpen: (path: string) => void;
   onPin?: (path: string) => void;
+  onDoubleClick?: (path: string) => void;
   emptyLabel?: string;
   fileActions?: NoteFileActions;
   /** Shows images and to-do progress of the notes. */
@@ -72,6 +74,7 @@ export function SearchResults({
               selected={note.path === selectedPath}
               onOpen={onOpen}
               onPin={onPin}
+              onDoubleClick={onDoubleClick}
               fileActions={fileActions}
               vaultId={vaultId}
               progress={progress.get(note.path)}
@@ -108,6 +111,7 @@ export function SearchResults({
                   selected={note.path === selectedPath}
                   onOpen={onOpen}
                   onPin={onPin}
+                  onDoubleClick={onDoubleClick}
                   fileActions={fileActions}
                   vaultId={vaultId}
                   progress={progress.get(note.path)}
@@ -127,6 +131,7 @@ function NoteRow({
   selected,
   onOpen,
   onPin,
+  onDoubleClick,
   fileActions,
   vaultId,
   progress,
@@ -136,6 +141,7 @@ function NoteRow({
   selected: boolean;
   onOpen: (path: string) => void;
   onPin?: (path: string) => void;
+  onDoubleClick?: (path: string) => void;
   fileActions?: NoteFileActions;
   vaultId?: string;
   progress?: TodoProgress;
@@ -149,8 +155,10 @@ function NoteRow({
         data-row-index={index}
         data-selected={selected}
         aria-current={selected ? "true" : undefined}
-        onClick={() => onOpen(note.path)}
-        onDoubleClick={() => onPin?.(note.path)}
+        onClick={(event) => {
+          if (!onDoubleClick || event.detail < 2) onOpen(note.path);
+        }}
+        onDoubleClick={() => (onDoubleClick ?? onPin)?.(note.path)}
         onKeyDown={(event) => {
           if (event.key === "Enter" && onPin) {
             event.preventDefault();

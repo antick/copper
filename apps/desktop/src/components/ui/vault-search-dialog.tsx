@@ -189,6 +189,11 @@ export function VaultSearchDialog({
                   openResult(path);
                 }}
                 onPin={(path) => openResult(path, true)}
+                onDoubleClick={(path) => {
+                  // The first click already navigated to this match.
+                  onPin(path);
+                  onOpenChange(false);
+                }}
                 emptyLabel={
                   query ? "No matching notes." : "Type to search the Vault."
                 }
