@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { DateField } from "@/components/ui/date-field";
 import { SuggestInput, type Suggestion } from "@/components/ui/suggest-input";
 import { pillTone } from "@/lib/pills";
 
@@ -48,11 +49,10 @@ export function PropertyRow({
       <div className="copper-property-row">
         <dt>{label}</dt>
         <dd>
-          <input
-            type="date"
-            defaultValue={dateInputValue(value)}
-            onBlur={(event) => onChange(event.target.value)}
+          <DateField
             aria-label="Date"
+            value={dateInputValue(value)}
+            onChange={onChange}
           />
         </dd>
       </div>

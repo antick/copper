@@ -1,0 +1,91 @@
+.copper-format-bar {
+  position: absolute;
+  z-index: 10;
+  right: 12px;
+  bottom: 16px;
+  left: 12px;
+  display: flex;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  align-items: center;
+  margin-inline: auto;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--elevated-bg);
+  padding: 4px;
+  box-shadow: 0 6px 24px rgba(28, 27, 25, 0.12);
+}
+
+.copper-format-group {
+  display: flex;
+  flex: none;
+}
+
+.copper-format-group::before {
+  width: 1px;
+  align-self: stretch;
+  margin: 5px 4px;
+  background: var(--border-subtle);
+  content: "";
+}
+
+.copper-format-bar button {
+  display: inline-flex;
+  min-width: 30px;
+  height: 28px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  padding: 0 6px;
+}
+
+.copper-format-bar button:hover,
+.copper-format-bar button[data-state="open"] {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.copper-format-bar button:is([aria-pressed="true"], [data-on]) {
+  background: var(--nav-selected-bg);
+  color: var(--nav-selected-fg);
+}
+
+.copper-format-bar button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.copper-format-check {
+  width: 14px;
+}
+
+/* Messages show above the bar instead of over it. */
+.copper-shell:has(.copper-format-bar) .copper-notice-region {
+  bottom: calc(var(--status-height) + 66px);
+}
+
+@media (forced-colors: active) {
+  .copper-format-bar button:is([aria-pressed="true"], [data-on]) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+/* All buttons fit beside the lists in a small window. */
+@media (max-width: 960px) {
+  .copper-format-bar button {
+    min-width: 27px;
+    padding: 0 4px;
+  }
+
+  .copper-format-group::before {
+    margin-inline: 2px;
+  }
+}

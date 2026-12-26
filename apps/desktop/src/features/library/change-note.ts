@@ -3,6 +3,7 @@ import { withDocumentWriteLock } from "@/features/editor/document-write-lock";
 import { fileKeys } from "@/features/editor/file-keys";
 import { copper } from "@/lib/copper";
 import { flushOpenDocuments } from "@/lib/copper/events";
+import { indexSavedFile } from "@/lib/copper/index-saved";
 
 /**
  * Rewrites a note that may be open in an editor. Open editors are flushed
@@ -25,7 +26,7 @@ export async function changeNote(
     queryClient.setQueryData(fileKeys.detail(vaultId, path), payload);
     return payload;
   });
-  await copper.search.indexFile(vaultId, path);
+  await indexSavedFile(vaultId, path);
   await queryClient.invalidateQueries({
     queryKey: ["vault", vaultId, "notes"],
   });

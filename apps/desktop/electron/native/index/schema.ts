@@ -1,6 +1,6 @@
 import type Database from "better-sqlite3";
 
-export const INDEX_SCHEMA_VERSION = 8;
+export const INDEX_SCHEMA_VERSION = 9;
 
 export const INITIAL_SCHEMA = `
 PRAGMA journal_mode = WAL;
@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS files (
   content_hash TEXT,
   title TEXT,
   frontmatter_json TEXT,
+  image TEXT,
   indexed_at INTEGER NOT NULL
 );
 
@@ -67,6 +68,14 @@ CREATE TABLE IF NOT EXISTS task_links (
   from_id TEXT NOT NULL,
   to_id TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS note_todos (
+  path TEXT NOT NULL,
+  line INTEGER NOT NULL,
+  raw TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS note_todos_path ON note_todos (path);
 
 CREATE TABLE IF NOT EXISTS journal_read_errors (
   path TEXT PRIMARY KEY,

@@ -182,9 +182,19 @@ it("rolls Today and Journal over at local midnight", async () => {
 it("keeps New note first and opens the timer through the registry", async () => {
   await mount();
   click("History");
-  render(<CommandMenu open canRenameFile={false} onClose={vi.fn()} />);
+  const view = render(
+    <CommandMenu
+      open
+      canRenameFile={false}
+      onClose={() =>
+        view.rerender(
+          <CommandMenu open={false} canRenameFile={false} onClose={vi.fn()} />,
+        )
+      }
+    />,
+  );
   const palette = within(screen.getByRole("dialog"));
-  expect(palette.getAllByRole("button")[0]).toHaveTextContent("New note");
+  expect(palette.getAllByRole("option")[0]).toHaveTextContent("New note");
   fireEvent.click(palette.getByText("Open Focus timer"));
   expect(screen.getByRole("timer")).toBeVisible();
 });

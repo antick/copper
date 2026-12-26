@@ -13,6 +13,7 @@ import { showNotice } from "@/components/shell/notice";
 import {
   createCopperEditor,
   reconfigureCopperEditor,
+  setCopperEditorCalculations,
   setCopperEditorQuiet,
   setCopperEditorReadOnly,
   syncCopperEditorDocument,
@@ -38,11 +39,14 @@ import {
   type EditorBoard,
 } from "@/features/editor/extensions/task-boards";
 import { ExternalChangeBanner } from "@/features/editor/external-change-banner";
+import { FormatBar } from "@/features/editor/format-bar";
+import { loadNotePreview } from "@/features/editor/load-note-preview";
 import { loadVaultImage } from "@/features/editor/load-vault-image";
 import {
   NOTE_HEADING_EVENT,
   requestNoteHeading,
   takeNoteHeading,
+  takeNoteLine,
 } from "@/features/editor/note-heading-requests";
 import {
   loadFirstCandidate,
@@ -86,6 +90,7 @@ import {
   MISSING_DOCUMENT_MESSAGE,
 } from "../../../shared/document-save";
 
+import { findTodoLine } from "../../../shared/note-todos";
 import {
   linkTarget,
   relativePath as relativeLink,
@@ -188,6 +193,20 @@ export function CopperEditor({
     };
   }, [scheduleSave, path, vaultId]);
 
+  /** The note a wiki link leads to. */
+  async function wikiTarget(target: string) {
+    const notes =
+      queryClient.getQueryData<SearchHit[]>(vaultKeys.notes(vaultId, "all")) ??
+      [];
+    return (
+      resolveNoteLink(notes, target) ??
+      (await copper.search.notePathByTitle(
+        vaultId,
+        target.split("#")[0]?.trim() ?? target,
+      ))
+    );
+  }
+
   /** Cmd/Ctrl+click in the editor, matching reading mode's link behavior. */
   async function openEditorLink(link: EditorLink) {
     if (link.kind === "url") {
@@ -195,22 +214,13 @@ export function CopperEditor({
       return;
     }
     if (link.kind === "wiki") {
-      const notes =
-        queryClient.getQueryData<SearchHit[]>(
-          vaultKeys.notes(vaultId, "all"),
-        ) ?? [];
       const [name = "", ...rest] = link.target.split("#");
       const heading = rest.join("#").trim();
       if (!name.trim()) {
         if (heading) requestNoteHeading(vaultId, path, heading);
         return;
       }
-      const target =
-        resolveNoteLink(notes, link.target) ??
-        (await copper.search.notePathByTitle(
-          vaultId,
-          link.target.split("#")[0]?.trim() ?? link.target,
-        ));
+      const target = await wikiTarget(link.target);
       if (!target) throw new Error(`No note named “${link.target}”.`);
       if (heading) requestNoteHeading(vaultId, target, heading);
       current.current.onLink?.(target);
@@ -223,6 +233,16 @@ export function CopperEditor({
     if (fragment && isMarkdownPath(target))
       requestNoteHeading(vaultId, target, decodeFragment(fragment));
     current.current.onLink?.(target);
+  }
+
+  async function previewEditorLink(link: EditorLink) {
+    const [name = "", ...rest] = link.target.split("#");
+    const target =
+      link.kind === "path"
+        ? relativePath(path, link.target)
+        : name.trim() && (await wikiTarget(link.target));
+    if (!target || target === path || !isMarkdownPath(target)) return null;
+    return loadNotePreview(vaultId, target, decodeFragment(rest.join("#")));
   }
 
   function templates() {
@@ -308,6 +328,11 @@ export function CopperEditor({
       const name = takeNoteHeading(vaultId, path);
       const heading = name && findHeading(view.state, name);
       if (heading) goToHeading(view, heading.from);
+      const line = takeNoteLine(vaultId, path);
+      const at = line
+        ? findTodoLine(view.state.doc.toJSON(), line.line, line.raw)
+        : -1;
+      if (at >= 0) goToHeading(view, view.state.doc.line(at + 1).from);
     };
     show();
     window.addEventListener(NOTE_HEADING_EVENT, show);
@@ -325,6 +350,8 @@ export function CopperEditor({
   // The editor is created once; the ref keeps the latest link handler.
   const openLinkRef = useRef(openEditorLink);
   openLinkRef.current = openEditorLink;
+  const previewLinkRef = useRef(previewEditorLink);
+  previewLinkRef.current = previewEditorLink;
 
   useLayoutEffect(() => {
     const host = hostRef.current;
@@ -356,6 +383,7 @@ export function CopperEditor({
       mode: fileKind === "markdown" ? "markdown" : "source",
       livePreviewEnabled: fileKind === "markdown" && livePreviewEnabled,
       wrapping: settings.wrapping,
+      calculate: current.current.settings.calculations,
       loadImage: (imagePath) => loadNoteImage(vaultId, path, imagePath),
       onDocChanged: (contents) => {
         current.current.onInteraction?.();
@@ -390,6 +418,7 @@ export function CopperEditor({
         templates: () => templatesRef.current(),
         onError: (cause) => showNotice({ text: messageOf(cause) }),
       },
+      onPreviewLink: (link) => previewLinkRef.current(link),
       onOpenLink: (link) => {
         void openLinkRef
           .current(link)
@@ -467,6 +496,11 @@ export function CopperEditor({
         settings.wrapping,
       );
   }, [livePreviewEnabled, settings.wrapping]);
+
+  useEffect(() => {
+    if (viewRef.current)
+      setCopperEditorCalculations(viewRef.current, settings.calculations);
+  }, [settings.calculations]);
   useLayoutEffect(
     () => () => {
       viewRef.current?.destroy();
@@ -585,6 +619,14 @@ export function CopperEditor({
       )}
       {view && !reading && !quietHere && fileKind === "markdown" ? (
         <NoteOutline view={view} />
+      ) : null}
+      {view &&
+      settings.formatBar &&
+      focused &&
+      !reading &&
+      !quietHere &&
+      fileKind === "markdown" ? (
+        <FormatBar view={view} />
       ) : null}
       {view && quietHere ? <QuietBar view={view} /> : null}
       {view

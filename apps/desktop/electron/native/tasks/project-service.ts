@@ -11,7 +11,11 @@ import {
   trashPath,
 } from "../files/service";
 import { openIndex } from "../index/db";
-import { indexFilePath, removeIndexedPath } from "../index/indexer";
+import {
+  indexFilePath,
+  indexSavedFile,
+  removeIndexedPath,
+} from "../index/indexer";
 import {
   type Frontmatter,
   parseFrontmatter,
@@ -27,6 +31,7 @@ import {
   TYPE_ISSUE,
   TYPE_PROJECT,
 } from "./constants";
+import { withCreationLock } from "./creation-lock";
 import {
   asOptionalString,
   asProjectStatus,
@@ -41,6 +46,7 @@ import {
   listIssues,
   updateIssueForTransaction,
 } from "./service";
+import { discoverTaskIdentities } from "./task-discovery";
 import { fallbackTaskId } from "./task-identity";
 import { findTaskPath } from "./task-lookup";
 import type {
@@ -224,10 +230,23 @@ export function createProject(
   dbPath: string,
   input: CreateProjectInput,
 ): TaskProject {
+  return withCreationLock(dbPath, () => addProject(root, dbPath, input));
+}
+
+function addProject(
+  root: string,
+  dbPath: string,
+  input: CreateProjectInput,
+): TaskProject {
   ensureTaskFolders(root);
   const title = input.name.trim() || "Untitled";
   let id = slugifyTitle(title) || "project";
-  const ids = new Set(listProjects(dbPath).map((project) => project.id));
+  // The files are always current. The index can still miss a new project.
+  const ids = new Set(
+    discoverTaskIdentities(root).flatMap((task) =>
+      task.kind === "project" ? [task.id] : [],
+    ),
+  );
   if (ids.has(id)) {
     let suffix = 2;
     while (ids.has(`${id}-${suffix}`)) suffix += 1;
@@ -256,7 +275,7 @@ export function createProject(
     values: writeProjectValues({}, project),
   };
   createFile(root, relative, writeFrontmatter(parsed, ""));
-  indexFilePath(dbPath, root, relative);
+  indexSavedFile(dbPath, root, relative);
   return getProject(root, dbPath, id);
 }
 
@@ -303,7 +322,8 @@ function updateProjectInternal(
     const written = saveFile(root, relative, next, revision.hash);
     onWrite?.({ path: relative, source, writtenHash: written.hash });
   }
-  indexFilePath(dbPath, root, relative);
+  // A caller that follows the writes takes them back after an error.
+  (onWrite ? indexFilePath : indexSavedFile)(dbPath, root, relative);
   return getProject(root, dbPath, id);
 }
 
@@ -379,8 +399,7 @@ export function archiveProject(root: string, dbPath: string, id: string) {
   if (project.archived)
     throw CopperError.invalid("Project is already archived");
   const destination = archiveFile(root, project.path);
-  removeIndexedPath(dbPath, project.path);
-  indexFilePath(dbPath, root, destination);
+  indexSavedFile(dbPath, root, destination, project.path);
 }
 
 export async function deleteProject(

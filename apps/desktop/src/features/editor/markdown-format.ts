@@ -275,7 +275,7 @@ export function turnLinesInto(view: EditorView, kind: LineKind) {
   view.focus();
 }
 
-const KIND_MARK: Record<Exclude<LineKind, "text">, RegExp> = {
+export const KIND_MARK: Record<Exclude<LineKind, "text">, RegExp> = {
   heading1: /^\s*#\s/,
   heading2: /^\s*##\s/,
   heading3: /^\s*###\s/,
@@ -304,6 +304,36 @@ export function toggleLines(
     lines.length > 0 && lines.every((line) => KIND_MARK[kind].test(line));
   turnLinesInto(view, already ? "text" : kind);
   return true;
+}
+
+const TABLE = "| Column | Column |\n| --- | --- |\n|  |  |";
+
+/** Adds an empty table below the cursor's line and selects its first title. */
+export function insertTable(view: EditorView) {
+  const { state } = view;
+  const { head } = state.selection.main;
+  const board = drawnBoards(state).find(
+    ({ from, to }) => head >= from && head <= to,
+  );
+  const line = state.doc.lineAt(board?.to ?? head);
+  const blank = !line.text.trim();
+  const above = line.number > 1 ? state.doc.line(line.number - 1).text : "";
+  const below =
+    line.number < state.doc.lines ? state.doc.line(line.number + 1).text : "";
+  // Text right above or below would become part of the table.
+  const before = blank ? (above.trim() ? "\n" : "") : "\n\n";
+  const from = blank ? line.from : line.to;
+  const cell = from + before.length + 2;
+  view.dispatch({
+    changes: {
+      from,
+      to: line.to,
+      insert: `${before}${TABLE}${below.trim() ? "\n" : ""}`,
+    },
+    selection: { anchor: cell, head: cell + "Column".length },
+    scrollIntoView: true,
+    userEvent: "input.format",
+  });
 }
 
 interface FormattingShortcut {

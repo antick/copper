@@ -6,6 +6,7 @@ import {
   PROJECT_STATUSES,
 } from "@/features/tasks/constants";
 import { ProjectIcon } from "@/features/tasks/project-icons";
+import { QuickValues } from "@/features/tasks/quick-values";
 import {
   TaskDescriptionEditor,
   type TaskDescriptionEditorHandle,
@@ -30,6 +31,7 @@ import type {
   ProjectStatus,
   TaskProject,
 } from "@/lib/copper/tasks";
+import { parseQuickIssue } from "../../../shared/quick-issue";
 
 const PROJECT_STATUS_OPTIONS = PROJECT_STATUSES.map((value) => ({
   value,
@@ -67,12 +69,15 @@ export function TaskCreateDialog({
   const [due, setDue] = useState("");
   const [start, setStart] = useState("");
   const [target, setTarget] = useState("");
+  /** Words at the end of the title that stay words. */
+  const [kept, setKept] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
     setTitle("");
+    setKept([]);
     setStatus(defaultStatus);
     setProjectStatus("planned");
     setPriority("none");
@@ -94,8 +99,11 @@ export function TaskCreateDialog({
     })),
   ];
 
+  const quick =
+    kind === "issue" ? parseQuickIssue(title, new Date(), kept) : null;
+
   async function submit() {
-    const name = title.trim();
+    const name = quick?.title ?? title.trim();
     if (!name || saving) return;
     setSaving(true);
     setError(null);
@@ -117,10 +125,12 @@ export function TaskCreateDialog({
           title: name,
           body: descriptionRef.current?.getValue().trim() || undefined,
           status,
-          priority,
+          // A value picked in the form wins over one in the title.
+          priority:
+            priority === "none" ? (quick?.priority ?? priority) : priority,
           project: project || null,
-          labels: parsedLabels,
-          due: due || null,
+          labels: [...new Set([...parsedLabels, ...(quick?.labels ?? [])])],
+          due: due || quick?.due || null,
         });
       }
       onOpenChange(false);
@@ -171,6 +181,10 @@ export function TaskCreateDialog({
                 kind === "project" ? "New project name" : "New issue title"
               }
               onChange={(event) => setTitle(event.target.value)}
+            />
+            <QuickValues
+              found={quick?.found ?? []}
+              onKeep={(text) => setKept((current) => [...current, text])}
             />
             {kind === "issue" ? (
               <TaskDescriptionEditor

@@ -16,6 +16,7 @@ export const JournalEditor = forwardRef<
   const ref = useRef<HTMLTextAreaElement>(null);
   useImperativeHandle(forwarded, () => ({
     focus: () => ref.current?.focus(),
+    selectAll: () => ref.current?.select(),
     insert: (before, after = "", linePrefix = false) => {
       const element = ref.current;
       if (!element) return;

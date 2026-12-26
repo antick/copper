@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import Database from "better-sqlite3";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseWikiLink } from "../markdown/links";
 import {
   createLinkResolver,
@@ -10,6 +10,15 @@ import {
   indexVault,
   rebuildIndex,
 } from "./indexer";
+
+// A busy index gives up at once instead of after five seconds.
+vi.mock("./db", async (original) => {
+  const real = await original<typeof import("./db")>();
+  return {
+    ...real,
+    openIndex: (file: string) => real.openIndex(file, { timeout: 20 }),
+  };
+});
 
 const temps: string[] = [];
 
@@ -20,6 +29,25 @@ afterEach(() => {
 });
 
 describe("indexer", () => {
+  it("keeps an index that another process has locked", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "copper-idx-busy-"));
+    temps.push(dir);
+    fs.writeFileSync(path.join(dir, "a.md"), "# A\n");
+    const db = path.join(dir, "index.db");
+    indexVault(db, dir);
+    const other = new Database(db);
+    other.pragma("locking_mode = EXCLUSIVE");
+    other.exec("BEGIN EXCLUSIVE; CREATE TABLE mine (id)");
+    expect(() => indexFilePath(db, dir, "a.md")).toThrow("locked");
+    other.exec("COMMIT");
+    other.close();
+    const after = new Database(db);
+    expect(after.prepare("SELECT count(*) AS n FROM mine").get()).toEqual({
+      n: 0,
+    });
+    after.close();
+  });
+
   it("indexes a filesystem-resolved file under its actual path", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "copper-idx-alias-"));
     temps.push(dir);

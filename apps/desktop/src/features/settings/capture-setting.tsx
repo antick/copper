@@ -4,6 +4,7 @@ import {
   SettingsButton,
   SettingsRow,
   SettingsStatus,
+  SettingsSwitch,
 } from "@/features/settings/settings-controls";
 import {
   useSaveSettings,
@@ -58,7 +59,7 @@ export function CaptureSetting() {
     <>
       <SettingsRow
         label="Shortcut"
-        description="Opens a small window over any app. What you write there is saved as a Journal entry in the Vault you used last."
+        description="Opens a small window over any app. What you write there is saved as a Journal entry, a note or an issue in the Vault you used last."
         control={
           <div className="copper-capture-setting">
             <SettingsButton
@@ -114,6 +115,19 @@ export function CaptureSetting() {
               </SettingsStatus>
             ) : null}
           </div>
+        }
+      />
+      <SettingsRow
+        label="Start with copied text"
+        description="Fills in the text you copied last. Text from password managers that mark it as private is left out."
+        control={
+          <SettingsSwitch
+            label="Start with copied text"
+            checked={settings.captureCopiedText}
+            onCheckedChange={(captureCopiedText) =>
+              save.mutate({ ...settings, captureCopiedText })
+            }
+          />
         }
       />
       {state.data?.command ? (

@@ -345,19 +345,24 @@ Markdown. Entries SHALL show images from the Vault. Web images SHALL NOT be load
 
 ### Requirement: Quick capture
 
-The system SHALL offer a small window that saves a Journal entry without opening the main window. It
-SHALL open from the shortcut in Settings, the command palette and `copper --capture`.
+The system SHALL offer a small window that saves a Journal entry, a note or an issue without opening
+the main window. It SHALL open from the shortcut in Settings, the command palette and `copper --capture`.
 
 #### Scenario: Capture from another app
 
 - **WHEN** the user opens the capture window, writes text and saves it
-- **THEN** a Journal entry is added to the Vault on screen, or to the last one used, and the window
-  closes
+- **THEN** it is added as a Journal entry, unless another kind was chosen, to the Vault on screen or
+  the last one used, and the window closes
 
 #### Scenario: Copper is not running
 
 - **WHEN** the user runs `copper --capture` while Copper is closed
 - **THEN** only the capture window opens, and Copper quits after it closes
+
+#### Scenario: Quit after a capture
+
+- **WHEN** the user quits Copper after the capture window was opened
+- **THEN** every window closes and Copper exits without an error
 
 #### Scenario: Closed without saving
 
@@ -378,3 +383,51 @@ SHALL open from the shortcut in Settings, the command palette and `copper --capt
 
 - **WHEN** the capture window asks for another Vault or for a command that it does not need
 - **THEN** the main process refuses
+
+#### Scenario: Save as a note
+
+- **WHEN** the user picks Note
+- **THEN** a new note named after the first line is created in the Inbox folder, or at the top of the
+  Vault without one, and an existing note never changes
+
+#### Scenario: Save as an issue
+
+- **WHEN** the user picks Issue
+- **THEN** the first line becomes the title, with typed shortcuts read from it, and the rest the
+  description
+
+#### Scenario: Next capture
+
+- **WHEN** the window opens again
+- **THEN** it saves the same kind as the last time
+
+### Requirement: Copied text in Quick capture
+
+The system SHALL let the user add the copied text to a capture. Filling it in at the start SHALL be
+off by default.
+
+#### Scenario: Add copied text
+
+- **WHEN** the user chooses Add copied text
+- **THEN** the text on the clipboard is added at the cursor
+
+#### Scenario: Start with copied text
+
+- **WHEN** the setting is on, there is no unsaved text and the capture window opens
+- **THEN** the copied text is filled in and selected, so typing replaces it
+
+#### Scenario: Text that was already used
+
+- **WHEN** the window opens again and the clipboard has not changed since that text was offered
+- **THEN** the window starts empty
+
+#### Scenario: Shortcut while the window is open
+
+- **WHEN** the user presses the shortcut again while the window shows untouched copied text
+- **THEN** the text stays
+
+#### Scenario: Private text
+
+- **WHEN** the window closes without a change to the filled-in text, or a password manager marked the
+  text as hidden
+- **THEN** the text is not kept, and hidden text is not filled in

@@ -86,25 +86,6 @@
   touch-action: none;
 }
 
-.copper-task-column-dot {
-  width: 8px;
-  height: 8px;
-  border: 2px solid var(--text-tertiary);
-  border-radius: 50%;
-}
-
-.copper-task-column-dot[data-category="started"] {
-  border-color: var(--accent);
-}
-.copper-task-column-dot[data-category="completed"] {
-  border-color: var(--success);
-  background: var(--success);
-}
-.copper-task-column-dot[data-category="canceled"] {
-  border-color: var(--text-tertiary);
-  background: var(--text-tertiary);
-}
-
 .copper-task-column-header .copper-nav-count {
   margin-left: auto;
 }

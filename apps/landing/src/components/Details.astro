@@ -1,0 +1,72 @@
+---
+// Small drawings of the app. The text beside each one says the same in words.
+const todos = [
+  { text: "Send the draft to Mina", due: "Today", done: true },
+  { text: "Book the studio", due: "Tomorrow", done: false },
+  { text: "Water the garden", due: "Friday", done: false },
+];
+---
+<div class="details" aria-labelledby="details-title">
+  <h3 id="details-title" class="details-title">The small things, <em>looked after.</em></h3>
+  <div class="details-grid">
+    <article class="detail detail-wide">
+      <div class="detail-art" aria-hidden="true">
+        <div class="art-card art-note">
+          <strong>Spring garden</strong>
+          <span>Start the beans after the <u>Seed list</u> arrives.</span>
+        </div>
+        <div class="art-card art-preview">
+          <small>Garden</small>
+          <strong>Seed list</strong>
+          <span>Runner beans, sweet peas, and one tomato that never does well here.</span>
+        </div>
+      </div>
+      <h4>Follow a thought.</h4>
+      <p>Link one note to another and rest on a link to see what is behind it. Copper also finds the notes that mention each other without a link.</p>
+    </article>
+    <article class="detail">
+      <div class="detail-art" aria-hidden="true">
+        <ul class="art-card art-todos">
+          {todos.map(({ text, due, done }) => (
+            <li class:list={{ done }}><i>{done ? "✓" : ""}</i><span>{text}</span><small>{due}</small></li>
+          ))}
+        </ul>
+      </div>
+      <h4>Every checkbox, in one place.</h4>
+      <p>Write to-dos where you think of them. See what is due today, across all your notes.</p>
+    </article>
+    <article class="detail">
+      <div class="detail-art" aria-hidden="true">
+        <div class="art-card art-search">
+          <b>garden</b>
+          <span class="picked">Spring garden</span>
+          <span>Garden shed plans</span>
+          <span>＋ Create note “garden”</span>
+        </div>
+      </div>
+      <h4>Find it, or start it.</h4>
+      <p>One shortcut for your notes, their words, and every command.</p>
+    </article>
+    <article class="detail">
+      <div class="detail-art" aria-hidden="true">
+        <div class="art-card art-history">
+          <del>Beans in April</del>
+          <ins>Beans in May, after the frost</ins>
+          <small>Sunday, 9:12</small>
+        </div>
+      </div>
+      <h4>Change your mind.</h4>
+      <p>Keep your Vault in Git and read any earlier version of a note. Bring it back when it was better.</p>
+    </article>
+    <article class="detail">
+      <div class="detail-art" aria-hidden="true">
+        <div class="art-card art-capture">
+          <span>Call Sam tomorrow <b>#garden</b></span>
+          <div><small>Journal</small><small>Note</small><small class="picked">Issue</small></div>
+        </div>
+      </div>
+      <h4>Catch it from anywhere.</h4>
+      <p>Save a thought from any app as a Journal entry, a note, or an issue with its date and labels.</p>
+    </article>
+  </div>
+</div>

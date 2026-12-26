@@ -67,6 +67,8 @@ const settings = object({
   lineHeight: number,
   tabSize: number,
   wrapping: boolean,
+  formatBar: optional(boolean),
+  calculations: optional(boolean),
   attachmentFolder: text,
   libraryFolder: optional(text),
   templatesFolder: optional(text),
@@ -74,6 +76,7 @@ const settings = object({
   navigationLayout: text,
   issueIdPrefix: text,
   captureShortcut: optional(text),
+  captureCopiedText: optional(boolean),
 });
 const sessionTabs = list(object({ path: text, preview: boolean }));
 const session = object({
@@ -179,10 +182,15 @@ const commands: Record<string, Record<string, Rule>> = {
     }),
   },
   cancel_web_clip: { requestId: text },
+  capture_note: { ...vault, body: text },
   open_capture: {},
+  terminal_command: {
+    action: optional((value) => value === "add" || value === "remove"),
+  },
   capture_shortcut: {},
   capture_state: {},
   capture_close: {},
+  capture_copied_text: { start: boolean },
   capture_open_main: {},
   create_library_note: file,
   find_library_note: file,
@@ -207,6 +215,20 @@ const commands: Record<string, Record<string, Rule>> = {
     value: (value) => text(value) || number(value) || boolean(value),
   },
   list_backlinks: file,
+  list_mentions: file,
+  link_mentions: { ...file, sources: strings },
+  list_note_todos: vault,
+  change_note_todo: {
+    ...file,
+    line: number,
+    raw: text,
+    change: object({
+      done: optional(boolean),
+      due: optional(nullable(text)),
+      priority: optional(nullable(text)),
+    }),
+  },
+  note_todo_to_issue: { ...file, line: number, raw: text },
   load_settings: {},
   save_settings: { settings },
   load_sketch_library: {},
@@ -269,6 +291,8 @@ const commands: Record<string, Record<string, Rule>> = {
   delete_journal_entry: file,
   git_status: vault,
   git_diff: file,
+  git_history: file,
+  git_version: { ...file, commit: text, from: optional(text) },
   git_publish: { ...vault, commitMessage: optional(text) },
   git_enable: vault,
   assistant_state: {},
@@ -282,7 +306,9 @@ const commands: Record<string, Record<string, Rule>> = {
   assistant_run: {
     requestId: text,
     task: (value) =>
-      ["summary", "explain", "organize", "rewrite"].includes(value as string),
+      ["summary", "explain", "organize", "diagram", "rewrite"].includes(
+        value as string,
+      ),
     template: optional(text),
     instruction: optional(text),
     sources: list(

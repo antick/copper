@@ -260,3 +260,86 @@
   padding: 4px 7px;
   color: var(--text-primary);
 }
+
+.cm-tooltip:has(.copper-link-preview) {
+  border: 0;
+  background: transparent;
+}
+
+.copper-link-preview {
+  display: flex;
+  flex-direction: column;
+  width: min(380px, calc(100vw - 48px));
+  max-height: min(340px, 50vh);
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--elevated-bg);
+  padding: 14px 16px 0;
+  box-shadow: 0 12px 36px rgba(28, 27, 25, 0.16);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.copper-link-preview-folder {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.copper-link-preview-title {
+  margin-bottom: 6px;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.copper-link-preview-body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-bottom: 14px;
+}
+
+.copper-link-preview-body > * {
+  margin: 0 0 8px;
+}
+
+.copper-link-preview-body :is(h1, h2, h3, h4, h5, h6) {
+  margin-top: 12px;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.copper-link-preview-body :is(ul, ol) {
+  padding-left: 1.5em;
+  list-style: disc;
+}
+
+.copper-link-preview-body ol {
+  list-style: decimal;
+}
+
+.copper-link-preview-body a {
+  color: var(--accent);
+}
+
+.copper-link-preview-body blockquote {
+  border-left: 3px solid var(--border-strong);
+  padding-left: 10px;
+  color: var(--text-secondary);
+}
+
+.copper-link-preview-body pre {
+  overflow: auto;
+  border-radius: 6px;
+  background: var(--pane-bg);
+  padding: 8px;
+  font-size: 12px;
+}
+
+.copper-link-preview-body :is(th, td) {
+  border: 1px solid var(--border-subtle);
+  padding: 3px 8px;
+  text-align: left;
+}

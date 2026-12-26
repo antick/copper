@@ -9,6 +9,7 @@ export function DocumentTitle({
   buttonRef,
   folderStyles = {},
   onOpenFolder,
+  compact = false,
 }: {
   path: string;
   onRename?: (name: string) => Promise<void> | void;
@@ -16,6 +17,8 @@ export function DocumentTitle({
   folderStyles?: FolderStyles;
   /** Shows a folder's notes. */
   onOpenFolder?: (folder: string) => void;
+  /** Shows the name small, because the note starts with the same words. */
+  compact?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(fileStem(path));
@@ -53,7 +56,10 @@ export function DocumentTitle({
     }
   }
   return (
-    <div className="copper-document-title">
+    <div
+      className="copper-document-title"
+      data-compact={(compact && !editing) || undefined}
+    >
       {folders.length ? (
         <nav className="copper-document-folders" aria-label="Folder">
           {folders.map((folder) => (

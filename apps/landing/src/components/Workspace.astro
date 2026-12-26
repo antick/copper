@@ -2,6 +2,7 @@
 import { Image } from "astro:assets";
 import settings from "../../../../docs/images/settings.png";
 import { features } from "../lib/site";
+import Details from "./Details.astro";
 import Tasks from "./Tasks.astro";
 ---
 <section id="workspace" class="workspace wrap section-space" aria-labelledby="workspace-title">
@@ -19,6 +20,7 @@ import Tasks from "./Tasks.astro";
       </article>
     ))}
   </div>
+  <Details />
   <Tasks />
   <div class="appearance-panel">
     <div class="appearance-copy">

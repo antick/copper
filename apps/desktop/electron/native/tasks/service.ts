@@ -11,7 +11,7 @@ import {
 import { CopperError } from "../errors";
 import { createFile, createFolder, readFile, saveFile } from "../files/service";
 import { openIndex } from "../index/db";
-import { indexFilePath } from "../index/indexer";
+import { indexFilePath, indexSavedFile } from "../index/indexer";
 import {
   type Frontmatter,
   parseFrontmatter,
@@ -31,6 +31,7 @@ import {
   TASKS_DIR,
   TYPE_ISSUE,
 } from "./constants";
+import { withCreationLock } from "./creation-lock";
 import {
   asIssuePriority,
   asIssueStatus,
@@ -209,6 +210,17 @@ export function createIssue(
   input: CreateIssueInput,
   issueIdPrefix?: string,
 ): TaskIssue {
+  return withCreationLock(dbPath, () =>
+    addIssue(root, dbPath, input, issueIdPrefix),
+  );
+}
+
+function addIssue(
+  root: string,
+  dbPath: string,
+  input: CreateIssueInput,
+  issueIdPrefix?: string,
+): TaskIssue {
   const source = input.journalSource;
   if (source !== undefined) {
     const [path, hash, extra] = source.split("@");
@@ -321,7 +333,8 @@ function updateIssueInternal(
     const written = saveFile(root, relative, next, revision.hash);
     onWrite?.({ path: relative, source, writtenHash: written.hash });
   }
-  indexFilePath(dbPath, root, relative);
+  // A caller that follows the writes takes them back after an error.
+  (onWrite ? indexFilePath : indexSavedFile)(dbPath, root, relative);
   return getIssue(root, id);
 }
 
@@ -371,7 +384,7 @@ function mutateIssueComments(
   };
   const next = writeFrontmatter({ ...parsed, values }, source);
   if (next !== source) saveFile(root, relative, next, revision.hash);
-  indexFilePath(dbPath, root, relative);
+  indexSavedFile(dbPath, root, relative);
   return getIssue(root, id);
 }
 

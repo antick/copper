@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { FileText } from "lucide-react";
 import type { ReactNode } from "react";
+import { MentionsSection } from "@/features/backlinks/mentions-section";
 import { fileKeys } from "@/features/editor/file-keys";
 import { useNoteList } from "@/features/search/queries";
 import { copper } from "@/lib/copper";
@@ -102,6 +103,7 @@ export function BacklinksSection({
           <p className="copper-empty">No backlinks yet.</p>
         )}
       </RelationGroup>
+      <MentionsSection vaultId={vaultId} path={path} onOpen={onOpen} />
     </section>
   );
 }

@@ -4,6 +4,7 @@ import hl from "highlight.js/lib/common";
 import MarkdownIt from "markdown-it";
 import { full } from "markdown-it-emoji";
 import footnote from "markdown-it-footnote";
+import { calloutHead } from "../../shared/callout";
 import { wantsDropCap } from "../../shared/drop-cap";
 import { imageAlt } from "../../shared/image-size";
 import { findBoards, withoutBoardMarks } from "../../shared/task-board";
@@ -120,12 +121,32 @@ export function renderDocument(
       first.classList.add("drop-cap");
   }
   for (const quote of fragment.querySelectorAll("blockquote")) {
-    if (
-      /^\[!(NOTE|TIP|WARNING|CAUTION|IMPORTANT)\]/i.test(
-        quote.textContent?.trim() ?? "",
-      )
-    )
-      quote.className = "callout";
+    const paragraph = quote.querySelector(":scope > p:first-child");
+    const text = paragraph?.firstChild;
+    if (!paragraph || text?.nodeType !== Node.TEXT_NODE) continue;
+    const source = (text.textContent ?? "").trimStart();
+    const head = calloutHead(source.split("\n")[0]?.trimEnd() ?? "");
+    if (!head) continue;
+    text.textContent = source.slice(head.markLength);
+    // The rest of the first line is the title, bold words and links included.
+    const title = document.createElement("p");
+    title.className = "callout-title";
+    while (paragraph.firstChild) {
+      const node = paragraph.firstChild;
+      const written = node.textContent ?? "";
+      const end = node.nodeType === Node.TEXT_NODE ? written.indexOf("\n") : -1;
+      if (end >= 0) {
+        title.append(written.slice(0, end));
+        node.textContent = written.slice(end + 1);
+        break;
+      }
+      title.append(node);
+    }
+    if (!title.textContent?.trim()) title.textContent = head.title;
+    if (!paragraph.hasChildNodes()) paragraph.remove();
+    quote.className = "callout";
+    quote.dataset.tone = head.tone;
+    quote.prepend(title);
   }
   for (const ref of fragment.querySelectorAll("sup a")) {
     const href = ref.getAttribute("href");

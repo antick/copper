@@ -16,7 +16,7 @@
   min-height: 0;
   overflow: hidden;
   grid-template-columns: var(--journal-nav-width) 1px minmax(0, 1fr);
-  background: var(--editor-bg);
+  background: var(--pane-bg);
 }
 
 .copper-workspace > .copper-panes-journal {
@@ -28,7 +28,7 @@
 }
 
 .copper-pane-journal-nav {
-  background: var(--list-bg);
+  background: var(--pane-bg);
 }
 
 .copper-journal-navigation-body {

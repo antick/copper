@@ -12,6 +12,7 @@ import {
 import { REWRITE_SELECTION_EVENT } from "@/features/editor/copper-editor";
 import { toggleQuietMode } from "@/features/editor/quiet-mode";
 import { requestNoteExport } from "@/features/export/use-note-export";
+import { showNoteHistory } from "@/features/git/note-history-dialog";
 import {
   cycleTab,
   type SessionAction,
@@ -44,9 +45,11 @@ export function useAppShellCommands({
   onCreateNote,
   onAddPdfToLibrary,
   onNewDrawing,
+  onBoardFromOutline,
   onNewFromTemplate,
   onClipPage,
   onNewView,
+  onOpenTodos,
   onStayOnTop,
   onRenameFile,
   onOpenVault,
@@ -66,9 +69,11 @@ export function useAppShellCommands({
   onCreateNote: () => void;
   onAddPdfToLibrary: () => void;
   onNewDrawing: (kind: "canvas" | "sketch") => void;
+  onBoardFromOutline: (path: string) => void;
   onNewFromTemplate: () => void;
   onClipPage: () => void;
   onNewView: () => void;
+  onOpenTodos: () => void;
   onStayOnTop: () => void;
   onRenameFile?: () => void;
   onOpenVault: () => void;
@@ -96,6 +101,9 @@ export function useAppShellCommands({
       registerCommand("quick-capture", () => void copper.capture.open()),
       registerCommand("new-board", () => onNewDrawing("canvas")),
       registerCommand("new-sketch", () => onNewDrawing("sketch")),
+      registerCommand("board-from-outline", () => {
+        if (session.activePath) onBoardFromOutline(session.activePath);
+      }),
       registerCommand("new-note-from-template", onNewFromTemplate),
       registerCommand("new-view", onNewView),
       registerCommand("quiet-writing", toggleQuietMode),
@@ -171,6 +179,11 @@ export function useAppShellCommands({
       registerCommand("toggle-tasks-view", () =>
         dispatchTaskEvent("copper:toggle-tasks-view"),
       ),
+      registerCommand("open-todos", onOpenTodos),
+      registerCommand("note-history", () => {
+        if (workspaceMode === "notes" && session.activePath)
+          showNoteHistory(session.activePath);
+      }),
       registerCommand("export-note-pdf", () => {
         if (workspaceMode === "notes") requestNoteExport("pdf");
       }),
@@ -202,6 +215,10 @@ export function useAppShellCommands({
       registerCommand("assistant-organize", () => {
         if (session.activePath)
           openAssistant({ kind: "organize", path: session.activePath });
+      }),
+      registerCommand("assistant-diagram", () => {
+        if (session.activePath)
+          openAssistant({ kind: "diagram", path: session.activePath });
       }),
       registerCommand("assistant-links", () => {
         if (session.activePath)

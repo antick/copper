@@ -1,0 +1,65 @@
+# Command line
+
+`copper` can work with a Vault from a terminal, a script or an AI agent on the same computer. It answers in the terminal and opens no window. Copper can be open or closed.
+
+It works on macOS and Linux. It is not available on Windows.
+
+## Set it up
+
+1. Open **Settings → Workspace → Command line** in Copper.
+2. Choose **Add**. This adds `copper` to `~/.local/bin`.
+3. If your terminal can't find `copper`, add `~/.local/bin` to your `PATH`.
+
+Copper never replaces a file that it did not add. The Linux `.deb` package already has the command.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `copper vaults` | Lists the Vaults that you opened in Copper. |
+| `copper search beans` | Finds notes. `--limit` takes 1 to 50. |
+| `copper read "Inbox/Plan.md"` | Prints a file of the Vault. |
+| `copper note "An idea"` | Adds a note. `--title` and `--folder` are optional. |
+| `copper issue "Call Sam" --due 2026-12-31` | Adds an issue. It also takes `--body`, `--priority`, `--label` and `--project`. |
+| `copper journal "A thought"` | Adds a Journal entry. |
+| `copper board --title Plan < boxes.json` | Adds a board from boxes and arrows. |
+| `copper help` | Shows all options. |
+
+Notes, Journal entries and boards also take their text from another program:
+
+```sh
+git log --oneline -5 | copper note --title "This week"
+```
+
+A command uses the Vault you used last. Choose another one with `--vault` and its name, path or id.
+
+## Boards
+
+```json
+{
+  "nodes": [
+    { "id": "a", "text": "Idea", "shape": "ellipse" },
+    { "id": "b", "text": "Ready?", "shape": "diamond" },
+    { "id": "c", "text": "Release" }
+  ],
+  "edges": [
+    { "from": "a", "to": "b" },
+    { "from": "b", "to": "c", "label": "yes" }
+  ]
+}
+```
+
+Copper places the cards. `shape` and `label` are optional.
+
+## Scripts and AI agents
+
+- `--json` prints one JSON object. It has `"ok": true` with the answer, or `"ok": false` with an `error` that has a `code` and a `message`.
+- The exit code is 0 when it worked, 1 when it failed and 2 when the command was wrong.
+- `--key` makes it safe to run a command again. The same key with the same content gives the first answer and adds nothing. Copper remembers keys for 30 days.
+- If a run with a key was stopped halfway or could not store its answer, a repeat fails with `unknown_outcome`. Check the Vault, then use a new key.
+
+## What it can reach
+
+- Only Vaults that you opened in Copper, and only files inside them.
+- It adds files. It never deletes them or changes their text.
+- `read` can print any text file in the Vault, also in folders that you hid. `search` leaves hidden folders out.

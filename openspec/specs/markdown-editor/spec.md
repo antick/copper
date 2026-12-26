@@ -385,3 +385,148 @@ Live preview SHALL show every character of a web address or link target.
 
 - **WHEN** a note has `https://example.com/a_b_c`
 - **THEN** the underscores stay visible
+
+### Requirement: Link previews
+
+The system SHALL show the title, folder and start of a linked note while the pointer rests on its
+link in the editor.
+
+#### Scenario: Link to a heading
+
+- **WHEN** the link names a heading of the note
+- **THEN** the preview starts at that heading
+
+#### Scenario: Nothing to show
+
+- **WHEN** the link leads nowhere or to a web address
+- **THEN** no preview appears
+
+#### Scenario: Private by default
+
+- **WHEN** the linked note has images or links
+- **THEN** the preview loads and opens none of them
+
+### Requirement: Tables while writing
+
+The system SHALL draw Markdown tables in live preview and show their Markdown while the cursor is in
+them. The file SHALL NOT change by drawing.
+
+#### Scenario: Edit a cell
+
+- **WHEN** the user clicks a cell
+- **THEN** the Markdown shows with the cursor in that cell
+
+#### Scenario: Reach a table by keyboard
+
+- **WHEN** the cursor is on the line beside a table and the user presses the arrow key toward it
+- **THEN** the cursor goes into the table
+
+#### Scenario: Tables in code
+
+- **WHEN** a table is inside a code block or the properties
+- **THEN** it stays as written
+
+### Requirement: Callouts and quiet marks
+
+The system SHALL style quotes and callouts, show wiki links by name, and show the due date and
+priority of a to-do as labels. The line with the cursor SHALL show its Markdown.
+
+#### Scenario: Callout
+
+- **WHEN** a quote starts with a known type such as `[!warning]`
+- **THEN** it has a color and a title in live preview and in reading mode
+
+#### Scenario: Invalid date
+
+- **WHEN** the due date of a to-do does not exist
+- **THEN** it stays as written
+
+### Requirement: Format bar
+
+The system SHALL show a bar with formatting controls over the bottom of the note being edited, and
+SHALL let the user turn it off for all notes.
+
+#### Scenario: Format the selection
+
+- **WHEN** the user clicks a format with text selected
+- **THEN** the text gets the format, stays selected and the note keeps the focus, and another click
+  removes the format
+
+#### Scenario: Formats at the cursor
+
+- **WHEN** the cursor moves into formatted text, a list, a task, a quote or a heading
+- **THEN** the bar shows that format as on
+
+#### Scenario: Keyboard
+
+- **WHEN** the bar has the focus
+- **THEN** the arrow keys move between its controls and Escape returns to the note
+
+#### Scenario: Out of the way
+
+- **WHEN** the note is in reading mode or quiet writing, or another pane has the focus
+- **THEN** the bar is not shown, and while it is shown it does not cover the line being written
+
+#### Scenario: Locked note
+
+- **WHEN** the note can't be edited
+- **THEN** the controls change nothing
+
+### Requirement: Calculations
+
+The system SHALL offer the answer to an expression that is followed by `=` at the end of a line. It
+SHALL support named values, percentages, units and functions, and SHALL work without the network.
+
+#### Scenario: Add an answer
+
+- **WHEN** the cursor is after `120 * 3 =` and the user presses Tab or clicks the offered answer
+- **THEN** the note reads `120 * 3 = 360`
+
+#### Scenario: Named values
+
+- **WHEN** a line says `Days = 3` and another line ends with `Days * 100 =`
+- **THEN** the offered answer is 300
+
+#### Scenario: Numbers change
+
+- **WHEN** the user changes a number or named value that an added answer depends on
+- **THEN** the answer changes in the same edit, and one undo restores both
+
+#### Scenario: Own answer
+
+- **WHEN** the text after `=` is not what the expression gives
+- **THEN** Copper leaves it as it is
+
+#### Scenario: Not a calculation
+
+- **WHEN** the line is in a code block or the properties, or can't be calculated
+- **THEN** no answer appears and nothing changes
+
+#### Scenario: Turned off
+
+- **WHEN** Calculations is off in Settings
+- **THEN** no answers are offered or changed
+
+### Requirement: Signs that are text
+
+The system SHALL show `*` and `_` in live preview where they do not mark bold or italic text.
+
+#### Scenario: Multiplication and names
+
+- **WHEN** a line has `2 * 3` or `snake_case`
+- **THEN** both signs are shown
+
+### Requirement: Code language suggestions
+
+The system SHALL offer a language for a code block that has none, while the cursor is in the block
+and its text clearly looks like that language.
+
+#### Scenario: Take the suggestion
+
+- **WHEN** the user clicks the suggestion, or presses Tab at the end of the opening fence
+- **THEN** the language is written after the fence
+
+#### Scenario: Unclear text
+
+- **WHEN** the text is short, plain or fits several languages
+- **THEN** no language is offered

@@ -101,6 +101,22 @@ export function frontmatterEnd(doc: Text): number {
   return -1;
 }
 
+/**
+ * Whether a `*` or `_` is part of the text, as in `2 * 3`, `2*3` and
+ * `snake_case`, and not a mark around bold or italic text.
+ */
+function isPlainSign(text: string, at: number, mark: string): boolean {
+  if (!/[*_]/.test(mark)) return false;
+  const before = text[at - 1] ?? " ";
+  const after = text[at + mark.length] ?? " ";
+  if (/\s/.test(before) && /\s/.test(after))
+    // A list can start with a `*`.
+    return text.slice(0, at).trim() !== "";
+  if (!/[\p{L}\p{N})]/u.test(before) || !/[\p{L}\p{N}(]/u.test(after))
+    return false;
+  return mark.startsWith("_") || text.split("*").length === 2;
+}
+
 function build(view: EditorView) {
   if (shouldLimitDecorations(view.state)) {
     return Decoration.none;
@@ -160,6 +176,9 @@ function build(view: EditorView) {
         if (
           addresses.some((address) => at >= address.from && at < address.to)
         ) {
+          continue;
+        }
+        if (isPlainSign(line.text, at, match[0])) {
           continue;
         }
         builder.add(from, to, hideMark);

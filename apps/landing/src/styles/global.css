@@ -3,4 +3,5 @@
 @import "tailwindcss";
 @import "./base.css";
 @import "./sections.css";
+@import "./details.css";
 @import "./responsive.css";

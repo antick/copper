@@ -6,6 +6,7 @@ import {
   vaultKeys,
 } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
+import { indexMovedFile, indexSavedFile } from "@/lib/copper/index-saved";
 
 export interface FileMutationTarget {
   path: string;
@@ -39,19 +40,14 @@ export function useFileMutations(vaultId: string | undefined) {
     markdown: boolean,
   ) {
     if (!vaultId) return;
-    if (markdown) {
-      await copper.search.removeIndexed(vaultId, from);
-      await copper.search.indexFile(vaultId, to);
-    } else {
-      await copper.search.removeIndexed(vaultId, from);
-    }
+    await indexMovedFile(vaultId, from, markdown ? to : undefined);
   }
 
   const createFile = useMutation({
     mutationFn: (path: string) =>
       copper.files.createFile(vaultId ?? "", path, ""),
     onSuccess: async (_result, path) => {
-      if (vaultId) await copper.search.indexFile(vaultId, path);
+      if (vaultId) await indexSavedFile(vaultId, path);
       invalidateTree();
     },
   });
@@ -84,7 +80,7 @@ export function useFileMutations(vaultId: string | undefined) {
       copper.files.trash(vaultId ?? "", path),
     onSuccess: async (_result, { path, kind }) => {
       if (vaultId && kind === "file") {
-        await copper.search.removeIndexed(vaultId, path);
+        await indexMovedFile(vaultId, path);
       } else if (vaultId) {
         return rescanFolderChanges(vaultId);
       }

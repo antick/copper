@@ -8,6 +8,7 @@ import {
   Columns2,
   FileCode2,
   FileDown,
+  History,
   LoaderCircle,
   MoreHorizontal,
   PanelRight,
@@ -27,6 +28,7 @@ import { type ReactNode, useRef, useState } from "react";
 import { DocumentTitle } from "@/components/shell/document-title";
 import { DropCapItem } from "@/components/shell/drop-cap-item";
 import { focusEditorPane } from "@/components/shell/editor-pane-focus";
+import { FormatBarItem } from "@/components/shell/format-bar-item";
 import { StayOnTopButton } from "@/components/shell/stay-on-top";
 import { WorkspaceTopBar } from "@/components/shell/workspace-top-bar";
 import { IconButton } from "@/components/ui/icon-button";
@@ -36,10 +38,12 @@ import {
   useAssistantReady,
 } from "@/features/assistant/assistant-store";
 import { setQuietMode } from "@/features/editor/quiet-mode";
+import { useTitleInNote } from "@/features/editor/use-title-in-note";
 import type { NoteExportFormat } from "@/features/export/note-export";
 import type { NoteExportMessage } from "@/features/export/use-note-export";
 import type { SupportedFileKind } from "@/features/file-tree/types";
 import { FocusLink } from "@/features/focus/links";
+import { showNoteHistory } from "@/features/git/note-history-dialog";
 import { EditorTypographyControls } from "@/features/settings/editor-typography-controls";
 import { SettingsDialog } from "@/features/settings/settings-dialog";
 import type { EditorTab } from "@/features/tabs/types";
@@ -185,6 +189,7 @@ export function EditorPane({
   const markdown = fileKind === "markdown";
   const assistantReady = useAssistantReady();
   const [typographyOpen, setTypographyOpen] = useState(false);
+  const titleInNote = useTitleInNote(vaultId, markdown ? path : undefined);
   const menuTrigger = useRef<HTMLButtonElement>(null);
   // Moving a note to the other pane must not return focus to this pane.
   const movedToSide = useRef(false);
@@ -411,6 +416,7 @@ export function EditorPane({
                         <Type size={14} strokeWidth={1.75} />
                         Editor settings…
                       </DropdownMenu.Item>
+                      <FormatBarItem />
                       <DropdownMenu.Item
                         className="copper-menu-item copper-menu-item-with-icon"
                         onSelect={() => {
@@ -426,6 +432,15 @@ export function EditorPane({
                       </DropdownMenu.Item>
                       {vaultId && path && !archived ? (
                         <DropCapItem vaultId={vaultId} path={path} />
+                      ) : null}
+                      {path ? (
+                        <DropdownMenu.Item
+                          className="copper-menu-item copper-menu-item-with-icon"
+                          onSelect={() => showNoteHistory(path)}
+                        >
+                          <History size={14} strokeWidth={1.75} />
+                          Version history…
+                        </DropdownMenu.Item>
                       ) : null}
                       {onExport ? (
                         <>
@@ -561,6 +576,7 @@ export function EditorPane({
             buttonRef={titleButton}
             folderStyles={folderStyles}
             onOpenFolder={onOpenFolder}
+            compact={titleInNote}
           />
         ) : null}
         {children ?? (

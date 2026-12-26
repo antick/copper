@@ -39,6 +39,27 @@ export type GitDiff = {
   binary: boolean;
 };
 
+export interface GitVersion {
+  commit: string;
+  date: string;
+  subject: string;
+  /** Name of the note in this commit. */
+  path: string;
+  /** Its name before, when this commit renamed it. */
+  from?: string;
+  added: number;
+  removed: number;
+}
+
+export interface GitVersionContents {
+  /** Null when the commit deleted the note, or it can’t be read. */
+  text: string | null;
+  /** The note is there, but too large or not UTF-8 text. */
+  unreadable: boolean;
+  /** Null when the change is too large to show. */
+  diff: string | null;
+}
+
 export type GitPublishResult =
   | {
       kind: "pushed" | "updated" | "up_to_date" | "kept_both";

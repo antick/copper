@@ -26,6 +26,8 @@ import { copperEditorTheme } from "@/features/editor/editor-theme";
 import { editorTypography } from "@/features/editor/editor-typography";
 import { blockDragHandle } from "@/features/editor/extensions/block-drag-handle";
 import { blockMoveKeymap } from "@/features/editor/extensions/block-move";
+import { calculations } from "@/features/editor/extensions/calculations";
+import { codeLanguage } from "@/features/editor/extensions/code-language";
 import {
   type EditorCompletions,
   editorCompletions,
@@ -40,6 +42,10 @@ import {
   type EditorLink,
   linkClicks,
 } from "@/features/editor/extensions/link-clicks";
+import {
+  type LinkPreview,
+  linkPreviews,
+} from "@/features/editor/extensions/link-previews";
 import { links } from "@/features/editor/extensions/links";
 import { livePreview } from "@/features/editor/extensions/live-preview";
 import { markdownLanguageSupport } from "@/features/editor/extensions/markdown";
@@ -59,7 +65,10 @@ import {
 import { wikiLinks } from "@/features/editor/extensions/wiki-links";
 import { localImageLoader } from "@/features/editor/image-widget";
 import { markdownFormattingKeymap } from "@/features/editor/markdown-format";
-import { OUTLINE_EVENT } from "@/features/editor/outline-event";
+import {
+  OUTLINE_EVENT,
+  SELECTION_EVENT,
+} from "@/features/editor/outline-event";
 
 /** Keys of the editor library that Copper uses for its own commands. */
 const APP_KEYS = new Set(["Mod-/", "Shift-Mod-\\"]);
@@ -81,6 +90,8 @@ export interface CreateCopperEditorOptions {
   onPasteImages?: (images: File[]) => void;
   /** Cmd/Ctrl+click on a link. */
   onOpenLink?: (link: EditorLink) => void;
+  /** Loads what a link to a note leads to, shown while pointing at it. */
+  onPreviewLink?: (link: EditorLink) => Promise<LinkPreview | null>;
   /** What the `/` and `[[` menus offer besides Markdown blocks. */
   completions?: EditorCompletions;
   /** Follows the passage that AI is rewriting. */
@@ -89,6 +100,8 @@ export interface CreateCopperEditorOptions {
   onBoards?: (boards: readonly EditorBoard[]) => void;
   livePreviewEnabled?: boolean;
   wrapping?: boolean;
+  /** Offers answers to sums and keeps them right. On unless it is false. */
+  calculate?: boolean;
   /** A small field: no line handles, folding or `/` menu. */
   compact?: boolean;
   ariaLabel?: string;
@@ -104,12 +117,14 @@ export function createCopperEditor({
   onDropPaths,
   onPasteImages,
   onOpenLink,
+  onPreviewLink,
   completions = {},
   onRewrite,
   onBoards,
   loadImage,
   livePreviewEnabled = true,
   wrapping = true,
+  calculate = true,
   compact = false,
   ariaLabel,
   placeholder,
@@ -119,6 +134,7 @@ export function createCopperEditor({
   const presentation = new Compartment();
   const editable = new Compartment();
   const quiet = new Compartment();
+  const sums = new Compartment();
   const state = EditorState.create({
     doc,
     extensions: [
@@ -134,6 +150,7 @@ export function createCopperEditor({
       ),
       editable.of([]),
       quiet.of([]),
+      sums.of(markdown && calculate ? calculations : []),
       EditorState.transactionFilter.of((transaction) =>
         transaction.docChanged &&
         transaction.startState.readOnly &&
@@ -158,6 +175,7 @@ export function createCopperEditor({
       placeholder ? editorPlaceholder(placeholder) : [],
       markdown ? frontmatterErrors() : [],
       markdown ? fenceBlocksField : [],
+      markdown ? codeLanguage : [],
       markdown ? images : [],
       loadImage ? localImageLoader.of(loadImage) : [],
       markdown ? wikiLinks : [],
@@ -165,10 +183,19 @@ export function createCopperEditor({
       markdown ? links : [],
       searchReplace(),
       performanceMode,
+      // Keeps the line being written above the format bar.
+      EditorView.scrollMargins.of((view) =>
+        view.dom
+          .closest(".copper-editor-document")
+          ?.querySelector(".copper-format-bar")
+          ? { bottom: 64 }
+          : null,
+      ),
       markdown && onDropPaths ? dropFiles(onDropPaths) : [],
       markdown ? richPaste(onPasteImages) : [],
       markdown && onRewrite ? rewrites(onRewrite) : [],
       markdown && onOpenLink ? linkClicks(onOpenLink) : [],
+      markdown && onPreviewLink ? linkPreviews(onPreviewLink) : [],
       keymap.of([
         ...(markdown ? markdownFormattingKeymap : []),
         ...(markdown ? blockMoveKeymap : []),
@@ -178,6 +205,8 @@ export function createCopperEditor({
       EditorView.updateListener.of((update) => {
         if (update.docChanged)
           update.view.dom.dispatchEvent(new Event(OUTLINE_EVENT));
+        if (update.docChanged || update.selectionSet)
+          update.view.dom.dispatchEvent(new Event(SELECTION_EVENT));
         if (
           update.docChanged &&
           !update.transactions.some((transaction) =>
@@ -195,6 +224,7 @@ export function createCopperEditor({
     compartment: presentation,
     editable,
     quiet,
+    sums,
     markdown,
     completions,
     compact,
@@ -231,6 +261,7 @@ const presentations = new WeakMap<
     compartment: Compartment;
     editable: Compartment;
     quiet: Compartment;
+    sums: Compartment;
     markdown: boolean;
     completions: EditorCompletions;
     compact: boolean;
@@ -274,6 +305,15 @@ export function reconfigureCopperEditor(
           presentation.onBoards,
         ),
       ),
+    });
+}
+
+/** Turns answers to sums on or off. */
+export function setCopperEditorCalculations(view: EditorView, on: boolean) {
+  const presentation = presentations.get(view);
+  if (presentation?.markdown)
+    view.dispatch({
+      effects: presentation.sums.reconfigure(on ? calculations : []),
     });
 }
 

@@ -8,6 +8,7 @@ import {
 } from "react";
 import { showNotice } from "@/components/shell/notice";
 import { renameAssistantPath } from "@/features/assistant/assistant-store";
+import { createDiagramBoard } from "@/features/boards/create-diagram-board";
 import {
   type DrawingKind,
   emptyDrawing,
@@ -24,6 +25,7 @@ import {
   collectSupportedFilePaths,
   type FileTreeNode,
 } from "@/features/file-tree/types";
+import { journalNotePath } from "@/features/journal/journal-notes";
 import {
   companionNote,
   NOTE_RESTORED_EVENT,
@@ -40,8 +42,10 @@ import { refreshAfterRename, vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 import { flushOpenDocuments } from "@/lib/copper/events";
 import type { RenameResult } from "@/lib/copper/files";
+import { indexMovedFile, indexSavedFile } from "@/lib/copper/index-saved";
 import type { SearchHit } from "@/lib/copper/search";
 import { fileName, fileStem } from "@/lib/paths";
+import { outlineDiagram } from "../../../shared/diagram";
 import type { WebClipResult } from "../../../shared/web-clip";
 
 const UNCHECKED =
@@ -165,7 +169,7 @@ export function useNoteWorkspaceActions({
     try {
       await flushActiveDocument();
       await copper.files.trash(vaultId, path);
-      await copper.search.removeIndexed(vaultId, path);
+      await indexMovedFile(vaultId, path);
       queryClient.removeQueries({ queryKey: ["file", vaultId, path] });
       removeSessionPaths(path);
       await refreshVaultData();
@@ -183,9 +187,11 @@ export function useNoteWorkspaceActions({
     if (!vaultId || path === nextPath) return;
     await flushActiveDocument();
     const result = await copper.files.rename(vaultId, path, nextPath);
-    await copper.search.removeIndexed(vaultId, path);
-    if (isMarkdownPath(nextPath))
-      await copper.search.indexFile(vaultId, nextPath);
+    await indexMovedFile(
+      vaultId,
+      path,
+      isMarkdownPath(nextPath) ? nextPath : undefined,
+    );
     queryClient.removeQueries({ queryKey: ["file", vaultId, path] });
     renameSessionPaths(path, nextPath);
     await refreshVaultData();
@@ -261,8 +267,7 @@ export function useNoteWorkspaceActions({
       const nextPath = restore
         ? await copper.files.restore(vaultId, path)
         : await copper.files.archive(vaultId, path);
-      await copper.search.removeIndexed(vaultId, path);
-      await copper.search.indexFile(vaultId, nextPath);
+      await indexMovedFile(vaultId, path, nextPath);
       queryClient.removeQueries({ queryKey: ["file", vaultId, path] });
       renameSessionPaths(path, nextPath);
       await refreshVaultData();
@@ -284,7 +289,36 @@ export function useNoteWorkspaceActions({
     const path = uniqueNotePath(existing, targetFolder);
     try {
       await copper.files.createFile(vaultId, path, contents);
-      await copper.search.indexFile(vaultId, path);
+      await indexSavedFile(vaultId, path);
+      await refreshVaultData();
+      openPinned(path);
+    } catch (error) {
+      window.alert(operationError("Couldn’t create a note", error));
+    }
+  }
+
+  /** Creates a note called after what the user typed, and opens it. */
+  async function createNamedNote(title: string) {
+    if (!vaultId) return;
+    const targetFolder = nav === "folder" && folder ? `${folder}/` : "";
+    const tree = queryClient.getQueryData<FileTreeNode>(
+      vaultKeys.tree(vaultId),
+    );
+    const names = [
+      ...collectSupportedFilePaths(tree),
+      ...notes.map((note) => note.path),
+    ].flatMap((path) =>
+      path.startsWith(targetFolder) ? [path.slice(targetFolder.length)] : [],
+    );
+    const path = `${targetFolder}${journalNotePath(title, new Set(names))}`;
+    try {
+      // A name the file can't have still shows in full as the title.
+      await copper.files.createFile(
+        vaultId,
+        path,
+        fileStem(path) === title ? "" : `# ${title}\n\n`,
+      );
+      await indexSavedFile(vaultId, path);
       await refreshVaultData();
       openPinned(path);
     } catch (error) {
@@ -305,7 +339,7 @@ export function useNoteWorkspaceActions({
       path,
       fillTemplate(template, { title: fileStem(path) }),
     );
-    await copper.search.indexFile(vaultId, path);
+    await indexSavedFile(vaultId, path);
     await refreshVaultData();
     openPinned(path);
   }
@@ -339,6 +373,23 @@ export function useNoteWorkspaceActions({
     }
   }
 
+  /** Makes a board from the nested list in a note and opens it. */
+  async function createOutlineBoard(path: string) {
+    if (!vaultId) return;
+    try {
+      await flushOpenDocuments(vaultId);
+      const [contents] = await copper.files.read(vaultId, path);
+      const outline = outlineDiagram(contents, fileStem(path));
+      if (!outline) {
+        showNotice({ text: "This note has no list to make a board from." });
+        return;
+      }
+      openPinned(await createDiagramBoard(queryClient, vaultId, path, outline));
+    } catch (error) {
+      showNotice({ text: operationError("Couldn’t create a board", error) });
+    }
+  }
+
   /** Copies a PDF chosen in a native dialog into the library folder. */
   async function addPdfToLibrary() {
     if (!vaultId) return;
@@ -346,7 +397,7 @@ export function useNoteWorkspaceActions({
       await flushOpenDocuments(vaultId);
       const item = await copper.library.addPdf(vaultId, settings.libraryFolder);
       if (!item) return;
-      await copper.search.indexFile(vaultId, item.notePath);
+      await indexSavedFile(vaultId, item.notePath);
       queryClient.setQueryData(
         vaultKeys.libraryNote(vaultId, item.pdfPath),
         item.notePath,
@@ -383,6 +434,7 @@ export function useNoteWorkspaceActions({
 
   return {
     createDrawing,
+    createOutlineBoard,
     createFromTemplate,
     reportLinks,
     addPdfToLibrary,
@@ -405,6 +457,7 @@ export function useNoteWorkspaceActions({
     renameActiveFile,
     moveActiveArchive,
     createNote,
+    createNamedNote,
   };
 }
 

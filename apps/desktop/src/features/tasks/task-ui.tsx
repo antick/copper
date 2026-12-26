@@ -5,34 +5,38 @@ import {
   CalendarDays,
   Check,
   Circle,
-  Flag,
   LoaderCircle,
   Tag,
 } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
+import { DateField } from "@/components/ui/date-field";
 import {
   ISSUE_PRIORITIES,
   PRIORITY_LABELS,
   PROJECT_STATUS_LABELS,
 } from "@/features/tasks/constants";
 import { ProjectIcon } from "@/features/tasks/project-icons";
+import { PriorityMark, StatusMark } from "@/features/tasks/task-marks";
 import { formatTaskDate } from "@/features/tasks/task-selectors";
 import type {
   IssuePriority,
   IssueStatus,
   ProjectStatus,
+  WorkflowCategory,
 } from "@/lib/copper/tasks";
 
 export function TaskStatus({
   value,
   label,
+  category,
 }: {
   value: IssueStatus;
   label: string;
+  category?: WorkflowCategory;
 }) {
   return (
     <span className="copper-task-property" data-status={value}>
-      <Circle size={12} fill="currentColor" aria-hidden />
+      <StatusMark value={value} category={category} />
       {label}
     </span>
   );
@@ -48,14 +52,7 @@ export function TaskProjectStatus({ value }: { value: ProjectStatus }) {
 }
 
 export function TaskPriorityIcon({ value }: { value: IssuePriority }) {
-  return (
-    <Flag
-      className="copper-task-priority-icon"
-      data-priority={value}
-      size={13}
-      aria-hidden
-    />
-  );
+  return <PriorityMark value={value} />;
 }
 
 export const TASK_PRIORITY_OPTIONS = ISSUE_PRIORITIES.map((value) => ({
@@ -250,6 +247,7 @@ export function TaskDatePopover({
   value: string;
   onChange: (value: string) => void;
 }) {
+  const id = useId();
   return (
     <Popover.Root>
       <Popover.Trigger asChild>
@@ -264,15 +262,10 @@ export function TaskDatePopover({
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content className="copper-task-popover" sideOffset={5}>
-          <label className="copper-task-field">
-            <span>{label}</span>
-            <input
-              autoFocus
-              type="date"
-              value={value}
-              onChange={(event) => onChange(event.target.value)}
-            />
-          </label>
+          <div className="copper-task-field">
+            <label htmlFor={id}>{label}</label>
+            <DateField id={id} autoFocus value={value} onChange={onChange} />
+          </div>
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

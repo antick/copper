@@ -42,14 +42,40 @@
 - Switch the Journal activity grid to a month calendar and choose a day to see its entries.
 - Hide folders from the file tree, lists, search and link suggestions, from the folder's menu or in Settings → Files & Links.
 
+- See the checkboxes of all your notes under **To-dos**: due today, upcoming, all or done. Give one a date or priority, move overdue ones to today, or turn one into an issue. Dates are kept in the note as `[due:: 2026-12-31]`.
+- Read earlier versions of a note with **Version history…** in a Vault that uses Git. Compare what changed, restore a version and undo it.
+- Rest the pointer on a link to preview the note behind it.
+- Format text from a bar at the bottom of the note. It shows what applies at the cursor. Turn it off in the note's three-dot menu or in Settings → Editor.
+- Tables and callouts are drawn while you write. Click a table cell to edit it.
+- The Properties panel lists notes that mention the open note without a link. Link them one at a time or all at once.
+- Type a date, priority and labels at the end of a new issue's title, such as `Call Sam tomorrow !! #work`.
+- Quick capture can save a note or an issue as well as a Journal entry.
+- Undo a status change of an issue.
+- End a sum with `=` in a note to get its answer, then press `Tab` to add it. Sums can use names such as `Days = 3`, percentages, units, money and functions. Added answers change when their numbers do. Turn it off in Settings → Editor.
+- Use `copper` in a terminal, a script or an AI agent to search and read notes and to add notes, issues, Journal entries and boards. Add the command in Settings → Workspace. See [docs/command-line.md](docs/command-line.md).
+- Make a board from the nested list in a note with **New board from outline**, or let the assistant draw one with **Draw note as board with AI**.
+- Add the text you copied to Quick capture with a button, or start with it.
+- A code block without a language offers the one it looks like.
+
 ### Changed
 
+- `⌘K` and `⌘P`, or `Ctrl+K` and `Ctrl+P`, open one list of commands and notes. It finds the text of notes, works with the arrow keys and can create a note.
+- The note list shows each note's folder, first image and finished to-dos.
+- The sidebar and the work have calmer surfaces without dividers. Issue status and priority have their own marks, and grouping and order moved into **Display**.
+- Wiki links show the note's name while the cursor is on another line. Links to issues open the issue in Tasks.
+- The search index rebuilds once on upgrade.
 - The `/` menu matches Copper's other menus.
 - Journal entries sit on a timeline: a rail with a dot per entry, pill-shaped day labels, timestamps in small monospace capitals and rounder cards. The rail follows every light and dark theme and turns solid when the system asks for more contrast.
 - Invalid frontmatter now shows the line and reason in the editor and the Properties panel, and live preview keeps the broken block visible until it is fixed.
 
 ### Fixed
 
+- Dates of notes, issues and projects can be typed. Half-typed dates were saved, and removed the date that was there.
+- Visiting the Date property no longer rewrites it. A date with a time, or in words, was shortened or erased.
+- A property is always saved in the note where it was changed, also when another note opens at that moment.
+- The text cursor is visible in dark themes.
+- Notes show the signs in `2 * 3` and `snake_case`. They were hidden as if they marked bold or italic text.
+- Copper quits normally after Quick capture was opened. An error message kept it from closing.
 - Link addresses and code in the editor use the theme's colors. They were nearly invisible in dark themes.
 - A heading directly below a note's properties shows at its full size.
 - In a small window, the note keeps enough room for its text and its top bar buttons.

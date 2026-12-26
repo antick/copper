@@ -57,6 +57,32 @@ export function EditorSettings() {
             />
           }
         />
+        <SettingsRow
+          label="Format bar"
+          description="Show formatting controls at the bottom of a note."
+          control={
+            <SettingsSwitch
+              label="Format bar"
+              checked={settings.formatBar}
+              onCheckedChange={(formatBar) =>
+                save.mutate({ ...settings, formatBar })
+              }
+            />
+          }
+        />
+        <SettingsRow
+          label="Calculations"
+          description="End a sum with = to get its answer. Answers change when their numbers do."
+          control={
+            <SettingsSwitch
+              label="Calculations"
+              checked={settings.calculations}
+              onCheckedChange={(calculations) =>
+                save.mutate({ ...settings, calculations })
+              }
+            />
+          }
+        />
       </SettingsSection>
     </SettingsPage>
   );

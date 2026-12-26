@@ -1,4 +1,5 @@
 import { copperInvoke } from "@/lib/copper/invoke";
+import type { TerminalCommand } from "../../../shared/terminal-command";
 
 export interface AppInfo {
   name: string;
@@ -20,4 +21,14 @@ export function editSelection(
 /** Keeps the window above others, or only asks when `on` is left out. */
 export function stayOnTop(on?: boolean): Promise<boolean> {
   return copperInvoke<boolean>("stay_on_top", on === undefined ? {} : { on });
+}
+
+/** Adds, removes or finds the `copper` command for the terminal. */
+export function terminalCommand(
+  action?: "add" | "remove",
+): Promise<TerminalCommand> {
+  return copperInvoke<TerminalCommand>(
+    "terminal_command",
+    action ? { action } : {},
+  );
 }

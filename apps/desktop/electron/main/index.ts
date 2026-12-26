@@ -18,6 +18,7 @@ import {
   openCapture,
   syncCaptureShortcut,
 } from "./capture";
+import { answerCommand } from "./command-line";
 import { focusDesktop, miniAction } from "./focus";
 import { handleCommand } from "./handlers";
 import { APP_IDENTITY, userDataPath } from "./identity";
@@ -26,6 +27,7 @@ import { exportNote, type NoteExportFormat } from "./note-export";
 import { passwordStore } from "./password-store";
 import { assertTrustedSender, openExternalLink } from "./security";
 import { appState } from "./state";
+import { terminalCommand } from "./terminal-command";
 import {
   checkForUpdate,
   downloadUpdate,
@@ -41,6 +43,8 @@ app.setPath(
   "userData",
   userDataPath(app.getPath("appData"), process.env.COPPER_USER_DATA_DIR),
 );
+const exitCode = answerCommand(app.getPath("userData"));
+if (exitCode !== null) app.exit(exitCode);
 const keyring = passwordStore(
   process.platform,
   process.env.XDG_CURRENT_DESKTOP,
@@ -78,6 +82,8 @@ ipcMain.handle(
         openCapture();
         return null;
       }
+      if (command === "terminal_command")
+        return terminalCommand(payload.action as string | undefined);
       if (command === "capture_shortcut") return captureShortcut();
       if (command === "export_note")
         return await exportNote(
@@ -111,8 +117,8 @@ ipcMain.on("focus:mini", (event, action) => miniAction(event.sender, action));
 ipcMain.handle("copper:open-external", openExternalLink);
 
 let main: BrowserWindow | undefined;
-const primary = app.requestSingleInstanceLock();
-if (!primary) app.quit();
+const primary = exitCode === null && app.requestSingleInstanceLock();
+if (!primary && exitCode === null) app.quit();
 function showMain(folder?: string, issue?: string, note?: string): void {
   if (!main || main.isDestroyed()) {
     main = createMainWindow();

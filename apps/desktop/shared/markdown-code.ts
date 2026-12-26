@@ -21,6 +21,18 @@ export function fenceTracker(): (line: string) => boolean {
   };
 }
 
+/**
+ * Index of the first line after a note's properties. It is 0 when there are
+ * none, also when a divider that nothing closes is the first line.
+ */
+export function bodyStart(lines: readonly string[]): number {
+  if (!/^---\s*$/.test(lines[0] ?? "")) return 0;
+  const end = lines.findIndex(
+    (line, index) => index > 0 && /^(?:---|\.\.\.)\s*$/.test(line),
+  );
+  return end + 1;
+}
+
 /** Applies `change` to the text between fenced code blocks. */
 export function mapOutsideFences(
   markdown: string,

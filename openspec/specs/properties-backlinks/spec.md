@@ -60,3 +60,48 @@ The system SHALL count `[[Note|label]]` and `[[Note#Heading|label]]` as links to
 
 - **WHEN** a note contains `[[Packing|the bags]]`
 - **THEN** it is listed in the backlinks of `Packing`
+
+### Requirement: Unlinked mentions
+
+The system SHALL list notes that contain the title or file name of the open note and have no link to
+it, and SHALL turn those mentions into links on request.
+
+#### Scenario: What counts
+
+- **WHEN** the name is in code, a heading, properties, a web address or another link
+- **THEN** it is not a mention
+
+#### Scenario: Link all
+
+- **WHEN** the user links the mentions of several notes
+- **THEN** Copper asks first, keeps the words as written, and says how many notes changed and failed
+
+#### Scenario: Mention in a table
+
+- **WHEN** a mention in a table becomes a link
+- **THEN** the table keeps its cells, also between other links or code in the same cell
+
+#### Scenario: Left out
+
+- **WHEN** a note is archived, hidden, a template or a Journal entry
+- **THEN** its mentions are not listed
+
+### Requirement: Date property
+
+The system SHALL change the Date property only when the user picks, completes or clears a date, and
+SHALL save a property in the note where it was changed.
+
+#### Scenario: Half a date
+
+- **WHEN** the user leaves the field with half a date, or presses Escape
+- **THEN** the property stays as it was
+
+#### Scenario: Only visited
+
+- **WHEN** the property has a time or is written in words, and the user goes through the field
+- **THEN** nothing is written
+
+#### Scenario: Another note opens
+
+- **WHEN** another note opens while a change is being saved
+- **THEN** the change goes to the note where it was made

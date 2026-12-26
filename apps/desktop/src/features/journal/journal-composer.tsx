@@ -15,6 +15,9 @@ import {
 
 export interface JournalTextAreaHandle {
   focus: () => void;
+  selectAll: () => void;
+  /** Adds text at the cursor. */
+  insert: (text: string) => void;
 }
 
 export const JournalTextArea = forwardRef<
@@ -49,6 +52,8 @@ export const JournalTextArea = forwardRef<
   const ref = useRef<JournalEditorHandle>(null);
   useImperativeHandle(forwarded, () => ({
     focus: () => ref.current?.focus(),
+    selectAll: () => ref.current?.selectAll(),
+    insert: (text) => ref.current?.insert(text),
   }));
   const insert = (before: string, after?: string, linePrefix?: boolean) =>
     ref.current?.insert(before, after, linePrefix);

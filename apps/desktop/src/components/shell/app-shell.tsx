@@ -1,6 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { type ReactNode, useEffect, useReducer, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 import { ActivityRail } from "@/components/shell/activity-rail";
 import { NotesWorkspace } from "@/components/shell/notes-workspace";
 import { NoticeBar, showNotice } from "@/components/shell/notice";
@@ -26,6 +33,7 @@ import {
 } from "@/features/file-tree/types";
 import { FocusNavigationGuard, FocusProvider } from "@/features/focus/provider";
 import { FocusWorkspace } from "@/features/focus/workspace";
+import { NoteHistoryDialog } from "@/features/git/note-history-dialog";
 import {
   initialJournalNavigation,
   journalNavigationReducer,
@@ -37,6 +45,7 @@ import {
 } from "@/features/journal/journal-notes";
 import { JournalWorkspace } from "@/features/journal/journal-workspace";
 import { ClipPageDialog } from "@/features/library/clip-page-dialog";
+import { TODOS_NAV } from "@/features/note-todos/queries";
 import {
   useMoveNote,
   useSavedSearchNotes,
@@ -83,6 +92,7 @@ import {
   normalizeFolderStyles,
   renameFolderStyles,
 } from "@/lib/copper/folder-styles";
+import { indexSavedFile } from "@/lib/copper/index-saved";
 import { canGroupChange, type NoteView } from "@/lib/copper/note-views";
 import { guessPlatform } from "@/lib/copper/platform";
 import type { SavedSearch } from "@/lib/copper/saved-searches";
@@ -224,6 +234,33 @@ export function AppShell({
       ? { search: activeSavedSearch, notes: savedSearchResults.records }
       : undefined;
   const moveNote = useMoveNote(vaultId);
+  const todosOpen = nav === TODOS_NAV && viewOpen;
+  function openTodos() {
+    showNotes();
+    setNav(TODOS_NAV);
+    setFolder("");
+    setSearchInput("");
+    setViewOpen(true);
+  }
+
+  /** Opens an issue file in Tasks, or false when it is not an issue. */
+  async function openIssueFile(path: string) {
+    if (!vaultId) return false;
+    const issues = await copper.tasks.listIssues(vaultId);
+    const issue = issues.find((item) => item.path === path);
+    if (!issue) return false;
+    openIssue(issue.id);
+    return true;
+  }
+  function openIssue(id: string) {
+    setSettingsOpen(false);
+    setWorkspaceMode("tasks");
+    dispatchTaskTabs({
+      type: "open-pinned",
+      id: taskTabId(),
+      target: { kind: "issue", issue: id },
+    });
+  }
 
   function changeView(search: SavedSearch, view: NoteView) {
     savedSearches.changeView(search.id, view);
@@ -286,6 +323,7 @@ export function AppShell({
     workspaceMode === "notes" &&
     !settingsOpen &&
     !shownView &&
+    !todosOpen &&
     activeIsMarkdown;
   useEffect(() => {
     if (quiet.on && !canWriteQuietly) setQuietMode(false);
@@ -500,14 +538,25 @@ export function AppShell({
     onCreateNote: () => void noteActions.createNote(),
     onAddPdfToLibrary: () => void noteActions.addPdfToLibrary(),
     onNewDrawing: (kind) => void noteActions.createDrawing(kind),
+    onBoardFromOutline: (path) => void noteActions.createOutlineBoard(path),
     onNewFromTemplate: () => setTemplateOpen(true),
     onClipPage: () => setClipOpen(true),
     onNewView: () => savedSearches.createView(),
+    onOpenTodos: openTodos,
     onStayOnTop: () => void stayOnTop.toggle(),
     onRenameFile: canRenameFile ? noteActions.renameActiveFile : undefined,
     onOpenVault: () => void navigate({ to: "/welcome" }),
     onOpenAssistantSettings: openAssistantSettings,
   });
+
+  const searchPalette = useCallback(
+    (query: string) =>
+      vaultId ? copper.search.query(vaultId, query) : Promise.resolve([]),
+    [vaultId],
+  );
+
+  const createNamedNote = (title: string) =>
+    void noteActions.createNamedNote(title);
 
   const favoriteNotes = favoriteHits(session.favorites, allNotes.data ?? []);
   const listTitle = searchInput
@@ -525,6 +574,15 @@ export function AppShell({
 
   /** Opens a file link, or shows a Journal entry in Journal. */
   function openLinkedPath(path: string) {
+    if (isTaskSourcePath(path)) {
+      // A link to an issue shows the issue, not its Markdown file.
+      void openIssueFile(path)
+        .catch(() => false)
+        .then((opened) => {
+          if (!opened) noteActions.openPinned(path);
+        });
+      return;
+    }
     if (!isJournalSourcePath(path)) {
       noteActions.openPinned(path);
       return;
@@ -648,14 +706,7 @@ export function AppShell({
             onRevealed={() => setRevealedEntry(undefined)}
             calendar={journalCalendar}
             onCalendarChange={setJournalCalendar}
-            onOpenIssue={(id) => {
-              setWorkspaceMode("tasks");
-              dispatchTaskTabs({
-                type: "open-pinned",
-                id: taskTabId(),
-                target: { kind: "issue", issue: id },
-              });
-            }}
+            onOpenIssue={openIssue}
           />
         ) : workspaceMode === "tasks" && vaultId ? (
           <TaskSourceProvider
@@ -702,6 +753,9 @@ export function AppShell({
             }
             onOpenSavedSearch={openSavedSearch}
             view={shownView}
+            todosOpen={todosOpen}
+            onOpenTodos={openTodos}
+            onOpenIssue={openIssue}
             onChangeView={changeView}
             onMoveNote={(path, name, value) =>
               void moveNote(path, name, value).catch((cause: unknown) =>
@@ -845,7 +899,12 @@ export function AppShell({
         unavailableCommands={[
           ...(workspaceMode === "notes" && activeIsMarkdown
             ? []
-            : (["export-note-pdf", "export-note-html"] as const)),
+            : ([
+                "note-history",
+                "board-from-outline",
+                "export-note-pdf",
+                "export-note-html",
+              ] as const)),
           ...(workspaceMode === "notes" &&
           session.activePath &&
           (session.split || session.tabs.length > 1)
@@ -873,7 +932,11 @@ export function AppShell({
           ...(canWriteQuietly ? [] : (["quiet-writing"] as const)),
           ...(assistant.ready && workspaceMode === "notes" && activeIsMarkdown
             ? []
-            : (["assistant-organize", "assistant-links"] as const)),
+            : ([
+                "assistant-organize",
+                "assistant-links",
+                "assistant-diagram",
+              ] as const)),
           ...(workspaceMode === "notes" && session.split
             ? []
             : ([
@@ -888,15 +951,11 @@ export function AppShell({
           setQuickOpen(false);
         }}
         platform={appInfo.data?.platform}
-        extraItems={
-          quickOpen
-            ? (allNotes.data ?? []).map((note) => ({
-                id: `note:${note.path}`,
-                label: note.title || note.path,
-                run: () => noteActions.openPinned(note.path),
-              }))
-            : []
-        }
+        first={quickOpen ? "notes" : "commands"}
+        notes={allNotes.data}
+        searchText={searchPalette}
+        onOpenNote={noteActions.openPinned}
+        onCreateNote={vaultId ? createNamedNote : undefined}
       />
       <VaultSearchDialog
         open={vaultSearchOpen}
@@ -924,7 +983,7 @@ export function AppShell({
           onCreateSample={async () => {
             const path = `${settings.templatesFolder}/Meeting.md`;
             await copper.files.createFile(vaultId, path, SAMPLE_TEMPLATE);
-            await copper.search.indexFile(vaultId, path);
+            await indexSavedFile(vaultId, path);
             await queryClient.invalidateQueries({
               queryKey: ["vault", vaultId],
             });
@@ -940,6 +999,7 @@ export function AppShell({
           onClose={() => setClipOpen(false)}
         />
       ) : null}
+      {vaultId ? <NoteHistoryDialog vaultId={vaultId} /> : null}
       <NoticeBar />
     </div>
   );

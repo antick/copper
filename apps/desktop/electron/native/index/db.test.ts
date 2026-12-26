@@ -34,6 +34,27 @@ describe("openIndex", () => {
     db.close();
   });
 
+  it("keeps an index that another process uses", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "copper-db-"));
+    temps.push(dir);
+    const dbPath = path.join(dir, "index.db");
+    const other = openIndex(dbPath);
+    other.exec("BEGIN IMMEDIATE");
+    // Reading works while the other process writes.
+    openIndex(dbPath).close();
+    other.exec("ROLLBACK");
+    other.pragma("locking_mode = EXCLUSIVE");
+    other.exec("BEGIN EXCLUSIVE; CREATE TABLE mine (id)");
+    expect(() => openIndex(dbPath, { timeout: 20 })).toThrow("locked");
+    other.exec("COMMIT");
+    other.close();
+    const db = openIndex(dbPath);
+    expect(db.prepare("SELECT count(*) AS n FROM mine").get()).toEqual({
+      n: 0,
+    });
+    db.close();
+  });
+
   it("creates task and Journal tables at schema version 8", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "copper-db-tasks-"));
     temps.push(dir);
@@ -45,8 +66,8 @@ describe("openIndex", () => {
         )
         .all() as Array<{ name: string }>
     ).map((row) => row.name);
-    expect(INDEX_SCHEMA_VERSION).toBe(8);
-    expect(schemaVersion(db)).toBe(8);
+    expect(INDEX_SCHEMA_VERSION).toBe(9);
+    expect(schemaVersion(db)).toBe(9);
     expect(names).toEqual(
       expect.arrayContaining([
         "tasks",

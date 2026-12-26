@@ -44,6 +44,10 @@ export interface CopperSettings extends EditorTypography {
   darkTheme: DarkThemeId;
   tabSize: number;
   wrapping: boolean;
+  /** Shows formatting controls over the bottom of a note. */
+  formatBar: boolean;
+  /** Offers answers to sums in notes and keeps them right. */
+  calculations: boolean;
   attachmentFolder: string;
   libraryFolder: string;
   /** Folder with notes that new notes can start from. */
@@ -54,6 +58,8 @@ export interface CopperSettings extends EditorTypography {
   issueIdPrefix: string;
   /** Opens the capture window from any app. Empty when it is off. */
   captureShortcut: string;
+  /** Quick capture starts with the text on the clipboard. */
+  captureCopiedText: boolean;
 }
 
 export interface SessionTab {
@@ -198,6 +204,8 @@ export const defaultSettings: CopperSettings = {
   ...DEFAULT_EDITOR_TYPOGRAPHY,
   tabSize: 2,
   wrapping: true,
+  formatBar: true,
+  calculations: true,
   attachmentFolder: "attachments",
   libraryFolder: "Library/Inbox",
   templatesFolder: DEFAULT_TEMPLATES_FOLDER,
@@ -205,6 +213,7 @@ export const defaultSettings: CopperSettings = {
   navigationLayout: "note-list",
   issueIdPrefix: DEFAULT_ISSUE_ID_PREFIX,
   captureShortcut: "",
+  captureCopiedText: false,
 };
 
 export function normalizeSettings(
@@ -214,6 +223,9 @@ export function normalizeSettings(
   return {
     ...merged,
     ...normalizeEditorTypography(merged),
+    formatBar: merged.formatBar !== false,
+    calculations: merged.calculations !== false,
+    captureCopiedText: merged.captureCopiedText === true,
     templatesFolder: normalizeTemplatesFolder(merged.templatesFolder),
     hiddenFolders: normalizeHiddenFolders(merged.hiddenFolders),
     lightTheme: isLightThemeId(settings?.lightTheme)

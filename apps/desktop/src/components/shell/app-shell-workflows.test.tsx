@@ -1,18 +1,41 @@
 import { QueryClient } from "@tanstack/react-query";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { runCommand } from "@/app/commands/registry";
 import {
   getAppShellMocks,
   renderShell,
   resetAppShellMocks,
   uniqueNotePathForTest,
 } from "@/components/shell/app-shell-test-harness";
+import { copper } from "@/lib/copper";
 
 const mocks = getAppShellMocks();
 beforeEach(resetAppShellMocks);
 
 describe("AppShell workspace workflows", () => {
+  it("opens a note made in the palette while the index is busy", async () => {
+    const user = userEvent.setup();
+    const index = vi
+      .spyOn(copper.search, "indexFile")
+      .mockRejectedValue(new Error("database is locked"));
+    const alert = vi.spyOn(window, "alert").mockImplementation(() => undefined);
+    renderShell();
+    await screen.findByText("Copper MVP");
+    act(() => runCommand("command-palette"));
+    await user.type(await screen.findByRole("combobox"), "Garden sheds");
+    await user.click(
+      screen.getByRole("option", { name: /Create note “Garden sheds”/ }),
+    );
+    expect(
+      await screen.findByRole("tab", { name: /Garden sheds/ }),
+    ).toBeVisible();
+    expect(alert).not.toHaveBeenCalled();
+    index.mockRestore();
+    alert.mockRestore();
+  });
+
   it("opens the indexed path literally even when a shorter note matches before #", async () => {
     const user = userEvent.setup();
     mocks.journalEntries = [
@@ -254,7 +277,9 @@ describe("AppShell workspace workflows", () => {
     const user = userEvent.setup();
     renderShell();
 
-    const projects = await screen.findByText("Projects");
+    const projects = await within(
+      await screen.findByLabelText("Vault navigation"),
+    ).findByText("Projects");
     await user.click(projects);
     expect(screen.getByLabelText("Note list")).toHaveAccessibleName(
       "Note list",
@@ -301,7 +326,11 @@ describe("AppShell workspace workflows", () => {
     const user = userEvent.setup();
     renderShell();
 
-    await user.click(await screen.findByText("Projects"));
+    await user.click(
+      await within(await screen.findByLabelText("Vault navigation")).findByText(
+        "Projects",
+      ),
+    );
 
     await user.click(screen.getByRole("button", { name: "Add to Vault" }));
     await user.click(screen.getByRole("menuitem", { name: "New note" }));

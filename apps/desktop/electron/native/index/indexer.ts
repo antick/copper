@@ -13,16 +13,19 @@ import {
   journalIdDate,
 } from "../../../shared/journal";
 import { fenceTracker } from "../../../shared/markdown-code";
+import { findTodos } from "../../../shared/note-todos";
 import { findBoards } from "../../../shared/task-board";
+import { ARCHIVE_DIR, COPPER_DIR } from "../../../shared/task-paths";
 import { MAX_SUPPORTED_FILE_SIZE } from "../constants";
 import { CopperError } from "../errors";
 import { validateTextBytes } from "../files/classification";
 import { parseFrontmatter } from "../markdown/frontmatter";
 import { parseWikiLink } from "../markdown/links";
+import { firstImage } from "../note-image";
 import { isInsideRoot, resolveInVault, toPosix } from "../path";
 import { migrateTaskStorage } from "../tasks/storage";
 import { fallbackTaskId } from "../tasks/task-identity";
-import { openIndex } from "./db";
+import { isIndexBusy, openIndex } from "./db";
 import {
   isMarkdownPath,
   shouldIndexEntry,
@@ -32,7 +35,8 @@ import {
 function openRecovering(dbPath: string): Database.Database {
   try {
     return openIndex(dbPath);
-  } catch {
+  } catch (error) {
+    if (isIndexBusy(error)) throw error;
     try {
       fs.unlinkSync(dbPath);
     } catch {
@@ -95,12 +99,17 @@ function extractTags(line: string): string[] {
     .filter(Boolean);
 }
 
+const isCopperPath = (relative: string) =>
+  relative.startsWith(`${COPPER_DIR}/`) ||
+  relative.startsWith(`${ARCHIVE_DIR}/${COPPER_DIR}/`);
+
 function deletePath(db: Database.Database, relative: string): void {
   db.prepare("DELETE FROM journal_read_errors WHERE path = ?").run(relative);
   db.prepare("DELETE FROM files WHERE path = ?").run(relative);
   db.prepare("DELETE FROM headings WHERE file_path = ?").run(relative);
   db.prepare("DELETE FROM links WHERE source_path = ?").run(relative);
   db.prepare("DELETE FROM tags WHERE file_path = ?").run(relative);
+  db.prepare("DELETE FROM note_todos WHERE path = ?").run(relative);
   db.prepare("DELETE FROM fts_notes WHERE path = ?").run(relative);
   db.prepare("DELETE FROM tasks WHERE path = ?").run(relative);
   db.prepare("DELETE FROM task_labels WHERE path = ?").run(relative);
@@ -132,6 +141,7 @@ function handleFileError(
 
 function writeFileIndex(
   db: Database.Database,
+  vaultRoot: string,
   absolute: string,
   relative: string,
 ): void {
@@ -190,8 +200,8 @@ function writeFileIndex(
   const now = Math.floor(Date.now() / 1000);
   deletePath(db, relative);
   db.prepare(
-    `INSERT INTO files (path, parent_path, name, extension, size_bytes, mtime_ns, content_hash, title, frontmatter_json, indexed_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO files (path, parent_path, name, extension, size_bytes, mtime_ns, content_hash, title, frontmatter_json, image, indexed_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     relative,
     parent === "." ? "" : parent,
@@ -202,6 +212,9 @@ function writeFileIndex(
     hash,
     title,
     frontmatterJson,
+    isCopperPath(relative)
+      ? null
+      : firstImage(vaultRoot, relative, parsed.body),
     now,
   );
   db.prepare("INSERT INTO fts_notes (path, title, body) VALUES (?, ?, ?)").run(
@@ -259,6 +272,14 @@ function writeFileIndex(
   if (isJournalStorageFile(relative))
     upsertJournalRow(db, relative, parsed, meta.mtime);
   else upsertTaskRow(db, relative, parsed, title);
+  // Issues and Journal entries keep their checkboxes to themselves.
+  if (!isCopperPath(relative)) {
+    const insertTodo = db.prepare(
+      "INSERT INTO note_todos (path, line, raw) VALUES (?, ?, ?)",
+    );
+    for (const todo of findTodos(source))
+      insertTodo.run(relative, todo.line, todo.raw);
+  }
 }
 
 function upsertJournalRow(
@@ -468,7 +489,7 @@ function indexDir(
         continue;
       }
     }
-    writeFileIndex(db, absolute, relative);
+    writeFileIndex(db, root, absolute, relative);
     indexed += 1;
   }
   return indexed;
@@ -505,7 +526,8 @@ export function indexVault(dbPath: string, vaultRoot: string): number {
       resolveLinks(db);
       return indexed;
     });
-    return run();
+    // Asking for the write lock first avoids a clash with another process.
+    return run.immediate();
   } finally {
     db.close();
   }
@@ -545,7 +567,7 @@ export function indexFilePath(
           isMarkdownPath(actual.absolute) &&
           shouldIndexFile(actual.relative)
         ) {
-          writeFileIndex(db, actual.absolute, actual.relative);
+          writeFileIndex(db, vaultRoot, actual.absolute, actual.relative);
         } else {
           deletePath(db, actual.relative);
         }
@@ -553,9 +575,27 @@ export function indexFilePath(
         deletePath(db, relative);
       }
       resolveLinks(db);
-    })();
+    }).immediate();
   } finally {
     db.close();
+  }
+}
+
+/**
+ * Indexes a file that was just saved, or moved from `previous`. An error here would report the save as
+ * failed, so it is dropped: the file watcher or the next scan finds the file.
+ */
+export function indexSavedFile(
+  dbPath: string,
+  vaultRoot: string,
+  relative: string,
+  previous?: string,
+): void {
+  try {
+    if (previous) removeIndexedPath(dbPath, previous);
+    indexFilePath(dbPath, vaultRoot, relative);
+  } catch {
+    // Usually another process, such as the command line, is writing.
   }
 }
 
@@ -564,7 +604,7 @@ export function removeIndexedPath(dbPath: string, relative: string): void {
   try {
     db.transaction(() => {
       deletePath(db, relative);
-    })();
+    }).immediate();
   } finally {
     db.close();
   }

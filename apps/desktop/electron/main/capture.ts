@@ -1,6 +1,7 @@
 import {
   app,
   BrowserWindow,
+  clipboard,
   globalShortcut,
   type IpcMainInvokeEvent,
 } from "electron";
@@ -25,6 +26,8 @@ import { pinWindowTitle } from "./window-title";
 /** What the capture editor needs. Nothing here can change an existing note. */
 const VAULT_COMMANDS = new Set([
   "binary_file_metadata",
+  "capture_note",
+  "create_issue",
   "create_journal_entry",
   "read_binary_file",
   "save_pasted_image",
@@ -39,6 +42,50 @@ let vault: CaptureState["vault"] = null;
 let openMain: () => void = () => undefined;
 let quitting = false;
 let registered = "";
+/** Copied text the window was given, so it does not come back by itself. */
+let given = "";
+
+const MAX_COPIED = 500_000;
+/** Marks that password managers put on what they copy. */
+const HIDDEN_MARKS = [
+  "org.nspasteboard.ConcealedType",
+  "org.nspasteboard.TransientType",
+  "x-kde-passwordManagerHint",
+];
+
+/** Some desktops let only the window with the focus read the clipboard. */
+async function focused(): Promise<void> {
+  const window = win;
+  if (!window || window.isFocused()) return;
+  await new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, 1500);
+    window.once("focus", () => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+}
+
+async function copiedText(start: boolean): Promise<string> {
+  if (start && !loadSettings(appState.configDir).captureCopiedText) return "";
+  await focused();
+  if (start) {
+    const marked = await Promise.all(
+      HIDDEN_MARKS.map((mark) =>
+        clipboard.has(`electron application/osclipboard;format="${mark}"`),
+      ),
+    );
+    if (marked.includes(true)) return "";
+  }
+  const text = (await clipboard.readText()).replaceAll("\r\n", "\n").trim();
+  if (text.length > MAX_COPIED) {
+    if (start) return "";
+    throw CopperError.invalid("The copied text is too long");
+  }
+  if (start && text === given) return "";
+  given = text;
+  return text;
+}
 
 function otherWindows(): boolean {
   return BrowserWindow.getAllWindows().some(
@@ -119,7 +166,10 @@ export function openCapture(): void {
     win = createWindow();
     return;
   }
-  win.webContents.send(CAPTURE_SHOW_CHANNEL, captureState());
+  win.webContents.send(CAPTURE_SHOW_CHANNEL, {
+    ...captureState(),
+    open: win.isVisible(),
+  } satisfies CaptureState);
   win.show();
   win.focus();
 }
@@ -140,6 +190,7 @@ export async function captureInvoke(
   )
     throw new Error("Untrusted capture sender");
   if (command === "capture_state") return captureState();
+  if (command === "capture_copied_text") return copiedText(args.start === true);
   if (command === "capture_close") {
     hide();
     return null;
@@ -194,7 +245,10 @@ export function installCapture(showMain: () => void): void {
     if (registered) globalShortcut.unregister(registered);
   });
   app.on("browser-window-created", (_event, window) => {
-    if (window !== win) window.on("closed", releaseIfAlone);
+    // This runs while the window is being made, before `win` is set to it.
+    window.on("closed", () => {
+      if (window !== win) releaseIfAlone();
+    });
   });
   syncCaptureShortcut();
 }

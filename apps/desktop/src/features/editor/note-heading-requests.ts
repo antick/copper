@@ -24,3 +24,25 @@ export function takeNoteHeading(vaultId: string, path: string) {
   pending.delete(key);
   return heading;
 }
+
+export interface NoteLine {
+  line: number;
+  /** Text of the line, to find it again after it moved. */
+  raw: string;
+}
+const lines = new Map<string, NoteLine>();
+
+/** Shows a line of a note in the same way. */
+export function requestNoteLine(vaultId: string, path: string, line: NoteLine) {
+  // The editor has no Windows line endings, but the file can.
+  const raw = line.raw.replace(/\r$/, "");
+  lines.set(keyFor(vaultId, path), { ...line, raw });
+  window.dispatchEvent(new Event(NOTE_HEADING_EVENT));
+}
+
+export function takeNoteLine(vaultId: string, path: string) {
+  const key = keyFor(vaultId, path);
+  const line = lines.get(key);
+  lines.delete(key);
+  return line;
+}

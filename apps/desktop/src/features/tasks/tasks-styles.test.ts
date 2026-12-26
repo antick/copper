@@ -7,14 +7,16 @@ function readStyle(name: string) {
 }
 
 describe("Tasks styles", () => {
-  it("keeps pointer cursors and the shared header divider geometry", () => {
+  it("keeps pointer cursors and the shared sheet geometry", () => {
     const controls = readStyle("controls.css");
     const globals = readStyle("globals.css");
     const tasks = readStyle("tasks.css");
     expect(controls).toMatch(/\.copper-icon-button \{[\s\S]*?cursor: pointer;/);
     expect(globals).toMatch(/\.copper-nav-item,[\s\S]*?cursor: pointer;/);
+    // The rail and sidebar share one surface. Only the sheet has an edge.
+    expect(globals).not.toContain(".copper-activity-rail::after");
     expect(globals).toMatch(
-      /\.copper-activity-rail::after \{[\s\S]*?top: var\(--header-height\);/,
+      /aside:first-child \+ \.copper-resizer \+ \*,[\s\S]*?border-left: 1px solid var\(--border-subtle\);[\s\S]*?border-bottom-left-radius: 12px;/,
     );
     expect(tasks).toMatch(
       /\.copper-panes-tasks \{[\s\S]*?grid-template-columns: var\(--tasks-nav-width\) 1px minmax\(0, 1fr\);/,

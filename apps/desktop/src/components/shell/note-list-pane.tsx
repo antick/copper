@@ -200,6 +200,7 @@ export function NoteListPane({
         </p>
       ) : (
         <SearchResults
+          vaultId={vaultId}
           notes={sorted}
           selectedPath={selectedPath}
           onOpen={onOpen ?? (() => undefined)}

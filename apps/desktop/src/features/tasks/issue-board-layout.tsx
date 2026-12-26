@@ -37,6 +37,7 @@ import {
 } from "@/features/tasks/issue-board-dnd";
 import { BoardDropSlot } from "@/features/tasks/issue-board-drop-slot";
 import { attachBoardHorizontalWheel } from "@/features/tasks/issue-board-scroll";
+import { StatusMark } from "@/features/tasks/task-marks";
 import { TASK_VISIBLE_PROPERTIES } from "@/features/tasks/task-selectors";
 import {
   boardColumns,
@@ -136,10 +137,7 @@ function BoardColumn({
             <GripVertical size={14} aria-hidden />
           </button>
         ) : null}
-        <span
-          className="copper-task-column-dot"
-          data-category={column.category}
-        />
+        <StatusMark value={column.id} category={column.category} />
         <span>{column.label}</span>
         <span className="copper-nav-count">{issues.length}</span>
         <span className="copper-task-column-actions">

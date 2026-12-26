@@ -11,6 +11,7 @@ import {
   useSaveSettings,
   useSettings,
 } from "@/features/settings/settings-provider";
+import { TerminalCommandSetting } from "@/features/settings/terminal-command-setting";
 
 export const Route = createFileRoute("/settings/workspace")({
   component: WorkspaceSettings,
@@ -49,6 +50,7 @@ export function WorkspaceSettings() {
       <SettingsSection title="Quick capture">
         <CaptureSetting />
       </SettingsSection>
+      <TerminalCommandSetting />
       <SettingsSection title="Tasks">
         <IssuePrefixSetting />
       </SettingsSection>

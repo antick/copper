@@ -31,6 +31,12 @@ test("the landing page ships working navigation, assets, and honest release link
     /<meta name="description" content="[^"]*notes, tasks, and projects/,
   );
   assert.match(html, /<section id="tasks"/);
+  // The drawings repeat what the text says, so readers can skip them.
+  assert.equal((html.match(/<article class="detail\b/g) ?? []).length, 5);
+  assert.equal(
+    (html.match(/class="detail-art" aria-hidden="true"/g) ?? []).length,
+    5,
+  );
   for (const name of ["editor", "tasks-list", "tasks-board", "settings"]) {
     assert.match(
       html,

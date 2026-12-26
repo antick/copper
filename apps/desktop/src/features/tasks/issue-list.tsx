@@ -23,7 +23,7 @@ import {
   TaskState,
   TaskStatus,
 } from "@/features/tasks/task-ui";
-import { statusLabel } from "@/features/tasks/workflow";
+import { statusLabel, workflowColumn } from "@/features/tasks/workflow";
 import type { IssueColumnId } from "@/lib/copper/task-settings";
 import type {
   TaskIssue,
@@ -277,6 +277,14 @@ export function IssueList({
                     <td>
                       <TaskStatus
                         value={issue.status}
+                        category={
+                          workflowColumn(
+                            issue.status,
+                            projects.find(
+                              (project) => project.id === issue.project,
+                            ),
+                          )?.category
+                        }
                         label={statusLabel(
                           issue.status,
                           projects.find(

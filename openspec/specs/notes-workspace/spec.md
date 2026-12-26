@@ -306,3 +306,53 @@ suggestions without moving or changing files. Links to notes in them SHALL still
 
 - **WHEN** the assistant suggests a folder, or the user adds a file to a board
 - **THEN** hidden folders are not offered, and their names are not sent to the provider
+
+### Requirement: To-dos view
+
+The system SHALL show the checkboxes of all notes in Notes, as Today with overdue ones first,
+Upcoming by day, All by note and Done. To-dos SHALL NOT appear on issue boards.
+
+#### Scenario: Check a to-do
+
+- **WHEN** the user checks a to-do
+- **THEN** only that line of the note changes, and Undo is offered
+
+#### Scenario: The line moved
+
+- **WHEN** lines were added above the to-do since the list was read
+- **THEN** the nearest line with the same text changes
+
+#### Scenario: The line is gone
+
+- **WHEN** no line has that text any more
+- **THEN** nothing is written, the reason is shown and the list is read again
+
+#### Scenario: Move some to-dos to today
+
+- **WHEN** the user moves overdue to-dos to today and some of them can't be changed
+- **THEN** the others are moved, the message says how many of each, and Undo is offered for the moved ones
+
+#### Scenario: Type a due date
+
+- **WHEN** the user types a due date with the keyboard
+- **THEN** it is saved once, after Enter or when the focus leaves, and a half-typed date changes nothing
+
+#### Scenario: Turn into an issue
+
+- **WHEN** the user turns a to-do into an issue
+- **THEN** the issue takes its text, date, priority and tags, and the line becomes a link to the issue
+
+#### Scenario: Open in note
+
+- **WHEN** the user opens a to-do
+- **THEN** its note opens at that line
+
+### Requirement: Details in the note list
+
+The system SHALL show the folder, change time, tags, first image and to-do progress of notes in the
+note list, and the words of the note without Markdown marks.
+
+#### Scenario: Title said twice
+
+- **WHEN** a note starts with a heading that says its file name
+- **THEN** the file name above the note is small, and can still be used to rename it

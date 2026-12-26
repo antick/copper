@@ -5,6 +5,7 @@ export type CommandId =
   | "quick-capture"
   | "new-board"
   | "new-sketch"
+  | "board-from-outline"
   | "new-note-from-template"
   | "new-view"
   | "quiet-writing"
@@ -37,6 +38,8 @@ export type CommandId =
   | "next-issue"
   | "previous-issue"
   | "toggle-tasks-view"
+  | "note-history"
+  | "open-todos"
   | "export-note-pdf"
   | "export-note-html"
   | "open-to-side"
@@ -47,6 +50,7 @@ export type CommandId =
   | "assistant-explain"
   | "assistant-organize"
   | "assistant-links"
+  | "assistant-diagram"
   | "assistant-settings";
 
 export interface CommandDefinition {
@@ -193,6 +197,16 @@ export const commandDefinitions: CommandDefinition[] = [
     shortcut: { mac: "", default: "" },
   },
   {
+    id: "note-history",
+    label: "Version history",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "open-todos",
+    label: "Open To-dos",
+    shortcut: { mac: "", default: "" },
+  },
+  {
     id: "export-note-pdf",
     label: "Export note as PDF",
     shortcut: { mac: "", default: "" },
@@ -205,6 +219,11 @@ export const commandDefinitions: CommandDefinition[] = [
   {
     id: "new-board",
     label: "New board",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "board-from-outline",
+    label: "New board from outline",
     shortcut: { mac: "", default: "" },
   },
   {
@@ -285,6 +304,11 @@ export const commandDefinitions: CommandDefinition[] = [
   {
     id: "assistant-organize",
     label: "Suggest tags, folder and issues with AI",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "assistant-diagram",
+    label: "Draw note as board with AI",
     shortcut: { mac: "", default: "" },
   },
   {
