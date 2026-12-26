@@ -75,6 +75,7 @@
 
 ### Fixed
 
+- Reading mode prefers the full search phrase in table cells and reveals folded equations when a search matches their labels.
 - Mixed search queries skip standalone punctuation when matching terms. Long wiki links retain their full selection even when previews are truncated.
 - Vault search jumps to word prefixes and finds accented spellings. The outline counts repeated links on one line separately and opens the selected citation.
 - Folder moves preserve annotations and report conflicts. A failed search refresh after rename, trash or undo leaves tabs and pins in sync with the files.
