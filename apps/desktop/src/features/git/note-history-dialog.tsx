@@ -5,12 +5,14 @@ import { useEffect, useState } from "react";
 import { showNotice } from "@/components/shell/notice";
 import { IconButton } from "@/components/ui/icon-button";
 import { gitStatusKey } from "@/features/git/use-vault-git";
-import { diffRows } from "@/features/git/version-diff";
+import { type DiffRow, diffRows } from "@/features/git/version-diff";
 import { changeNote } from "@/features/note-views/queries";
 import { copper } from "@/lib/copper";
 import type { GitVersion } from "@/lib/copper/git";
 import { messageOf } from "@/lib/message-of";
 import { fileStem } from "@/lib/paths";
+import { lineChanges, nearChanges } from "../../../shared/line-diff";
+import type { NoteVersion } from "../../../shared/note-version";
 import "./note-history.css";
 
 const SHOW_EVENT = "copper:note-history";
@@ -30,8 +32,23 @@ const TIME = new Intl.DateTimeFormat(undefined, {
   minute: "2-digit",
 });
 
-function byDay(versions: readonly GitVersion[]) {
-  const days: { day: string; versions: GitVersion[] }[] = [];
+/** A version from either place, as the list shows it. */
+interface Version {
+  key: string;
+  date: string | number;
+  name: string;
+  git?: GitVersion;
+  local?: NoteVersion;
+}
+
+const LOCAL_NAMES: Record<NoteVersion["reason"], string> = {
+  edit: "Before a change",
+  encoding: "Before the conversion to UTF-8",
+  agent: "Before a change by another app",
+};
+
+function byDay(versions: readonly Version[]) {
+  const days: { day: string; versions: Version[] }[] = [];
   for (const version of versions) {
     const day = DAY.format(new Date(version.date));
     const last = days.at(-1);
@@ -41,7 +58,10 @@ function byDay(versions: readonly GitVersion[]) {
   return days;
 }
 
-/** Shows what a note said in earlier commits and can bring a version back. */
+/**
+ * Shows what a note said earlier and can bring a version back. Versions come
+ * from Copper, which keeps them on this computer, and from Git.
+ */
 export function NoteHistoryDialog({ vaultId }: { vaultId: string }) {
   const [path, setPath] = useState<string | null>(null);
   useEffect(() => {
@@ -94,18 +114,61 @@ function NoteHistory({
     // A push or an outside commit adds versions.
     staleTime: 0,
   });
-  const versions = history.data ?? [];
+  const local = useQuery({
+    queryKey: ["vault", vaultId, "versions", path],
+    queryFn: () => copper.files.versions(vaultId, path),
+    staleTime: 0,
+  });
+  const [chosen, setSource] = useState<"local" | "git">();
+  const source = chosen ?? (local.data?.length === 0 ? "git" : "local");
+  const versions: Version[] =
+    source === "git"
+      ? (history.data ?? []).map((git) => ({
+          key: git.commit,
+          date: git.date,
+          name: git.subject || "No message",
+          git,
+        }))
+      : (local.data ?? []).map((item) => ({
+          key: String(item.id),
+          date: item.saved,
+          name: LOCAL_NAMES[item.reason],
+          local: item,
+        }));
   const [picked, setPicked] = useState<string>();
   const [mode, setMode] = useState<"changes" | "text">("changes");
   const [busy, setBusy] = useState(false);
-  const version =
-    versions.find((item) => item.commit === picked) ?? versions[0];
+  const version = versions.find((item) => item.key === picked) ?? versions[0];
   const contents = useQuery({
-    queryKey: ["vault", vaultId, "git-version", version?.commit, version?.path],
-    queryFn: () => copper.git.version(vaultId, version as GitVersion),
+    queryKey: ["vault", vaultId, "version", source, path, version?.key],
+    queryFn: async (): Promise<{
+      text: string | null;
+      unreadable?: boolean;
+      rows: DiffRow[] | null;
+    }> => {
+      if (version?.git) {
+        const { diff, ...rest } = await copper.git.version(
+          vaultId,
+          version.git,
+        );
+        return { ...rest, rows: diff === null ? null : diffRows(diff) };
+      }
+      const id = version?.local?.id ?? 0;
+      const [text, [now]] = await Promise.all([
+        copper.files.versionText(vaultId, path, id),
+        copper.files.read(vaultId, path),
+      ]);
+      const changes = lineChanges(text, now);
+      return {
+        text,
+        rows: changes.every(({ kind }) => kind === "same")
+          ? []
+          : nearChanges(changes),
+      };
+    },
     enabled: Boolean(version),
-    // A commit never changes.
-    staleTime: Number.POSITIVE_INFINITY,
+    // A commit never changes. A kept version is compared with the note now.
+    staleTime: source === "git" ? Number.POSITIVE_INFINITY : 0,
   });
   const text = contents.data?.text ?? null;
 
@@ -158,20 +221,47 @@ function NoteHistory({
       <header className="copper-history-header">
         <Dialog.Title>Version history</Dialog.Title>
         <span>{fileStem(path)}</span>
+        {ready || local.data?.length ? (
+          <fieldset className="copper-view-switch" aria-label="Versions from">
+            <button
+              type="button"
+              aria-pressed={source === "local"}
+              onClick={() => setSource("local")}
+            >
+              This computer
+            </button>
+            <button
+              type="button"
+              aria-pressed={source === "git"}
+              onClick={() => setSource("git")}
+            >
+              Git
+            </button>
+          </fieldset>
+        ) : null}
         <IconButton label="Close version history" onClick={onClose}>
           <X size={16} strokeWidth={1.75} />
         </IconButton>
       </header>
-      {!ready || versions.length === 0 ? (
+      {versions.length === 0 ? (
         <div className="copper-history-empty" role="status">
-          {status.isPending || (ready && history.isPending) ? (
+          {local.isPending ||
+          (source === "git" &&
+            (status.isPending || (ready && history.isPending))) ? (
             "Loading versions…"
+          ) : source === "local" ? (
+            local.isError ? (
+              `Couldn’t read the versions: ${messageOf(local.error)}`
+            ) : (
+              "No versions yet. Copper keeps one when you start to change this note."
+            )
           ) : status.isError || history.isError ? (
             `Couldn’t read the history: ${messageOf(status.error ?? history.error)}`
           ) : status.data?.kind === "untrusted" ? (
             <>
               <p>
-                Copper reads versions from Git, which is off for this Vault.
+                Copper keeps a version when you start to change this note. It
+                can also read versions from Git, which is off for this Vault.
               </p>
               <button
                 type="button"
@@ -197,7 +287,7 @@ function NoteHistory({
           ) : ready ? (
             "No versions yet. A version is saved each time you commit this note."
           ) : (
-            "Versions come from Git, and this Vault is not a Git repository."
+            "No versions yet. Copper keeps one when you start to change this note."
           )}
         </div>
       ) : (
@@ -249,7 +339,10 @@ function NoteHistory({
                   <pre>{text}</pre>
                 )
               ) : (
-                <VersionChanges diff={contents.data?.diff ?? null} />
+                <VersionChanges
+                  rows={contents.data?.rows ?? null}
+                  since={source === "local"}
+                />
               )}
             </div>
           </section>
@@ -259,18 +352,22 @@ function NoteHistory({
                 <h3>{day}</h3>
                 <ul>
                   {items.map((item) => (
-                    <li key={item.commit}>
+                    <li key={item.key}>
                       <button
                         type="button"
                         aria-current={item === version ? "true" : undefined}
-                        onClick={() => setPicked(item.commit)}
+                        onClick={() => setPicked(item.key)}
                       >
-                        <strong>{item.subject || "No message"}</strong>
+                        <strong>{item.name}</strong>
                         <span>
                           {TIME.format(new Date(item.date))}
-                          {item.added ? <ins>+{item.added}</ins> : null}
-                          {item.removed ? <del>−{item.removed}</del> : null}
-                          {item.from ? <em>Renamed</em> : null}
+                          {item.git?.added ? (
+                            <ins>+{item.git.added}</ins>
+                          ) : null}
+                          {item.git?.removed ? (
+                            <del>−{item.git.removed}</del>
+                          ) : null}
+                          {item.git?.from ? <em>Renamed</em> : null}
                         </span>
                       </button>
                     </li>
@@ -285,18 +382,30 @@ function NoteHistory({
   );
 }
 
-function VersionChanges({ diff }: { diff: string | null }) {
-  if (diff === null)
+function VersionChanges({
+  rows,
+  since,
+}: {
+  rows: DiffRow[] | null;
+  since: boolean;
+}) {
+  if (rows === null)
     return (
       <p className="copper-empty">
         This change is too large to show. The full text is under This version.
       </p>
     );
-  const rows = diffRows(diff);
   if (rows.length === 0)
-    return <p className="copper-empty">Only the name of the note changed.</p>;
+    return (
+      <p className="copper-empty">
+        {since
+          ? "The note says the same now."
+          : "Only the name of the note changed."}
+      </p>
+    );
   return (
     <div className="copper-history-diff">
+      {since ? <p>What changed since then</p> : null}
       {rows.map((row, index) =>
         row.kind === "gap" ? (
           // biome-ignore lint/suspicious/noArrayIndexKey: rows of one commit never move.

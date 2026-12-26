@@ -34,6 +34,7 @@ import {
   installUpdate,
   onUpdateEvent,
 } from "./updater";
+import { startKeepingVersions } from "./versions";
 import { installViewer } from "./viewer";
 import { setWatchWindow } from "./watch";
 import { createMainWindow } from "./window";
@@ -60,6 +61,7 @@ function readyPaths(): void {
   appState.dataDir = userData;
   appState.configDir = userData;
   appState.vaults = new VaultManager(userData);
+  startKeepingVersions();
 }
 
 ipcMain.handle(

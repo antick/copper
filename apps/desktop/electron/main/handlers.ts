@@ -6,6 +6,7 @@ import {
   TODO_PRIORITIES,
   type TodoChange,
 } from "../../shared/note-todos";
+import { isTextEncoding } from "../../shared/text-encoding";
 import type { WebClip } from "../../shared/web-clip";
 import { followRecapFolders } from "../native/assistant/config";
 import { backlinksFor } from "../native/backlinks";
@@ -17,10 +18,12 @@ import { moveProperty, updateProperties } from "../native/files/properties";
 import {
   archiveFile,
   binaryMetadata,
+  convertToUtf8,
   createFile,
   createFolder,
   readBinaryFile,
   readFile,
+  readText,
   restoreFile,
   saveFile,
   trashPath,
@@ -120,6 +123,8 @@ import { APP_IDENTITY } from "./identity";
 import { mainWindow } from "./security";
 import { addSpellingWord, syncSpellChecker } from "./spelling";
 import { appState } from "./state";
+import { moveToTrash } from "./vault-trash";
+import { followVersions, listNoteVersions, noteVersionText } from "./versions";
 import { stopVaultWatcher, watchVault } from "./watch";
 
 function vaultRoot(vaultId: string): string {
@@ -139,17 +144,6 @@ function hiddenFolders(): string[] {
 
 function templatesFolder(): string {
   return loadSettings(appState.configDir).templatesFolder;
-}
-
-async function moveToTrash(absolute: string) {
-  const { default: trash } = await import("trash");
-  try {
-    await trash([absolute]);
-  } catch (error) {
-    throw CopperError.io(
-      `Could not move item to system Trash: ${error instanceof Error ? error.message : String(error)}`,
-    );
-  }
 }
 
 const todoPlace = (args: Record<string, unknown>): TodoPlace => ({
@@ -244,7 +238,29 @@ export async function handleCommand(
     case "resolve_path":
       return resolveInVault(vaultRoot(str("vaultId")), str("path"));
     case "read_file":
-      return readFile(vaultRoot(str("vaultId")), str("path"));
+      return readText(
+        vaultRoot(str("vaultId")),
+        str("path"),
+        isTextEncoding(args.encoding) ? args.encoding : undefined,
+      );
+    case "convert_to_utf8":
+      if (!isTextEncoding(args.encoding))
+        throw CopperError.invalid("Unknown text encoding");
+      return convertToUtf8(
+        vaultRoot(str("vaultId")),
+        str("path"),
+        args.encoding,
+        str("expectedHash"),
+      );
+    case "list_note_versions":
+      return listNoteVersions(str("vaultId"), str("path"));
+    case "note_version_text":
+      return noteVersionText(
+        str("vaultId"),
+        str("path"),
+        Number(args.version),
+        isTextEncoding(args.encoding) ? args.encoding : undefined,
+      );
     case "binary_file_metadata":
       return binaryMetadata(vaultRoot(str("vaultId")), str("path"));
     case "read_binary_file":
@@ -296,14 +312,19 @@ export async function handleCommand(
         // The rename worked. Settings still show the folder a recap uses.
         console.error("Couldn’t update the recap folders:", error);
       }
+      followVersions(str("vaultId"), str("from"), renamed.path);
       return renamed;
     }
     case "archive_file":
-      return archiveFile(vaultRoot(str("vaultId")), str("path"));
-    case "restore_file":
-      return restoreFile(vaultRoot(str("vaultId")), str("path"));
+    case "restore_file": {
+      const move = command === "archive_file" ? archiveFile : restoreFile;
+      const moved = move(vaultRoot(str("vaultId")), str("path"));
+      followVersions(str("vaultId"), str("path"), moved);
+      return moved;
+    }
     case "trash_path": {
-      await trashPath(vaultRoot(str("vaultId")), str("path"), moveToTrash);
+      const root = vaultRoot(str("vaultId"));
+      await trashPath(root, str("path"), moveToTrash(root));
       return null;
     }
     case "import_attachment": {
@@ -469,7 +490,7 @@ export async function handleCommand(
       return trashUnusedImages(
         vaultRoot(str("vaultId")),
         args.paths as string[],
-        moveToTrash,
+        moveToTrash(vaultRoot(str("vaultId"))),
       );
     case "list_note_records":
       return noteRecords(dbPath(str("vaultId")), str("query"), hiddenFolders());
@@ -661,20 +682,12 @@ export async function handleCommand(
       );
       return null;
     case "delete_project": {
-      const { default: trash } = await import("trash");
+      const root = vaultRoot(str("vaultId"));
       await deleteProject(
-        vaultRoot(str("vaultId")),
+        root,
         dbPath(str("vaultId")),
         str("id"),
-        async (absolute) => {
-          try {
-            await trash([absolute]);
-          } catch (error) {
-            throw CopperError.io(
-              `Could not move project to system Trash: ${error instanceof Error ? error.message : String(error)}`,
-            );
-          }
-        },
+        moveToTrash(root),
       );
       return null;
     }
@@ -719,20 +732,12 @@ export async function handleCommand(
         str("path"),
       );
     case "delete_journal_entry": {
-      const { default: trash } = await import("trash");
+      const root = vaultRoot(str("vaultId"));
       return deleteJournalEntry(
-        vaultRoot(str("vaultId")),
+        root,
         dbPath(str("vaultId")),
         str("path"),
-        async (absolute) => {
-          try {
-            await trash([absolute]);
-          } catch (error) {
-            throw CopperError.io(
-              `Could not move entry to system Trash: ${error instanceof Error ? error.message : String(error)}`,
-            );
-          }
-        },
+        moveToTrash(root),
       );
     }
     case "git_enable": {

@@ -28,6 +28,7 @@ import { firstImage } from "../note-image";
 import { isInsideRoot, resolveInVault, toPosix } from "../path";
 import { migrateTaskStorage } from "../tasks/storage";
 import { fallbackTaskId } from "../tasks/task-identity";
+import { plainForm } from "../text-form";
 import { deleteBoard, isBoardPath, writeBoardIndex } from "./board-index";
 import { isIndexBusy, openIndex } from "./db";
 import {
@@ -167,6 +168,8 @@ function writeFileIndex(
     return;
   }
   const hash = crypto.createHash("sha256").update(source).digest("hex");
+  // Windows line endings would end up in titles, properties and lines.
+  source = plainForm(source);
   let parsed: ReturnType<typeof parseFrontmatter>;
   try {
     parsed = parseFrontmatter(source);

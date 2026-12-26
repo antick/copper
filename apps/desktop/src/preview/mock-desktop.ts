@@ -859,6 +859,8 @@ function dispatch(cmd: string, args?: Record<string, unknown>): unknown {
       const note = dispatch("read_file", { path });
       return issue ? { issue, note } : note;
     }
+    case "list_note_versions":
+      return [];
     case "git_history":
       return PREVIEW_VERSIONS;
     case "git_version": {

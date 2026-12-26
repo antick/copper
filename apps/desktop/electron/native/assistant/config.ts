@@ -11,7 +11,7 @@ import {
   folderAfterRename,
   validateNoteFolder,
 } from "../../../src/lib/copper/attachment-folder";
-import { atomicWrite } from "../atomic-write";
+import { atomicWrite, PRIVATE_FILE } from "../atomic-write";
 import { CopperError } from "../errors";
 import { isPrivateAddress } from "../web-fetch";
 
@@ -137,7 +137,12 @@ export function saveAssistantConfig(
   value: unknown,
 ): AssistantConfig {
   const config = normalizeAssistantConfig(value);
-  atomicWrite(configPath(dir), `${JSON.stringify(config, null, 2)}\n`);
+  atomicWrite(
+    configPath(dir),
+    `${JSON.stringify(config, null, 2)}\n`,
+    undefined,
+    PRIVATE_FILE,
+  );
   return config;
 }
 

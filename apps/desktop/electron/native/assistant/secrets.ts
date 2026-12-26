@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { AssistantProviderId } from "../../../shared/assistant";
-import { atomicWrite } from "../atomic-write";
+import { atomicWrite, PRIVATE_FILE } from "../atomic-write";
 import { CopperError } from "../errors";
 
 /** The operating system's secure storage, or a stand-in for tests. */
@@ -95,6 +95,8 @@ export class SecretStore {
     atomicWrite(
       this.file,
       `${JSON.stringify({ version: 1, data: data.toString("base64") })}\n`,
+      undefined,
+      PRIVATE_FILE,
     );
   }
 }

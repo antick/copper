@@ -209,7 +209,7 @@ export function validatePdfSignature(bytes: Buffer): void {
   }
 }
 
-function isUtf8(bytes: Buffer): boolean {
+export function isUtf8(bytes: Buffer): boolean {
   try {
     const decoded = bytes.toString("utf8");
     return Buffer.from(decoded, "utf8").equals(bytes);

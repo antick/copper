@@ -25,6 +25,7 @@ import {
   waitForDocumentWrite,
 } from "@/features/editor/document-write-lock";
 import { EditorContextMenu } from "@/features/editor/editor-context-menu";
+import { EncodingBanner } from "@/features/editor/encoding-banner";
 import type { EditorLink } from "@/features/editor/extensions/link-clicks";
 import { suggestedLink } from "@/features/editor/extensions/link-completions";
 import {
@@ -194,7 +195,10 @@ export function CopperEditor({
         current.current.document.acceptRevision(detail.payload[1]);
         syncCopperEditorDocument(view, detail.payload[0]);
       }
-      setCopperEditorReadOnly(view, detail.locked);
+      setCopperEditorReadOnly(
+        view,
+        detail.locked || Boolean(current.current.document.encoding),
+      );
     };
     window.addEventListener(DOCUMENT_WRITE_EVENT, write);
     window.addEventListener("copper:save-document", flush);
@@ -596,7 +600,10 @@ export function CopperEditor({
     viewRef.current = view;
     setView(view);
     setBoards(boardsOf(view.state));
-    setCopperEditorReadOnly(view, isDocumentWriteLocked(vaultId, path));
+    setCopperEditorReadOnly(
+      view,
+      Boolean(payload[1].encoding) || isDocumentWriteLocked(vaultId, path),
+    );
   }, [
     document.query.data,
     document.draft,
@@ -611,6 +618,14 @@ export function CopperEditor({
     settings.wrapping,
     vaultId,
   ]);
+
+  useEffect(() => {
+    if (view)
+      setCopperEditorReadOnly(
+        view,
+        Boolean(document.encoding) || isDocumentWriteLocked(vaultId, path),
+      );
+  }, [view, document.encoding, vaultId, path]);
 
   useLayoutEffect(() => {
     if (!document.missing) return;
@@ -683,6 +698,13 @@ export function CopperEditor({
         onReload={document.reload}
         onKeep={document.keep}
       />
+      {document.encoding ? (
+        <EncodingBanner
+          encoding={document.encoding}
+          onPick={document.readAs}
+          onConvert={document.convertToUtf8}
+        />
+      ) : null}
       {document.error && !document.conflict ? (
         <div role="alert" className="copper-conflict-banner">
           {document.error} Your draft is kept.{" "}

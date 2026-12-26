@@ -29,6 +29,7 @@ import {
   DOCUMENT_SAVE_DELAY_MS,
   MISSING_DOCUMENT_MESSAGE,
 } from "../../../shared/document-save";
+import type { TextEncodingId } from "../../../shared/text-encoding";
 
 export type DocumentSaveStatus = "saved" | "dirty" | "saving" | "error";
 
@@ -60,7 +61,15 @@ export function useEditorDocument(
   callbacks.current = { onSaveStatus };
   const query = useQuery({
     queryKey: fileKeys.detail(vaultId, path),
-    queryFn: () => copper.files.read(vaultId, path),
+    // A file that is not UTF-8 keeps the encoding that was picked for it.
+    queryFn: () =>
+      copper.files.read(
+        vaultId,
+        path,
+        client.getQueryData<[string, DiskRevision]>(
+          fileKeys.detail(vaultId, path),
+        )?.[1].encoding,
+      ),
     refetchOnMount: "always",
   });
 
@@ -258,6 +267,29 @@ export function useEditorDocument(
     setError(null);
   }
 
+  /** Reads the file again as if it was written in another encoding. */
+  async function readAs(encoding: TextEncodingId) {
+    const payload = await copper.files.read(vaultId, path, encoding);
+    revision.current = payload[1];
+    client.setQueryData(fileKeys.detail(vaultId, path), payload);
+  }
+
+  async function convertToUtf8() {
+    const now = client.getQueryData<[string, DiskRevision]>(
+      fileKeys.detail(vaultId, path),
+    );
+    if (!now?.[1].encoding) return;
+    markCopperSave(vaultId, path);
+    const saved = await copper.files.convertToUtf8(
+      vaultId,
+      path,
+      now[1].encoding,
+      now[1].hash,
+    );
+    revision.current = saved;
+    client.setQueryData(fileKeys.detail(vaultId, path), [now[0], saved]);
+  }
+
   function discardRecovery(contents: string) {
     scheduleSave.cancel();
     clearDocumentDraft(key, contents);
@@ -281,6 +313,9 @@ export function useEditorDocument(
     changed,
     reload,
     keep,
+    encoding: query.data?.[1].encoding,
+    readAs,
+    convertToUtf8,
     discardRecovery,
     scheduleSave,
     draft,

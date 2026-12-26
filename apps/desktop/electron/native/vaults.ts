@@ -83,6 +83,11 @@ export class VaultManager {
     return info;
   }
 
+  findByPath(root: string): VaultInfo | undefined {
+    for (const info of this.open.values()) if (info.path === root) return info;
+    return undefined;
+  }
+
   listRecent(): VaultInfo[] {
     return this.readRecent().vaults.filter((item) => {
       try {

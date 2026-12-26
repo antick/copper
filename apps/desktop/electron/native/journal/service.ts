@@ -27,6 +27,7 @@ import {
   writeFrontmatter,
 } from "../markdown/frontmatter";
 import { resolveInVault, toPosix } from "../path";
+import { plainForm } from "../text-form";
 
 export interface JournalEntry {
   id: string;
@@ -94,7 +95,8 @@ function entryFrom(
   source: string,
   hash: string,
 ): JournalEntry {
-  const parsed = parseFrontmatter(source);
+  // Entries are shown and changed with plain line endings.
+  const parsed = parseFrontmatter(plainForm(source));
   const id = path.posix.basename(relative, ".md");
   const created =
     typeof parsed.values.created === "string"

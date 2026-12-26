@@ -1,9 +1,11 @@
 import type { FileTreeNode } from "@/features/file-tree/types";
 import { copperInvoke } from "@/lib/copper/invoke";
+import type { NoteVersion } from "../../../shared/note-version";
 import {
   MAX_PASTED_IMAGE_BYTES,
   PASTED_IMAGE_TOO_LARGE,
 } from "../../../shared/pasted-image";
+import type { TextEncodingId } from "../../../shared/text-encoding";
 import type { UnusedImage } from "../../../shared/unused-image";
 
 export interface DiskRevision {
@@ -11,6 +13,8 @@ export interface DiskRevision {
   size: number;
   mtimeNs: number;
   hash: string;
+  /** Set when the file is not UTF-8. It is shown, but not edited. */
+  encoding?: TextEncodingId;
 }
 
 export function tree(vaultId: string): Promise<FileTreeNode> {
@@ -20,11 +24,37 @@ export function tree(vaultId: string): Promise<FileTreeNode> {
 export function read(
   vaultId: string,
   path: string,
+  encoding?: TextEncodingId,
 ): Promise<[string, DiskRevision]> {
   return copperInvoke<[string, DiskRevision]>("read_file", {
     vaultId,
     path,
+    ...(encoding ? { encoding } : {}),
   });
+}
+
+/** Writes a file in another encoding again as UTF-8. */
+export function convertToUtf8(
+  vaultId: string,
+  path: string,
+  encoding: TextEncodingId,
+  expectedHash: string,
+): Promise<DiskRevision> {
+  return copperInvoke<DiskRevision>("convert_to_utf8", {
+    vaultId,
+    path,
+    encoding,
+    expectedHash,
+  });
+}
+
+/** Earlier texts that Copper kept on this computer, newest first. */
+export function versions(vaultId: string, path: string) {
+  return copperInvoke<NoteVersion[]>("list_note_versions", { vaultId, path });
+}
+
+export function versionText(vaultId: string, path: string, version: number) {
+  return copperInvoke<string>("note_version_text", { vaultId, path, version });
 }
 
 export interface BinaryFileMetadata {
