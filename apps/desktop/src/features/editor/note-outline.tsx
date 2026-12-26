@@ -1,7 +1,7 @@
 import type { EditorView } from "@codemirror/view";
 import * as Popover from "@radix-ui/react-popover";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   goToHeading,
   headingAt,
@@ -36,7 +36,7 @@ export function NoteOutline({
   const [headings, setHeadings] = useState<NoteHeading[]>(() =>
     noteHeadings(view.state),
   );
-  const resolveHeading = headingResolver(headings);
+  const resolveHeading = useMemo(() => headingResolver(headings), [headings]);
   const references = new Map<number, NonNullable<typeof links.data>>();
   for (const link of links.data ?? []) {
     if (!link.targetHeading) continue;

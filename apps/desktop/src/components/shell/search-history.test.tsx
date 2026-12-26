@@ -88,30 +88,37 @@ it("counts formatted headings and hyphenated references at the resolved outline 
   ).toHaveTextContent("1");
 });
 
-it("counts and opens the second occurrence of a repeated heading", async () => {
-  resetAppShellMocks();
-  const mocks = getAppShellMocks();
-  mocks.noteText = "## Budget\nFirst\n## Budget\nSecond";
-  mocks.backlinks = [
-    { sourcePath: "Guide.md", targetRaw: "Copper", targetHeading: "budget-1" },
-  ];
-  renderShell({ realEditor: true });
-  const user = userEvent.setup();
-  await user.click(await screen.findByText("Copper MVP"));
-  const outline = await screen.findByRole("navigation", {
-    name: "Note outline",
-  });
-  const entries = within(outline).getAllByRole("listitem");
-  expect(
-    within(entries[1]).getByLabelText("1 reference to Budget"),
-  ).toHaveTextContent("1");
-  expect(
-    within(entries[0]).queryByLabelText("1 reference to Budget"),
-  ).toBeNull();
-  await user.click(within(entries[1]).getByRole("button", { name: "Budget" }));
-  const host = await screen.findByTestId("copper-editor");
-  const editor = host.querySelector<HTMLElement>(".cm-editor");
-  const view = editor && EditorView.findFromDOM(editor);
-  if (!view) throw Error("Missing editor");
-  expect(view.state.selection.main.head).toBe(view.state.doc.line(3).to);
-});
+it.each(["Budget", "_Budget_", "[Budget](prices.md)"])(
+  "counts and opens the second occurrence of %s",
+  async (label) => {
+    resetAppShellMocks();
+    const mocks = getAppShellMocks();
+    mocks.noteText = `## ${label}\nFirst\n## ${label}\nSecond`;
+    mocks.backlinks = [
+      {
+        sourcePath: "Guide.md",
+        targetRaw: "Copper",
+        targetHeading: "budget-1",
+      },
+    ];
+    renderShell({ realEditor: true });
+    const user = userEvent.setup();
+    await user.click(await screen.findByText("Copper MVP"));
+    const outline = await screen.findByRole("navigation", {
+      name: "Note outline",
+    });
+    const entries = within(outline).getAllByRole("listitem");
+    expect(
+      within(entries[1]).getByLabelText(`1 reference to ${label}`),
+    ).toHaveTextContent("1");
+    expect(
+      within(entries[0]).queryByLabelText(`1 reference to ${label}`),
+    ).toBeNull();
+    await user.click(within(entries[1]).getByRole("button", { name: label }));
+    const host = await screen.findByTestId("copper-editor");
+    const editor = host.querySelector<HTMLElement>(".cm-editor");
+    const view = editor && EditorView.findFromDOM(editor);
+    if (!view) throw Error("Missing editor");
+    expect(view.state.selection.main.head).toBe(view.state.doc.line(3).to);
+  },
+);

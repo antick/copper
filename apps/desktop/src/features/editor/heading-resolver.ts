@@ -1,3 +1,16 @@
+import MarkdownIt from "markdown-it";
+
+const markdown = new MarkdownIt();
+
+/** Match the text a reader sees, excluding delimiters and link destinations. */
+function visibleLabel(source: string) {
+  const tokens = markdown.parseInline(source, {})[0]?.children ?? [];
+  return tokens
+    .filter((token) => token.type === "text" || token.type === "code_inline")
+    .map((token) => token.content)
+    .join("");
+}
+
 const plain = (text: string) =>
   text
     .toLowerCase()
@@ -26,7 +39,10 @@ export function headingResolver<T extends { text: string; id?: string }>(
   const exact = new Map<string, T>();
   const normalized = new Map<string, T>();
   for (const heading of headings) {
-    anchors.set(heading.id ?? headingId(heading.text, used), heading);
+    anchors.set(
+      heading.id ?? headingId(visibleLabel(heading.text), used),
+      heading,
+    );
     const key = plain(heading.text);
     if (!exact.has(heading.text)) exact.set(heading.text, heading);
     if (!normalized.has(key)) normalized.set(key, heading);

@@ -113,6 +113,11 @@ describe("templates", () => {
 });
 
 describe("headings", () => {
+  it("numbers visible headings across different Markdown styles", () => {
+    const { state } = editor("## _Budget_\n## [Budget](prices.md)\n## Budget");
+    for (const [i, name] of ["budget", "budget-1", "budget-2"].entries())
+      expect(findHeading(state, name)?.from).toBe(state.doc.line(i + 1).from);
+  });
   it("prefers a generated duplicate ID over a later exact heading name", () => {
     const { state } = editor("## Budget\n## Budget\n## budget-1");
     expect(findHeading(state, "budget-1")?.from).toBe(state.doc.line(2).from);
