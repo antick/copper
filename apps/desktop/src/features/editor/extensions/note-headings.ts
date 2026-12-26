@@ -6,6 +6,7 @@ import {
 } from "@/features/editor/extensions/fence-blocks";
 import { frontmatterEnd } from "@/features/editor/extensions/live-preview-decorations";
 import { drawnBoards } from "@/features/editor/extensions/task-boards";
+import { headingResolver } from "../heading-resolver";
 
 export interface NoteHeading {
   level: number;
@@ -57,25 +58,7 @@ export function goToHeading(view: EditorView, from: number) {
   view.focus();
 }
 
-const plain = (text: string) =>
-  text
-    .toLowerCase()
-    .replace(/[*_`~]/g, "")
-    .replace(/[\s-]+/g, " ")
-    .trim();
-
 /** Finds the heading a link such as `[[Note#Heading]]` names. */
 export function findHeading(state: EditorState, name: string) {
   return headingResolver(noteHeadings(state))(name);
-}
-
-export function headingResolver(headings: NoteHeading[]) {
-  const exact = new Map<string, NoteHeading>();
-  const normalized = new Map<string, NoteHeading>();
-  for (const heading of headings) {
-    const key = plain(heading.text);
-    if (!exact.has(heading.text)) exact.set(heading.text, heading);
-    if (!normalized.has(key)) normalized.set(key, heading);
-  }
-  return (name: string) => exact.get(name) ?? normalized.get(plain(name));
 }

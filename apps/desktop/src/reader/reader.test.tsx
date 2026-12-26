@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { BacklinkButton } from "../features/backlinks/backlink-button";
+import { requestNoteHeading } from "../features/editor/note-heading-requests";
 import { trackReader } from "../features/editor/reading-location";
 import { Reader } from "./reader";
 import { renderDocument } from "./render";
@@ -104,4 +105,22 @@ it("opens the indexed occurrence of a labelled wiki link inside a folded section
   expect(first.scrollIntoView).not.toHaveBeenCalled();
   expect(last).toBeVisible();
   expect(last.scrollIntoView).toHaveBeenCalled();
+});
+
+it("follows copied ids and exact heading names without matching earlier prefixes", () => {
+  const { container } = read(
+    "# Planning\nEarlier\n# Plan\nDetails\n## Next Steps\nLater\n## Next Steps\nLast",
+  );
+  for (const [name, id] of [
+    ["Plan", "plan"],
+    ["next-steps", "next-steps"],
+    ["next-steps-1", "next-steps-1"],
+    ["NEXT-STEPS", "next-steps"],
+  ]) {
+    const target = container.querySelector<HTMLElement>(`#${id}`);
+    if (!target) throw Error(`Missing heading ${id}`);
+    target.scrollIntoView = vi.fn();
+    requestNoteHeading("v", "test.md", name);
+    expect(target.scrollIntoView).toHaveBeenCalledOnce();
+  }
 });

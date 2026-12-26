@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from "react";
 import {
   goToHeading,
   headingAt,
-  headingResolver,
   type NoteHeading,
   noteHeadings,
 } from "@/features/editor/extensions/note-headings";
@@ -13,6 +12,7 @@ import { OUTLINE_EVENT } from "@/features/editor/outline-event";
 import { copper } from "@/lib/copper";
 import { BacklinkButton } from "../backlinks/backlink-button";
 import { fileKeys } from "./file-keys";
+import { headingResolver } from "./heading-resolver";
 import { SECTION_JUMP } from "./reading-location";
 
 const MAX_TICKS = 40;
