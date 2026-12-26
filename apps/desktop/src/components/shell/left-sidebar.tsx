@@ -9,8 +9,10 @@ import {
   Star,
   StickyNote,
   Table2,
+  Waypoints,
 } from "lucide-react";
 import { type ComponentProps, useRef } from "react";
+import { MAP_NAV } from "@/components/shell/note-pages";
 import { TitleRegion } from "@/components/shell/title-region";
 import { useFileNameDialog } from "@/features/file-tree/file-name-dialog";
 import { childPath } from "@/features/file-tree/file-names";
@@ -36,6 +38,7 @@ const NAV = [
   { id: "all", label: "All Notes", icon: StickyNote },
   { id: "favorites", label: "Favorites", icon: Star },
   { id: TODOS_NAV, label: "To-dos", icon: ListTodo },
+  { id: MAP_NAV, label: "Map", icon: Waypoints },
 ] as const;
 
 type FolderLookProps = Pick<
@@ -109,7 +112,7 @@ export function LeftSidebar({
   const all = useNoteList(vaultId, "all", "");
   const todos = useNoteTodos(vaultId);
   const { templatesFolder } = useSettings();
-  const counts = {
+  const counts: Partial<Record<string, number>> = {
     all: withoutTemplates(all.data ?? [], templatesFolder).length,
     favorites: favorites?.length ?? 0,
     [TODOS_NAV]: (todos.data ?? []).filter((todo) => !todo.done).length,
@@ -143,7 +146,9 @@ export function LeftSidebar({
                 >
                   <Icon size={14} strokeWidth={1.75} />
                   {item.label}
-                  <span className="copper-nav-count">{count}</span>
+                  {count === undefined ? null : (
+                    <span className="copper-nav-count">{count}</span>
+                  )}
                 </button>
               </li>
             );

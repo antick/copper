@@ -1,4 +1,9 @@
-import { type EditorState, type Range, StateField } from "@codemirror/state";
+import {
+  type EditorState,
+  Facet,
+  type Range,
+  StateField,
+} from "@codemirror/state";
 import {
   type Command,
   Decoration,
@@ -25,16 +30,25 @@ import {
   noteHeadings,
 } from "@/features/editor/extensions/note-headings";
 import { shouldLimitDecorations } from "@/features/editor/extensions/performance-mode";
+import type { EmbedView } from "@/features/embeds/embed-view";
 import { inlineFormulas, typeset } from "@/features/formulas/formula";
+import { wikiLinkParts } from "../../../../shared/note-links";
+import { IMAGE_FILE } from "../../../../shared/note-syntax";
 
 export interface LiveBlock {
-  kind: "diagram" | "formula" | "contents";
+  kind: "diagram" | "formula" | "contents" | "embed";
   from: number;
   to: number;
   source: string;
 }
 
-/** Diagrams and formulas that take whole lines. */
+/** Shows the note that a line such as `![[Note]]` names. */
+export const embedLoader = Facet.define<
+  (target: string, resized: () => void) => EmbedView,
+  ((target: string, resized: () => void) => EmbedView) | undefined
+>({ combine: (values) => values[0] });
+
+/** Diagrams, formulas and other notes that take whole lines. */
 export function findLiveBlocks(state: EditorState): LiveBlock[] {
   if (shouldLimitDecorations(state)) return [];
   const { doc } = state;
@@ -59,6 +73,7 @@ export function findLiveBlocks(state: EditorState): LiveBlock[] {
     });
   }
   const skip = frontmatterEnd(doc);
+  const embeds = Boolean(state.facet(embedLoader));
   let fence = 0;
   let start = 0;
   let from = 0;
@@ -105,6 +120,20 @@ export function findLiveBlocks(state: EditorState): LiveBlock[] {
             .map(({ level, label, id }) => [level, label.trim(), id]),
         ),
       });
+    } else if (embeds && line.startsWith("![[")) {
+      const inner = /^!\[\[([^[\]]+)\]\]$/.exec(line)?.[1];
+      const parts = inner && wikiLinkParts(inner);
+      if (
+        parts &&
+        (parts.note || parts.heading) &&
+        !IMAGE_FILE.test(parts.note)
+      )
+        blocks.push({
+          kind: "embed",
+          from: at,
+          to: at + text.length,
+          source: parts.note + parts.heading,
+        });
     } else if (/^ {0,3}\$\$/.test(text)) {
       if (line.length > 4 && line.endsWith("$$"))
         blocks.push({
@@ -130,6 +159,12 @@ interface Drawing {
   stop: () => void;
 }
 const drawings = new WeakMap<HTMLElement, Drawing>();
+
+/** Embeds follow their note until their line changes or goes away. */
+const embedded = new WeakMap<
+  HTMLElement,
+  { source: string; view: EmbedView }
+>();
 
 class BlockWidget extends WidgetType {
   constructor(
@@ -182,6 +217,11 @@ class BlockWidget extends WidgetType {
         return;
       }
       if (event.button !== 0 || dom.hasAttribute("data-editing")) return;
+      // Links, the source button and text of another note work as usual.
+      if (
+        (event.target as Element).closest(".note-embed a, .note-embed button")
+      )
+        return;
       event.preventDefault();
       const from = view.posAtDOM(dom);
       const line = view.state.doc.lineAt(from);
@@ -191,7 +231,7 @@ class BlockWidget extends WidgetType {
           anchor:
             line.to < view.state.doc.length && dom.hasAttribute("data-lines")
               ? inside
-              : this.block.kind === "contents"
+              : this.block.kind === "contents" || this.block.kind === "embed"
                 ? line.to
                 : line.from + line.text.indexOf("$$") + 2,
         },
@@ -240,6 +280,21 @@ class BlockWidget extends WidgetType {
       drawContents(view, picture, source);
       return;
     }
+    if (kind === "embed") {
+      const old = embedded.get(dom);
+      if (old?.source === source) return;
+      const next = view.state.facet(embedLoader)?.(source, () =>
+        view.requestMeasure({
+          read: () => heights.set(this.key, dom.offsetHeight),
+          key: dom,
+        }),
+      );
+      old?.view.destroy();
+      if (!next) return;
+      embedded.set(dom, { source, view: next });
+      picture.replaceChildren(next.dom);
+      return;
+    }
     const drawn =
       kind === "formula"
         ? typeset(source, true).then((html) => {
@@ -283,6 +338,8 @@ class BlockWidget extends WidgetType {
     drawing.turn = -1;
     drawing.stop();
     drawings.delete(dom);
+    embedded.get(dom)?.view.destroy();
+    embedded.delete(dom);
   }
   ignoreEvent() {
     return true;
@@ -331,7 +388,8 @@ function value(state: EditorState, blocks: LiveBlock[]): BlocksValue {
       (range) => range.from <= block.to && range.to >= block.from,
     );
     if (editing) open.push(block.from);
-    if (editing && block.kind === "contents") continue;
+    if (editing && (block.kind === "contents" || block.kind === "embed"))
+      continue;
     const widget = new BlockWidget(block, editing);
     found.push(
       editing
@@ -496,6 +554,7 @@ const theme = EditorView.theme({
     margin: "auto",
   },
   ".cm-copper-drawing .katex-display": { margin: "0" },
+  ".cm-copper-drawing .note-embed": { margin: "0", lineHeight: "1.6" },
   ".cm-copper-contents": {
     display: "grid",
     justifyItems: "start",

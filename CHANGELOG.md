@@ -14,6 +14,11 @@
 - The `/` menu adds callouts, formulas, diagrams, footnotes, pictures, links, calculations and a `[toc]` list of headings.
 - Footnotes number themselves. Type `\` in a formula to pick a command. Brackets, quotes and backticks close themselves.
 - Copper checks spelling, counts words in the status bar, copies with formatting for other apps and shows Arabic, Hebrew and Persian from right to left. Turn off spelling in Settings → Editor.
+- Show a note, a section or a paragraph inside another note with `![[Note]]`, `![[Note#Heading]]` or `![[Note#^id]]`. The text follows its source, and exports include it.
+- Type `((` to search for a paragraph and link to it. Copper adds a short id to the end of that paragraph.
+- Open **Map** in the sidebar to see all notes, boards and links. Search it, or hide boards and notes without links. The map button in the Properties pane shows the links of the open note.
+- **Open all properties** lists each property name with its values and notes. Rename a property in all notes at one time, and undo it.
+- **Find unused images…** lists pictures that nothing in the Vault names and moves the chosen ones to the Trash.
 - Choose an accent color for all themes in Settings → Appearance.
 - [Work across notes](docs/linked-reading.md) with pinned previews, contextual backlinks, Vault search previews, reading positions and colored tab groups.
 - Fold sections and follow numbered equation references in reading mode. Export selected notes in a folder to one HTML document or PDF with linked contents.

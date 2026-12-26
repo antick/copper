@@ -57,6 +57,7 @@ import {
   openLibraryNote,
 } from "../native/library/library";
 import { saveWebClip } from "../native/library/web-clip";
+import { linkMap } from "../native/link-map";
 import { suggestLinks } from "../native/link-suggestions";
 import { parseFrontmatter } from "../native/markdown/frontmatter";
 import { linkMentions, unlinkedMentions } from "../native/mentions";
@@ -67,8 +68,10 @@ import {
   type TodoPlace,
   todoToIssue,
 } from "../native/note-todos";
+import { suggestParagraphs } from "../native/paragraphs";
 import { resolveInVault } from "../native/path";
 import { previewRename, renameWithLinks, undoRename } from "../native/rename";
+import { renameProperty, undoPropertyRename } from "../native/rename-property";
 import { notePathByTitle, notesInFolder, searchNotes } from "../native/search";
 import {
   type CopperSettings,
@@ -108,6 +111,7 @@ import type {
   UpdateProjectInput,
   UpdateProjectWorkflowInput,
 } from "../native/tasks/types";
+import { trashUnusedImages, unusedImages } from "../native/unused-images";
 import { downloadPage } from "../native/web-fetch";
 import { APP_IDENTITY } from "./identity";
 import { mainWindow } from "./security";
@@ -132,6 +136,17 @@ function hiddenFolders(): string[] {
 
 function templatesFolder(): string {
   return loadSettings(appState.configDir).templatesFolder;
+}
+
+async function moveToTrash(absolute: string) {
+  const { default: trash } = await import("trash");
+  try {
+    await trash([absolute]);
+  } catch (error) {
+    throw CopperError.io(
+      `Could not move item to system Trash: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
 }
 
 const todoPlace = (args: Record<string, unknown>): TodoPlace => ({
@@ -285,20 +300,7 @@ export async function handleCommand(
     case "restore_file":
       return restoreFile(vaultRoot(str("vaultId")), str("path"));
     case "trash_path": {
-      const { default: trash } = await import("trash");
-      await trashPath(
-        vaultRoot(str("vaultId")),
-        str("path"),
-        async (absolute) => {
-          try {
-            await trash([absolute]);
-          } catch (error) {
-            throw CopperError.io(
-              `Could not move item to system Trash: ${error instanceof Error ? error.message : String(error)}`,
-            );
-          }
-        },
-      );
+      await trashPath(vaultRoot(str("vaultId")), str("path"), moveToTrash);
       return null;
     }
     case "import_attachment": {
@@ -409,6 +411,38 @@ export async function handleCommand(
         str("query"),
         str("path"),
         hiddenFolders(),
+      );
+    case "suggest_paragraphs":
+      return suggestParagraphs(
+        dbPath(str("vaultId")),
+        str("query"),
+        str("path"),
+        hiddenFolders(),
+      );
+    case "link_map":
+      return linkMap(
+        dbPath(str("vaultId")),
+        hiddenFolders(),
+        templatesFolder(),
+      );
+    case "rename_property":
+    case "undo_property_rename": {
+      const root = vaultRoot(str("vaultId"));
+      const index = dbPath(str("vaultId"));
+      const result =
+        command === "rename_property"
+          ? renameProperty(root, index, str("from"), str("to"), hiddenFolders())
+          : undoPropertyRename(root, str("token"));
+      for (const path of result.changed) indexSavedFile(index, root, path);
+      return result;
+    }
+    case "unused_images":
+      return unusedImages(vaultRoot(str("vaultId")));
+    case "trash_unused_images":
+      return trashUnusedImages(
+        vaultRoot(str("vaultId")),
+        args.paths as string[],
+        moveToTrash,
       );
     case "list_note_records":
       return noteRecords(dbPath(str("vaultId")), str("query"), hiddenFolders());

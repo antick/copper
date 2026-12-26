@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import { ActivityRail } from "@/components/shell/activity-rail";
+import { isNotePage, type NotePage } from "@/components/shell/note-pages";
 import { NotesWorkspace } from "@/components/shell/notes-workspace";
 import { NoticeBar, showNotice } from "@/components/shell/notice";
 import { StatusBar } from "@/components/shell/status-bar";
@@ -45,7 +46,6 @@ import {
 } from "@/features/journal/journal-notes";
 import { JournalWorkspace } from "@/features/journal/journal-workspace";
 import { ClipPageDialog } from "@/features/library/clip-page-dialog";
-import { TODOS_NAV } from "@/features/note-todos/queries";
 import {
   useMoveNote,
   useSavedSearchNotes,
@@ -81,6 +81,7 @@ import {
   SAMPLE_TEMPLATE,
 } from "@/features/templates/new-from-template-dialog";
 import { templatePaths } from "@/features/templates/template";
+import { UnusedImagesDialog } from "@/features/unused-images/unused-images-dialog";
 import { invalidateIndexedViews } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 import {
@@ -234,10 +235,10 @@ export function AppShell({
       ? { search: activeSavedSearch, notes: savedSearchResults.records }
       : undefined;
   const moveNote = useMoveNote(vaultId);
-  const todosOpen = nav === TODOS_NAV && viewOpen;
-  function openTodos() {
+  const page = viewOpen && isNotePage(nav) ? nav : undefined;
+  function openPage(id: NotePage) {
     showNotes();
-    setNav(TODOS_NAV);
+    setNav(id);
     setFolder("");
     setSearchInput("");
     setViewOpen(true);
@@ -323,7 +324,7 @@ export function AppShell({
     workspaceMode === "notes" &&
     !settingsOpen &&
     !shownView &&
-    !todosOpen &&
+    !page &&
     activeIsMarkdown;
   useEffect(() => {
     if (quiet.on && !canWriteQuietly) setQuietMode(false);
@@ -543,7 +544,7 @@ export function AppShell({
     onNewFromTemplate: () => setTemplateOpen(true),
     onClipPage: () => setClipOpen(true),
     onNewView: () => savedSearches.createView(),
-    onOpenTodos: openTodos,
+    onOpenPage: openPage,
     onStayOnTop: () => void stayOnTop.toggle(),
     onRenameFile: canRenameFile ? noteActions.renameActiveFile : undefined,
     onOpenVault: () => void navigate({ to: "/welcome" }),
@@ -754,8 +755,8 @@ export function AppShell({
             }
             onOpenSavedSearch={openSavedSearch}
             view={shownView}
-            todosOpen={todosOpen}
-            onOpenTodos={openTodos}
+            page={page}
+            onOpenPage={openPage}
             onOpenIssue={openIssue}
             onChangeView={changeView}
             onMoveNote={(path, name, value) =>
@@ -907,6 +908,10 @@ export function AppShell({
                 "export-note-html",
               ] as const)),
           ...(workspaceMode === "notes" &&
+          (activeIsMarkdown || activeFileKind === "canvas")
+            ? []
+            : (["note-map"] as const)),
+          ...(workspaceMode === "notes" &&
           session.activePath &&
           (session.split || session.tabs.length > 1)
             ? []
@@ -1001,6 +1006,7 @@ export function AppShell({
         />
       ) : null}
       {vaultId ? <NoteHistoryDialog vaultId={vaultId} /> : null}
+      {vaultId ? <UnusedImagesDialog vaultId={vaultId} /> : null}
       <NoticeBar />
     </div>
   );

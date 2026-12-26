@@ -1,6 +1,12 @@
 import { wantsDropCap } from "../../shared/drop-cap";
 import { drawDiagram } from "../features/diagrams/diagram";
 import { renderedHeadingResolver } from "../features/editor/heading-resolver";
+import { detachContent, embedLinks } from "../features/embeds/embed-content";
+import {
+  EMBED_DEPTH,
+  embedTarget,
+  notePart,
+} from "../features/embeds/note-part";
 import { renderDocument } from "./render";
 
 export type ExportFormat = "pdf" | "html";
@@ -60,6 +66,8 @@ code { background: #f2efea; border-radius: 4px; padding: 0.1em 0.3em; }
 pre { background: #f6f4f0; border: 1px solid #e4dfd6; border-radius: 6px; padding: 0.8em 1em; white-space: pre-wrap; overflow-wrap: anywhere; }
 pre code { background: none; padding: 0; }
 blockquote { margin: 1em 0; padding: 0.2em 1em; border-left: 3px solid #d8d1c4; color: #4a463f; }
+blockquote.embed { color: inherit; }
+.note-embed-heading { font-weight: 600; }
 blockquote.callout { background: #f6f4f0; border-left-color: #773e25; }
 .callout-title { color: #773e25; font-weight: 600; }
 table { border-collapse: collapse; margin: 1em 0; }
@@ -82,10 +90,16 @@ li > input[type="checkbox"] { margin-right: 0.4em; }
 .hljs-deletion { color: #a0302a; }
 `;
 
-interface ExportSource {
-  title: string;
+interface ExportNote {
+  /** Vault path, to notice notes that show each other. */
+  path?: string;
   source: string;
   image: (ref: string) => Promise<string | undefined>;
+  /** Reads a note that this one shows with `![[Note]]`. */
+  note?: (name: string) => Promise<ExportNote | undefined>;
+}
+interface ExportSource extends ExportNote {
+  title: string;
 }
 
 export async function buildExportDocument(note: ExportSource) {
@@ -125,13 +139,41 @@ export async function buildCollectionDocument(
   );
 }
 
-async function renderArticle({ title, source, image }: ExportSource) {
+/** Puts the text of other notes in the place of `![[Note]]`. */
+async function fillEmbeds(
+  root: ParentNode,
+  from: ExportNote,
+  trail: readonly ExportNote[],
+) {
+  for (const link of embedLinks(root)) {
+    const { note: name, part } = embedTarget(link.dataset.wiki ?? "");
+    const note = name ? await from.note?.(name) : from;
+    if (!note || trail.length > EMBED_DEPTH) continue;
+    const again = trail.filter(({ path }) => path === note.path).length;
+    if (again > (part && trail.length === 1 ? 1 : 0)) continue;
+    const text = notePart(stripFrontmatter(note.source), part);
+    if (text === null) continue;
+    const { fragment } = renderDocument(text, { dropCap: false });
+    detachContent(fragment);
+    const quote = document.createElement("blockquote");
+    quote.className = "embed";
+    quote.append(fragment);
+    await fillEmbeds(quote, note, [...trail, note]);
+    await finish(quote, note.image);
+    const line = link.parentElement;
+    if (line?.tagName === "P") line.replaceWith(quote);
+    else link.replaceWith(quote);
+  }
+  // Other notes are not part of the file, so links to them become text.
+  for (const link of root.querySelectorAll("a[data-wiki]"))
+    link.replaceWith(...link.childNodes);
+}
+
+async function renderArticle(note: ExportSource) {
+  const { title, source, image } = note;
   const { fragment } = renderDocument(stripFrontmatter(source), {
     dropCap: wantsDropCap(source),
   });
-  // Other notes are not part of the file, so links to them become text.
-  for (const link of fragment.querySelectorAll("a[data-wiki]"))
-    link.replaceWith(...link.childNodes);
   // Static documents have no reader click handler. Resolve visible names
   // before collection export prefixes each article's IDs and fragments.
   const ids = new Set(
@@ -163,6 +205,13 @@ async function renderArticle({ title, source, image }: ExportSource) {
     container.prepend(heading);
   }
 
+  await finish(container, image);
+  await fillEmbeds(container, note, [note]);
+  return container;
+}
+
+/** Draws diagrams and puts pictures in, so nothing else has to be loaded. */
+async function finish(container: HTMLElement, image: ExportNote["image"]) {
   for (const code of container.querySelectorAll(
     "pre > code.language-mermaid",
   )) {
@@ -200,8 +249,6 @@ async function renderArticle({ title, source, image }: ExportSource) {
     if (url) element.setAttribute("src", url);
     else element.replaceWith(document.createTextNode(element.alt || ref));
   }
-
-  return container;
 }
 
 function wrapDocument(title: string, html: string) {

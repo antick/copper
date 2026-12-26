@@ -16,8 +16,12 @@ const lines = (doc: string) => {
 
 it("shows wiki links by name, and leaves code and embeds as written", () => {
   expect(
-    lines("[[Plan]] [[Plan#Goals|the goals]] `[[Code]]` ![[pic.png]]")[0],
-  ).toBe("Plan the goals [[Code]] ![[pic.png]]");
+    lines("[[Plan]] [[Plan#Goals|the goals]] `[[Code]]` ![[Plan]]")[0],
+  ).toBe("Plan the goals [[Code]] ![[Plan]]");
+  // Pictures are drawn after their source, like `![](pic.png)`.
+  expect(lines("![[pic.png|300]]")[0]).toBe(
+    "![[pic.png|300]]Image unavailable",
+  );
 });
 
 it("shows signs that are text, and hides marks around text", () => {

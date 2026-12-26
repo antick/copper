@@ -2292,3 +2292,7 @@ textarea,
 .copper-tab-group[aria-pressed="true"] {
   outline: 2px solid var(--accent);
 }
+
+.copper-sidebar-header > .copper-pane-title {
+  margin-right: auto;
+}

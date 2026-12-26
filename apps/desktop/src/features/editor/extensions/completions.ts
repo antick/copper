@@ -10,6 +10,10 @@ import {
   type SuggestLinks,
 } from "@/features/editor/extensions/link-completions";
 import {
+  type ParagraphLinks,
+  paragraphCompletions,
+} from "@/features/editor/extensions/paragraph-completions";
+import {
   type EditorTemplate,
   slashCompletions,
 } from "@/features/editor/extensions/slash-menu";
@@ -18,6 +22,8 @@ export interface EditorCompletions {
   /** Vault path of the note, for links that need a relative path. */
   path?: string;
   suggestLinks?: SuggestLinks;
+  /** Paragraphs that `((` can link to. */
+  paragraphs?: ParagraphLinks;
   templates?: () => EditorTemplate[];
   onError?: (error: unknown) => void;
   /** Saves images chosen from the computer and puts them in the note. */
@@ -59,6 +65,7 @@ const ICONS: Record<string, string> = {
     "M4 19l8-8M12 19l-8-8M20 12h-4c0-1.5.4-2 1.5-2.5S20 8.3 20 7a1.9 1.9 0 0 0-3.8-.4",
   image:
     "M3 4h18v16H3zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 16l-5-5L6 20",
+  paragraph: "M4 6h16M4 10h16M4 14h16M4 18h9",
   link: "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7",
   template: "M6 2h12v20H6zM9 7h6M9 11h6M9 15h4",
 };
@@ -92,7 +99,14 @@ function symbol(completion: Completion) {
 
 /** The menus for `/` blocks and templates and for `[[` links. */
 export function editorCompletions(
-  { path, suggestLinks, templates, onError, addImages }: EditorCompletions,
+  {
+    path,
+    suggestLinks,
+    paragraphs,
+    templates,
+    onError,
+    addImages,
+  }: EditorCompletions,
   slash: boolean,
 ) {
   const sources: CompletionSource[] = [formulaCompletions];
@@ -106,6 +120,8 @@ export function editorCompletions(
       ),
     );
   if (suggestLinks) sources.push(linkCompletions(suggestLinks, path ?? ""));
+  if (paragraphs)
+    sources.push(paragraphCompletions(paragraphs, path ?? "", onError));
   return [
     autocompletion({
       override: sources,

@@ -1,4 +1,5 @@
 import type { LinkPreview } from "@/features/editor/extensions/link-previews";
+import { notePart } from "@/features/embeds/note-part";
 import { copper } from "@/lib/copper";
 import { fileStem } from "@/lib/paths";
 import {
@@ -20,10 +21,16 @@ export async function loadNotePreview(
   // The renderer brings the math and code highlighters with it.
   const { renderDocument } = await import("@/reader/render");
   const limit = MAX_CHARACTERS * 4;
-  let excerpt = body.slice(0, limit);
+  // A paragraph is looked up in the whole note, wherever it is.
+  const paragraph =
+    heading.startsWith("^") && body.length > limit
+      ? notePart(body, heading)
+      : null;
+  let excerpt = paragraph ?? body.slice(0, limit);
   let originalTitle: string | undefined;
   let positioned = false;
-  if (heading && body.length > limit) {
+  if (paragraph !== null) positioned = true;
+  else if (heading && body.length > limit) {
     const source = body.replace(/\r\n?/g, "\n");
     const headings = markdownHeadings(source);
     const target = headingResolver(headings)(heading);
@@ -50,10 +57,14 @@ export async function loadNotePreview(
   if (titleHeading && !(typeof values.title === "string" && values.title))
     title = titleHeading.textContent?.trim() || title;
   if (heading && !positioned) {
-    const start = renderedHeading(
-      fragment.querySelectorAll<HTMLElement>("h1,h2,h3,h4,h5,h6"),
-      heading,
-    );
+    const start = heading.startsWith("^")
+      ? [...fragment.querySelectorAll<HTMLElement>("[data-block]")].find(
+          (block) => block.dataset.block === heading.slice(1),
+        )
+      : renderedHeading(
+          fragment.querySelectorAll<HTMLElement>("h1,h2,h3,h4,h5,h6"),
+          heading,
+        );
     // Keep the ancestors of nested headings while trimming preceding content.
     for (let node = start; node; node = node.parentElement ?? undefined) {
       while (node.previousSibling) node.previousSibling.remove();

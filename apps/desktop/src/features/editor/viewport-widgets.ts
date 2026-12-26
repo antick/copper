@@ -7,6 +7,8 @@ import {
   isPosInFence,
 } from "@/features/editor/extensions/fence-blocks";
 import { ImageWidget } from "@/features/editor/image-widget";
+import { wikiLinkParts } from "../../../shared/note-links";
+import { IMAGE_FILE } from "../../../shared/note-syntax";
 
 const LOOKAHEAD = 2_000;
 const IMAGE_RE = /!\[([^\]]*)\]\(([^)]+)\)/g;
@@ -62,6 +64,19 @@ function buildViewportDecorations(view: EditorView): DecorationSet {
         continue;
       }
       seen.add(start);
+      const { note, label } = wikiLinkParts(match[1]);
+      if (text[(match.index ?? 0) - 1] === "!" && IMAGE_FILE.test(note))
+        ranges.push(
+          Decoration.widget({
+            widget: new ImageWidget(
+              encodeURI(note),
+              label?.trim()
+                ? `${note.split("/").at(-1)}|${label.trim()}`
+                : note,
+            ),
+            side: 1,
+          }).range(end),
+        );
       ranges.push(
         Decoration.mark({ class: "cm-copper-wiki" }).range(start, end),
       );

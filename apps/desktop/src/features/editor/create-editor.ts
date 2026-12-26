@@ -50,6 +50,7 @@ import {
   linkPreviews,
 } from "@/features/editor/extensions/link-previews";
 import { links } from "@/features/editor/extensions/links";
+import { embedLoader } from "@/features/editor/extensions/live-blocks";
 import { livePreview } from "@/features/editor/extensions/live-preview";
 import { markdownLanguageSupport } from "@/features/editor/extensions/markdown";
 import { performanceMode } from "@/features/editor/extensions/performance-mode";
@@ -73,6 +74,7 @@ import {
   OUTLINE_EVENT,
   SELECTION_EVENT,
 } from "@/features/editor/outline-event";
+import type { EmbedView } from "@/features/embeds/embed-view";
 
 /** Keys of the editor library that Copper uses for its own commands. */
 const APP_KEYS = new Set(["Mod-/", "Shift-Mod-\\"]);
@@ -103,6 +105,8 @@ export interface CreateCopperEditorOptions {
   mode?: "markdown" | "source";
   onDocChanged?: (contents: string) => void;
   loadImage?: (path: string) => Promise<string>;
+  /** Shows the note that a line such as `![[Note]]` names. */
+  embed?: (target: string, resized: () => void) => EmbedView;
   onDropPaths?: (paths: string[]) => void;
   /** Images pasted from the clipboard. */
   onPasteImages?: (images: File[]) => void;
@@ -142,6 +146,7 @@ export function createCopperEditor({
   onRewrite,
   onBoards,
   loadImage,
+  embed,
   livePreviewEnabled = true,
   wrapping = true,
   calculate = true,
@@ -204,6 +209,7 @@ export function createCopperEditor({
       markdown ? codeLanguage : [],
       markdown ? images : [],
       loadImage ? localImageLoader.of(loadImage) : [],
+      markdown && embed ? embedLoader.of(embed) : [],
       markdown ? wikiLinks : [],
       markdown ? tags : [],
       markdown ? links : [],

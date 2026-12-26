@@ -6,6 +6,7 @@ import * as files from "@/lib/copper/files";
 import * as git from "@/lib/copper/git";
 import * as journal from "@/lib/copper/journal";
 import * as library from "@/lib/copper/library";
+import * as linkMap from "@/lib/copper/link-map";
 import * as noteTodos from "@/lib/copper/note-todos";
 import * as properties from "@/lib/copper/properties";
 import * as search from "@/lib/copper/search";
@@ -31,6 +32,7 @@ export const copper = {
   tasks,
   journal,
   library,
+  linkMap,
   noteTodos,
   sketchLibrary,
   updates,

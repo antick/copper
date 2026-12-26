@@ -4,6 +4,7 @@ import {
   MAX_PASTED_IMAGE_BYTES,
   PASTED_IMAGE_TOO_LARGE,
 } from "../../../shared/pasted-image";
+import type { UnusedImage } from "../../../shared/unused-image";
 
 export interface DiskRevision {
   path: string;
@@ -186,4 +187,17 @@ export function exportNote(
     name,
     html,
   });
+}
+
+/** Images that nothing in the Vault shows. */
+export function unusedImages(vaultId: string) {
+  return copperInvoke<UnusedImage[]>("unused_images", { vaultId });
+}
+
+/** Moves images to the Trash, except the ones that are used by now. */
+export function trashUnusedImages(vaultId: string, paths: string[]) {
+  return copperInvoke<{ trashed: string[]; kept: string[] }>(
+    "trash_unused_images",
+    { vaultId, paths },
+  );
 }

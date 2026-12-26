@@ -139,12 +139,16 @@ export function trackReader(
     const line = takeNoteLine(vault, path);
     const text = heading ?? line?.raw;
     if (!text) return;
-    const found = heading
-      ? renderedHeading(
-          scroll.querySelectorAll<HTMLElement>("h1,h2,h3,h4,h5,h6"),
-          heading,
+    const found = heading?.startsWith("^")
+      ? [...scroll.querySelectorAll<HTMLElement>("[data-block]")].find(
+          (block) => block.dataset.block === heading.slice(1),
         )
-      : passageTarget(scroll, source, line?.line ?? 0, text);
+      : heading
+        ? renderedHeading(
+            scroll.querySelectorAll<HTMLElement>("h1,h2,h3,h4,h5,h6"),
+            heading,
+          )
+        : passageTarget(scroll, source, line?.line ?? 0, text);
     if (found) {
       if (mounted)
         window.dispatchEvent(

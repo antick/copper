@@ -1,6 +1,6 @@
 import type Database from "better-sqlite3";
 
-export const INDEX_SCHEMA_VERSION = 21;
+export const INDEX_SCHEMA_VERSION = 22;
 
 export const INITIAL_SCHEMA = `
 PRAGMA journal_mode = WAL;
@@ -16,7 +16,22 @@ CREATE TABLE IF NOT EXISTS files (
   title TEXT,
   frontmatter_json TEXT,
   image TEXT,
+  body_line INTEGER NOT NULL DEFAULT 0,
   indexed_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS boards (
+  path TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  texts TEXT NOT NULL,
+  mtime_ns INTEGER NOT NULL,
+  size_bytes INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS board_links (
+  source_path TEXT NOT NULL,
+  target TEXT NOT NULL,
+  is_file INTEGER NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS headings (

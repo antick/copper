@@ -21,11 +21,11 @@ Numbers in brackets refer to the agreed list. Each task includes its tests, prev
 
 ## 3. Links and properties
 
-- [ ] 3.1 Embeds of notes, sections and paragraphs [31], verified by resolver and render tests
-- [ ] 3.2 Paragraph search and links with block ids [32], verified by native and completion tests
-- [ ] 3.3 Map around a note and of the Vault [33, 34], verified by native, layout and view tests
-- [ ] 3.4 Properties page and rename with undo [35], verified by native and view tests
-- [ ] 3.5 Unused images [36], verified by native and view tests
+- [x] 3.1 Embeds of notes, sections and paragraphs [31], verified by resolver and render tests
+- [x] 3.2 Paragraph search and links with block ids [32], verified by native and completion tests
+- [x] 3.3 Map around a note and of the Vault [33, 34], verified by native, layout and view tests
+- [x] 3.4 Properties page and rename with undo [35], verified by native and view tests
+- [x] 3.5 Unused images [36], verified by native and view tests
 
 ## 4. Tabs and search
 

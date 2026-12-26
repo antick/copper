@@ -28,6 +28,7 @@ import { firstImage } from "../note-image";
 import { isInsideRoot, resolveInVault, toPosix } from "../path";
 import { migrateTaskStorage } from "../tasks/storage";
 import { fallbackTaskId } from "../tasks/task-identity";
+import { deleteBoard, isBoardPath, writeBoardIndex } from "./board-index";
 import { isIndexBusy, openIndex } from "./db";
 import {
   isMarkdownPath,
@@ -104,6 +105,7 @@ const isCopperPath = (relative: string) =>
   relative.startsWith(`${ARCHIVE_DIR}/${COPPER_DIR}/`);
 
 function deletePath(db: Database.Database, relative: string): void {
+  deleteBoard(db, relative);
   db.prepare("DELETE FROM journal_read_errors WHERE path = ?").run(relative);
   db.prepare("DELETE FROM files WHERE path = ?").run(relative);
   db.prepare("DELETE FROM headings WHERE file_path = ?").run(relative);
@@ -198,10 +200,13 @@ function writeFileIndex(
     path.parse(relative).name;
   const parent = toPosix(path.posix.dirname(toPosix(relative)));
   const now = Math.floor(Date.now() / 1000);
+  // Lines of properties above the text.
+  const bodyLine =
+    source.slice(0, source.length - parsed.body.length).split("\n").length - 1;
   deletePath(db, relative);
   db.prepare(
-    `INSERT INTO files (path, parent_path, name, extension, size_bytes, mtime_ns, content_hash, title, frontmatter_json, image, indexed_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO files (path, parent_path, name, extension, size_bytes, mtime_ns, content_hash, title, frontmatter_json, image, body_line, indexed_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     relative,
     parent === "." ? "" : parent,
@@ -215,6 +220,7 @@ function writeFileIndex(
     isCopperPath(relative)
       ? null
       : firstImage(vaultRoot, relative, parsed.body),
+    bodyLine,
     now,
   );
   db.prepare("INSERT INTO fts_notes (path, title, body) VALUES (?, ?, ?)").run(
@@ -223,8 +229,6 @@ function writeFileIndex(
     parsed.body,
   );
   let section = "";
-  const bodyLine =
-    source.slice(0, source.length - parsed.body.length).split("\n").length - 1;
   const headings = headingBlocks(parsed.body);
   let nextHeading = 0;
   const lines = source.split("\n");
@@ -439,7 +443,8 @@ function indexDir(
       indexed += indexDir(db, root, absolute, existing, seen);
       continue;
     }
-    if (!entry.isFile() || !isMarkdownPath(absolute)) {
+    const board = isBoardPath(absolute);
+    if (!entry.isFile() || !(board || isMarkdownPath(absolute))) {
       continue;
     }
     seen.add(relative);
@@ -458,7 +463,8 @@ function indexDir(
         continue;
       }
     }
-    writeFileIndex(db, root, absolute, relative);
+    if (board) writeBoardIndex(db, absolute, relative);
+    else writeFileIndex(db, root, absolute, relative);
     indexed += 1;
   }
   return indexed;
@@ -476,7 +482,10 @@ export function refreshVaultIndex(dbPath: string, vaultRoot: string): number {
     const run = db.transaction(() => {
       const existing = new Map<string, { mtime: number; size: number }>();
       for (const row of db
-        .prepare("SELECT path, mtime_ns, size_bytes FROM files")
+        .prepare(
+          `SELECT path, mtime_ns, size_bytes FROM files
+           UNION ALL SELECT path, mtime_ns, size_bytes FROM boards`,
+        )
         .all() as Array<{
         path: string;
         mtime_ns: number;
@@ -537,10 +546,10 @@ export function indexFilePath(
         if (actual.relative !== requested) {
           deletePath(db, requested);
         }
-        if (
-          isMarkdownPath(actual.absolute) &&
-          shouldIndexFile(actual.relative)
-        ) {
+        const known = shouldIndexFile(actual.relative);
+        if (known && isBoardPath(actual.absolute)) {
+          writeBoardIndex(db, actual.absolute, actual.relative);
+        } else if (known && isMarkdownPath(actual.absolute)) {
           writeFileIndex(db, vaultRoot, actual.absolute, actual.relative);
         } else {
           deletePath(db, actual.relative);

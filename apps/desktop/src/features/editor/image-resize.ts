@@ -8,15 +8,18 @@ const PRESETS: { label: string; width: number | undefined }[] = [
   { label: "Full width", width: 720 },
 ];
 const IMAGE_END = /!\[([^\]]*)\]\([^)]+\)$/;
+const EMBED_END = /!\[\[([^\]]*)\]\]$/;
 
 /** Writes a width into the image that ends where the widget stands. */
 function setImageWidth(view: EditorView, dom: HTMLElement, width?: number) {
   if (view.state.readOnly || !view.dom.contains(dom)) return;
   const end = view.posAtDOM(dom);
   const line = view.state.doc.lineAt(end);
-  const match = IMAGE_END.exec(line.text.slice(0, end - line.from));
+  const before = line.text.slice(0, end - line.from);
+  const embed = EMBED_END.exec(before);
+  const match = embed ?? IMAGE_END.exec(before);
   if (!match) return;
-  const from = line.from + match.index + 2;
+  const from = line.from + match.index + (embed ? 3 : 2);
   const insert = withImageWidth(match[1], width, /^\s*\|/.test(line.text));
   if (insert === match[1]) return;
   view.dispatch({

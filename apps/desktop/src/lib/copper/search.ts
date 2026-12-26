@@ -1,5 +1,6 @@
 import { copperInvoke } from "@/lib/copper/invoke";
 import type { NoteRecord } from "@/lib/copper/note-views";
+import type { ParagraphSuggestion } from "../../../shared/paragraph-suggestion";
 
 export interface SearchHit {
   path: string;
@@ -60,6 +61,15 @@ export interface LinkSuggestion {
 /** Notes and headings for a link that is being written in the note at `path`. */
 export function suggestLinks(vaultId: string, text: string, path: string) {
   return copperInvoke<LinkSuggestion[]>("suggest_links", {
+    vaultId,
+    query: text,
+    path,
+  });
+}
+
+/** Paragraphs for a link that is being written in the note at `path`. */
+export function suggestParagraphs(vaultId: string, text: string, path: string) {
+  return copperInvoke<ParagraphSuggestion[]>("suggest_paragraphs", {
     vaultId,
     query: text,
     path,

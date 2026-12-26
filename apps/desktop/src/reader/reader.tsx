@@ -7,6 +7,8 @@ import {
   useState,
 } from "react";
 import { renderedHeading } from "../features/editor/heading-resolver";
+import { embedLinks } from "../features/embeds/embed-content";
+import type { EmbedView } from "../features/embeds/embed-view";
 import {
   codeControls,
   diagramBlock,
@@ -58,6 +60,7 @@ export function Reader({
   track,
   beforeJump,
   wiki,
+  embed,
   showProperties = false,
 }: {
   track?: (
@@ -68,6 +71,8 @@ export function Reader({
   beforeJump?: () => void;
   /** Opens a wiki link, such as `Note#Heading`. */
   wiki?: (target: string) => void;
+  /** Shows the note that `![[Note]]` names. Without it a link stays. */
+  embed?: (target: string) => EmbedView;
   /** Lists the properties of a file that has no panel for them. */
   showProperties?: boolean;
   source: string;
@@ -122,8 +127,8 @@ export function Reader({
   /** A short note over the text that goes away by itself. */
   const [note, setNote] = useState("");
   const [zoom, enlarge] = useState("");
-  const callbacks = useRef({ image, link, track, beforeJump, wiki });
-  callbacks.current = { image, link, track, beforeJump, wiki };
+  const callbacks = useRef({ image, link, track, beforeJump, wiki, embed });
+  callbacks.current = { image, link, track, beforeJump, wiki, embed };
   const jump = useCallback((id: string, initial = false) => {
     const root = article.current;
     if (!root || !id) return;
@@ -214,6 +219,22 @@ export function Reader({
         (node): node is HTMLElement => node instanceof HTMLElement,
       );
       keys = blocks.map(blockKey);
+      const show = callbacks.current.embed;
+      for (const link of show ? embedLinks(fragment) : []) {
+        const view = show?.(link.dataset.wiki ?? "");
+        const line = link.parentElement;
+        if (!view || !line) continue;
+        stops.push(view.destroy);
+        if (line.tagName !== "P") {
+          link.replaceWith(view.dom);
+          continue;
+        }
+        // The place in the note is looked up by these lines.
+        Object.assign(view.dom.dataset, line.dataset);
+        const at = blocks.indexOf(line);
+        if (at >= 0) blocks[at] = view.dom;
+        line.replaceWith(view.dom);
+      }
       root.replaceChildren(fragment);
       index(headings);
       count({

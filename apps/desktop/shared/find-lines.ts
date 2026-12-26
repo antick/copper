@@ -1,0 +1,110 @@
+/** Finds lines of text for Vault search. */
+
+/** Lower case without accents. Every letter keeps its place. */
+export function foldText(text: string): string {
+  return text
+    .replace(/[^\p{ASCII}]/gu, (letter) => {
+      const [plain = letter] = letter.normalize("NFD");
+      return plain.length === letter.length ? plain : letter;
+    })
+    .replace(/[^\p{ASCII}]|[A-Z]/gu, (letter) => {
+      const lower = letter.toLowerCase();
+      return lower.length === letter.length ? lower : letter;
+    });
+}
+
+export interface LineMatch {
+  /** Zero-based line of the text. */
+  line: number;
+  /** Columns of the match in its line. */
+  from: number;
+  to: number;
+}
+
+export interface FoundLines {
+  matches: LineMatch[];
+  total: number;
+}
+
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const NO_WORD_BEFORE = "(?<![\\p{L}\\p{N}\\p{M}_])";
+const NO_WORD_AFTER = "(?![\\p{L}\\p{N}\\p{M}_])";
+
+export interface SearchOptions {
+  matchCase?: boolean;
+  wholeWord?: boolean;
+  pattern?: boolean;
+}
+
+export const isExact = ({ matchCase, wholeWord, pattern }: SearchOptions) =>
+  Boolean(matchCase || wholeWord || pattern);
+
+/** The expression for an exact search. Throws when a pattern is not valid. */
+export function searchExpression(
+  query: string,
+  options: SearchOptions,
+): RegExp {
+  const source = options.pattern ? query : escaped(query.trim());
+  return new RegExp(
+    options.wholeWord
+      ? `${NO_WORD_BEFORE}(?:${source})${NO_WORD_AFTER}`
+      : source,
+    options.matchCase ? "gu" : "giu",
+  );
+}
+
+/** Lines that contain search terms, best ones only when some have them all. */
+export function findTermLines(
+  text: string,
+  terms: readonly string[],
+  limit: number,
+): FoundLines {
+  const expressions = terms.map(
+    (term) => new RegExp(`${NO_WORD_BEFORE}${escaped(foldText(term))}`, "u"),
+  );
+  let best = 1;
+  let matches: LineMatch[] = [];
+  let total = 0;
+  text.split("\n").forEach((written, line) => {
+    const folded = foldText(written);
+    let first: LineMatch | undefined;
+    let count = 0;
+    expressions.forEach((expression, index) => {
+      const at = expression.exec(folded)?.index;
+      if (at === undefined) return;
+      count++;
+      if (!first || at < first.from)
+        first = { line, from: at, to: at + foldText(terms[index]).length };
+    });
+    if (!first || count < best) return;
+    if (count > best) {
+      best = count;
+      matches = [];
+      total = 0;
+    }
+    total++;
+    if (matches.length < limit) matches.push(first);
+  });
+  return { matches, total };
+}
+
+const SHOWN = 150;
+const BEFORE = 45;
+
+/** Part of a line around its match, with the place of the match in it. */
+export function lineExcerpt(line: string, from: number, to: number) {
+  const lead = line.length - line.trimStart().length;
+  let start = Math.min(lead, from);
+  if (from - start > BEFORE + 20) {
+    const space = line.indexOf(" ", from - BEFORE);
+    start = space >= 0 && space < from ? space + 1 : from;
+  }
+  const text = line.slice(start, start + SHOWN).trimEnd();
+  const cut = start > lead ? "…" : "";
+  const end = start + text.length < line.trimEnd().length ? "…" : "";
+  return {
+    text: `${cut}${text}${end}`,
+    from: from - start + cut.length,
+    to: Math.min(to - start, text.length) + cut.length,
+  };
+}

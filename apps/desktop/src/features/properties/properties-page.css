@@ -1,0 +1,161 @@
+.copper-properties-page {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  background: var(--editor-bg);
+}
+.copper-properties-page ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.copper-properties-page > nav {
+  flex: none;
+  width: 230px;
+  overflow: auto;
+  padding: 14px 10px 24px;
+  border-right: 1px solid var(--border-subtle);
+}
+.copper-properties-filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px 10px;
+  color: var(--text-tertiary);
+}
+.copper-properties-filter input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+}
+.copper-properties-page > nav button {
+  display: flex;
+  width: 100%;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  text-align: left;
+}
+.copper-properties-page > nav button > span:first-child {
+  overflow: hidden;
+  flex: 1;
+  text-overflow: ellipsis;
+}
+.copper-properties-page > nav button:hover {
+  background: var(--pane-bg);
+}
+.copper-properties-page > nav button[aria-current] {
+  background: var(--nav-selected-bg);
+  color: var(--nav-selected-fg);
+}
+.copper-properties-count {
+  color: var(--text-tertiary);
+  font-size: 12px;
+}
+.copper-properties-details {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: 22px 28px 48px;
+}
+.copper-properties-details > * {
+  max-width: 720px;
+}
+.copper-properties-details h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 680;
+  letter-spacing: -0.02em;
+}
+.copper-properties-details header > p {
+  margin: 2px 0 10px;
+  color: var(--text-tertiary);
+  font-size: 13px;
+}
+.copper-properties-details header .copper-text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.copper-properties-rename {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--pane-bg);
+  font-size: 13px;
+}
+.copper-properties-rename input {
+  min-width: 140px;
+  flex: 1;
+  padding: 5px 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  background: var(--elevated-bg);
+  color: var(--text-primary);
+  font: inherit;
+}
+.copper-properties-rename p {
+  width: 100%;
+  margin: 0;
+  color: var(--text-tertiary);
+  font-size: 12px;
+}
+.copper-properties-rename p[role="alert"] {
+  color: var(--destructive);
+}
+.copper-properties-values {
+  padding-top: 16px !important;
+}
+.copper-properties-value {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 13.5px;
+  text-align: left;
+}
+.copper-properties-value > svg {
+  flex: none;
+  color: var(--text-tertiary);
+}
+.copper-properties-value[aria-expanded="true"] > svg {
+  transform: rotate(90deg);
+}
+.copper-properties-value > span:first-of-type {
+  overflow: hidden;
+  flex: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.copper-properties-value > [data-empty] {
+  color: var(--text-tertiary);
+  font-style: italic;
+}
+.copper-properties-notes button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 28px;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  text-align: left;
+}
+.copper-properties-notes button:hover {
+  background: var(--pane-bg);
+  color: var(--text-primary);
+}

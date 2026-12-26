@@ -18,6 +18,10 @@ import {
   dispatchPreviewTask,
   PREVIEW_TASK_UNHANDLED,
 } from "@/preview/preview-task-service";
+import {
+  dispatchPreviewTool,
+  PREVIEW_TOOL_UNHANDLED,
+} from "@/preview/preview-vault-tools";
 import { PREVIEW_VAULT_TREE } from "@/preview/preview-vault-tree";
 import { parseFocus } from "../../shared/focus";
 import { localDay } from "../../shared/local-day";
@@ -430,6 +434,13 @@ function dispatch(cmd: string, args?: Record<string, unknown>): unknown {
   if (taskResult !== PREVIEW_TASK_UNHANDLED) return taskResult;
   const journalResult = dispatchPreviewJournal(cmd, payload, previewFiles);
   if (journalResult !== PREVIEW_JOURNAL_UNHANDLED) return journalResult;
+  const toolResult = dispatchPreviewTool(
+    cmd,
+    payload,
+    previewFiles,
+    previewBinaryFiles,
+  );
+  if (toolResult !== PREVIEW_TOOL_UNHANDLED) return toolResult;
   switch (cmd) {
     case "app_info":
       return { name: "Copper", version: "0.1.0", platform: "macos" };

@@ -67,6 +67,7 @@ import {
   type DocumentSaveStatus,
   useEditorDocument,
 } from "@/features/editor/use-editor-document";
+import { noteEmbed } from "@/features/embeds/embed-view";
 import { exportNote } from "@/features/export/note-export";
 import { isMarkdownPath } from "@/features/file-tree/file-names";
 import {
@@ -78,6 +79,7 @@ import {
   journalLinkableNotes,
   resolveNoteLink,
 } from "@/features/journal/journal-notes";
+import { changeNote } from "@/features/library/change-note";
 import {
   pdfPageLink,
   requestPdfPage,
@@ -97,6 +99,7 @@ import {
   DOCUMENT_WRITE_EVENT,
   MISSING_DOCUMENT_MESSAGE,
 } from "../../../shared/document-save";
+import { noteParagraphs, withBlockId } from "../../../shared/note-blocks";
 import { fitsWikiLink } from "../../../shared/note-links";
 import { findTodoLine } from "../../../shared/note-todos";
 import {
@@ -209,8 +212,8 @@ export function CopperEditor({
     };
   }, [scheduleSave, path, vaultId]);
 
-  function loadImage(ref: string) {
-    return loadNoteImage(vaultId, path, ref, () =>
+  function loadImage(ref: string, note = path) {
+    return loadNoteImage(vaultId, note, ref, () =>
       collectSupportedFilePaths(
         queryClient.getQueryData<FileTreeNode>(vaultKeys.tree(vaultId)),
       ),
@@ -237,6 +240,23 @@ export function CopperEditor({
         target.split("#")[0]?.trim() ?? target,
       ))
     );
+  }
+
+  function openAt(target: string, part: string) {
+    if (part) requestNoteHeading(vaultId, target, part);
+    if (target !== path) current.current.onLink?.(target);
+  }
+
+  function embed(target: string, resized?: () => void) {
+    return noteEmbed(target, {
+      vaultId,
+      path,
+      client: queryClient,
+      resolve: wikiTarget,
+      open: openAt,
+      image: (note, ref) => loadImage(ref, note),
+      resized,
+    });
   }
 
   /** Cmd/Ctrl+click in the editor, matching reading mode's link behavior. */
@@ -379,6 +399,17 @@ export function CopperEditor({
           );
       };
       const name = takeNoteHeading(vaultId, path);
+      if (name?.startsWith("^")) {
+        const body = view.state.doc.toString();
+        const block = noteParagraphs(body).find(
+          ({ id }) => id === name.slice(1),
+        );
+        if (block) {
+          beforeJump();
+          goToHeading(view, view.state.doc.line(block.from + 1).from);
+        }
+        return;
+      }
       const heading = name && findHeading(view.state, name);
       if (heading) {
         beforeJump();
@@ -413,6 +444,8 @@ export function CopperEditor({
   openLinkRef.current = openEditorLink;
   const loadImageRef = useRef(loadImage);
   loadImageRef.current = loadImage;
+  const embedRef = useRef(embed);
+  embedRef.current = embed;
   const previewLinkRef = useRef(previewEditorLink);
   previewLinkRef.current = previewEditorLink;
 
@@ -449,6 +482,7 @@ export function CopperEditor({
       calculate: current.current.settings.calculations,
       spellCheck: current.current.settings.spellCheck,
       loadImage: (imagePath) => loadImageRef.current(imagePath),
+      embed: (target, resized) => embedRef.current(target, resized),
       onDocChanged: (contents) => {
         current.current.onInteraction?.();
         current.current.document.changed(contents);
@@ -479,6 +513,24 @@ export function CopperEditor({
       completions: {
         path,
         suggestLinks: (text) => copper.search.suggestLinks(vaultId, text, path),
+        paragraphs: {
+          suggest: (text) =>
+            copper.search.suggestParagraphs(vaultId, text, path),
+          name: async (paragraph) => {
+            let id = "";
+            await changeNote(
+              queryClient,
+              vaultId,
+              paragraph.path,
+              (contents) => {
+                const named = withBlockId(contents, paragraph);
+                id = named.id;
+                return named.contents;
+              },
+            );
+            return id;
+          },
+        },
         templates: () => templatesRef.current(),
         onError: (cause) => showNotice({ text: messageOf(cause) }),
       },
@@ -538,6 +590,7 @@ export function CopperEditor({
     fileKind,
     livePreviewEnabled,
     path,
+    queryClient,
     scheduleSave,
     settings.wrapping,
     vaultId,
@@ -656,6 +709,7 @@ export function CopperEditor({
               reorderSections(view, text, swap);
             }}
             image={(ref) => loadImage(ref)}
+            embed={(target) => embed(target)}
             wiki={(target) =>
               void openEditorLink({ kind: "wiki", target }).catch((cause) =>
                 showNotice({ text: messageOf(cause) }),
