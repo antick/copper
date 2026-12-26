@@ -190,3 +190,31 @@ describe("session reducer", () => {
     expect(cycleTab(state, -1)).toBe("c.md");
   });
 });
+
+it("groups pin previews, preserve their color on restore and follow renames", () => {
+  const group = { name: "Trip", color: "blue" as const, collapsed: false };
+  let session = normalizeSession({
+    tabs: ["a.md", "b.md", { path: "c.md", preview: true }],
+  });
+  for (const path of ["a.md", "c.md"])
+    session = sessionReducer(session, { type: "group-tab", path, group });
+  expect(session.tabs.map((t) => t.path)).toEqual(["b.md", "a.md", "c.md"]);
+  session = sessionReducer(session, {
+    type: "group-tab",
+    path: "a.md",
+    group: { ...group, collapsed: true },
+    toggle: true,
+  });
+  session = sessionReducer(session, {
+    type: "rename",
+    from: "a.md",
+    to: "new.md",
+  });
+  expect(normalizeSession(session).tabs.slice(1)).toEqual(
+    ["new.md", "c.md"].map((path) => ({
+      path,
+      preview: false,
+      group: { ...group, collapsed: true },
+    })),
+  );
+});

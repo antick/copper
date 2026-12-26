@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { normalizeAccelerator } from "../../shared/accelerator";
+import { groupFields, type TabGroup } from "../../shared/tab-group";
 import {
   DEFAULT_ATTACHMENT_FOLDER,
   DEFAULT_LIBRARY_FOLDER,
@@ -62,6 +63,7 @@ export interface CopperSettings extends EditorTypography {
 }
 
 export interface SessionTab {
+  group?: TabGroup;
   path: string;
   preview: boolean;
 }
@@ -173,6 +175,7 @@ function normalizeTabs(tabs: unknown): SessionTab[] {
         : raw && typeof raw === "object" && "path" in raw
           ? {
               path: String((raw as { path: string }).path),
+              ...groupFields(raw.group),
               preview: (raw as { preview?: boolean }).preview === true,
             }
           : undefined;

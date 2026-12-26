@@ -2250,3 +2250,19 @@ textarea,
     border-top: 1px solid var(--border-subtle);
   }
 }
+.copper-tab-group {
+  flex: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  padding: 4px 7px;
+  margin: 2px;
+  font-size: 12px;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  -webkit-app-region: no-drag;
+}
+.copper-tab-group[aria-pressed="true"] {
+  outline: 2px solid var(--accent);
+}

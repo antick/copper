@@ -288,6 +288,9 @@ export function NotesWorkspace({
         onTrash={() => void actions.trashActiveFile(path)}
         saveStatus={saveStatus[pane.id] ?? "saved"}
         tabs={pane.tabs}
+        onGroupTab={(path, group, toggle) =>
+          updateSession({ type: "group-tab", path, group, toggle })
+        }
         onActivateTab={(tab) => updateSession({ type: "activate", path: tab })}
         onPinTab={(tab) => updateSession({ type: "pin", path: tab })}
         onCloseTab={(tab) => updateSession({ type: "close", path: tab })}

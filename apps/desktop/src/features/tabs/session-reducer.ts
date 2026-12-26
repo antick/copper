@@ -65,6 +65,12 @@ export interface RestorableSession {
 }
 
 export type SessionAction =
+  | {
+      type: "group-tab";
+      path: string;
+      group?: EditorTab["group"];
+      toggle?: boolean;
+    }
   | { type: "open"; path: string }
   | { type: "open-preview"; path: string }
   | { type: "open-pinned"; path: string }
@@ -626,6 +632,26 @@ export function sessionReducer(
         : current;
     case "close":
       return removePaths(current, (path) => path === action.path);
+    case "group-tab": {
+      const tab = current.tabs.find((t) => t.path === action.path);
+      if (!tab) return current;
+      const group = action.group;
+      const tabs = current.tabs.map((t) =>
+        group && t.group?.name === group.name ? { ...t, group } : t,
+      );
+      if (!action.toggle) {
+        tabs.splice(current.tabs.indexOf(tab), 1);
+        const last = group
+          ? tabs.map((t) => t.group?.name).lastIndexOf(group.name)
+          : -1;
+        tabs.splice(last < 0 ? tabs.length : last + 1, 0, {
+          path: tab.path,
+          preview: false,
+          ...(group ? { group } : {}),
+        });
+      }
+      return { ...current, tabs };
+    }
     case "reorder": {
       if (
         action.from < 0 ||

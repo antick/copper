@@ -92,6 +92,7 @@ export function EditorPane({
   onTrash,
   saveStatus = "saved",
   tabs = [],
+  onGroupTab,
   onActivateTab,
   onPinTab,
   onCloseTab,
@@ -158,6 +159,11 @@ export function EditorPane({
   favorited?: boolean;
   livePreviewEnabled?: boolean;
   saveStatus?: "saved" | "dirty" | "saving" | "error";
+  onGroupTab?: (
+    path: string,
+    group?: EditorTab["group"],
+    toggle?: boolean,
+  ) => void;
   onActivateTab?: (path: string) => void;
   onPinTab?: (path: string) => void;
   onCloseTab?: (path: string) => void;
@@ -221,6 +227,8 @@ export function EditorPane({
           id: tab.path,
           label: tab.path.split("/").at(-1) ?? tab.path,
           preview: tab.preview,
+          group: tab.group,
+          onGroup: onGroupTab,
         }))}
         activeId={path}
         tabListLabel="Open notes"

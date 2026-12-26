@@ -78,7 +78,13 @@ const settings = object({
   captureShortcut: optional(text),
   captureCopiedText: optional(boolean),
 });
-const sessionTabs = list(object({ path: text, preview: boolean }));
+const sessionTabs = list(
+  object({
+    path: text,
+    preview: boolean,
+    group: optional(object({ name: text, color: text, collapsed: boolean })),
+  }),
+);
 const session = object({
   tabs: sessionTabs,
   activePath: nullable(text),

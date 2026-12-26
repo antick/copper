@@ -1,6 +1,8 @@
 import { X } from "lucide-react";
 import type React from "react";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
+import type { TabGroup } from "../../../shared/tab-group";
+import { GroupMenu } from "./group-menu";
 
 export function tabDropEdge(
   clientX: number,
@@ -13,6 +15,8 @@ export interface WorkspaceTab {
   id: string;
   label: string;
   preview?: boolean;
+  group?: TabGroup;
+  onGroup?: (path: string, group?: TabGroup, toggle?: boolean) => void;
 }
 
 export function TabStrip({
@@ -87,6 +91,11 @@ export function TabStrip({
     });
   }, [activeId]);
 
+  const groups = Array.from(
+    new Map(
+      tabs.flatMap((t) => (t.group ? [[t.group.name, t.group] as const] : [])),
+    ).values(),
+  );
   return (
     <div
       className="copper-tab-strip"
@@ -115,7 +124,9 @@ export function TabStrip({
     >
       {tabs.map((tab, index) => {
         const active = tab.id === activeId;
-        return (
+        const group = tab.group;
+        const first = group && tabs[index - 1]?.group?.name !== group.name;
+        const button = (
           <button
             key={tab.id}
             ref={active ? activeRef : undefined}
@@ -124,6 +135,11 @@ export function TabStrip({
             aria-selected={active}
             aria-label={`${tab.label}, press Delete to close`}
             className="copper-tab"
+            style={
+              group
+                ? { boxShadow: `inset 0 -2px var(--pill-${group.color}-fg)` }
+                : undefined
+            }
             data-active={active}
             data-preview={tab.preview}
             tabIndex={active ? 0 : -1}
@@ -211,6 +227,41 @@ export function TabStrip({
               <X size={12} strokeWidth={1.75} />
             </span>
           </button>
+        );
+        return (
+          <Fragment key={tab.id}>
+            {first && (
+              <button
+                type="button"
+                className="copper-tab-group"
+                aria-expanded={!group.collapsed}
+                style={{
+                  background: `var(--pill-${group.color}-bg)`,
+                  color: `var(--pill-${group.color}-fg)`,
+                }}
+                onClick={() =>
+                  tab.onGroup?.(
+                    tab.id,
+                    { ...group, collapsed: !group.collapsed },
+                    true,
+                  )
+                }
+              >
+                {group.collapsed ? "▸" : "▾"} {group.name}
+              </button>
+            )}
+            {group?.collapsed && !active ? null : tab.onGroup ? (
+              <GroupMenu
+                group={group}
+                groups={groups}
+                change={(g) => tab.onGroup?.(tab.id, g)}
+              >
+                {button}
+              </GroupMenu>
+            ) : (
+              button
+            )}
+          </Fragment>
         );
       })}
     </div>
