@@ -41,6 +41,43 @@ export function sectionFolds(root: HTMLElement) {
     }
   }
   return {
+    find(query: string) {
+      if (!query) return;
+      // Chromium searches only rendered text. Restore unrelated folds before paint.
+      const closed = [...controls.keys()].filter((body) => body.hidden);
+      for (const body of closed) body.hidden = false;
+      let match: Range | undefined;
+      try {
+        const browser = window as unknown as Window & {
+          find(
+            text: string,
+            matchCase: boolean,
+            backwards: boolean,
+            wrap: boolean,
+          ): boolean;
+        };
+        if (browser.find(query, false, false, true)) {
+          const selection = window.getSelection();
+          if (selection?.rangeCount) match = selection.getRangeAt(0);
+        }
+      } finally {
+        for (const body of closed)
+          fold(body, !match || !body.contains(match.startContainer));
+      }
+      // Restoring an earlier fold can shift the match out of the viewport.
+      const scroll = root.parentElement;
+      if (
+        closed.length &&
+        scroll &&
+        match?.getBoundingClientRect &&
+        root.contains(match.startContainer)
+      ) {
+        scroll.scrollTop +=
+          match.getBoundingClientRect().top -
+          scroll.getBoundingClientRect().top -
+          scroll.clientHeight / 2;
+      }
+    },
     all(closed: boolean) {
       for (const body of controls.keys()) fold(body, closed);
     },

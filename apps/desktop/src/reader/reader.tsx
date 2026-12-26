@@ -371,16 +371,7 @@ export function Reader({
           className="read-tools"
           onSubmit={(e) => {
             e.preventDefault();
-            (
-              window as unknown as Window & {
-                find: (
-                  text: string,
-                  match: boolean,
-                  back: boolean,
-                  wrap: boolean,
-                ) => boolean;
-              }
-            ).find(query, false, false, true);
+            folds.current?.find(query);
           }}
         >
           <input

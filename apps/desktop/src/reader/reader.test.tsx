@@ -288,3 +288,39 @@ it.each(["FN1", "FNREF1"])(
     expect(new Set(ids).size).toBe(ids.length);
   },
 );
+
+it("Find reveals nested matches and restores unrelated folds even on a miss", () => {
+  read("# Parent\n## Child\nNeedle\n# Other\nUnrelated");
+  fireEvent.click(screen.getByText("Outline"));
+  fireEvent.click(screen.getByText("Fold all"));
+  const target = screen.getByText("Needle");
+  const other = screen.getByText("Unrelated");
+  const find = vi.fn((text: string) => {
+    if (text !== "Needle" || target.closest("[hidden]")) return false;
+    window.getSelection()?.selectAllChildren(target);
+    return true;
+  });
+  vi.stubGlobal("find", find);
+  try {
+    fireEvent.click(screen.getByText("Find"));
+    const input = screen.getByLabelText("Find in document");
+    for (const value of ["Missing", "Needle"]) {
+      fireEvent.change(input, { target: { value } });
+      fireEvent.click(screen.getByText("Next"));
+      expect(other).not.toBeVisible();
+      if (value === "Missing") expect(target).not.toBeVisible();
+    }
+    expect(target).toBeVisible();
+    expect(screen.getByLabelText("Toggle section Parent")).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    expect(screen.getByLabelText("Toggle section Child")).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+  } finally {
+    window.getSelection()?.removeAllRanges();
+    vi.unstubAllGlobals();
+  }
+});
