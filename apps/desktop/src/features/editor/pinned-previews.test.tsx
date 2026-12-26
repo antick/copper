@@ -6,6 +6,8 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { resolveNoteLink } from "../journal/journal-notes";
+import { linkRangeAt } from "./extensions/link-clicks";
 import { previewDom } from "./extensions/link-previews";
 import { loadNotePreview } from "./load-note-preview";
 import { takeNoteHeading } from "./note-heading-requests";
@@ -50,24 +52,46 @@ it("pins an independent copy, moves it, opens its heading beside the note and cl
   expect(screen.queryByText("Passage")).toBeNull();
 });
 
-it("loads and pins the second section and opens that same anchor beside the note", async () => {
-  read.mockResolvedValueOnce({
-    values: {},
-    body: "# Costs\n## Budget\nFirst amount\n## Budget\nSecond amount",
-  });
-  const preview = await loadNotePreview("v", "Costs.md", "budget-1");
-  const side = vi.fn();
-  render(<PinnedPreviews vaultId="v" onOpenToSide={side} />);
-  const tooltip = previewDom(preview, () => tooltip.remove());
-  document.body.append(tooltip);
-  fireEvent.click(screen.getByText("Pin preview"));
-  const pin = screen.getByLabelText("Pinned preview: Costs");
-  expect(pin).toHaveTextContent("Second amount");
-  expect(pin).not.toHaveTextContent("First amount");
-  fireEvent.click(within(pin).getByLabelText("Open to the side"));
-  expect(side).toHaveBeenCalledWith("Costs.md");
-  expect(takeNoteHeading("v", "Costs.md")).toBe("budget-1");
-});
+it.each([
+  ["[[Costs\\|amounts]]", "Costs", undefined],
+  ["[[Costs#budget-1\\|amounts]]", "Costs#budget-1", "budget-1"],
+])(
+  "pins and opens the destination of %s from table source",
+  async (wiki, target, anchor) => {
+    const row = `| Totals | ${wiki} |`;
+    const range = linkRangeAt(row, row.indexOf("amounts"));
+    if (!range) throw Error("Missing table link");
+    expect(row.slice(range.from, range.to)).toBe(wiki);
+    expect(range.link).toEqual({ kind: "wiki", target });
+    const path = resolveNoteLink(
+      [{ path: "Costs.md", title: "Costs" }],
+      range.link.target,
+    );
+    if (!path) throw Error("Missing note");
+
+    read.mockResolvedValueOnce({
+      values: {},
+      body: "# Costs\n## Budget\nFirst amount\n## Budget\nSecond amount",
+    });
+    const preview = await loadNotePreview(
+      "v",
+      path,
+      range.link.target.split("#")[1],
+    );
+    const side = vi.fn();
+    render(<PinnedPreviews vaultId="v" onOpenToSide={side} />);
+    const tooltip = previewDom(preview, () => tooltip.remove());
+    document.body.append(tooltip);
+    fireEvent.click(screen.getByText("Pin preview"));
+    const pin = screen.getByLabelText("Pinned preview: Costs");
+    expect(pin).toHaveTextContent("Second amount");
+    if (anchor) expect(pin).not.toHaveTextContent("First amount");
+    else expect(pin).toHaveTextContent("First amount");
+    fireEvent.click(within(pin).getByLabelText("Open to the side"));
+    expect(side).toHaveBeenCalledWith("Costs.md");
+    expect(takeNoteHeading("v", "Costs.md")).toBe(anchor);
+  },
+);
 
 it("keeps the snapshot and heading through folder moves, rename and undo, then removes trashed pins", () => {
   const side = vi.fn();

@@ -4,6 +4,7 @@ import {
   fenceBlocksOf,
   isPosInFence,
 } from "@/features/editor/extensions/fence-blocks";
+import { wikiLinkParts } from "../../../../shared/note-links";
 import {
   bareDestination,
   LINK_DESTINATION,
@@ -62,7 +63,8 @@ export function linkRangeAt(line: string, column: number): LinkRange | null {
   for (const match of line.matchAll(WIKI_LINK)) {
     if (!inside(match)) continue;
     if (match[1]) return null;
-    const target = (match[2] ?? "").split("|")[0]?.trim() ?? "";
+    const { note, heading } = wikiLinkParts(match[2]);
+    const target = note + heading;
     return target ? range(match, { kind: "wiki", target }) : null;
   }
   for (const match of line.matchAll(BARE_URL)) {
