@@ -1,7 +1,9 @@
 import { EditorView } from "@codemirror/view";
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
+import { linkRangeAt } from "@/features/editor/extensions/link-clicks";
+import { findHeading } from "@/features/editor/extensions/note-headings";
 import { SECTION_JUMP } from "@/features/editor/reading-location";
 import {
   getAppShellMocks,
@@ -150,3 +152,42 @@ it("assigns reference-style heading counts using definitions below the headings"
     within(outline).getByLabelText("3 references to Budget"),
   ).toHaveTextContent("3");
 });
+
+it.each(["copper", "Inbox/copper", null])(
+  "copies the selected Budget occurrence from the editor menu (indexed name: %s)",
+  async (indexed) => {
+    resetAppShellMocks();
+    const user = userEvent.setup();
+    const mocks = getAppShellMocks();
+    mocks.noteText = "## [Budget](prices.md)\nFirst\n\n## Budget\nSecond";
+    if (indexed)
+      mocks.suggestLinks.mockResolvedValueOnce([
+        {
+          path: "Inbox/copper.md",
+          title: "Copper MVP",
+          heading: "Budget",
+          link: `${indexed}#Budget`,
+        },
+      ]);
+    renderShell({ realEditor: true });
+    await user.click(await screen.findByText("Copper MVP"));
+    const host = await screen.findByTestId("copper-editor");
+    const editor = host.querySelector<HTMLElement>(".cm-editor");
+    const view = editor && EditorView.findFromDOM(editor);
+    if (!view) throw Error("Missing editor");
+    const line = view.state.doc.line(4);
+    const coords = vi.spyOn(view, "posAtCoords").mockReturnValue(line.to);
+    try {
+      fireEvent.contextMenu(view.contentDOM);
+    } finally {
+      coords.mockRestore();
+    }
+    await user.click(await screen.findByText("Copy link to this heading"));
+    const copied = await navigator.clipboard.readText();
+    expect(copied).toBe(`[[${indexed ?? "Inbox/copper"}#budget-1]]`);
+    const link = linkRangeAt(copied, 4)?.link;
+    expect(
+      findHeading(view.state, link?.target.split("#")[1] ?? "")?.from,
+    ).toBe(line.from);
+  },
+);

@@ -21,6 +21,7 @@ import {
 } from "@/features/assistant/assistant-store";
 import {
   headingAt,
+  type NoteHeading,
   noteHeadings,
 } from "@/features/editor/extensions/note-headings";
 import { startRewrite } from "@/features/editor/extensions/rewrite";
@@ -112,7 +113,7 @@ function Submenu({
 
 interface Target {
   selected: string;
-  heading?: string;
+  heading?: NoteHeading;
   readOnly: boolean;
 }
 
@@ -128,7 +129,7 @@ export function EditorContextMenu({
   view: () => EditorView | null;
   path: string;
   /** Copies a link to a heading of this note. */
-  onLinkToHeading: (heading: string) => void;
+  onLinkToHeading: (heading: NoteHeading) => void;
   onAnnotations: (add: boolean) => void;
   onMakeTask: (text: string) => void;
   children: ReactNode;
@@ -158,7 +159,7 @@ export function EditorContextMenu({
     const headings = noteHeadings(state);
     setTarget({
       selected: state.sliceDoc(from, to),
-      heading: headingAt(headings, state.doc.lineAt(from).to)?.text,
+      heading: headingAt(headings, state.doc.lineAt(from).to),
       readOnly: state.readOnly,
     });
   }
@@ -247,11 +248,11 @@ export function EditorContextMenu({
               />
             ))}
           </Submenu>
-          {target?.heading ? (
+          {target?.heading?.id ? (
             <Item
               icon={Link}
               label="Copy link to this heading"
-              onSelect={() => onLinkToHeading(target.heading ?? "")}
+              onSelect={() => target.heading && onLinkToHeading(target.heading)}
             />
           ) : null}
           <ContextMenu.Separator className="copper-menu-separator" />

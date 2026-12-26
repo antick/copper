@@ -29,6 +29,7 @@ import { suggestedLink } from "@/features/editor/extensions/link-completions";
 import {
   findHeading,
   goToHeading,
+  type NoteHeading,
 } from "@/features/editor/extensions/note-headings";
 import {
   type Rewrite,
@@ -91,6 +92,7 @@ import {
   DOCUMENT_WRITE_EVENT,
   MISSING_DOCUMENT_MESSAGE,
 } from "../../../shared/document-save";
+import { fitsWikiLink } from "../../../shared/note-links";
 import { findTodoLine } from "../../../shared/note-todos";
 import {
   linkTarget,
@@ -272,22 +274,24 @@ export function CopperEditor({
   const templatesRef = useRef(templates);
   templatesRef.current = templates;
 
-  async function copyHeadingLink(heading: string) {
+  async function copyHeadingLink({ text, id }: NoteHeading) {
+    if (!id) return;
     try {
-      // The index knows if this note's name needs its folder.
+      const name = path.replace(/\.md$/i, "");
+      // The index disambiguates note names. Only the live editor knows the occurrence.
       const found = await copper.search.suggestLinks(
         vaultId,
-        `${path.replace(/\.md$/i, "")}#${heading}`,
+        `${name}#${text}`,
         "",
       );
-      const suggestion = found.find((item) => item.heading === heading) ?? {
-        path,
-        title: fileStem(path),
-        heading,
-        link: null,
-      };
-      // Outside this note, a relative link would lead somewhere else.
-      await navigator.clipboard.writeText(suggestedLink(suggestion, ""));
+      const indexed = found.find(
+        (item) => item.path === path && item.heading === text,
+      );
+      const target = indexed?.link?.split("#")[0] || name;
+      const link = fitsWikiLink(target) ? `${target}#${id}` : null;
+      await navigator.clipboard.writeText(
+        suggestedLink({ path, title: fileStem(path), heading: id, link }, ""),
+      );
       showNotice({ text: "Link to this heading copied." });
     } catch (cause) {
       showNotice({ text: `Couldn’t copy the link: ${messageOf(cause)}` });
