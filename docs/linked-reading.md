@@ -6,7 +6,7 @@ Hover over a link in the editor. Choose **Pin preview** to keep an excerpt on sc
 
 In Vault search, move with the arrow keys and press Space to preview. Ctrl+Space also works while typing. Enter opens the result. Ctrl+Enter or Cmd+Enter pins the note as a tab. Click a result to leave the list open. Double-click to pin it and close search. Press Back once to return to your previous position. Escape dismisses the preview first. For a multiword search, Copper looks for the phrase and then a matching term.
 
-The **Related to** list in Properties shows the source section and excerpt for indexed wiki links. Open the excerpt to visit its source. In the editor outline, a number beside a heading lists references to that section. Use Back and Forward to revisit reading positions, including search matches within the same note. Back also remembers which note you visited in a split pane. Changes to text or layout can shift those positions.
+The **Related to** list in Properties shows the source section and excerpt for indexed wiki links. Code examples are excluded. When multiple notes share a filename, only the resolved note receives the backlink. Open the excerpt to visit its source. In the editor outline, a number beside a heading lists references to that section. Use Back and Forward to revisit reading positions, including search matches within the same note. Back also remembers which note you visited in a split pane. Changes to text or layout can shift those positions.
 
 ## Organize and read
 

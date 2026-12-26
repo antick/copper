@@ -75,6 +75,7 @@
 
 ### Fixed
 
+- Backlinks and heading counts ignore wiki links inside code and show resolved links only on the intended note when filenames match.
 - Copied heading links open the intended section in reading mode. Double-clicking a search result pins it with one history entry. Open to review switches the destination pane to editing and shows the suggestion.
 - Section moves preserve passage annotations. Back restores the focused split pane, search highlights stay aligned after Unicode text, and heading counts and citation excerpts follow the same links as the editor.
 - Back returns to the previous position after a search within a note. Backlinks reveal the cited block even when a section is folded or a link has a label.
