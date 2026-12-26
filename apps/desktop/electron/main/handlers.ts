@@ -95,6 +95,7 @@ import {
 import { suggestParagraphs } from "../native/paragraphs";
 import { searchPassages } from "../native/passage-search";
 import { resolveInVault } from "../native/path";
+import { saveRecording } from "../native/recordings";
 import { previewRename, renameWithLinks, undoRename } from "../native/rename";
 import { renameProperty } from "../native/rename-property";
 import { notePathByTitle, notesInFolder, searchNotes } from "../native/search";
@@ -106,6 +107,7 @@ import {
   saveSettings,
   type VaultSession,
 } from "../native/settings";
+import { readSettingsFile, settingsFile } from "../native/settings-transfer";
 import { loadSketchLibrary, saveSketchLibrary } from "../native/sketch-library";
 import { readSynonyms, writeSynonyms } from "../native/synonyms";
 import {
@@ -139,9 +141,11 @@ import type {
 } from "../native/tasks/types";
 import { undoEdits } from "../native/undo-edits";
 import { trashUnusedImages, unusedImages } from "../native/unused-images";
+import { checkVault, hasOtherSettings } from "../native/vault-check";
 import { listTags, renameTag } from "../native/vault-tags";
 import { downloadPage } from "../native/web-fetch";
 import { APP_IDENTITY } from "./identity";
+import { rememberNote } from "./recent-notes";
 import { mainWindow } from "./security";
 import { addSpellingWord, syncSpellChecker } from "./spelling";
 import { appState } from "./state";
@@ -729,12 +733,60 @@ export async function handleCommand(
       indexSavedFile(db, root, str("path"));
       return result;
     }
+    case "check_vault":
+      return checkVault(vaultRoot(str("vaultId")));
+    case "has_other_settings":
+      return hasOtherSettings(vaultRoot(str("vaultId")));
+    case "save_recording":
+      return saveRecording(
+        vaultRoot(str("vaultId")),
+        str("attachmentFolder"),
+        str("name"),
+        str("data"),
+      );
+    case "note_opened":
+      vaultRoot(str("vaultId"));
+      rememberNote(str("vaultId"), str("path"));
+      return null;
     case "load_settings":
       return loadSettings(appState.configDir);
     case "save_settings":
       saveSettings(appState.configDir, args.settings as CopperSettings);
       syncSpellChecker();
       return null;
+    case "export_settings": {
+      const { filePath } = await dialog.showSaveDialog({
+        title: "Export settings",
+        defaultPath: "Copper settings.json",
+        filters: [{ name: "Copper settings", extensions: ["json"] }],
+      });
+      if (!filePath) return false;
+      fs.writeFileSync(
+        filePath,
+        settingsFile(loadSettings(appState.configDir)),
+      );
+      return true;
+    }
+    case "import_settings": {
+      const picked = await dialog.showOpenDialog({
+        title: "Import settings",
+        properties: ["openFile"],
+        filters: [{ name: "Copper settings", extensions: ["json"] }],
+      });
+      const source = picked.filePaths[0];
+      if (picked.canceled || !source) return false;
+      if (fs.statSync(source).size > 1024 * 1024)
+        throw CopperError.invalid("This file has no Copper settings");
+      saveSettings(
+        appState.configDir,
+        readSettingsFile(
+          fs.readFileSync(source, "utf8"),
+          loadSettings(appState.configDir),
+        ),
+      );
+      syncSpellChecker();
+      return true;
+    }
     case "load_sketch_library":
       return loadSketchLibrary(appState.configDir);
     case "save_sketch_library":

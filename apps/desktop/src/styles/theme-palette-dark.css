@@ -357,3 +357,47 @@
     --shadow-card-selected: 0 1px 3px rgba(96, 165, 250, 0.34);
   }
 }
+
+:root[data-color-theme="contrast-dark"] {
+  color-scheme: dark;
+  --app-bg: #000000;
+  --pane-bg: #000000;
+  --list-bg: #000000;
+  --editor-bg: #000000;
+  --elevated-bg: #000000;
+  --hover-bg: #1c2a33;
+  --active-bg: #263a47;
+  --selected-bg: #16415a;
+  --nav-selected-bg: #16415a;
+  --nav-selected-fg: #ffffff;
+  --text-primary: #ffffff;
+  --text-secondary: #ededed;
+  --text-tertiary: #d6d6d6;
+  --text-inverse: #000000;
+  --border-subtle: #a6a6a6;
+  --border-strong: #ffffff;
+  --accent: #7fd4ff;
+  --accent-hover: #b8e7ff;
+  --accent-muted: #16415a;
+  --destructive: #ffa3a3;
+  --success: #8df0b2;
+  --warning: #ffd08a;
+  --selection: #24597a;
+  --pill-green-bg: #000000;
+  --pill-green-fg: #8df0b2;
+  --pill-orange-bg: #000000;
+  --pill-orange-fg: #ffd08a;
+  --pill-red-bg: #000000;
+  --pill-red-fg: #ffa3a3;
+  --pill-purple-bg: #000000;
+  --pill-purple-fg: #e2c2ff;
+  --pill-blue-bg: #000000;
+  --pill-blue-fg: #7fd4ff;
+  --syntax-heading: #ffffff;
+  --syntax-comment: #d6d6d6;
+  --syntax-link: #7fd4ff;
+  --syntax-code: #ffffff;
+  --syntax-emphasis: #ffffff;
+  --shadow-card: 0 0 0 1px #ffffff;
+  --shadow-card-selected: 0 0 0 2px #7fd4ff;
+}

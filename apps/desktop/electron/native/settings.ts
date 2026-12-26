@@ -8,6 +8,7 @@ import {
   type Preferences,
 } from "../../shared/preferences";
 import { groupFields, type TabGroup } from "../../shared/tab-group";
+import { normalizeLayouts, type TabLayout } from "../../shared/tab-layouts";
 import {
   DEFAULT_ATTACHMENT_FOLDER,
   DEFAULT_LIBRARY_FOLDER,
@@ -132,6 +133,7 @@ export interface VaultSession {
   folderStyles: FolderStyles;
   /** Journal shows a month calendar in place of the activity grid. */
   journalCalendar: boolean;
+  layouts: TabLayout[];
 }
 
 export const defaultSettings: CopperSettings = {
@@ -344,6 +346,7 @@ export function normalizeSession(
     pinnedSearches: normalizePinnedSearches(raw?.pinnedSearches, savedSearches),
     folderStyles: normalizeFolderStyles(raw?.folderStyles),
     journalCalendar: raw?.journalCalendar === true,
+    layouts: normalizeLayouts(raw?.layouts),
   };
 }
 

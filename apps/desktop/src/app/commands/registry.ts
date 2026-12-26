@@ -55,6 +55,10 @@ export type CommandId =
   | "random-note"
   | "unused-images"
   | "keyboard-shortcuts"
+  | "tab-layouts"
+  | "check-vault"
+  | "getting-started"
+  | "record-sound"
   | "open-note-window"
   | "float-note"
   | "daily-note"
@@ -274,6 +278,26 @@ export const commandDefinitions: CommandDefinition[] = [
   {
     id: "random-note",
     label: "Open a random note",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "check-vault",
+    label: "Check this Vault…",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "getting-started",
+    label: "Open the getting started note",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "record-sound",
+    label: "Record sound in this note",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "tab-layouts",
+    label: "Tab layouts…",
     shortcut: { mac: "", default: "" },
   },
   {

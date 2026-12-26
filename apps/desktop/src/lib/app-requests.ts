@@ -20,6 +20,10 @@ interface AppRequests {
     collection?: boolean;
   };
   "show-shortcuts": Record<string, never>;
+  /** Looks for problems and settings to bring over. */
+  "check-vault": Record<string, never>;
+  /** Opens the named sets of tabs. */
+  "show-layouts": Record<string, never>;
   "open-settings": { page: string; row?: string };
 }
 

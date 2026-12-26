@@ -147,7 +147,37 @@ export function dispatchPreviewTool(
       return null;
     case "export_file":
       return "saved";
+    case "has_other_settings":
+      return true;
+    case "check_vault":
+      return {
+        notes: notes.length,
+        others: files.size - notes.length,
+        findings: [
+          {
+            label: "Notes with links to notes that don’t exist yet",
+            count: 1,
+            paths: ["Data/writing.md"],
+          },
+        ],
+        settings: [
+          {
+            name: "dailyFolder",
+            label: "Folder for daily notes",
+            value: "Journal/Days",
+            shown: "Journal/Days",
+          },
+          { name: "vimKeys", label: "Vim keys", value: true, shown: "On" },
+        ],
+        favorites: ["Data/writing.md"],
+      };
+    case "note_opened":
+      return null;
+    case "save_recording":
+      return `attachments/${String(args.name)}.webm`;
     case "export_calendars":
+    case "export_settings":
+    case "import_settings":
       return false;
     case "list_tags": {
       const counts = new Map<string, number>();
@@ -157,7 +187,12 @@ export function dispatchPreviewTool(
       return [...counts].map(([tag, count]) => ({ tag, count }));
     }
     case "load_vault_assistant":
-      return { folders: ["Private"], tags: ["health"], styleNote: "" };
+      return {
+        folders: ["Private"],
+        readOnly: ["Projects"],
+        tags: ["health"],
+        styleNote: "",
+      };
     case "save_vault_assistant":
       return args.rules;
     case "load_note_marks":

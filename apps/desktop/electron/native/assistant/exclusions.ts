@@ -69,6 +69,21 @@ export function excludedBy(
   return tag ? `the tag #${tag}` : undefined;
 }
 
+/** Stops another app from changing a file in a folder that is only for reading. */
+export function assertWritable(
+  root: string,
+  path: string,
+  rules = readVaultAssistant(root),
+): void {
+  const relative = toPosix(normalizeRelative(path));
+  const folder = rules.readOnly.find((item) => inside(relative, item));
+  if (folder)
+    throw assistantError(
+      "input",
+      `Other apps may read the folder “${folder}”, but not change it.`,
+    );
+}
+
 /** Stops a request that holds text from a file AI must not read. */
 export function assertAllowed(
   root: string,

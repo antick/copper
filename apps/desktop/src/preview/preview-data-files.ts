@@ -178,3 +178,8 @@ PREVIEW_DATA_FILES.push(
     "By noon the wind had turned. The map was no help, so they followed the birds.\n",
   ],
 );
+
+PREVIEW_DATA_FILES.push([
+  "Data/embeds-card.md",
+  "---\nborn: 1815\nknown-for: [Notes, The Engine]\npicture: badge.svg\n---\n\n```card\n```\n\nShe wrote the first program for a machine that was never built.\n",
+]);

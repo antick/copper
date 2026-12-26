@@ -31,6 +31,10 @@ export function contrast(a: string, b: string): number {
 const mix = (from: Rgb, to: Rgb, share: number) =>
   from.map((part, index) => part + (to[index] - part) * share) as Rgb;
 
+/** A color between two others. 0 is the first one. */
+export const mixColors = (from: string, to: string, share: number) =>
+  write(mix(read(from), read(to), share));
+
 /** The nearest shade that reads well as text on a background. */
 export function readableAccent(accent: string, background: string): string {
   const color = read(accent);

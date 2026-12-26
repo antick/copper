@@ -5,6 +5,8 @@ const TYPOGRAPHY_PROPERTIES = [
   "--editor-font-family",
   "--editor-font-size",
   "--editor-line-height",
+  "--editor-text-width",
+  "--code-block-font-size",
 ];
 const signature = () =>
   TYPOGRAPHY_PROPERTIES.map((name) =>

@@ -5,6 +5,7 @@ import {
   SettingsRow,
   SettingsSection,
 } from "@/features/settings/settings-controls";
+import { SettingsTransfer } from "@/features/settings/settings-transfer";
 import { AboutUpdates } from "@/features/updates/about-updates";
 import { WhatsNewSection } from "@/features/updates/whats-new";
 import { copper } from "@/lib/copper";
@@ -33,6 +34,7 @@ export function AboutSettings() {
           control={<span>{appInfo.data?.platform ?? "Loading…"}</span>}
         />
       </SettingsSection>
+      <SettingsTransfer />
       <AboutUpdates />
       <WhatsNewSection />
     </SettingsPage>

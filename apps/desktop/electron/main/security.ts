@@ -7,6 +7,9 @@ const trusted = new WeakMap<Electron.WebContents, string>();
 let trustedWindow: BrowserWindow | undefined;
 let trustedLocation = "";
 
+const onlySound = (types: readonly string[] | undefined) =>
+  types?.length === 1 && types[0] === "audio";
+
 /** The window that commands come from. */
 export function mainWindow(): BrowserWindow | undefined {
   return trustedWindow?.isDestroyed() ? undefined : trustedWindow;
@@ -43,11 +46,14 @@ export function secureWindow(
     permission: string,
     isMainFrame: boolean,
     url: string,
+    /** Only a microphone is asked for, and no camera. */
+    sound = false,
   ) => {
     // Several windows can share one session.
     const home = sender && trusted.get(sender);
     return (
-      permission === "clipboard-sanitized-write" &&
+      (permission === "clipboard-sanitized-write" ||
+        (permission === "media" && sound)) &&
       home !== undefined &&
       home !== null &&
       isMainFrame &&
@@ -57,7 +63,13 @@ export function secureWindow(
   contents.session.setPermissionRequestHandler(
     (sender, permission, callback, details) =>
       callback(
-        allowed(sender, permission, details.isMainFrame, details.requestingUrl),
+        allowed(
+          sender,
+          permission,
+          details.isMainFrame,
+          details.requestingUrl,
+          onlySound((details as { mediaTypes?: string[] }).mediaTypes),
+        ),
       ),
   );
   contents.session.setPermissionCheckHandler(
@@ -67,6 +79,7 @@ export function secureWindow(
         permission,
         details.isMainFrame,
         details.requestingUrl ?? "",
+        details.mediaType === "audio",
       ),
   );
   contents.session.webRequest.onHeadersReceived((details, callback) => {

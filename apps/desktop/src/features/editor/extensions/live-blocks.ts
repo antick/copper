@@ -36,13 +36,13 @@ import { wikiLinkParts } from "../../../../shared/note-links";
 import { IMAGE_FILE } from "../../../../shared/note-syntax";
 
 export interface LiveBlock {
-  kind: "diagram" | "formula" | "contents" | "embed" | "query";
+  kind: "diagram" | "formula" | "contents" | "embed" | "query" | "card";
   from: number;
   to: number;
   source: string;
 }
 
-export type EmbedKind = "embed" | "query";
+export type EmbedKind = "embed" | "query" | "card";
 type LoadEmbed = (
   target: string,
   resized: () => void,
@@ -61,18 +61,18 @@ export function findLiveBlocks(state: EditorState): LiveBlock[] {
   const fences = fenceBlocksOf(state);
   for (const { openLine, closeLine } of fences) {
     const open = doc.line(openLine);
-    const language = /^\s*(?:`{3,}|~{3,})\s*(mermaid|query)\s*$/i
+    const language = /^\s*(?:`{3,}|~{3,})\s*(mermaid|query|card)\s*$/i
       .exec(open.text)?.[1]
       .toLowerCase();
     if (
       closeLine === null ||
       !language ||
-      (language === "query" && !state.facet(embedLoader))
+      (language !== "mermaid" && !state.facet(embedLoader))
     )
       continue;
     const close = doc.line(closeLine);
     blocks.push({
-      kind: language === "query" ? "query" : "diagram",
+      kind: language === "query" || language === "card" ? language : "diagram",
       from: open.from,
       to: close.to,
       source:
@@ -277,7 +277,7 @@ class BlockWidget extends WidgetType {
     dom.toggleAttribute("data-editing", this.editing);
     dom.toggleAttribute(
       "data-lines",
-      ["diagram", "query"].includes(this.block.kind) ||
+      ["diagram", "query", "card"].includes(this.block.kind) ||
         this.block.source.includes("\n"),
     );
   }
@@ -292,7 +292,7 @@ class BlockWidget extends WidgetType {
       drawContents(view, picture, source);
       return;
     }
-    if (kind === "embed" || kind === "query") {
+    if (kind === "embed" || kind === "query" || kind === "card") {
       const old = embedded.get(dom);
       if (old?.source === source) return;
       const next = view.state.facet(embedLoader)?.(

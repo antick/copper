@@ -63,3 +63,39 @@ The user SHALL be able to set a number of words for each day. The status bar SHA
 
 - **WHEN** the goal is 0
 - **THEN** the status bar shows no goal
+
+### Requirement: Getting started note
+
+The user SHALL be able to open a short tour as an ordinary note with to-dos. Copper SHALL offer it once in an empty Vault and SHALL NOT create it without being asked.
+
+#### Scenario: Empty Vault
+
+- **WHEN** the user opens a Vault without notes for the first time
+- **THEN** a message offers the tour and no file is made yet
+
+### Requirement: Recordings
+
+The user SHALL be able to record sound in a note, pause it, and put it in the note as an attachment. A recording that runs while its note closes SHALL be saved. Only the main window SHALL get the microphone, and no window SHALL get a camera.
+
+#### Scenario: Stop
+
+- **WHEN** the user stops a recording
+- **THEN** the sound is in the attachments folder and plays in the note
+
+### Requirement: Fact cards
+
+A `card` block SHALL show the properties of its note, or of a note it names, as a small card with a picture, in the editor, in reading mode and in exports. The block SHALL be able to choose the properties to show.
+
+#### Scenario: Card of another note
+
+- **WHEN** a block names another note
+- **THEN** the card shows the properties of that note and opens it with a click
+
+### Requirement: Page that was clipped before
+
+Before a page is clipped, Copper SHALL say when a note from the same address is in the Vault and SHALL offer to open it. The user SHALL still be able to clip the page again.
+
+#### Scenario: Same page with another ending
+
+- **WHEN** the address differs only in words that count visits
+- **THEN** Copper knows the page again

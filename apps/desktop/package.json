@@ -168,7 +168,8 @@
       "extendInfo": {
         "CFBundleIconFile": "Copper.icns",
         "CFBundleName": "Copper",
-        "CFBundleDisplayName": "Copper"
+        "CFBundleDisplayName": "Copper",
+        "NSMicrophoneUsageDescription": "Copper records sound for a note when you start a recording."
       },
       "hardenedRuntime": true,
       "artifactName": "Copper-${version}-mac-${arch}.${ext}",

@@ -18,6 +18,7 @@ import {
 import { REWRITE_SELECTION_EVENT } from "@/features/editor/copper-editor";
 import { togglePrivateMode } from "@/features/editor/private-mode";
 import { toggleQuietMode } from "@/features/editor/quiet-mode";
+import { requestRecording } from "@/features/editor/recording-bar";
 import { requestNoteExport } from "@/features/export/use-note-export";
 import { showNoteHistory } from "@/features/git/note-history-dialog";
 import { toggleNoteMap } from "@/features/link-map/note-map";
@@ -34,6 +35,7 @@ import {
   type TaskTabsState,
 } from "@/features/tasks/task-tabs";
 import { showUnusedImages } from "@/features/unused-images/unused-images-dialog";
+import { openGettingStarted } from "@/features/welcome/getting-started";
 import { requestApp } from "@/lib/app-requests";
 import { copper } from "@/lib/copper";
 import type { WorkspaceMode } from "@/lib/copper/settings";
@@ -247,6 +249,12 @@ export function useAppShellCommands({
               );
         }),
       ),
+      registerCommand("check-vault", () => requestApp("check-vault", {})),
+      registerCommand("getting-started", () => {
+        if (vaultId) void openGettingStarted(vaultId);
+      }),
+      registerCommand("record-sound", requestRecording),
+      registerCommand("tab-layouts", () => requestApp("show-layouts", {})),
       registerCommand("keyboard-shortcuts", () =>
         requestApp("show-shortcuts", {}),
       ),

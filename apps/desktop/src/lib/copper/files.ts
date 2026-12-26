@@ -284,3 +284,21 @@ export const exportSite = (
   name: string,
   pages: { path: string; html: string }[],
 ) => copperInvoke<string | null>("export_site", { name, pages });
+
+/** Saves a recording as an attachment and returns its Vault path. */
+export const saveRecording = (
+  vaultId: string,
+  attachmentFolder: string,
+  name: string,
+  data: string,
+) =>
+  copperInvoke<string>("save_recording", {
+    vaultId,
+    attachmentFolder,
+    name,
+    data,
+  });
+
+/** Keeps the note in the recent notes of the Dock and the taskbar. */
+export const noteOpened = (vaultId: string, path: string) =>
+  copperInvoke<null>("note_opened", { vaultId, path });

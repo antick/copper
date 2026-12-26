@@ -157,6 +157,15 @@ const session = object({
   ),
   folderStyles: optional(record),
   journalCalendar: optional(boolean),
+  layouts: optional(
+    list(
+      object({
+        name: text,
+        panes: list(object({ paths: strings, active: optional(text) })),
+        focus: number,
+      }),
+    ),
+  ),
   pinnedSearches: optional(strings),
 });
 
@@ -362,7 +371,13 @@ const commands: Record<string, Record<string, Rule>> = {
   import_calendar: vault,
   export_calendars: vault,
   note_todo_to_issue: { ...file, line: number, raw: text },
+  check_vault: vault,
+  has_other_settings: vault,
+  save_recording: { ...vault, attachmentFolder: text, name: text, data: text },
+  note_opened: file,
   load_settings: {},
+  export_settings: {},
+  import_settings: {},
   save_settings: { settings },
   load_sketch_library: {},
   save_sketch_library: { items: list(record) },
@@ -440,7 +455,12 @@ const commands: Record<string, Record<string, Rule>> = {
   load_vault_assistant: vault,
   save_vault_assistant: {
     ...vault,
-    rules: object({ folders: strings, tags: strings, styleNote: text }),
+    rules: object({
+      folders: strings,
+      readOnly: strings,
+      tags: strings,
+      styleNote: text,
+    }),
   },
   load_note_marks: vault,
   save_note_marks: { ...file, marks: text },

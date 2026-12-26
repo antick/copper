@@ -91,16 +91,16 @@
 - [x] 78 Linked outline
 
 ## H. Import, export and appearance
-- [ ] 79 Vault check and settings import
+- [x] 79 Vault check and settings import
 - [x] 80 Word, ePub, website and HTML contents
 - [x] 81 Export looks with a preview
 - [x] 82 Terminal exports and links that open Copper
-- [ ] 83 Window memory and saved layouts
-- [ ] 84 Reading comfort settings
-- [ ] 85 High contrast and own themes
-- [ ] 86 Getting started note
-- [ ] 87 Settings transfer
-- [ ] 88 Clip warning, audio recording, recent files and fact cards
+- [x] 83 Window memory and saved layouts
+- [x] 84 Reading comfort settings
+- [x] 85 High contrast and own themes
+- [x] 86 Getting started note
+- [x] 87 Settings transfer
+- [x] 88 Clip warning, audio recording, recent files and fact cards
 
 ## Finish
 - [ ] 89 Changelog, docs, specs, inventory and baseline

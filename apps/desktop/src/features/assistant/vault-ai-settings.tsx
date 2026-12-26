@@ -30,6 +30,7 @@ export function VaultAiSettings({ vaultId }: { vaultId: string }) {
     queryFn: () => copper.assistant.vaultRules(vaultId),
   });
   const [folders, setFolders] = useState("");
+  const [readOnly, setReadOnly] = useState("");
   const [tags, setTags] = useState("");
   const [style, setStyle] = useState("");
   const [status, setStatus] = useState("");
@@ -37,6 +38,7 @@ export function VaultAiSettings({ vaultId }: { vaultId: string }) {
   useEffect(() => {
     if (!rules.data) return;
     setFolders(rules.data.folders.join("\n"));
+    setReadOnly(rules.data.readOnly.join("\n"));
     setTags(rules.data.tags.join("\n"));
     setStyle(rules.data.styleNote);
   }, [rules.data]);
@@ -69,6 +71,25 @@ export function VaultAiSettings({ vaultId }: { vaultId: string }) {
             onBlur={() => {
               if (folders !== saved.folders.join("\n"))
                 void save({ folders: linesOf(folders) });
+            }}
+          />
+        }
+      />
+      <SettingsRow
+        label="Only for reading"
+        description="Other AI apps may read these folders but not change them. Write one folder on each line."
+        control={
+          <textarea
+            className="copper-assistant-lines"
+            aria-label="Folders that other apps may only read"
+            rows={2}
+            placeholder="Archive"
+            value={readOnly}
+            disabled={!rules.isSuccess}
+            onChange={(event) => setReadOnly(event.target.value)}
+            onBlur={() => {
+              if (readOnly !== saved.readOnly.join("\n"))
+                void save({ readOnly: linesOf(readOnly) });
             }}
           />
         }

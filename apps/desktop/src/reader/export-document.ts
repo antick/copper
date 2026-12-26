@@ -1,4 +1,6 @@
+import { parse as parseYaml } from "yaml";
 import { wantsDropCap } from "../../shared/drop-cap";
+import { cardFacts, parseFactCard } from "../../shared/fact-card";
 import { drawDiagram } from "../features/diagrams/diagram";
 import { renderedHeadingResolver } from "../features/editor/heading-resolver";
 import { detachContent, embedLinks } from "../features/embeds/embed-content";
@@ -233,6 +235,19 @@ export async function buildCollectionDocument(
   );
 }
 
+/** The properties of a note, or nothing when they can't be read. */
+function parseProperties(source: string): Record<string, unknown> {
+  const text = /^---\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)/.exec(source)?.[1];
+  try {
+    const value: unknown = parseYaml(text ?? "");
+    return value && typeof value === "object" && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
 /** Puts the text of other notes in the place of `![[Note]]`. */
 async function fillEmbeds(
   root: ParentNode,
@@ -257,6 +272,37 @@ async function fillEmbeds(
     const line = link.parentElement;
     if (line?.tagName === "P") line.replaceWith(quote);
     else link.replaceWith(quote);
+  }
+  for (const code of root.querySelectorAll("pre > code.language-card")) {
+    const card = parseFactCard(code.textContent ?? "");
+    const about = card.note ? await from.note?.(card.note) : from;
+    const { rows, picture } = cardFacts(
+      card,
+      about ? parseProperties(about.source) : {},
+    );
+    const box = document.createElement("table");
+    box.className = "fact-card";
+    for (const { name, value } of rows) {
+      const row = box.insertRow();
+      const head = document.createElement("th");
+      head.textContent = name;
+      row.append(head);
+      row.insertCell().textContent = value.replace(
+        /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g,
+        (_, to, as) => as ?? to,
+      );
+    }
+    const url = picture
+      ? await about?.image(picture).then(embeddableImage, () => undefined)
+      : undefined;
+    const parts: HTMLElement[] = [box];
+    if (url) {
+      const image = document.createElement("img");
+      image.src = url;
+      image.alt = card.note;
+      parts.unshift(image);
+    }
+    code.parentElement?.replaceWith(...parts);
   }
   for (const code of root.querySelectorAll("pre > code.language-query")) {
     const names = await from.liveList?.(code.textContent ?? "");

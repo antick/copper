@@ -6,6 +6,7 @@ export const LIGHT_THEME_IDS = [
   "sandstone",
   "meadow",
   "tidepool",
+  "contrast-light",
 ] as const;
 
 export const DARK_THEME_IDS = [
@@ -16,6 +17,7 @@ export const DARK_THEME_IDS = [
   "ember",
   "inkwell",
   "aurora",
+  "contrast-dark",
 ] as const;
 
 export type LightThemeId = (typeof LIGHT_THEME_IDS)[number];
@@ -127,6 +129,18 @@ export const BUILT_IN_THEMES = [
     },
   },
   {
+    id: "contrast-light",
+    name: "High Contrast Light",
+    mode: "light",
+    description: "Black on white with strong lines, for the clearest text.",
+    preview: {
+      background: "#ffffff",
+      surface: "#ffffff",
+      text: "#000000",
+      accent: "#0a3fb8",
+    },
+  },
+  {
     id: "graphite",
     name: "Graphite",
     mode: "dark",
@@ -208,6 +222,18 @@ export const BUILT_IN_THEMES = [
       surface: "#193034",
       text: "#e8f8f5",
       accent: "#64d4c5",
+    },
+  },
+  {
+    id: "contrast-dark",
+    name: "High Contrast Dark",
+    mode: "dark",
+    description: "White on black with strong lines, for the clearest text.",
+    preview: {
+      background: "#000000",
+      surface: "#000000",
+      text: "#ffffff",
+      accent: "#7fd4ff",
     },
   },
 ] as const satisfies readonly BuiltInTheme[];

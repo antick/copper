@@ -95,6 +95,7 @@ export const PREVIEW_VAULT_TREE = {
           ["First chapter.md", "markdown", "MD"],
           ["Second chapter.md", "markdown", "MD"],
           ["embeds.md", "markdown", "MD"],
+          ["embeds-card.md", "markdown", "MD"],
           ["writing.md", "markdown", "MD"],
           ["people.csv", "text", "CSV"],
           ["plan.yaml", "data", "YAML"],

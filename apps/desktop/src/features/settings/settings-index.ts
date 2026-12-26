@@ -41,6 +41,19 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     label: "Check spelling",
     words: "spell check dictionary",
   },
+  { page: "/settings/editor", label: "Text width", words: "line length" },
+  { page: "/settings/editor", label: "Code size", words: "monospace" },
+  { page: "/settings/editor", label: "Justified text", words: "align hyphens" },
+  {
+    page: "/settings/appearance",
+    label: "Reduce motion",
+    words: "animation accessibility",
+  },
+  {
+    page: "/settings/advanced",
+    label: "Settings in one file",
+    words: "export import transfer backup",
+  },
   {
     page: "/settings/files",
     label: "Attachment folder",

@@ -1,11 +1,9 @@
-import { BrowserWindow } from "electron";
+import { BrowserWindow, screen } from "electron";
 import {
   TRAFFIC_LIGHT_X,
   TRAFFIC_LIGHT_Y,
-  WINDOW_HEIGHT,
   WINDOW_MIN_HEIGHT,
   WINDOW_MIN_WIDTH,
-  WINDOW_WIDTH,
 } from "../native/constants";
 import { brandIconPath } from "./brand";
 import {
@@ -18,16 +16,19 @@ import { isPackagedApp } from "./runtime";
 import { secureWindow } from "./security";
 import { rendererLocation } from "./security-policy";
 import { syncSpellChecker } from "./spelling";
+import { keepWindowState, loadWindowState } from "./window-state";
 import { pinWindowTitle } from "./window-title";
 
 export function createMainWindow(): BrowserWindow {
   const isMac = process.platform === "darwin";
   const preload = resolvePreloadScript(import.meta.dirname);
+  const { maximized, ...bounds } = loadWindowState(
+    screen.getAllDisplays().map(({ workArea }) => workArea),
+  );
   const window = new BrowserWindow({
     title: APP_IDENTITY.appName,
     icon: brandIconPath(),
-    width: WINDOW_WIDTH,
-    height: WINDOW_HEIGHT,
+    ...bounds,
     minWidth: WINDOW_MIN_WIDTH,
     minHeight: WINDOW_MIN_HEIGHT,
     show: false,
@@ -42,6 +43,8 @@ export function createMainWindow(): BrowserWindow {
       devTools: !isPackagedApp(),
     },
   });
+  if (maximized) window.maximize();
+  keepWindowState(window);
   deferCloseWhileSaving(window);
   confirmBeforeUnload(window);
   pinWindowTitle(window, APP_IDENTITY.appName);

@@ -35,6 +35,7 @@ const MAIN_ONLY = new Set([
   "pick_vault_folder",
   "save_session",
   "save_settings",
+  "import_settings",
   "stay_on_top",
 ]);
 

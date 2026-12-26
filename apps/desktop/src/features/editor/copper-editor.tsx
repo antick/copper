@@ -77,6 +77,7 @@ import { takeReview } from "@/features/editor/passage-review";
 import { usePrivateMode } from "@/features/editor/private-mode";
 import { QuietBar } from "@/features/editor/quiet-bar";
 import { useQuietMode } from "@/features/editor/quiet-mode";
+import { RecordingBar } from "@/features/editor/recording-bar";
 import { RewriteCard } from "@/features/editor/rewrite-card";
 import { SelectionBar } from "@/features/editor/selection-bar";
 import { SidePreview, useSidePreview } from "@/features/editor/side-preview";
@@ -89,6 +90,7 @@ import {
 import { useSectionMoves } from "@/features/editor/use-section-moves";
 import { countWritten } from "@/features/editor/word-goal";
 import { type EmbedContext, noteEmbed } from "@/features/embeds/embed-view";
+import { FactCardView } from "@/features/embeds/fact-card";
 import { findVaultFile } from "@/features/embeds/find-vault-file";
 import { reactView } from "@/features/embeds/react-view";
 import { exportNote } from "@/features/export/note-export";
@@ -328,6 +330,19 @@ export function CopperEditor({
           vaultId={vaultId}
           path={path}
           source={target}
+          onOpen={(note) => current.current.onLink?.(note)}
+        />,
+        resized,
+      );
+    if (kind === "card")
+      return reactView(
+        queryClient,
+        <FactCardView
+          vaultId={vaultId}
+          path={path}
+          source={target}
+          resolve={embeddedNote}
+          image={(note, ref) => loadImage(ref, note)}
           onOpen={(note) => current.current.onLink?.(note)}
         />,
         resized,
@@ -935,6 +950,9 @@ export function CopperEditor({
       {view && !reading && fileKind === "markdown" ? (
         <>
           {focused ? <FormulaEditor view={view} /> : null}
+          {focused ? (
+            <RecordingBar vaultId={vaultId} path={path} view={view} />
+          ) : null}
           {focused ? (
             <NoteCheck
               view={view}

@@ -54,7 +54,7 @@ function sameFile(
  * Writes a new file under a free name and returns its Vault path. A file that
  * is already in the folder is used again.
  */
-function addToFolder(
+export function addToFolder(
   root: string,
   attachmentFolder: string,
   stem: string,

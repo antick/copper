@@ -2,6 +2,7 @@
 // Checks notes in their own window, the floating note and the daily note
 // against real files and real windows.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -24,7 +25,7 @@ const env = { ...process.env, COPPER_USER_DATA_DIR: profile };
 delete env.ELECTRON_RUN_AS_NODE;
 const app = await _electron.launch({
   executablePath: electron,
-  args: ["."],
+  args: ["--use-fake-device-for-media-stream", "."],
   env,
   timeout: 15000,
 });
@@ -125,6 +126,53 @@ try {
   await run("Open today's note");
   assert.equal(daily().length, 1);
   console.log("ok daily note");
+
+  // The terminal opens a note in the copy of Copper that already runs.
+  const { status } = spawnSync(electron, [".", "open", "Plan.md"], {
+    env,
+    cwd: process.cwd(),
+    timeout: 15_000,
+  });
+  assert.equal(status, 0);
+  await page.locator(".cm-content", { hasText: "Peas in June" }).waitFor();
+  console.log("ok terminal");
+
+  // A recording becomes a sound file and a link in the note.
+  await run("Record sound in this note");
+  const recording = page.getByRole("region", { name: "Recording" });
+  await recording.getByRole("timer").filter({ hasText: "0:01" }).waitFor();
+  await recording
+    .getByRole("button", { name: "Stop and put it in the note" })
+    .click();
+  await until(
+    () => /!\[\[.*Recording .*\.webm\]\]/.test(read("Plan.md")),
+    "the recording is in the note",
+  );
+  const sound = /!\[\[(.*\.webm)\]\]/.exec(read("Plan.md"))?.[1] ?? "";
+  assert.ok(fs.statSync(path.join(vault, sound)).size > 500);
+  const camera = await page.evaluate(() =>
+    navigator.mediaDevices.getUserMedia({ video: true }).then(
+      () => "allowed",
+      () => "refused",
+    ),
+  );
+  assert.equal(camera, "refused");
+  console.log("ok recording");
+
+  // The window keeps its size, and the notes are ready for the Dock.
+  const main = await app.browserWindow(page);
+  await main.evaluate((window) => window.setSize(1111, 777));
+  await until(() => {
+    const state = path.join(profile, "window.json");
+    return (
+      fs.existsSync(state) && fs.readFileSync(state, "utf8").includes('"width"')
+    );
+  }, "the size is kept");
+  assert.match(
+    fs.readFileSync(path.join(profile, "recent-notes.json"), "utf8"),
+    /Plan\.md/,
+  );
+  console.log("ok window and recent notes");
 } catch (error) {
   const picture = path.join(os.tmpdir(), "copper-note-windows-failure.png");
   await app.windows()[0]?.screenshot({ path: picture });

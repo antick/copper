@@ -1,0 +1,59 @@
+.copper-vault-check {
+  display: grid;
+  max-height: 60dvh;
+  gap: 8px;
+  overflow: auto;
+  font-size: 13px;
+}
+.copper-vault-check p {
+  margin: 0 0 4px;
+}
+.copper-vault-check summary {
+  padding: 5px 0;
+  cursor: pointer;
+}
+.copper-vault-check :is(summary, label) span {
+  color: var(--text-secondary);
+}
+.copper-vault-check summary span {
+  margin-left: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.copper-vault-check ul {
+  margin: 0;
+  padding: 0 0 6px 18px;
+  color: var(--text-secondary);
+  list-style: none;
+}
+.copper-vault-check ul button {
+  padding: 3px 4px;
+  color: var(--accent);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.copper-vault-check ul button:hover {
+  text-decoration: underline;
+}
+.copper-vault-check fieldset {
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+}
+.copper-vault-check legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-weight: 600;
+}
+.copper-vault-check label {
+  display: flex;
+  min-height: 28px;
+  align-items: center;
+  gap: 9px;
+}
+.copper-vault-check label span {
+  margin-left: auto;
+  overflow-wrap: anywhere;
+}
+.copper-vault-check input {
+  accent-color: var(--accent);
+}

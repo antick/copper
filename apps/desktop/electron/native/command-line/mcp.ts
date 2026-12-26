@@ -5,6 +5,7 @@
  */
 import {
   assertAllowed,
+  assertWritable,
   excludedBy,
   readVaultAssistant,
 } from "../assistant/exclusions";
@@ -144,6 +145,7 @@ export function createMcpServer(place: McpPlace) {
       notes.filter((note) => !excludedBy(root, note.path, rules));
     const change = (path: string, next: (now: string) => string) => {
       assertAllowed(root, [path], rules);
+      assertWritable(root, path, rules);
       const [now, { hash }] = readFile(root, path);
       const changed = next(now);
       keepVersion(
@@ -204,6 +206,7 @@ export function createMcpServer(place: McpPlace) {
         if (!/\.md$/i.test(path))
           throw new Error("Use a path that ends in .md.");
         assertAllowed(root, [path], rules);
+        assertWritable(root, path, rules);
         createFile(root, path, str("text"));
         if (isIndexReady(db)) indexSavedFiles(db, root, [path]);
         return `Created ${path}.`;

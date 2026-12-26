@@ -42,6 +42,7 @@ import {
   type Preferences,
 } from "../../../shared/preferences";
 import { groupFields, type TabGroup } from "../../../shared/tab-group";
+import { normalizeLayouts, type TabLayout } from "../../../shared/tab-layouts";
 
 export type NavigationLayout = "note-list" | "tree";
 
@@ -188,6 +189,7 @@ export interface VaultSession {
   folderStyles: FolderStyles;
   /** Journal shows a month calendar in place of the activity grid. */
   journalCalendar: boolean;
+  layouts: TabLayout[];
 }
 
 export interface UnnormalizedVaultSession {
@@ -212,6 +214,7 @@ export interface UnnormalizedVaultSession {
   pinnedSearches?: unknown;
   folderStyles?: unknown;
   journalCalendar?: unknown;
+  layouts?: unknown;
 }
 
 export const defaultSettings: CopperSettings = {
@@ -468,6 +471,7 @@ export function normalizeVaultSession(
     ),
     folderStyles: normalizeFolderStyles(session?.folderStyles),
     journalCalendar: session?.journalCalendar === true,
+    layouts: normalizeLayouts(session?.layouts),
   };
 }
 
@@ -643,3 +647,8 @@ export function saveSession(
     session: normalizeVaultSession(session),
   });
 }
+
+/** Asks for a place and saves all settings there. */
+export const exportFile = () => copperInvoke<boolean>("export_settings", {});
+/** Asks for a file and replaces the settings with it. */
+export const importFile = () => copperInvoke<boolean>("import_settings", {});

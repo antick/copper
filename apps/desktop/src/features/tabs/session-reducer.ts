@@ -5,6 +5,12 @@ import {
   type SessionTabInput,
 } from "@/lib/copper/settings";
 
+import {
+  mapLayouts,
+  normalizeLayouts,
+  type TabLayout,
+} from "../../../shared/tab-layouts";
+
 export type EditorTab = SessionTab;
 export type { SessionTabInput };
 
@@ -51,6 +57,8 @@ export interface SessionState {
   split?: SplitLayout;
   /** Tabs that were closed, the last one at the end. */
   closed?: ClosedTab[];
+  /** Named sets of tabs. */
+  layouts?: TabLayout[];
   /** Id of the only pane when the editor is not split; 0 when absent. */
   paneId?: number;
 }
@@ -73,6 +81,7 @@ export interface RestorableSession {
   rightCollapsed?: boolean;
   favorites?: readonly string[] | null;
   split?: RestorableSplit | null;
+  layouts?: TabLayout[];
 }
 
 export type SessionAction =
@@ -82,6 +91,11 @@ export type SessionAction =
       group?: EditorTab["group"];
       toggle?: boolean;
     }
+  /** Keeps the open tabs under a name, in place of an earlier set. */
+  | { type: "save-layout"; name: string }
+  | { type: "remove-layout"; name: string }
+  /** Shows a named set. Files that are gone stay closed. */
+  | { type: "open-layout"; name: string; exists: (path: string) => boolean }
   | { type: "open"; path: string }
   | { type: "open-preview"; path: string }
   | { type: "open-pinned"; path: string }
@@ -799,10 +813,50 @@ export function sessionReducer(
         tabs: reorderTabs(current.tabs, action.from, action.to),
       };
     case "restore":
-      return normalizeSession(
-        action.session,
-        action.availablePaths ?? action.validPaths,
+      return {
+        ...normalizeSession(
+          action.session,
+          action.availablePaths ?? action.validPaths,
+        ),
+        layouts: normalizeLayouts(action.session.layouts ?? current.layouts),
+      };
+    case "save-layout": {
+      const { panes, focus } = layoutOf(current);
+      return {
+        ...current,
+        layouts: normalizeLayouts([
+          {
+            name: action.name,
+            focus,
+            panes: panes.map(({ tabs, activePath }) => ({
+              paths: tabs.map(({ path }) => path),
+              active: activePath,
+            })),
+          },
+          ...(current.layouts ?? []).filter(({ name }) => name !== action.name),
+        ]),
+      };
+    }
+    case "remove-layout":
+      return {
+        ...current,
+        layouts: current.layouts?.filter(({ name }) => name !== action.name),
+      };
+    case "open-layout": {
+      const [found] = mapLayouts(
+        (current.layouts ?? []).filter(({ name }) => name === action.name),
+        (path) => (action.exists(path) ? path : null),
       );
+      if (!found) return current;
+      return withLayout(current, {
+        focus: found.focus,
+        ids: found.panes.map((_, index) => index),
+        panes: found.panes.map(({ paths, active }) => ({
+          tabs: paths.map((path) => ({ path, preview: false })),
+          activePath: active ?? paths[0],
+        })),
+      });
+    }
     case "rename": {
       if (!action.from || !action.to || action.from === action.to) {
         return current;
@@ -816,6 +870,9 @@ export function sessionReducer(
         {
           ...current,
           favorites: current.favorites.map(renamePath),
+          ...(current.layouts
+            ? { layouts: mapLayouts(current.layouts, renamePath) }
+            : {}),
           ...(current.closed
             ? {
                 closed: current.closed.map((tab) => ({

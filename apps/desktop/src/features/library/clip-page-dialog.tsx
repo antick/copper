@@ -1,8 +1,10 @@
+import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { attachmentPlace } from "@/features/editor/attachment-place";
 import { SettingsButton } from "@/features/settings/settings-controls";
 import { SettingsDialog } from "@/features/settings/settings-dialog";
 import { useSettings } from "@/features/settings/settings-provider";
+import { requestApp } from "@/lib/app-requests";
 import { copper } from "@/lib/copper";
 import { localDay } from "../../../shared/local-day";
 import type { WebClipResult } from "../../../shared/web-clip";
@@ -13,6 +15,20 @@ const withProtocol = (address: string) =>
   /^[a-z][a-z\d+.-]*:/i.test(address) && !/^[^/]+:\d+(\/|$)/.test(address)
     ? address
     : `https://${address}`;
+
+/** The same page has the same key, whatever a link adds to count visits. */
+export function pageKey(address: string): string {
+  try {
+    const url = new URL(address);
+    for (const name of [...url.searchParams.keys()])
+      if (/^(utm_|fbclid$|gclid$|ref$|mc_)/i.test(name))
+        url.searchParams.delete(name);
+    url.searchParams.sort();
+    return `${url.host.replace(/^www\./, "")}${url.pathname.replace(/\/+$/, "")}${url.search}`;
+  } catch {
+    return "";
+  }
+}
 
 const STEPS = {
   page: "Downloading the page…",
@@ -43,6 +59,17 @@ export function ClipPageDialog({
     if (id) void copper.library.cancelClip(id);
   }, []);
   useEffect(() => cancel, [cancel]);
+
+  const clipped = useQuery({
+    queryKey: ["vault", vaultId, "notes", ":clips"],
+    queryFn: () => copper.search.records(vaultId),
+  });
+  const wanted = pageKey(withProtocol(address.trim()));
+  const known = wanted
+    ? clipped.data?.find(
+        ({ properties }) => pageKey(String(properties.source ?? "")) === wanted,
+      )
+    : undefined;
 
   async function clip() {
     const id = crypto.randomUUID();
@@ -122,6 +149,21 @@ export function ClipPageDialog({
             }}
           />
         </div>
+        {known && !step ? (
+          <p role="status" className="copper-clip-known">
+            You saved this page before, in “{known.title}”.{" "}
+            <button
+              type="button"
+              className="copper-text-button"
+              onClick={() => {
+                requestApp("open-note", { path: known.path });
+                close();
+              }}
+            >
+              Open it
+            </button>
+          </p>
+        ) : null}
         <label className="copper-clip-pictures">
           <input
             type="checkbox"
@@ -147,7 +189,7 @@ export function ClipPageDialog({
             type="submit"
             disabled={Boolean(step) || !address.trim()}
           >
-            Clip page
+            {known ? "Clip again" : "Clip page"}
           </SettingsButton>
         </footer>
       </form>

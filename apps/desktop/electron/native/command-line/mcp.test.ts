@@ -42,7 +42,12 @@ function put(name: string, text: string) {
 const read = (name: string) => fs.readFileSync(path.join(root, name), "utf8");
 const allow = (mcpAccess: string) =>
   saveSettings(dataDir, { ...defaultSettings, mcpAccess });
-const rules = { folders: ["Private"], tags: ["#Health"], styleNote: "" };
+const rules = {
+  folders: ["Private"],
+  readOnly: [] as string[],
+  tags: ["#Health"],
+  styleNote: "",
+};
 
 function connect() {
   const answer = createMcpServer({ dataDir, version: "1", vault: root });
@@ -170,6 +175,25 @@ it("changes notes only when allowed and keeps the version from before", () => {
       ({ reason }) => reason,
     ),
   ).toEqual(["agent", "agent"]);
+});
+
+it("lets other apps read some folders without changing them", () => {
+  allow("write");
+  put("Done/old.md", "Final words");
+  writeVaultAssistant(root, { ...rules, readOnly: ["/done/"] });
+  const { use } = connect();
+  expect(use("read_note", { path: "Done/old.md" }).text).toBe("Final words");
+  for (const [tool, args] of [
+    ["append_to_note", { path: "Done/old.md", text: "x" }],
+    ["create_note", { path: "Done/new.md", text: "x" }],
+    ["create_note", { path: "Other/../DONE/new.md", text: "x" }],
+  ] as const)
+    expect(use(tool, args)).toMatchObject({ error: true });
+  expect(read("Done/old.md")).toBe("Final words");
+  expect(fs.readdirSync(path.join(root, "Done"))).toEqual(["old.md"]);
+  expect(use("append_to_note", { path: "plan.md", text: "x" }).error).toBe(
+    undefined,
+  );
 });
 
 it("keeps comments of notes beside each other in the Vault", () => {

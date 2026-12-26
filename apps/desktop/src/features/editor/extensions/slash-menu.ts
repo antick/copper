@@ -46,6 +46,7 @@ const SLASH_ITEMS = [
     block: "```query\n¦\nshow: list\n```",
     type: "query",
   },
+  { label: "Fact card", block: "```card\n¦\n```", type: "card" },
   { label: "Contents", block: "[toc]\n¦", type: "contents" },
   { label: "Footnote", run: insertFootnote, type: "footnote" },
   { label: "Image", type: "image" },

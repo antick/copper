@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { PreferenceSwitch } from "@/features/settings/preference-switch";
 import {
   SettingsNumberField,
   SettingsRow,
@@ -75,6 +76,42 @@ export function EditorTypographyControls() {
             onSave={(lineHeight) => save.mutate({ ...settings, lineHeight })}
           />
         }
+      />
+      <SettingsRow
+        label="Text width"
+        description="Longest line of the editor in pixels. 0 fills the pane."
+        control={
+          <TypographyNumber
+            label="Editor text width"
+            value={settings.textWidth}
+            bounds={{ min: 0, max: 2000, step: 20 }}
+            disabled={save.isPending}
+            onSave={(textWidth) =>
+              save.mutate({
+                ...settings,
+                textWidth: textWidth && Math.max(400, textWidth),
+              })
+            }
+          />
+        }
+      />
+      <SettingsRow
+        label="Code size"
+        description="Size of code blocks in pixels."
+        control={
+          <TypographyNumber
+            label="Editor code size"
+            value={settings.codeSize}
+            bounds={{ min: 9, max: 28, step: 1 }}
+            disabled={save.isPending}
+            onSave={(codeSize) => save.mutate({ ...settings, codeSize })}
+          />
+        }
+      />
+      <PreferenceSwitch
+        setting="justifyText"
+        label="Justified text"
+        description="Makes both edges of the text straight, in the editor and in reading mode."
       />
       <section
         className="copper-typography-preview"

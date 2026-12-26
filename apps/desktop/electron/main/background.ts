@@ -8,6 +8,7 @@ import { loadSettings } from "../native/settings";
 import { brandIconPath } from "./brand";
 import { APP_IDENTITY } from "./identity";
 import { toggleFloatingNote } from "./note-window";
+import { recentItems } from "./recent-notes";
 import { isPackagedApp } from "./runtime";
 import { appState } from "./state";
 
@@ -26,15 +27,24 @@ export function showTray(openMain: () => void): void {
     : nativeImage.createEmpty();
   tray = new Tray(image.resize({ width: 18, height: 18 }));
   tray.setToolTip(APP_IDENTITY.appName);
-  tray.setContextMenu(
+  openWindow = openMain;
+  refreshTray();
+  tray.on("click", openMain);
+}
+
+let openWindow: () => void = () => undefined;
+/** The menu of the tray has the notes that were open last. */
+export function refreshTray(): void {
+  const notes = recentItems();
+  tray?.setContextMenu(
     Menu.buildFromTemplate([
-      { label: `Open ${APP_IDENTITY.appName}`, click: openMain },
+      { label: `Open ${APP_IDENTITY.appName}`, click: openWindow },
       { label: "Show floating note", click: toggleFloatingNote },
       { type: "separator" },
+      ...(notes.length ? [...notes, { type: "separator" } as const] : []),
       { label: "Quit", click: () => app.quit() },
     ]),
   );
-  tray.on("click", openMain);
 }
 
 const autostartFile = () =>

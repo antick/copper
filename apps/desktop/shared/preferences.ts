@@ -33,6 +33,17 @@ export interface Preferences {
   dailyTemplate: string;
   /** Words to add each day. 0 is no goal. */
   wordGoal: number;
+  /** Most width of text in the editor, in pixels. 0 fills the pane. */
+  textWidth: number;
+  /** Size of code blocks, in pixels. */
+  codeSize: number;
+  justifyText: boolean;
+  reduceMotion: boolean;
+  /** Themes that the user made, as JSON. */
+  ownThemes: string;
+  /** Ids of the own themes that take the place of the chosen ones. */
+  ownLightTheme: string;
+  ownDarkTheme: string;
   /** Style of exports: `page`, `manuscript` or `book`. */
   exportLook: string;
   /** Folder of the calendar files. */
@@ -67,6 +78,13 @@ export const defaultPreferences: Preferences = {
   dailyName: "YYYY-MM-DD",
   dailyTemplate: "",
   wordGoal: 0,
+  textWidth: 720,
+  codeSize: 13,
+  justifyText: false,
+  reduceMotion: false,
+  ownThemes: "",
+  ownLightTheme: "",
+  ownDarkTheme: "",
   exportLook: "page",
   calendarFolder: "Calendar",
   remindEvents: true,

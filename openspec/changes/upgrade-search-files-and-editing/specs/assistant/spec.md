@@ -63,3 +63,21 @@ Copper SHALL let other apps on the computer read notes over MCP only after the u
 
 - **WHEN** an app with full access changes a note
 - **THEN** the history of the note holds the text from before
+
+### Requirement: Folders only for reading
+
+The user SHALL be able to name folders that other AI apps may read but not change. The main process SHALL refuse a change or a new note there, also when the path is written in another way.
+
+#### Scenario: Change a protected note
+
+- **WHEN** another app asks to add text to a note in such a folder
+- **THEN** the note stays as it is and the app gets the reason
+
+### Requirement: Shorten by an amount
+
+The user SHALL be able to choose with a slider how long a rewritten passage will be, from 10 to 90 percent of its length. The text SHALL change only after the user accepts it.
+
+#### Scenario: Half as long
+
+- **WHEN** the user sets the slider to 50 percent and asks for the text
+- **THEN** the proposal shows beside the original and nothing changes yet

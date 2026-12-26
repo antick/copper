@@ -80,7 +80,7 @@ export function Reader({
   /** Opens a wiki link, such as `Note#Heading`. */
   wiki?: (target: string) => void;
   /** Shows the note that `![[Note]]` names. Without it a link stays. */
-  embed?: (target: string, kind?: "embed" | "query") => EmbedView;
+  embed?: (target: string, kind?: "embed" | "query" | "card") => EmbedView;
   /** Opens the notes with a tag. Without it tags stay text. */
   tag?: (tag: string) => void;
   /** Lists the properties of a file that has no panel for them. */
@@ -264,9 +264,14 @@ export function Reader({
         line.replaceWith(view.dom);
       }
       for (const code of show
-        ? fragment.querySelectorAll("pre > code.language-query")
+        ? fragment.querySelectorAll(
+            "pre > code.language-query, pre > code.language-card",
+          )
         : []) {
-        const view = show?.(code.textContent ?? "", "query");
+        const view = show?.(
+          code.textContent ?? "",
+          code.classList.contains("language-card") ? "card" : "query",
+        );
         const pre = code.parentElement;
         if (!view || !pre) continue;
         stops.push(view.destroy);

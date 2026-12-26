@@ -82,6 +82,7 @@ import {
   useSettings,
 } from "@/features/settings/settings-provider";
 import { ShortcutSheet } from "@/features/shortcuts/shortcut-sheet";
+import { LayoutsDialog } from "@/features/tabs/layouts-dialog";
 import { RecentTabs } from "@/features/tabs/recent-tabs";
 import {
   editorPanes,
@@ -106,6 +107,10 @@ import { TemplateQuestions } from "@/features/templates/template-questions";
 import { UnusedImagesDialog } from "@/features/unused-images/unused-images-dialog";
 import { WhatsNewCard } from "@/features/updates/whats-new";
 import { invalidateIndexedViews, vaultKeys } from "@/features/vault/queries";
+import {
+  VaultCheckHost,
+  VaultGreeting,
+} from "@/features/vault-check/vault-check-dialog";
 import { useAppRequest } from "@/lib/app-requests";
 import { copper } from "@/lib/copper";
 import {
@@ -479,6 +484,7 @@ export function AppShell({
               : saved.rightCollapsed,
           favorites: saved.favorites ?? [],
           split: saved.notesSplit,
+          layouts: saved.layouts ?? [],
         },
       });
       if (activePath) {
@@ -505,6 +511,12 @@ export function AppShell({
     window.addEventListener("viewer-note", open);
     return () => window.removeEventListener("viewer-note", open);
   }, [vaultId, restoredVaultId, noteActions]);
+
+  const openNote = activeIsMarkdown ? selectedPath : undefined;
+  useEffect(() => {
+    if (vaultId && openNote && !openNote.startsWith("."))
+      void copper.files.noteOpened(vaultId, openNote).catch(() => undefined);
+  }, [vaultId, openNote]);
 
   // A reminder opens the Today page.
   useEffect(() => {
@@ -586,6 +598,7 @@ export function AppShell({
         pinnedSearches: savedSearches.pinnedIds,
         folderStyles,
         journalCalendar,
+        layouts: session.layouts ?? [],
       });
     }, 250);
     return () => window.clearTimeout(timer);
@@ -1038,6 +1051,7 @@ export function AppShell({
             : ([
                 "open-note-window",
                 "float-note",
+                "record-sound",
                 "note-history",
                 "board-from-outline",
                 "export-note-pdf",
@@ -1164,10 +1178,50 @@ export function AppShell({
           onClose={() => setClipOpen(false)}
         />
       ) : null}
+      {vaultId ? (
+        <>
+          <VaultCheckHost
+            vaultId={vaultId}
+            favorites={session.favorites}
+            onFavorites={(paths) => {
+              for (const path of paths)
+                updateSession({ type: "toggle-favorite", path });
+            }}
+          />
+          <VaultGreeting
+            key={vaultId}
+            vaultId={vaultId}
+            notes={
+              restoredVaultId === vaultId && indexState === "idle"
+                ? allNotes.isPending
+                  ? undefined
+                  : allNotes.data?.length
+                : undefined
+            }
+          />
+        </>
+      ) : null}
       {vaultId ? <ExportDialogHost vaultId={vaultId} /> : null}
       {vaultId ? <NoteHistoryDialog vaultId={vaultId} /> : null}
       {vaultId ? <UnusedImagesDialog vaultId={vaultId} /> : null}
       <ShortcutSheet />
+      <LayoutsDialog
+        session={session}
+        onSave={(name) => updateSession({ type: "save-layout", name })}
+        onRemove={(name) => updateSession({ type: "remove-layout", name })}
+        onOpen={(name) => {
+          const files = new Set([
+            ...collectSupportedFilePaths(vaultTree.data),
+            ...(allNotes.data ?? []).map(({ path }) => path),
+          ]);
+          activateNotes();
+          updateSession({
+            type: "open-layout",
+            name,
+            exists: (path) => files.has(path) || isTaskSourcePath(path),
+          });
+        }}
+      />
       <TemplateQuestions />
       <RequestGate />
       <RecentTabs

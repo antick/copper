@@ -13,6 +13,7 @@ import {
 } from "./assistant";
 import {
   installBackground,
+  refreshTray,
   showTray,
   startsInBackground,
   staysInBackground,
@@ -57,6 +58,7 @@ import {
   syncFloatingShortcut,
 } from "./note-window";
 import { passwordStore } from "./password-store";
+import { installRecentNotes } from "./recent-notes";
 import { installReminders } from "./reminders";
 import { isPackagedApp } from "./runtime";
 import { assertTrustedSender, openExternalLink } from "./security";
@@ -169,7 +171,7 @@ ipcMain.handle(
       if (ASSISTANT_COMMANDS.has(command))
         return await handleAssistant(command, payload);
       const result = await handleCommand(command, payload);
-      if (command === "save_settings") {
+      if (command === "save_settings" || command === "import_settings") {
         syncCaptureShortcut();
         syncFloatingShortcut();
         syncBackground();
@@ -299,6 +301,7 @@ if (primary)
     installBackground();
     installReminders((root) => showMain(root, undefined, undefined, true));
     if (startsInBackground(process.argv)) showTray(() => showMain());
+    installRecentNotes(followLink, refreshTray);
     viewer.start();
     ready = true;
     for (const link of links.splice(0)) followLink(link);

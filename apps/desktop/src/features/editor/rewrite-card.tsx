@@ -26,6 +26,10 @@ const LANGUAGES = [
   "Chinese",
 ];
 
+/** What the slider asks for. */
+export const shortenTo = (percent: number) =>
+  `Shorten it to about ${percent} percent of its length. Keep the most important points${percent <= 30 ? " only" : " and the order"}.`;
+
 const PRESETS = [
   { label: "Shorter", instruction: "Make it shorter and keep the meaning." },
   { label: "Clearer", instruction: "Make it clearer and easier to read." },
@@ -61,6 +65,7 @@ export function RewriteCard({
   vaultId: string;
   path: string;
 }) {
+  const [length, setLength] = useState(50);
   const [instruction, setInstruction] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const accept = useRef<HTMLButtonElement>(null);
@@ -191,6 +196,25 @@ export function RewriteCard({
                   {preset.label}
                 </button>
               ))}
+              <span className="copper-rewrite-length">
+                <input
+                  type="range"
+                  min={10}
+                  max={90}
+                  step={10}
+                  value={length}
+                  aria-label="Length to shorten to"
+                  aria-valuetext={`${length} percent`}
+                  onChange={(event) => setLength(Number(event.target.value))}
+                />
+                <button
+                  type="button"
+                  className="copper-settings-action"
+                  onClick={() => ask(shortenTo(length))}
+                >
+                  Shorten to {length}%
+                </button>
+              </span>
               <select
                 className="copper-settings-action"
                 aria-label="Translate to"

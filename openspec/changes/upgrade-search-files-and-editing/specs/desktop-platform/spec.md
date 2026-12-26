@@ -77,3 +77,12 @@ A `copper://` link SHALL open a file at a heading, a search or the Today page in
 
 - **WHEN** a link names a Vault that was never opened
 - **THEN** Copper says so and opens nothing
+
+### Requirement: Recent notes in the system
+
+The Dock on macOS, the taskbar on Windows and the tray menu SHALL offer the notes that were open last.
+
+#### Scenario: Open from the system
+
+- **WHEN** the user chooses a recent note there
+- **THEN** Copper shows it in its Vault
