@@ -178,3 +178,10 @@ Copper SHALL count and identify each indexed wiki link separately.
 #### Scenario: Two identical references
 - **WHEN** a short line cites the same heading twice
 - **THEN** the outline shows two references and opening the second selects the second link in the editor
+
+### Requirement: Preserve long citations
+Copper SHALL retain the complete citation for navigation independently of preview length.
+
+#### Scenario: Repeated long aliases
+- **WHEN** two identical links on a line extend beyond their previews
+- **THEN** previews stay bounded and opening the second selects that entire link in the editor

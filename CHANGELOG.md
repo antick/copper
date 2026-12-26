@@ -75,6 +75,7 @@
 
 ### Fixed
 
+- Mixed search queries skip standalone punctuation when matching terms. Long wiki links retain their full selection even when previews are truncated.
 - Vault search jumps to word prefixes and finds accented spellings. The outline counts repeated links on one line separately and opens the selected citation.
 - Folder moves preserve annotations and report conflicts. A failed search refresh after rename, trash or undo leaves tabs and pins in sync with the files.
 - HTML and PDF exports follow local links by heading name, including names with spaces. Headings named FN1 or FNREF1 no longer interfere with footnote links or outline navigation.
