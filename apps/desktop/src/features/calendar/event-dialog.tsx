@@ -105,6 +105,10 @@ export function EventDialog({
   const [draft, setDraft] = useState(given);
   const [only, setOnly] = useState(true);
   const [file, setFile] = useState("");
+  /** The calendar on screen is always the one that gets the event. */
+  const shownFile =
+    file || files.find((one) => /(^|\/)Events\.ics$/i.test(one)) || files[0];
+  const pickFile = !event && files.length > 1;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const whole = isWholeDay(draft.start);
@@ -138,7 +142,9 @@ export function EventDialog({
     }
     if (draft.end < draft.start)
       return setError("The end is before the start.");
-    void run(() => onSave(draft, series && only, file || undefined));
+    void run(() =>
+      onSave(draft, series && only, pickFile ? shownFile : undefined),
+    );
   }
   const time = (name: "start" | "end", label: string) => (
     <div className="copper-event-time">
@@ -314,12 +320,12 @@ export function EventDialog({
             ))}
           </div>
         ) : null}
-        {!event && files.length > 1 ? (
+        {pickFile ? (
           <div className="copper-file-name-field">
             <label htmlFor={`${id}-calendar`}>Calendar</label>
             <SettingsSelect
               id={`${id}-calendar`}
-              value={file || files[0]}
+              value={shownFile}
               onChange={({ target }) => setFile(target.value)}
             >
               {files.map((one) => (
@@ -345,6 +351,12 @@ export function EventDialog({
               </label>
             ))}
           </fieldset>
+        ) : null}
+        {event?.unknownZone ? (
+          <p className="copper-event-note">
+            The file doesn’t explain the time zone “{event.unknownZone}”, so
+            these times can be wrong on this computer.
+          </p>
         ) : null}
         {error ? <p role="alert">{error}</p> : null}
         <footer>

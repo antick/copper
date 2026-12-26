@@ -433,6 +433,11 @@
   flex-wrap: wrap;
   gap: 4px;
 }
+.copper-event-note {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
 .copper-event-scope {
   display: flex;
   flex-wrap: wrap;

@@ -193,6 +193,53 @@ describe("CalendarWorkspace", () => {
     );
   });
 
+  it("saves in the calendar that the dialog shows", async () => {
+    const other = addEvent(
+      "",
+      "b",
+      event("Birthday", "2020-01-01", "2020-01-01"),
+    );
+    files.set("Calendar/Birthdays.ics", other);
+    files.set(
+      "Calendar/Events.ics",
+      addEvent("", "a", event("Old", "2020-01-01", "2020-01-01")),
+    );
+    show();
+    const add = async (name: string, calendar?: string) => {
+      const [open] = screen.getAllByRole("button", { name: "New event" });
+      fireEvent.click(open as HTMLElement);
+      const pick = await screen.findByRole("combobox", { name: "Calendar" });
+      expect(pick).toHaveValue("Calendar/Events.ics");
+      if (calendar) fireEvent.change(pick, { target: { value: calendar } });
+      fireEvent.change(screen.getByRole("textbox", { name: "Name" }), {
+        target: { value: name },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Add event" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    };
+    await waitFor(() => expect(invoke).toHaveBeenCalled());
+    await add("Dentist");
+    expect(files.get("Calendar/Events.ics")).toContain("SUMMARY:Dentist");
+    expect(files.get("Calendar/Birthdays.ics")).toBe(other);
+    await add("Mina", "Calendar/Birthdays.ics");
+    expect(files.get("Calendar/Birthdays.ics")).toContain("SUMMARY:Mina");
+  });
+
+  it("says when a time zone has no meaning", async () => {
+    const day = localDay().replaceAll("-", "");
+    files.set(
+      "Calendar/Events.ics",
+      `BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:a\nSUMMARY:Launch\nDTSTART;TZID=Moon Base Time:${day}T090000\nEND:VEVENT\nEND:VCALENDAR\n`,
+    );
+    show();
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Event: Launch/ }),
+    );
+    expect(
+      await screen.findByText(/doesn’t explain the time zone “Moon Base Time”/),
+    ).toBeVisible();
+  });
+
   it("moves one event of a series, and hides a kind", async () => {
     const today = localDay();
     files.set(

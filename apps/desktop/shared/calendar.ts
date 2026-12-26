@@ -1,6 +1,21 @@
 /** Events in iCalendar (`.ics`) files. Copper keeps the lines it doesn't know. */
 
 import { RRule } from "rrule";
+import {
+  instantOf,
+  localInstant,
+  localWall,
+  localZone,
+  readZones,
+  stamp,
+  UTC,
+  type Wall,
+  wallIn,
+  type Zone,
+  type Zones,
+  zoneLines,
+  zoneNamed,
+} from "./calendar-zones";
 
 /**
  * Times are local, as `YYYY-MM-DDTHH:mm`. An event for whole days has only
@@ -24,6 +39,8 @@ export interface CalendarEvent extends EventDraft {
   uid: string;
   /** Which event of a series this is, as its first planned time. */
   occurrence: string | null;
+  /** A time zone that nothing explains. Its times are shown as they are. */
+  unknownZone?: string;
 }
 
 export const isWholeDay = (time: string) => time.length === 10;
@@ -33,8 +50,6 @@ const DAY_MS = 86_400_000;
 /** More of one series than anyone looks at in a view. */
 const MOST = 1000;
 
-/** A wall clock time as if it were UTC, so that no zone changes it. */
-type Wall = number;
 const wallOf = (time: string): Wall =>
   Date.parse(isWholeDay(time) ? `${time}T00:00Z` : `${time.slice(0, 16)}Z`);
 const textOf = (wall: Wall, whole: boolean) =>
@@ -48,65 +63,6 @@ export const minutesBetween = (from: string, to: string) =>
 export const moveDay = (day: string, days: number) =>
   textOf(wallOf(dayOf(day)) + days * DAY_MS, true);
 
-const formats = new Map<string, Intl.DateTimeFormat | null>();
-function formatOf(zone: string) {
-  let format = formats.get(zone);
-  if (format === undefined) {
-    try {
-      format = new Intl.DateTimeFormat("en-CA-u-hc-h23", {
-        timeZone: zone,
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-      });
-    } catch {
-      // Some programs name zones in a way of their own.
-      format = null;
-    }
-    formats.set(zone, format);
-  }
-  return format;
-}
-function wallIn(zone: string, instant: number): Wall {
-  if (zone === "UTC") return instant;
-  const format = formatOf(zone);
-  if (!format) return localWall(instant);
-  const part = Object.fromEntries(
-    format.formatToParts(instant).map(({ type, value }) => [type, value]),
-  );
-  return Date.UTC(
-    Number(part.year),
-    Number(part.month) - 1,
-    Number(part.day),
-    Number(part.hour),
-    Number(part.minute),
-    Number(part.second),
-  );
-}
-const localWall = (instant: number): Wall =>
-  instant - new Date(instant).getTimezoneOffset() * 60_000;
-const localInstant = (wall: Wall): number => {
-  const date = new Date(wall);
-  return new Date(
-    date.getUTCFullYear(),
-    date.getUTCMonth(),
-    date.getUTCDate(),
-    date.getUTCHours(),
-    date.getUTCMinutes(),
-    date.getUTCSeconds(),
-  ).getTime();
-};
-function instantOf(zone: string | null, wall: Wall): number {
-  if (zone === "UTC") return wall;
-  if (!zone || !formatOf(zone)) return localInstant(wall);
-  // The offset can differ on the two sides of a clock change.
-  let instant = wall - (wallIn(zone, wall) - wall);
-  instant -= wallIn(zone, instant) - wall;
-  return instant;
-}
 /** The instant of a local time, for reminders. */
 export const instantOfTime = (time: string) => localInstant(wallOf(time));
 
@@ -159,9 +115,13 @@ interface Moment {
   wall: Wall;
   whole: boolean;
   /** Null for a time that is the same on every clock. */
-  zone: string | null;
+  zone: Zone | null;
 }
-function readMoment(value: string, params: Record<string, string>) {
+function readMoment(
+  value: string,
+  params: Record<string, string>,
+  zones: Zones,
+) {
   const match = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/i.exec(
     value.trim(),
   );
@@ -174,16 +134,10 @@ function readMoment(value: string, params: Record<string, string>) {
   const moment: Moment = {
     wall,
     whole: match[4] === undefined,
-    zone: match[7] ? "UTC" : (params.TZID ?? null),
+    zone: match[7] ? UTC : params.TZID ? zoneNamed(params.TZID, zones) : null,
   };
   return moment;
 }
-const stamp = (wall: Wall, whole = false) =>
-  new Date(wall)
-    .toISOString()
-    .replace(/[-:]|\.\d{3}Z$/g, "")
-    .slice(0, whole ? 8 : 15);
-
 function readDuration(value: string): number | null {
   const match =
     /^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/i.exec(
@@ -204,6 +158,8 @@ interface Block {
   to: number;
   properties: Property[];
   alarms: { from: number; to: number; properties: Property[] }[];
+  /** The zones that its file describes. */
+  zones: Zones;
 }
 
 /** Long lines go on after a line break and a space. */
@@ -231,19 +187,49 @@ function fold(line: string): string {
   return [...parts, part].join("\r\n ");
 }
 const join = (lines: readonly string[]) =>
-  `${lines
+  `${withZones(lines)
     .filter((line) => line.trim())
     .map(fold)
     .join("\r\n")}\r\n`;
 
+/** Describes each zone that events use. Many apps don't know them by name. */
+function withZones(lines: readonly string[]): string[] {
+  const years = new Map<string, number>();
+  const blocks = blocksOf(lines);
+  for (const { properties } of blocks)
+    for (const { params, value } of properties)
+      if (params.TZID)
+        years.set(
+          params.TZID,
+          Math.min(
+            years.get(params.TZID) ?? Number.POSITIVE_INFINITY,
+            Number(value.slice(0, 4)) || Number.POSITIVE_INFINITY,
+          ),
+        );
+  const described = readZones(lines);
+  const now = new Date().getFullYear();
+  const added = [...years].flatMap(([name, year]) =>
+    described.has(name) || zoneNamed(name).unknown || name === "UTC"
+      ? []
+      : zoneLines(
+          name,
+          Math.min(Math.max(year, 1970), now),
+          Math.max(now, Number.isFinite(year) ? year : now) + 5,
+        ),
+  );
+  const at = blocks[0]?.from ?? 0;
+  return [...lines.slice(0, at), ...added, ...lines.slice(at)];
+}
+
 function blocksOf(lines: readonly string[]): Block[] {
+  const zones = readZones(lines);
   const blocks: Block[] = [];
   let block: Block | null = null;
   let alarm: Block["alarms"][number] | null = null;
   for (const [at, line] of lines.entries()) {
     const mark = line.trim().toUpperCase();
     if (mark === "BEGIN:VEVENT")
-      block = { from: at, to: at, properties: [], alarms: [] };
+      block = { from: at, to: at, properties: [], alarms: [], zones };
     else if (!block) continue;
     else if (mark === "END:VEVENT") {
       blocks.push({ ...block, to: at });
@@ -266,7 +252,9 @@ const first = (block: { properties: Property[] }, name: string) =>
   block.properties.find((property) => property.name === name);
 const momentOf = (block: Block, name: string) => {
   const property = first(block, name);
-  return property ? readMoment(property.value, property.params) : null;
+  return property
+    ? readMoment(property.value, property.params, block.zones)
+    : null;
 };
 const uidOf = (block: Block) => first(block, "UID")?.value.trim() ?? "";
 
@@ -323,6 +311,7 @@ function eventOf(
     notes: readText(first(block, "DESCRIPTION")?.value ?? ""),
     remind: remindOf(block),
     occurrence,
+    ...(start.zone?.unknown ? { unknownZone: start.zone.name } : {}),
   };
 }
 
@@ -395,7 +384,7 @@ export function eventsBetween(
     for (const property of block.properties)
       if (property.name === "EXDATE")
         for (const value of property.value.split(",")) {
-          const day = readMoment(value, property.params);
+          const day = readMoment(value, property.params, block.zones);
           if (day) skipped.add(keyOf(day));
         }
     // A zone can move a time by a day at most.
@@ -408,7 +397,7 @@ export function eventsBetween(
     const extra = block.properties.flatMap((property) =>
       property.name === "RDATE"
         ? property.value.split(",").flatMap((value) => {
-            const day = readMoment(value, property.params);
+            const day = readMoment(value, property.params, block.zones);
             return day ? [day] : [];
           })
         : [],
@@ -442,21 +431,20 @@ const HEAD = [
   "CALSCALE:GREGORIAN",
 ];
 
-const localZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
-
 /** A repeated time keeps its zone, so that it stays at the same hour. */
 function writeMoment(
   name: string,
   time: string,
-  zone: string | null | undefined,
+  zone: Zone | null | undefined,
 ): string {
   if (isWholeDay(time))
     return `${name};VALUE=DATE:${stamp(wallOf(time), true)}`;
   const instant = instantOfTime(time);
   if (zone === null) return `${name}:${stamp(wallOf(time))}`;
-  if (!zone || zone === "UTC" || !formatOf(zone))
+  if (!zone || zone.name === "UTC" || zone.unknown)
     return `${name}:${stamp(instant)}Z`;
-  return `${name};TZID=${zone}:${stamp(wallIn(zone, instant))}`;
+  const id = /[:;,]/.test(zone.name) ? `"${zone.name}"` : zone.name;
+  return `${name};TZID=${id}:${stamp(wallIn(zone, instant))}`;
 }
 
 function alarmLines(minutes: number, title: string) {
@@ -471,7 +459,7 @@ function alarmLines(minutes: number, title: string) {
 
 function linesFor(
   draft: EventDraft,
-  zone: string | null | undefined,
+  zone: Zone | null | undefined,
 ): Record<string, string | null> {
   const whole = isWholeDay(draft.start);
   return {
@@ -690,13 +678,13 @@ export function changeEvent(
       ? shiftRule(draft.repeat, days)
       : draft.repeat;
   const zone = rule
-    ? began.zone === "UTC" || began.whole
+    ? began.whole || began.zone === UTC || began.zone?.unknown
       ? localZone()
       : began.zone
     : undefined;
-  const shift = (property: Property) => {
+  const shift = (property: Property, block: Block) => {
     const times = property.value.split(",").flatMap((value) => {
-      const moment = readMoment(value, property.params);
+      const moment = readMoment(value, property.params, block.zones);
       if (!moment) return [];
       const time = textOf(
         moment.whole
@@ -714,10 +702,13 @@ export function changeEvent(
   const changes = blocks.map((block): readonly [Block, string[]] => {
     const id = first(block, "RECURRENCE-ID");
     if (id)
-      return [block, rewrite(lines, block, { "RECURRENCE-ID": shift(id) })];
+      return [
+        block,
+        rewrite(lines, block, { "RECURRENCE-ID": shift(id, block) }),
+      ];
     const skips = block.properties.filter(({ name }) => name === "EXDATE");
     const all = skips.flatMap((skip) => {
-      const line = shift(skip);
+      const line = shift(skip, block);
       return line.slice(line.indexOf(":") + 1).split(",");
     });
     return [
