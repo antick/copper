@@ -393,6 +393,16 @@ Copper SHALL let other apps on the computer read notes over MCP only after the u
 - **WHEN** an app names a note in a hidden folder by its path
 - **THEN** Copper refuses to read, create or change it
 
+#### Scenario: Another name for a folder
+
+- **WHEN** an app reaches a hidden folder, a folder kept from AI or a folder only for reading through a link in the Vault
+- **THEN** the rule of that folder counts
+
+#### Scenario: Settings from another computer
+
+- **WHEN** the user imports a settings file
+- **THEN** access for other AI apps stays as it was on this computer
+
 #### Scenario: Change through an app
 
 - **WHEN** an app with full access changes a note

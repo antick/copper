@@ -743,6 +743,11 @@ The user SHALL be able to check a note for broken links, missing pictures, headi
 
 The user SHALL be able to move a section or selected text to a new note or another note, split a note at its headings, and merge a note into another one. Relative links SHALL keep their targets. After a merge, links to the old note SHALL lead to the new one and the old note SHALL be in Archive.
 
+#### Scenario: Notes with the same name
+
+- **WHEN** the user moves, splits or merges notes and another note has the same name
+- **THEN** each new link opens the right note, and links to the other note stay as they are
+
 #### Scenario: Section to a new note
 
 - **WHEN** the user moves a section to a new note

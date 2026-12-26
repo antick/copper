@@ -76,6 +76,11 @@ The user SHALL be able to import a `.ics` file and to export all events as one `
 - **WHEN** the user imports a newer copy of the same calendar
 - **THEN** its events change and no event is there twice
 
+#### Scenario: One zone name with two meanings
+
+- **WHEN** two calendars use one name for time zones that differ, and they come together in one file
+- **THEN** every event keeps its time
+
 ### Requirement: Notes of events
 
 The user SHALL be able to create and open a note for an event. The note SHALL hold the id of the event as a property, so that the connection stays after the note moves or gets a new name. Links to notes in the text of an event SHALL open these notes.
