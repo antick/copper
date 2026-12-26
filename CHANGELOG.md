@@ -75,6 +75,7 @@
 
 ### Fixed
 
+- Copied links to repeated headings now reach the same section in editing and reading modes. A stray backtick in another paragraph no longer hides links from backlinks or rename review.
 - Backlinks and heading counts ignore wiki links inside code and show resolved links only on the intended note when filenames match.
 - Copied heading links open the intended section in reading mode. Double-clicking a search result pins it with one history entry. Open to review switches the destination pane to editing and shows the suggestion.
 - Section moves preserve passage annotations. Back restores the focused split pane, search highlights stay aligned after Unicode text, and heading counts and citation excerpts follow the same links as the editor.
