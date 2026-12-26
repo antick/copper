@@ -37,7 +37,7 @@ When a file changes outside Copper, reading mode SHALL keep the section being re
 
 #### Scenario: Change off screen
 
-- **WHEN** one paragraph changes below the visible part
+- **WHEN** one paragraph changes above or below the visible part
 - **THEN** the view moves to it and tints it
 
 #### Scenario: Change in view or scattered

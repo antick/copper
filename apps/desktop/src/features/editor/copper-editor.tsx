@@ -207,6 +207,14 @@ export function CopperEditor({
     };
   }, [scheduleSave, path, vaultId]);
 
+  function loadImage(ref: string) {
+    return loadNoteImage(vaultId, path, ref, () =>
+      collectSupportedFilePaths(
+        queryClient.getQueryData<FileTreeNode>(vaultKeys.tree(vaultId)),
+      ),
+    );
+  }
+
   /** The note a wiki link leads to. */
   async function wikiTarget(target: string) {
     const notes =
@@ -397,6 +405,8 @@ export function CopperEditor({
   // The editor is created once; the ref keeps the latest link handler.
   const openLinkRef = useRef(openEditorLink);
   openLinkRef.current = openEditorLink;
+  const loadImageRef = useRef(loadImage);
+  loadImageRef.current = loadImage;
   const previewLinkRef = useRef(previewEditorLink);
   previewLinkRef.current = previewEditorLink;
 
@@ -431,7 +441,7 @@ export function CopperEditor({
       livePreviewEnabled: fileKind === "markdown" && livePreviewEnabled,
       wrapping: settings.wrapping,
       calculate: current.current.settings.calculations,
-      loadImage: (imagePath) => loadNoteImage(vaultId, path, imagePath),
+      loadImage: (imagePath) => loadImageRef.current(imagePath),
       onDocChanged: (contents) => {
         current.current.onInteraction?.();
         current.current.document.changed(contents);
@@ -634,7 +644,12 @@ export function CopperEditor({
                 );
               reorderSections(view, text, swap);
             }}
-            image={(ref) => loadNoteImage(vaultId, path, ref)}
+            image={(ref) => loadImage(ref)}
+            wiki={(target) =>
+              void openEditorLink({ kind: "wiki", target }).catch((cause) =>
+                showNotice({ text: messageOf(cause) }),
+              )
+            }
             link={(ref) => {
               try {
                 const target = relativePath(path, ref);
@@ -757,11 +772,27 @@ function relativePath(path: string, ref: string) {
   return parts.join("/");
 }
 
-/** Load an image a note refers to, from the note's folder or the Vault root. */
-async function loadNoteImage(vaultId: string, notePath: string, ref: string) {
-  const image = await loadFirstCandidate(
-    noteImageCandidates(notePath, ref),
-    (candidate) => loadVaultImage(vaultId, candidate),
+/**
+ * Load an image a note refers to, from the note's folder or the Vault root. A
+ * name without a folder can also be an image anywhere in the Vault.
+ */
+async function loadNoteImage(
+  vaultId: string,
+  notePath: string,
+  ref: string,
+  files: () => readonly string[],
+) {
+  const candidates = noteImageCandidates(notePath, ref);
+  const name = candidates.at(-1);
+  if (name && !name.includes("/") && !/^\.{0,2}\//.test(ref)) {
+    const wanted = name.toLowerCase();
+    const found = files()
+      .filter((path) => path.split("/").at(-1)?.toLowerCase() === wanted)
+      .sort((a, b) => a.length - b.length)[0];
+    if (found && !candidates.includes(found)) candidates.push(found);
+  }
+  const image = await loadFirstCandidate(candidates, (candidate) =>
+    loadVaultImage(vaultId, candidate),
   );
   return image.url;
 }

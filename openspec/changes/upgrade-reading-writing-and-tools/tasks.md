@@ -4,12 +4,12 @@ Numbers in brackets refer to the agreed list. Each task includes its tests, prev
 
 ## 1. Reading mode
 
-- [ ] 1.1 Render wiki links, highlights, comments, block ids, sized embeds and safe tags [1, 2, 3], verified by `render.test.ts`
-- [ ] 1.2 Keep the section, tint changes and move to a change off screen [4, 5, 6], verified by reader tests
-- [ ] 1.3 Find with all matches, count and both directions [7], verified by reader tests
-- [ ] 1.4 Shared diagrams with theme colors, errors, copy and code switch [8, 9, 10], verified by tests and in Chromium
-- [ ] 1.5 Copy images, fade wide content, line numbers [11, 12, 16], verified by reader tests
-- [ ] 1.6 Text size keys, heading keys, properties in single files [13, 14, 15], verified by reader tests
+- [x] 1.1 Render wiki links, highlights, comments, block ids, sized embeds and safe tags [1, 2, 3], verified by `render.test.ts`
+- [x] 1.2 Keep the section, tint changes and move to a change off screen [4, 5, 6], verified by reader tests
+- [x] 1.3 Find with all matches, count and both directions [7], verified by reader tests
+- [x] 1.4 Shared diagrams with theme colors, errors, copy and code switch [8, 9, 10], verified by tests and in Chromium
+- [x] 1.5 Copy images, fade wide content, line numbers [11, 12, 16], verified by reader tests
+- [x] 1.6 Text size keys, heading keys, properties in single files [13, 14, 15], verified by reader tests
 
 ## 2. Editor
 

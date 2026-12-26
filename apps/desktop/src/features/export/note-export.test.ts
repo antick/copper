@@ -22,7 +22,6 @@ import {
   exportNote,
   readNoteForExport,
   stripFrontmatter,
-  wikiLinksToText,
 } from "@/features/export/note-export";
 
 const vaultId = "a".repeat(64);
@@ -46,12 +45,18 @@ describe("note export helpers", () => {
     );
   });
 
-  it("shows wiki links as the text the editor shows", () => {
-    expect(
-      wikiLinksToText(
-        "See [[Projects/Plan.md#Goals]] and [[Other|that note]].",
+  it("shows wiki links as the text the editor shows", async () => {
+    const doc = parse(
+      await buildNoteExport(
+        vaultId,
+        "A.md",
+        "See [[Projects/Plan.md#Goals]] and [[Other|that note]]. Not `[[code]]`.",
       ),
-    ).toBe("See Plan and that note.");
+    );
+    expect(doc.querySelector("p")?.textContent).toBe(
+      "See Plan and that note. Not [[code]].",
+    );
+    expect(doc.querySelector("p a")).toBeNull();
   });
 });
 

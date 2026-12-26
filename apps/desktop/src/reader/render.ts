@@ -6,12 +6,9 @@ import { full } from "markdown-it-emoji";
 import footnote from "markdown-it-footnote";
 import { calloutHead } from "../../shared/callout";
 import { wantsDropCap } from "../../shared/drop-cap";
-import {
-  BOARD_COLUMN,
-  headingBlocks,
-  parseNote,
-} from "../../shared/heading-blocks";
+import { BOARD_COLUMN, parseNote } from "../../shared/heading-blocks";
 import { imageAlt } from "../../shared/image-size";
+import { noteSyntax } from "../../shared/note-syntax";
 import {
   headingId,
   renderedLabels,
@@ -30,7 +27,8 @@ const parser = new MarkdownIt({
 })
   .use(footnote)
   .use(full)
-  .use(katex, { trust: false, maxSize: 20, throwOnError: false });
+  .use(katex, { trust: false, maxSize: 20, throwOnError: false })
+  .use(noteSyntax);
 parser.renderer.rules.image = (tokens, i) => {
   const token = tokens[i];
   const { alt, width } = imageAlt(token.content);
@@ -49,8 +47,7 @@ export function renderDocument(
   {
     dropCap = wantsDropCap(source),
     sourceLines = false,
-    headingSource = source,
-  }: { dropCap?: boolean; sourceLines?: boolean; headingSource?: string } = {},
+  }: { dropCap?: boolean; sourceLines?: boolean } = {},
 ) {
   const env = {};
   const tokens = parseNote(parser, source, env);
@@ -70,23 +67,8 @@ export function renderDocument(
   }
   // KaTeX renders the same formula as visual text, MathML and source.
   // Number headings from the same inline Markdown labels as the editor.
-  // Export shortens wiki links without changing line numbers. Resolve names
-  // and allocate IDs from the original headings before reserving other anchors.
-  const originalEnv = {};
-  const originals =
-    headingSource === source
-      ? undefined
-      : new Map(
-          headingBlocks(headingSource, originalEnv).map(({ line, text }) => [
-            line,
-            text,
-          ]),
-        );
   const headingLabels = tokens.flatMap((token, i) => {
     if (token.type !== "heading_open") return [];
-    const original = token.map && originals?.get(token.map[0]);
-    if (original != null)
-      return [{ text: original, label: visibleLabel(original, originalEnv) }];
     const text = tokens[i + 1].content;
     return [{ text, label: visibleLabel(text, env) }];
   });
@@ -191,18 +173,6 @@ export function renderDocument(
   numberEquations(fragment, equations, ids);
   return { fragment, headings };
 }
-export async function diagram(code: Element) {
-  const { render } = await import("mermaid");
-  const { svg } = await render(
-    `m${crypto.randomUUID().replaceAll("-", "")}`,
-    code.textContent ?? "",
-  );
-  const image = document.createElement("img");
-  image.alt = code.textContent ?? "Diagram";
-  image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-  code.parentElement?.replaceWith(image);
-}
-
 /** Two adjoining ranges of one-based lines, with an exclusive end. */
 export interface SectionSwap {
   first: number;

@@ -4,6 +4,11 @@
 
 ### Added
 
+- Reading mode shows wiki links, `==highlights==`, sized pictures such as `![[map.png|300]]` and keyboard keys. It hides `%%comments%%` and block ids.
+- When another app changes the file you read, Copper keeps your place, marks what changed and goes to a change you can't see.
+- Find in reading mode marks every match, counts them and goes both ways. `Ctrl` or `⌘` with `+`, `-` and `0` changes only the text size.
+- Diagrams use your theme's colors, explain a mistake above their code, and let you copy or show the code. Copy pictures with one click, and number the lines of code.
+- Files opened outside a Vault show their properties.
 - [Work across notes](docs/linked-reading.md) with pinned previews, contextual backlinks, Vault search previews, reading positions and colored tab groups.
 - Fold sections and follow numbered equation references in reading mode. Export selected notes in a folder to one HTML document or PDF with linked contents.
 - Save local passage annotations, turn them into tasks and review optional Assistant suggestions across selected notes.

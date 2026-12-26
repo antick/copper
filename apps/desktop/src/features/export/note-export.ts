@@ -16,11 +16,7 @@ import {
   noteTitle,
 } from "@/reader/export-document";
 
-export {
-  noteTitle,
-  stripFrontmatter,
-  wikiLinksToText,
-} from "@/reader/export-document";
+export { noteTitle, stripFrontmatter } from "@/reader/export-document";
 
 export type NoteExportFormat = ExportFormat;
 

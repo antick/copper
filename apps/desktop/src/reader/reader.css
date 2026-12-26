@@ -1,5 +1,6 @@
 .viewer,
 .reader {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -205,6 +206,198 @@
   max-width: 100%;
   cursor: zoom-in;
 }
+.reader-note {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 41;
+  padding: 6px 13px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--elevated-bg);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  box-shadow: 0 8px 20px rgba(28, 27, 25, 0.16);
+  pointer-events: none;
+}
+.read-tools output {
+  min-width: 76px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.read-tools svg {
+  display: block;
+}
+::highlight(copper-find) {
+  background-color: var(--pill-orange-bg);
+  color: var(--pill-orange-fg);
+}
+::highlight(copper-find-current) {
+  background-color: var(--accent);
+  color: var(--text-inverse);
+}
+@keyframes reader-changed {
+  from {
+    background-color: var(--accent-muted);
+    box-shadow: 0 0 0 5px var(--accent-muted);
+  }
+}
+.reader article .reader-changed {
+  border-radius: 3px;
+  animation: reader-changed 0.9s 0.25s ease-out backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .reader article .reader-changed {
+    animation: none;
+    background-color: var(--accent-muted);
+  }
+}
+.reader article .wiki-link {
+  text-underline-offset: 3px;
+}
+.reader article mark {
+  padding: 1px 3px;
+  border-radius: 3px;
+  background: var(--pill-green-bg);
+  color: inherit;
+}
+.reader article kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--pane-bg);
+  font: 0.8em var(--font-ui);
+}
+.reader article :is(sub, sup) {
+  font-size: 0.75em;
+  line-height: 0;
+}
+.reader-picture {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+}
+.reader .reader-picture button {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  border: 1px solid var(--border-strong);
+  font: 12px var(--font-ui);
+}
+.reader :is(.reader-picture, pre, .diagram) button {
+  opacity: 0;
+}
+.reader :is(.reader-picture, pre, .diagram):is(:hover, :focus-within) button {
+  opacity: 1;
+}
+@media (hover: none) {
+  .reader :is(.reader-picture, pre, .diagram) button {
+    opacity: 1;
+  }
+}
+.reader article .diagram {
+  position: relative;
+  margin: 1em 0;
+}
+.reader article .diagram img {
+  display: block;
+  margin: auto;
+  cursor: default;
+}
+.reader article .diagram [hidden] {
+  display: none;
+}
+.diagram-tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  min-height: 28px;
+}
+.reader .diagram-tools button {
+  border: 1px solid var(--border-subtle);
+  font: 12px var(--font-ui);
+}
+.reader article .diagram-problem {
+  margin: 0;
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: var(--pill-red-bg);
+  color: var(--pill-red-fg);
+  font: 13px / 1.5 var(--font-ui);
+}
+.reader article .diagram-source {
+  margin: 6px 0 0;
+}
+.reader [data-fade-end] {
+  mask-image: linear-gradient(to left, transparent, #000 44px);
+}
+.reader [data-fade-start] {
+  mask-image: linear-gradient(to right, transparent, #000 44px);
+}
+.reader [data-fade-start][data-fade-end] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 44px calc(100% - 44px),
+    transparent
+  );
+}
+.reader-lines {
+  display: none;
+}
+.reader article[data-numbers="true"] pre:not(.diagram-source) {
+  position: relative;
+  padding-left: 3.6em;
+}
+.reader article[data-numbers="true"] .reader-lines {
+  display: block;
+  position: absolute;
+  left: 0;
+  width: 2.8em;
+  color: var(--text-tertiary);
+  font-family: "JetBrains Mono Variable", monospace;
+  font-size: 0.87em;
+  text-align: right;
+  white-space: pre;
+  user-select: none;
+}
+.reader-properties {
+  max-width: 680px;
+  margin: 20px auto 0;
+  padding: 8px 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--pane-bg);
+  font-size: 13px;
+}
+.reader-properties summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.reader-properties dl > div {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 10px;
+  padding: 3px 0;
+}
+.reader-properties dt {
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.reader-properties dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.reader-properties dd > span {
+  padding: 0 7px;
+  border-radius: 99px;
+  background: var(--accent-muted);
+}
 .reader .read-zoom {
   position: fixed;
   inset: 0;
@@ -223,6 +416,17 @@
 }
 
 @media print {
+  .reader-lines,
+  .reader-note,
+  .reader-properties {
+    display: none !important;
+  }
+  .reader article pre {
+    padding-left: 1em !important;
+  }
+  .reader article :is(pre, table) {
+    mask-image: none !important;
+  }
   body:has(.reader) :is(:has(.reader), .reader, .read-body, .read-scroll),
   html:has(.reader),
   body:has(.reader) {

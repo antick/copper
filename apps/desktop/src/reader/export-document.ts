@@ -1,26 +1,16 @@
 import { wantsDropCap } from "../../shared/drop-cap";
+import { drawDiagram } from "../features/diagrams/diagram";
 import { renderedHeadingResolver } from "../features/editor/heading-resolver";
-import { diagram, renderDocument } from "./render";
+import { renderDocument } from "./render";
 
 export type ExportFormat = "pdf" | "html";
 
 const FRONTMATTER_RE = /^---\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/;
-const WIKI_RE = /(!?)\[\[([^\]\n]+)\]\]/g;
 const REMOTE_RE = /^https:\/\//i;
 
 /** Remove YAML front matter (note properties) from the start of a note. */
 export function stripFrontmatter(source: string) {
   return source.replace(FRONTMATTER_RE, "");
-}
-
-/** Replace wiki links with the text the editor shows for them. */
-export function wikiLinksToText(source: string) {
-  return source.replace(WIKI_RE, (_match, _embed: string, inner: string) => {
-    const [target, alias] = inner.split("|");
-    if (alias?.trim()) return alias.trim();
-    const name = (target.split("#")[0] || target).split("/").at(-1) ?? target;
-    return name.replace(/\.(md|markdown)$/i, "").trim();
-  });
 }
 
 export function noteTitle(path: string) {
@@ -128,12 +118,12 @@ export async function buildCollectionDocument(
 }
 
 async function renderArticle({ title, source, image }: ExportSource) {
-  const original = stripFrontmatter(source);
-  const body = wikiLinksToText(original);
-  const { fragment } = renderDocument(body, {
+  const { fragment } = renderDocument(stripFrontmatter(source), {
     dropCap: wantsDropCap(source),
-    headingSource: original,
   });
+  // Other notes are not part of the file, so links to them become text.
+  for (const link of fragment.querySelectorAll("a[data-wiki]"))
+    link.replaceWith(...link.childNodes);
   // Static documents have no reader click handler. Resolve visible names
   // before collection export prefixes each article's IDs and fragments.
   const ids = new Set(
@@ -169,7 +159,10 @@ async function renderArticle({ title, source, image }: ExportSource) {
     "pre > code.language-mermaid",
   )) {
     try {
-      await diagram(code);
+      const image = document.createElement("img");
+      image.alt = code.textContent ?? "Diagram";
+      image.src = await drawDiagram(code.textContent ?? "");
+      code.parentElement?.replaceWith(image);
     } catch {
       // Keep the diagram source when Mermaid cannot render it.
     }

@@ -57,3 +57,47 @@ it("leaves a note's properties out of the text and of section moves", () => {
     renderDocument("---\nJust text\n---\nMore").fragment.textContent,
   ).toContain("Just text");
 });
+
+it("shows wiki links, highlights, sized pictures and safe tags", () => {
+  const { fragment } = renderDocument(
+    "[[Trips/Lisbon.md#Costs]] [[Plan|the plan]] ==very **good**== ![[Maps/city map.png|300]] <kbd>Ctrl</kbd> m<sup>2</sup> a<br>b\n\n| A |\n|---|\n| [[Plan\\|cell]] |",
+  );
+  const links = [...fragment.querySelectorAll<HTMLElement>("a[data-wiki]")];
+  expect(links.map((a) => [a.textContent, a.dataset.wiki])).toEqual([
+    ["Lisbon", "Trips/Lisbon.md#Costs"],
+    ["the plan", "Plan"],
+    ["cell", "Plan"],
+  ]);
+  expect(fragment.querySelector("mark strong")?.textContent).toBe("good");
+  const image = fragment.querySelector("img");
+  expect(image?.dataset.local).toBe("Maps/city%20map.png");
+  expect(image?.getAttribute("width")).toBe("300");
+  expect(image?.alt).toBe("city map.png");
+  expect(fragment.querySelector("kbd")?.textContent).toBe("Ctrl");
+  expect(fragment.querySelector("sup")?.textContent).toBe("2");
+  expect(fragment.querySelector("p br")).toBeTruthy();
+});
+
+it("hides comments and block ids and leaves other text alone", () => {
+  const { fragment } = renderDocument(
+    "Shown %%not this%% text ^my-id\n\n%%\n# Hidden\n\nmore\n%%\n\n%% one line %%\n\n- item ^row-1\n\n50%% and x ^2",
+  );
+  expect(fragment.textContent).not.toMatch(
+    /not this|Hidden|more|one line|my-id/,
+  );
+  expect(fragment.querySelector("h1")).toBeNull();
+  const ids = [...fragment.querySelectorAll<HTMLElement>("[data-block]")];
+  expect(ids.map((node) => node.dataset.block)).toEqual(["my-id", "row-1"]);
+  expect(fragment.textContent).toContain("50%% and x ^2");
+});
+
+it("keeps note syntax in code and unsafe tags as text", () => {
+  const { fragment } = renderDocument(
+    "`[[A]] ==b== %%c%%` <kbd onclick=x>k</kbd> <sub>open a == b == c\n\n~~~\n[[A]] ^abc\n~~~",
+  );
+  expect(fragment.querySelector("a,mark,kbd,sub")).toBeNull();
+  expect(fragment.querySelector("code")?.textContent).toBe("[[A]] ==b== %%c%%");
+  expect(fragment.querySelector("pre")?.textContent).toContain("[[A]] ^abc");
+  expect(fragment.textContent).toContain("<kbd onclick=x>");
+  expect(fragment.textContent).toContain("a == b == c");
+});
