@@ -1,5 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { BacklinkButton } from "../features/backlinks/backlink-button";
+import { trackReader } from "../features/editor/reading-location";
 import { Reader } from "./reader";
 import { renderDocument } from "./render";
 
@@ -8,6 +10,9 @@ afterEach(cleanup);
 function read(source: string) {
   return render(
     <Reader
+      track={(scroll, reveal, source) =>
+        trackReader("v", "test.md", scroll, reveal, source)
+      }
       source={source}
       identity="test"
       name="test.md"
@@ -73,4 +78,30 @@ it("leaves ambiguous, missing and code references alone and avoids heading colli
   expect(fragment.querySelector("code")?.textContent).toBe("\\ref{z}");
   expect(fragment.querySelectorAll("#equation-1")).toHaveLength(1);
   expect(fragment.textContent).toContain("\\ref{x} \\ref{missing}");
+});
+
+it("opens the indexed occurrence of a labelled wiki link inside a folded section", () => {
+  const excerpt = "See [[Guide#Ridge|walk]]";
+  read(["# Earlier", excerpt, "# Later", "## Nested", excerpt].join("\n"));
+  const [first, last] = screen.getAllByText(excerpt);
+  first.scrollIntoView = vi.fn();
+  last.scrollIntoView = vi.fn();
+  fireEvent.click(screen.getByLabelText("Toggle section Later"));
+  expect(last).not.toBeVisible();
+  render(
+    <BacklinkButton
+      vaultId="v"
+      link={{
+        sourcePath: "test.md",
+        targetRaw: "Guide",
+        targetHeading: "Ridge",
+        line: 5,
+        excerpt,
+      }}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: /test.*walk/i }));
+  expect(first.scrollIntoView).not.toHaveBeenCalled();
+  expect(last).toBeVisible();
+  expect(last.scrollIntoView).toHaveBeenCalled();
 });

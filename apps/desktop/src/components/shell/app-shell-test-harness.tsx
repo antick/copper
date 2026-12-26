@@ -19,6 +19,7 @@ export function uniqueNotePathForTest(
 const mocks = vi.hoisted(() => ({
   navigationLayout: "note-list" as "note-list" | "tree",
   emptyTree: false,
+  searchHits: [] as import("@/lib/copper/search").SearchHit[],
   notePathByTitle: vi.fn(async (): Promise<string | null> => null),
   todos: [] as NoteTodoItem[],
   journalProblems: [] as { path: string; reason: string }[],
@@ -224,7 +225,7 @@ vi.mock("@/lib/copper", () => ({
           (note) => note.path === scope || note.path.startsWith(`${scope}/`),
         );
       },
-      query: async () => [],
+      query: async () => mocks.searchHits,
       records: async () => [
         {
           path: "Trips/Lisbon.md",
@@ -392,6 +393,7 @@ export function renderShell({
 export function resetAppShellMocks() {
   mocks.navigationLayout = "note-list";
   mocks.emptyTree = false;
+  mocks.searchHits = [];
   mocks.notePathByTitle.mockReset();
   mocks.journalProblems = [];
   mocks.journalEntries = [];

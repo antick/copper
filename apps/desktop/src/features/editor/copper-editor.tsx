@@ -341,18 +341,21 @@ export function CopperEditor({
     if (!view || reading) return;
     let mounted = false;
     const show = () => {
-      const name = takeNoteHeading(vaultId, path);
-      const heading = name && findHeading(view.state, name);
-      if (heading) {
+      const beforeJump = () => {
         if (mounted)
           window.dispatchEvent(
             new CustomEvent(SECTION_JUMP, { detail: { vault: vaultId, path } }),
           );
+      };
+      const name = takeNoteHeading(vaultId, path);
+      const heading = name && findHeading(view.state, name);
+      if (heading) {
+        beforeJump();
         goToHeading(view, heading.from);
       }
       const line = takeNoteLine(vaultId, path);
       if (line?.partial) {
-        showPassage(view, line.raw, line.line);
+        showPassage(view, line.raw, line.line, beforeJump);
         return;
       }
       const at = line
@@ -587,8 +590,8 @@ export function CopperEditor({
       {reading && onEdit && (
         <Suspense fallback="Opening reader…">
           <Reader
-            track={(scroll, reveal) =>
-              trackReader(vaultId, path, scroll, reveal)
+            track={(scroll, reveal, source) =>
+              trackReader(vaultId, path, scroll, reveal, source)
             }
             beforeJump={() =>
               window.dispatchEvent(

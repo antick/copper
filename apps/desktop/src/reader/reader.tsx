@@ -40,6 +40,7 @@ export function Reader({
   track?: (
     scroll: HTMLElement,
     reveal: (node: HTMLElement) => void,
+    source: string,
   ) => () => void;
   beforeJump?: () => void;
   source: string;
@@ -138,7 +139,9 @@ export function Reader({
     const urls: string[] = [];
     let hidePeek: (() => void) | undefined;
     try {
-      const { fragment, headings } = renderDocument(source);
+      const { fragment, headings } = renderDocument(source, {
+        sourceLines: !!callbacks.current.track,
+      });
       root.replaceChildren(fragment);
       index(headings);
       count({
@@ -199,8 +202,10 @@ export function Reader({
     }
     scroll.scrollTop = Number(localStorage.getItem(key) ?? 0);
     if (anchor) jump(anchor, true);
-    const stop = callbacks.current.track?.(scroll, (node) =>
-      folds.current?.reveal(node),
+    const stop = callbacks.current.track?.(
+      scroll,
+      (node) => folds.current?.reveal(node),
+      source,
     );
     const update = () => {
       hidePeek?.();

@@ -54,29 +54,57 @@ function trackPosition(vault: string, path: string, scroll: HTMLElement) {
   };
 }
 
+function normalized(text: string) {
+  return text
+    .replace(/\[\[([^|\]]+\|)?([^\]]+)\]\]/g, "$2")
+    .replace(/[*_`~]/g, "")
+    .trim()
+    .toLowerCase();
+}
+
+/** Markdown block ranges are one-based here. Prefer the innermost matching block. */
+function indexedBlock(
+  scroll: HTMLElement,
+  source: string,
+  line: number,
+  excerpt: string,
+) {
+  if (!source.split(/\r?\n/, line)[line - 1]?.includes(excerpt)) return;
+  return [...scroll.querySelectorAll<HTMLElement>("[data-source-start]")]
+    .reverse()
+    .find(
+      (node) =>
+        Number(node.dataset.sourceStart) <= line &&
+        Number(node.dataset.sourceEnd) >= line,
+    );
+}
+
 export function trackReader(
   vault: string,
   path: string,
   scroll: HTMLElement,
   reveal: (node: HTMLElement) => void,
+  source = "",
 ) {
   const stop = trackPosition(vault, path, scroll);
+  let mounted = false;
   function locate() {
     const heading = takeNoteHeading(vault, path);
     const line = takeNoteLine(vault, path);
     const text = heading ?? line?.raw;
     if (!text) return;
-    const needle = text
-      .replace(/\[\[([^|\]]+\|)?([^\]]+)\]\]/g, "$2")
-      .replace(/[*_`~]/g, "")
-      .trim()
-      .toLowerCase();
+    const needle = normalized(text);
+    const indexed =
+      !heading && line?.line
+        ? indexedBlock(scroll, source, line.line, line.raw)
+        : undefined;
     const nodes = scroll.querySelectorAll<HTMLElement>(
       heading ? "h1,h2,h3,h4,h5,h6" : "p,li,pre,td,h1,h2,h3,h4,h5,h6",
     );
     const found =
-      [...nodes].find((node) =>
-        node.textContent?.toLowerCase().includes(needle),
+      indexed ??
+      [...nodes].find(
+        (node) => needle && normalized(node.textContent ?? "").includes(needle),
       ) ??
       (line?.line === 0
         ? [...nodes].find(
@@ -84,6 +112,10 @@ export function trackReader(
           )
         : undefined);
     if (found) {
+      if (mounted)
+        window.dispatchEvent(
+          new CustomEvent(SECTION_JUMP, { detail: { vault, path } }),
+        );
       reveal(found);
       found.scrollIntoView({ block: "center" });
       found.animate?.(
@@ -96,13 +128,19 @@ export function trackReader(
     }
   }
   locate();
+  mounted = true;
   window.addEventListener(NOTE_HEADING_EVENT, locate);
   return () => {
     stop();
     window.removeEventListener(NOTE_HEADING_EVENT, locate);
   };
 }
-export function showPassage(view: EditorView, query: string, line?: number) {
+export function showPassage(
+  view: EditorView,
+  query: string,
+  line?: number,
+  beforeJump?: () => void,
+) {
   const doc = view.state.doc;
   const expected = line && line <= doc.lines ? doc.line(line) : undefined;
   const { at, length } = line
@@ -114,6 +152,7 @@ export function showPassage(view: EditorView, query: string, line?: number) {
       }
     : matchPosition(doc.toString(), query);
   if (at < 0 || !query) return;
+  beforeJump?.();
   view.dispatch({
     selection: { anchor: at, head: Math.min(doc.length, at + length) },
     effects: EditorView.scrollIntoView(at, { y: "center" }),

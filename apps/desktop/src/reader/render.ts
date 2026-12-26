@@ -66,10 +66,21 @@ function parseNote(source: string, env: Record<string, unknown>) {
 
 export function renderDocument(
   source: string,
-  { dropCap = wantsDropCap(source) }: { dropCap?: boolean } = {},
+  {
+    dropCap = wantsDropCap(source),
+    sourceLines = false,
+  }: { dropCap?: boolean; sourceLines?: boolean } = {},
 ) {
   const env = {};
   const tokens = parseNote(source, env);
+  if (sourceLines) {
+    for (const token of tokens) {
+      if (token.map && token.nesting === 1 && !token.hidden) {
+        token.attrSet("data-source-start", String(token.map[0] + 1));
+        token.attrSet("data-source-end", String(token.map[1]));
+      }
+    }
+  }
   const labels = equationLabels(tokens);
   const fragment = DOMPurify.sanitize(
     parser.renderer.render(tokens, parser.options, env),
