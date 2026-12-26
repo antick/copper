@@ -1,15 +1,10 @@
 import type { LinkPreview } from "@/features/editor/extensions/link-previews";
 import { copper } from "@/lib/copper";
 import { fileStem } from "@/lib/paths";
+import { renderedHeading } from "./heading-resolver";
 
 /** Enough text to fill the preview, so long notes stay quick to show. */
 const MAX_CHARACTERS = 2_400;
-
-const plain = (text: string) =>
-  text
-    .toLowerCase()
-    .replace(/[\s-]+/g, " ")
-    .trim();
 
 /** The start of a note, or of the section a link names. */
 export async function loadNotePreview(
@@ -28,21 +23,22 @@ export async function loadNotePreview(
       ? values.title
       : fileStem(path);
   const first = fragment.firstElementChild;
-  if (first?.tagName === "H1") {
-    if (typeof values.title !== "string" || !values.title)
-      title = first.textContent?.trim() || title;
-    first.remove();
-  }
+  const titleHeading = first?.matches("h1:not([data-board-column])")
+    ? first
+    : null;
+  if (titleHeading && !(typeof values.title === "string" && values.title))
+    title = titleHeading.textContent?.trim() || title;
   if (heading) {
-    const start = [...fragment.children].find(
-      (node) =>
-        /^H[1-6]$/.test(node.tagName) &&
-        plain(node.textContent ?? "") === plain(heading),
+    const start = renderedHeading(
+      fragment.querySelectorAll<HTMLElement>("h1,h2,h3,h4,h5,h6"),
+      heading,
     );
-    if (start)
-      while (fragment.firstChild && fragment.firstChild !== start)
-        fragment.firstChild.remove();
+    // Keep the ancestors of nested headings while trimming preceding content.
+    for (let node = start; node; node = node.parentElement ?? undefined) {
+      while (node.previousSibling) node.previousSibling.remove();
+    }
   }
+  titleHeading?.remove();
   let length = 0;
   for (const node of [...fragment.children]) {
     if (length > MAX_CHARACTERS) node.remove();

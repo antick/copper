@@ -32,3 +32,13 @@ it("says when a note is empty", async () => {
   const preview = await loadNotePreview("v", "a.md");
   expect(preview.body.textContent).toBe("This note is empty.");
 });
+
+it("skips a board column when matching a section by name", async () => {
+  read.mockResolvedValue({
+    values: {},
+    body: "<!-- task-board -->\n## Done\n- [x] Example\n<!-- /task-board -->\n\n## Done\nReport",
+  });
+  const preview = await loadNotePreview("v", "plan.md", "Done");
+  expect(preview.body.textContent).toContain("Report");
+  expect(preview.body.textContent).not.toContain("Example");
+});
