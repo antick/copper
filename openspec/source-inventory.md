@@ -259,6 +259,7 @@ plans distinguishable from implementation evidence.
 
 ## Linked reading
 
+- [Pin path changes](../apps/desktop/src/features/editor/preview-path.ts) and [split-pane backlink updates](../apps/desktop/src/components/shell/split-panes-workflow.test.tsx)
 - [Markdown heading positions](../apps/desktop/shared/heading-blocks.ts) and [index rebuild tests](../apps/desktop/electron/native/index/db.test.ts)
 - [Long note section previews](../apps/desktop/src/features/editor/load-note-preview.test.ts)
 - [Board column navigation](../apps/desktop/src/features/editor/task-board-card.test.tsx) and [pinned section previews](../apps/desktop/src/features/editor/pinned-previews.test.tsx)

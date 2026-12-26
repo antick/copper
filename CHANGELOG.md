@@ -75,6 +75,7 @@
 
 ### Fixed
 
+- Pinned previews follow note and folder moves, including undo, and close when their destination goes to Trash. Backlink counts refresh after edits in another pane.
 - Copied section links now handle emoji shortcodes. Backlinks show the correct source section after quoted and underlined headings. Copper rebuilds the local index once to refresh existing links.
 - Linked previews now find sections deep in long notes. The editor counts quoted and underlined headings when following links to repeated section names.
 - Task board columns no longer take over links to sections with the same name. Pinned previews now start at the linked occurrence of a repeated heading.
