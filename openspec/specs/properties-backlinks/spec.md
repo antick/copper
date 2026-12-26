@@ -192,3 +192,14 @@ Copper SHALL prefer an exact Vault path over a nested suffix for wiki links.
 #### Scenario: A nested path sorts first
 - **WHEN** Plan.md and A/Plan.md exist, or Work/Plan.md and A/Work/Plan.md exist
 - **THEN** navigation, previews, reference counts and reviewed renames for Plan or Work/Plan use the exact path
+
+### Requirement: Case-sensitive wiki destinations
+Copper SHALL prefer the written casing within each path priority before falling back to case-insensitive lookup.
+
+#### Scenario: Two files differ only in case
+- **WHEN** a Vault contains Work/Plan.md and Work/plan.md with separate wiki citations
+- **THEN** each citation opens and counts against its own note, renaming either updates only its references and Undo restores the original links
+
+#### Scenario: No matching spelling
+- **WHEN** only Work/Plan.md exists and a link names work/plan
+- **THEN** the link still resolves to Work/Plan.md
