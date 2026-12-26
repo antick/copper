@@ -31,7 +31,14 @@ const session = (extra: Record<string, unknown>) =>
 
 it("says how many links a rename changed and takes the rename back", async () => {
   const user = userEvent.setup();
+  mocks.previewRename.mockResolvedValueOnce({
+    review: "reviewed",
+    examples: [{ before: "[[copper]]", after: "[[Plan]]" }],
+    updated: ["a.md", "b.md"],
+    failed: 0,
+  });
   mocks.renameFile.mockResolvedValueOnce({
+    undo: "undo-token",
     path: "Inbox/Plan.md",
     updated: ["a.md", "b.md"],
     failed: 0,
@@ -42,6 +49,11 @@ it("says how many links a rename changed and takes the rename back", async () =>
   const title = await screen.findByRole("textbox", { name: "Note title" });
   await user.clear(title);
   await user.type(title, "Plan{Enter}");
+  expect(await screen.findByText("a.md")).toBeVisible();
+  expect(screen.getByText("[[copper]]")).toBeVisible();
+  expect(screen.getByText("[[Plan]]")).toBeVisible();
+  expect(mocks.renameFile).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Confirm changes" }));
   expect(await screen.findByText(/Updated links in 2 notes/)).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Undo" }));
   await waitFor(() =>
@@ -49,6 +61,7 @@ it("says how many links a rename changed and takes the rename back", async () =>
       "demo",
       "Inbox/Plan.md",
       "Inbox/copper.md",
+      { undo: "undo-token" },
     ),
   );
   expect(await screen.findByText("Renamed back to “copper.md”.")).toBeVisible();
@@ -172,4 +185,22 @@ it("gives a folder an icon and color that the session remembers", async () => {
       ),
     { timeout: 2000 },
   );
+});
+
+it("cancels a link review before the rename is sent", async () => {
+  const user = userEvent.setup();
+  mocks.previewRename.mockResolvedValueOnce({
+    review: "current",
+    updated: ["a.md"],
+    failed: 0,
+  });
+  renderShell();
+  await user.click(await screen.findByText("Copper MVP"));
+  await user.click(await screen.findByRole("button", { name: "Rename note" }));
+  const title = await screen.findByRole("textbox", { name: "Note title" });
+  await user.clear(title);
+  await user.type(title, "Plan{Enter}");
+  await user.click(await screen.findByRole("button", { name: "Cancel" }));
+  expect(mocks.renameFile).not.toHaveBeenCalled();
+  expect(await screen.findByRole("heading", { name: "copper" })).toBeVisible();
 });

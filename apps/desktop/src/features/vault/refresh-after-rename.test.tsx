@@ -48,6 +48,7 @@ it("does so for a rename in the file tree", async () => {
   await act(() =>
     result.current.rename.mutateAsync({
       from: "Library/old.pdf",
+      review: "current",
       to: "Library/new.pdf",
       kind: "file",
       fileKind: "pdf",

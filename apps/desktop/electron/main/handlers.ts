@@ -68,7 +68,7 @@ import {
   todoToIssue,
 } from "../native/note-todos";
 import { resolveInVault } from "../native/path";
-import { renameWithLinks } from "../native/rename";
+import { previewRename, renameWithLinks, undoRename } from "../native/rename";
 import { notePathByTitle, notesInFolder, searchNotes } from "../native/search";
 import {
   type CopperSettings,
@@ -241,13 +241,27 @@ export async function handleCommand(
       );
     case "create_folder":
       return createFolder(vaultRoot(str("vaultId")), str("path"));
-    case "rename_path": {
-      const renamed = renameWithLinks(
+    case "preview_rename":
+      return previewRename(
         vaultRoot(str("vaultId")),
         dbPath(str("vaultId")),
         str("from"),
         str("to"),
       );
+    case "rename_path": {
+      const paths = [
+        vaultRoot(str("vaultId")),
+        dbPath(str("vaultId")),
+        str("from"),
+        str("to"),
+      ] as const;
+      const renamed =
+        typeof args.undo === "string"
+          ? undoRename(...paths, args.undo)
+          : renameWithLinks(
+              ...paths,
+              typeof args.review === "string" ? args.review : undefined,
+            );
       try {
         followRecapFolders(
           appState.configDir,

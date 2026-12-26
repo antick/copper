@@ -497,6 +497,11 @@ function indexDir(
 
 export function indexVault(dbPath: string, vaultRoot: string): number {
   migrateTaskStorage(vaultRoot);
+  return refreshVaultIndex(dbPath, vaultRoot);
+}
+
+/** Reconcile the index without migrating any Vault files during a preview. */
+export function refreshVaultIndex(dbPath: string, vaultRoot: string): number {
   const db = openRecovering(dbPath);
   try {
     const run = db.transaction(() => {

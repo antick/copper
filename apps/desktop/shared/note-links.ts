@@ -81,3 +81,12 @@ export function changeLinks(markdown: string, changes: LinkChanges): string {
     ),
   );
 }
+
+/** Show the first edited passage without sending whole notes to the dialog. */
+export function linkExcerpt(before: string, after: string) {
+  let offset = 0;
+  while (offset < before.length && before[offset] === after[offset]) offset++;
+  const excerpt = (value: string) =>
+    value.slice(Math.max(0, offset - 48), offset + 90).trim();
+  return { before: excerpt(before), after: excerpt(after) };
+}

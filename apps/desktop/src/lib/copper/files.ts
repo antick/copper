@@ -85,6 +85,7 @@ export function createFolder(vaultId: string, path: string): Promise<string> {
 }
 
 export interface RenameResult {
+  undo?: string;
   path: string;
   /** Notes whose links now lead to the new place. */
   updated: string[];
@@ -94,12 +95,26 @@ export interface RenameResult {
   unchecked?: boolean;
 }
 
+export type RenamePreview = Omit<RenameResult, "path" | "undo"> & {
+  review: string;
+  examples?: { before: string; after: string }[];
+};
+export function previewRename(vaultId: string, from: string, to: string) {
+  return copperInvoke<RenamePreview>("preview_rename", { vaultId, from, to });
+}
+
 export function rename(
   vaultId: string,
   from: string,
   to: string,
+  options?: { review: string } | { undo: string },
 ): Promise<RenameResult> {
-  return copperInvoke<RenameResult>("rename_path", { vaultId, from, to });
+  return copperInvoke<RenameResult>("rename_path", {
+    vaultId,
+    from,
+    to,
+    ...options,
+  });
 }
 
 export function archive(vaultId: string, path: string): Promise<string> {

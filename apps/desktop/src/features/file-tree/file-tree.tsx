@@ -1,5 +1,6 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useMemo, useRef, useState } from "react";
+import { FolderExportDialog } from "@/features/export/folder-export-dialog";
 import { useFileNameDialog } from "@/features/file-tree/file-name-dialog";
 import { childPath, renamedPath } from "@/features/file-tree/file-names";
 import { FileTreeContextMenu } from "@/features/file-tree/file-tree-menu";
@@ -60,12 +61,16 @@ export function FileTree({
     () => withoutHiddenFolders(fullTree, hiddenFolders ?? []),
     [fullTree, hiddenFolders],
   );
+  const [exporting, setExporting] = useState<{
+    folder: FileTreeNode;
+    returnFocus: () => void;
+  } | null>(null);
   const [styling, setStyling] = useState<{
     path: string;
     returnFocus: () => void;
   } | null>(null);
   const mutations = useFileMutations(vaultId);
-  const { requestName, nameDialog } = useFileNameDialog();
+  const { requestName, nameDialog, reviewRename } = useFileNameDialog();
   const [expanded, setExpanded] = useState<Set<string>>(() => {
     const next = new Set<string>();
     for (const child of tree.children ?? []) {
@@ -178,7 +183,11 @@ export function FileTree({
         });
         if (next === node.path) return;
         await onBeforeFileOperation?.();
+        if (!vaultId) return;
+        const review = await reviewRename(vaultId, node.path, next);
+        if (review === null) return;
         const result = await mutations.rename.mutateAsync({
+          review,
           from: node.path,
           to: next,
           kind: node.kind,
@@ -239,6 +248,11 @@ export function FileTree({
         onArchive={() => void requestArchive(row.node)}
         onRestore={() => void requestArchive(row.node, true)}
         onTrash={() => void requestTrash(row.node)}
+        onExport={
+          vaultId
+            ? (returnFocus) => setExporting({ folder: row.node, returnFocus })
+            : undefined
+        }
         onStyle={
           onFolderStyle
             ? (returnFocus) => setStyling({ path: row.node.path, returnFocus })
@@ -300,6 +314,14 @@ export function FileTree({
   return (
     <>
       {nameDialog}
+      {exporting && vaultId && (
+        <FolderExportDialog
+          vaultId={vaultId}
+          folder={exporting.folder}
+          onReturnFocus={exporting.returnFocus}
+          onClose={() => setExporting(null)}
+        />
+      )}
       {styling && onFolderStyle ? (
         <FolderStyleDialog
           name={styling.path.split("/").at(-1) ?? styling.path}

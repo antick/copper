@@ -63,6 +63,7 @@ it("renames from the displayed title and preserves the file extension", async ()
       "demo",
       "Inbox/copper.md",
       "Inbox/My research.md",
+      { review: "current" },
     ),
   );
   expect(
@@ -100,6 +101,7 @@ it("offers actions for the right-clicked note without changing the active note",
       "demo",
       "Projects/architecture.md",
       "Projects/System design.md",
+      { review: "current" },
     ),
   );
   expect(screen.getByRole("heading", { name: "copper" })).toBeVisible();
@@ -174,6 +176,7 @@ it.each([false, true])(
           "demo",
           "Inbox/copper.md",
           "Inbox/Research.v1.md",
+          { review: "current" },
         ),
       );
       expect(mocks.saveFile).toHaveBeenCalledWith(

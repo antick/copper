@@ -18,6 +18,7 @@ import {
 } from "@/features/editor/document-drafts";
 import {
   buildNoteExport,
+  exportFolder,
   exportNote,
   readNoteForExport,
   stripFrontmatter,
@@ -171,3 +172,41 @@ describe("readNoteForExport", () => {
     );
   });
 });
+
+it.each(["pdf", "html"] as const)(
+  "combines selected notes in order with navigable contents for %s",
+  async (format) => {
+    files.read
+      .mockResolvedValueOnce(["---\nsecret: top\n---\n# Same\n\n![a](pic.png)"])
+      .mockResolvedValueOnce(["# Same\n\n[link](#same)"]);
+    files.exportNote.mockResolvedValueOnce("saved");
+    await exportFolder(
+      vaultId,
+      "Work",
+      ["Work/One.md", "Work/More/One.md"],
+      format,
+    );
+    expect(flush).toHaveBeenCalledTimes(1);
+    expect(files.read.mock.calls).toEqual([
+      [vaultId, "Work/One.md"],
+      [vaultId, "Work/More/One.md"],
+    ]);
+    expect(files.exportNote).toHaveBeenCalledTimes(1);
+    const [kind, title, html] = files.exportNote.mock.calls[0];
+    expect([kind, title]).toEqual([format, "Work"]);
+    const doc = parse(html);
+    const links = [...doc.querySelectorAll("nav a")];
+    expect(links.map((link) => link.textContent)).toEqual(["One", "More/One"]);
+    expect(
+      links.map(
+        (link) => doc.querySelector(link.getAttribute("href") ?? "")?.tagName,
+      ),
+    ).toEqual(["ARTICLE", "ARTICLE"]);
+    expect(doc.querySelector("#note-2-same")).toBeTruthy();
+    expect(doc.querySelector("article a")?.getAttribute("href")).toBe(
+      "#note-2-same",
+    );
+    expect(doc.body.textContent).not.toContain("secret");
+    expect(files.readBinary).toHaveBeenCalledWith(vaultId, "Work/pic.png");
+  },
+);

@@ -83,21 +83,50 @@ li > input[type="checkbox"] { margin-right: 0.4em; }
 .hljs-deletion { color: #a0302a; }
 `;
 
-/**
- * Build a standalone HTML document from Markdown. It contains no scripts,
- * embeds local images that `image` resolves to data: or blob: URLs, and keeps
- * only remote `https:` images as links.
- */
-export async function buildExportDocument({
-  title,
-  source,
-  image,
-}: {
+interface ExportSource {
   title: string;
   source: string;
-  /** Resolve a local image reference to a data: or blob: URL. */
   image: (ref: string) => Promise<string | undefined>;
-}) {
+}
+
+export async function buildExportDocument(note: ExportSource) {
+  return wrapDocument(note.title, (await renderArticle(note)).innerHTML);
+}
+
+export async function buildCollectionDocument(
+  title: string,
+  notes: AsyncIterable<ExportSource & { label: string }>,
+) {
+  const list = document.createElement("ol");
+  const articles: string[] = [];
+  for await (const note of notes) {
+    const article = await renderArticle(note);
+    article.id = `note-${articles.length + 1}`;
+    // Keep repeated heading names, footnotes and references local to each note.
+    for (const node of article.querySelectorAll("[id]"))
+      node.id = `${article.id}-${node.id}`;
+    for (const link of article.querySelectorAll('a[href^="#"]')) {
+      link.setAttribute(
+        "href",
+        `#${article.id}-${link.getAttribute("href")?.slice(1)}`,
+      );
+    }
+    const item = document.createElement("li");
+    const link = document.createElement("a");
+    link.setAttribute("href", `#${article.id}`);
+    link.textContent = note.label;
+    item.append(link);
+    list.append(item);
+    articles.push(article.outerHTML);
+  }
+  if (!articles.length) throw new Error("Select at least one note.");
+  return wrapDocument(
+    title,
+    `<h1 class="export-title">${escapeHtml(title)}</h1><nav><h2>Contents</h2>${list.outerHTML}</nav>${articles.join("\n")}`,
+  );
+}
+
+async function renderArticle({ title, source, image }: ExportSource) {
   const body = wikiLinksToText(stripFrontmatter(source));
   const { fragment } = renderDocument(body, {
     dropCap: wantsDropCap(source),
@@ -147,6 +176,10 @@ export async function buildExportDocument({
     else element.replaceWith(document.createTextNode(element.alt || ref));
   }
 
+  return container;
+}
+
+function wrapDocument(title: string, html: string) {
   return [
     "<!doctype html>",
     '<html lang="en">',
@@ -158,7 +191,7 @@ export async function buildExportDocument({
     `<style>${EXPORT_STYLES}</style>`,
     "</head>",
     "<body>",
-    container.innerHTML,
+    html,
     "</body>",
     "</html>",
   ].join("\n");

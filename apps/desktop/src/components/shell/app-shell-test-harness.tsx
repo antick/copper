@@ -27,6 +27,13 @@ const mocks = vi.hoisted(() => ({
   noteText: "# Note\n",
   createFile: vi.fn(async () => undefined),
   createFolder: vi.fn(async (path: string) => path),
+  previewRename: vi.fn(
+    async (): Promise<import("@/lib/copper/files").RenamePreview> => ({
+      review: "current",
+      updated: [],
+      failed: 0,
+    }),
+  ),
   renameFile: vi.fn(
     async (
       _vaultId: string,
@@ -166,6 +173,7 @@ vi.mock("@/lib/copper", () => ({
       }),
       createFile: mocks.createFile,
       createFolder: mocks.createFolder,
+      previewRename: mocks.previewRename,
       rename: mocks.renameFile,
       archive: mocks.archiveFile,
       restore: mocks.restoreFile,
@@ -390,6 +398,7 @@ export function resetAppShellMocks() {
   mocks.gitStatus = { kind: "not_git" };
   mocks.createFile.mockClear();
   mocks.createFolder.mockClear();
+  mocks.previewRename.mockReset();
   mocks.renameFile.mockReset();
   mocks.renameFile.mockImplementation(async (_vaultId, _from, to) => ({
     path: to,

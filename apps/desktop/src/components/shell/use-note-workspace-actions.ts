@@ -75,7 +75,7 @@ export function useNoteWorkspaceActions({
 }) {
   const queryClient = useQueryClient();
   const settings = useSettings();
-  const { requestName, nameDialog } = useFileNameDialog();
+  const { requestName, nameDialog, reviewRename } = useFileNameDialog();
   const [history, setHistory] = useState<string[]>([]);
   const [historyIndex, setHistoryIndex] = useState(-1);
 
@@ -186,7 +186,11 @@ export function useNoteWorkspaceActions({
   async function moveFile(path: string, nextPath: string) {
     if (!vaultId || path === nextPath) return;
     await flushActiveDocument();
-    const result = await copper.files.rename(vaultId, path, nextPath);
+    const review = await reviewRename(vaultId, path, nextPath);
+    if (review === null) return;
+    const result = await copper.files.rename(vaultId, path, nextPath, {
+      review,
+    });
     await indexMovedFile(
       vaultId,
       path,
@@ -202,7 +206,8 @@ export function useNoteWorkspaceActions({
   /** Says when a rename changed other notes, and offers to take it back. */
   function reportLinks(from: string, to: string, result: RenameResult) {
     const { updated, failed, unchecked } = result;
-    if (!updated.length && !failed && !unchecked) return;
+    const token = result.undo;
+    if (!updated.length && !failed && !unchecked && !token) return;
     const count = (notes: number) =>
       `${notes} ${notes === 1 ? "note" : "notes"}`;
     showNotice({
@@ -214,23 +219,30 @@ export function useNoteWorkspaceActions({
       ]
         .filter(Boolean)
         .join(" "),
-      action: { label: "Undo", run: () => void undoRename(from, to) },
+      action: token
+        ? { label: "Undo", run: () => void undoRename(from, to, token) }
+        : undefined,
     });
   }
 
   /** Renames back, which also points the links back. */
-  async function undoRename(from: string, to: string) {
+  async function undoRename(from: string, to: string, token: string) {
     if (!vaultId) return;
     try {
       await flushActiveDocument();
-      const { unchecked } = await copper.files.rename(vaultId, to, from);
+      const { unchecked, failed } = await copper.files.rename(
+        vaultId,
+        to,
+        from,
+        { undo: token },
+      );
       await copper.search.indexVault(vaultId);
       queryClient.removeQueries({ queryKey: ["file", vaultId, to] });
       renameSessionPaths(to, from);
       await refreshVaultData();
       await refreshAfterRename(queryClient, vaultId, to);
       showNotice({
-        text: `Renamed back to “${fileName(from)}”.${unchecked ? ` ${UNCHECKED}` : ""}`,
+        text: `Renamed back to “${fileName(from)}”.${failed ? ` Couldn’t restore links in ${failed} notes.` : ""}${unchecked ? ` ${UNCHECKED}` : ""}`,
       });
     } catch (error) {
       window.alert(operationError("Couldn’t undo the rename", error));

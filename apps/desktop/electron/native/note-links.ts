@@ -54,6 +54,14 @@ export function linkableNotes(dbPath: string): IndexedNote[] {
   }
 }
 
+export interface LinkEdit {
+  source: string;
+  place: string;
+  contents: string;
+  next: string;
+  hash: string;
+}
+
 export interface LinkRename {
   /** Vault paths of the notes that changed. */
   updated: string[];
@@ -72,6 +80,8 @@ export function followLinkRename(
   dbPath: string,
   fromInput: string,
   to: string,
+  /** When planning before the move, collect edits without writing them. */
+  preview?: (edit: LinkEdit) => void,
 ): LinkRename {
   const from = toPosix(fromInput);
   const result: LinkRename = { updated: [], failed: 0 };
@@ -146,7 +156,7 @@ export function followLinkRename(
         oldFolder === "." ? "" : oldFolder,
         written,
       );
-      if (target && exists(moved(target))) {
+      if (target && exists(preview ? target : moved(target))) {
         if (source === place && moved(target) === target) return null;
         const next = relativePath(home, moved(target));
         const same = path.posix.normalize(written) === next;
@@ -154,12 +164,14 @@ export function followLinkRename(
       }
       // Images can also be written as a path from the Vault root.
       const rooted = resolveVaultPath("", written);
-      return rooted && moved(rooted) !== rooted && exists(moved(rooted))
+      return rooted &&
+        moved(rooted) !== rooted &&
+        exists(preview ? rooted : moved(rooted))
         ? moved(rooted)
         : null;
     };
     try {
-      const [contents, revision] = readFile(root, place);
+      const [contents, revision] = readFile(root, preview ? source : place);
       const next = changeLinks(contents, {
         wiki: (note) => {
           const name = wiki(note);
@@ -170,7 +182,9 @@ export function followLinkRename(
         path: change,
       });
       if (next === contents) continue;
-      saveFile(root, place, next, revision.hash);
+      if (preview)
+        preview({ source, place, contents, next, hash: revision.hash });
+      else saveFile(root, place, next, revision.hash);
       result.updated.push(place);
     } catch {
       // The rename itself worked, so the other notes still get their links.

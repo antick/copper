@@ -82,3 +82,27 @@ it("offers export commands only for Markdown notes", async () => {
     screen.queryByRole("option", { name: /Export note as PDF/ }),
   ).not.toBeInTheDocument();
 });
+
+it("selects notes from a folder menu and exports a single document", async () => {
+  const user = userEvent.setup();
+  renderShell();
+  await user.pointer({
+    keys: "[MouseRight]",
+    target: await screen.findByRole("treeitem", { name: "Projects" }),
+  });
+  await user.click(
+    await screen.findByRole("menuitem", { name: "Export notes…" }),
+  );
+  const note = await screen.findByRole("checkbox", { name: "architecture.md" });
+  await user.click(note);
+  expect(screen.getByRole("button", { name: "Export HTML" })).toBeDisabled();
+  await user.click(screen.getByRole("button", { name: "Select all" }));
+  await user.click(screen.getByRole("button", { name: "Export PDF" }));
+  await waitFor(() =>
+    expect(mocks.exportNote).toHaveBeenCalledWith(
+      "pdf",
+      "Projects",
+      expect.stringContaining('href="#note-1"'),
+    ),
+  );
+});

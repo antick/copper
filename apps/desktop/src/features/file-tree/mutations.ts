@@ -60,8 +60,11 @@ export function useFileMutations(vaultId: string | undefined) {
     mutationFn: ({
       from,
       to,
-    }: { from: string; to: string } & Omit<FileMutationTarget, "path">) =>
-      copper.files.rename(vaultId ?? "", from, to),
+      review,
+    }: { from: string; to: string; review: string } & Omit<
+      FileMutationTarget,
+      "path"
+    >) => copper.files.rename(vaultId ?? "", from, to, { review }),
     onSuccess: async (result, { from, to, kind, fileKind }) => {
       if (vaultId) void refreshAfterRename(queryClient, vaultId, from);
       if (kind === "file") {

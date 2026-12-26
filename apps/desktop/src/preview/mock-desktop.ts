@@ -23,6 +23,7 @@ import { parseFocus } from "../../shared/focus";
 import { localDay } from "../../shared/local-day";
 import { readMentions, replaceMentions } from "../../shared/mentions";
 import { movedValue, type PropertyScalar } from "../../shared/moved-value";
+import { changeLinks, linkExcerpt } from "../../shared/note-links";
 import {
   changeTodoLine,
   findTodoLine,
@@ -37,7 +38,11 @@ import {
   TASK_ARCHIVE_DIR,
   TASKS_DIR,
 } from "../../shared/task-paths";
-import { isArchivedNote } from "../../shared/vault-links";
+import {
+  isArchivedNote,
+  relativePath,
+  resolveVaultPath,
+} from "../../shared/vault-links";
 import SAMPLE_PDF from "../../tests/fixtures/library/sample.pdf?raw";
 
 const PREVIEW_VERSIONS = [
@@ -399,6 +404,15 @@ function noteFromFile(path: string) {
   };
 }
 
+let previewUndo:
+  | {
+      token: string;
+      from: string;
+      to: string;
+      before: Map<string, string>;
+      after: string;
+    }
+  | undefined;
 let previewOnTop = false;
 let previewShapes: unknown[] = [];
 
@@ -544,27 +558,76 @@ function dispatch(cmd: string, args?: Record<string, unknown>): unknown {
       );
       return to;
     }
+    case "preview_rename":
     case "rename_path": {
       const from = String(payload.from ?? "");
       const to = String(payload.to ?? "");
-      const contents = previewFiles.get(from);
-      if (contents == null) throw new Error("The note no longer exists");
-      previewFiles.delete(from);
-      previewFiles.set(to, contents);
-      NOTES = NOTES.map((note) =>
-        note.path === from ? { ...note, path: to } : note,
-      );
+      const moved = (path: string) =>
+        path === from || path.startsWith(`${from}/`)
+          ? to + path.slice(from.length)
+          : path;
       const stem = (path: string) =>
         path.split("/").at(-1)?.replace(/\.md$/i, "") ?? path;
+      const snapshot = JSON.stringify([...previewFiles]);
+      const examples = [];
       const updated: string[] = [];
-      for (const [path, text] of previewFiles) {
-        const next = text.replaceAll(`[[${stem(from)}`, `[[${stem(to)}`);
-        if (next === text) continue;
-        previewFiles.set(path, next);
-        updated.push(path);
+      const next = new Map<string, string>();
+      for (const [path, contents] of previewFiles) {
+        const value = changeLinks(contents, {
+          wiki: (note) =>
+            note.toLowerCase() === stem(from).toLowerCase() ? stem(to) : null,
+          path: (target) => {
+            const full = resolveVaultPath(
+              path.split("/").slice(0, -1).join("/"),
+              target,
+            );
+            return full &&
+              previewFiles.has(full) &&
+              (moved(path) !== path || moved(full) !== full)
+              ? relativePath(moved(path), moved(full))
+              : null;
+          },
+        });
+        if (contents !== value) {
+          updated.push(path);
+          examples.push(linkExcerpt(contents, value));
+        }
+        next.set(moved(path), value);
       }
-      return { path: to, updated, failed: 0 };
+      if (cmd === "preview_rename")
+        return { review: snapshot, updated, examples, failed: 0 };
+      if (payload.review !== undefined && payload.review !== snapshot)
+        throw new Error("The files changed.");
+      let files = next;
+      if (payload.undo) {
+        if (
+          !previewUndo ||
+          previewUndo.token !== payload.undo ||
+          previewUndo.from !== to ||
+          previewUndo.to !== from ||
+          previewUndo.after !== snapshot
+        )
+          throw new Error("The files changed.");
+        files = previewUndo.before;
+        previewUndo = undefined;
+      } else {
+        if (next.size !== previewFiles.size)
+          throw new Error("Destination already exists");
+        previewUndo = {
+          token: crypto.randomUUID(),
+          from,
+          to,
+          before: new Map(previewFiles),
+          after: JSON.stringify([...next]),
+        };
+      }
+      previewFiles.clear();
+      for (const [path, contents] of files) previewFiles.set(path, contents);
+      NOTES = NOTES.map((note) => ({ ...note, path: moved(note.path) }));
+      return { path: to, updated, failed: 0, undo: previewUndo?.token };
     }
+    case "export_note":
+      throw new Error("Open Copper on desktop to save an export.");
     case "suggest_links": {
       const query = String(payload.query ?? "").toLowerCase();
       return notesFor("all")

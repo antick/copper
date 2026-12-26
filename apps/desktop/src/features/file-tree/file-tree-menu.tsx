@@ -18,6 +18,7 @@ export function FileTreeContextMenu({
   onOpenLibraryNote,
   onNewDrawing,
   onStyle,
+  onExport,
   onHide,
 }: {
   children: ReactNode;
@@ -34,6 +35,7 @@ export function FileTreeContextMenu({
   onOpen?: () => void;
   onOpenLibraryNote?: () => void;
   onNewDrawing?: (kind: "canvas" | "sketch") => void;
+  onExport?: (returnFocus: () => void) => void;
   onStyle?: (returnFocus: () => void) => void;
   onHide?: () => void;
 }) {
@@ -73,6 +75,14 @@ export function FileTreeContextMenu({
               >
                 New folder
               </ContextMenu.Item>
+              {onExport && (
+                <ContextMenu.Item
+                  className="copper-menu-item"
+                  onSelect={() => onExport(returnFocus)}
+                >
+                  Export notes…
+                </ContextMenu.Item>
+              )}
               {onNewDrawing ? (
                 <>
                   <ContextMenu.Item
