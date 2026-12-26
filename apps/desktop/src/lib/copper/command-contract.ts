@@ -273,6 +273,7 @@ const commands: Record<string, Record<string, Rule>> = {
     label: text,
     clock: text,
     event: text,
+    body: optional(text),
   },
   load_focus: vault,
   save_focus: { ...vault, raw: text, revision: sha256 },
