@@ -22,3 +22,12 @@ The system SHALL offer a command that opens a random note.
 
 - **WHEN** the user runs "Open random note"
 - **THEN** a note other than the open one opens, when the Vault has more than one
+
+### Requirement: Questions in templates
+
+A template SHALL be able to ask questions, with free text or a choice, and SHALL keep or leave out parts by the answers. Copper SHALL ask each question once and SHALL create nothing when the user cancels.
+
+#### Scenario: Choice
+
+- **WHEN** a template holds `{{ask:Status|draft,done}}` and `{{if Status = done}}`
+- **THEN** Copper offers both values and keeps that part only for `done`

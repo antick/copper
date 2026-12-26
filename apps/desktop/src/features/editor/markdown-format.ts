@@ -1,6 +1,6 @@
 import { syntaxTree } from "@codemirror/language";
 import type { EditorState } from "@codemirror/state";
-import type { EditorView, KeyBinding } from "@codemirror/view";
+import type { EditorView } from "@codemirror/view";
 import { focusTableCell } from "@/features/editor/extensions/tables";
 import { drawnBoards } from "@/features/editor/extensions/task-boards";
 
@@ -13,7 +13,8 @@ export type MarkdownFormat =
   | "task"
   | "quote"
   | "code"
-  | "strike";
+  | "strike"
+  | "highlight";
 
 /** Whether a mark stands alone, so `*` is not half of `**`. */
 function hasMark(text: string, mark: string, end: "start" | "end") {
@@ -203,6 +204,7 @@ export function applyMarkdownFormat(view: EditorView, format: MarkdownFormat) {
   else if (format === "bold") toggleMark(view, "**", "bold text");
   else if (format === "italic") toggleMark(view, "*", "italic text");
   else if (format === "strike") toggleMark(view, "~~", "struck text");
+  else if (format === "highlight") toggleMark(view, "==", "highlighted text");
   else if (format === "link") {
     replaceSelection(view, "[", "](https://)", "link text");
   } else if (format === "code" && selected.includes("\n")) {
@@ -338,6 +340,7 @@ export function insertTable(view: EditorView) {
 }
 
 interface FormattingShortcut {
+  id: string;
   /** CodeMirror key name. `Mod` is Command on macOS and Ctrl elsewhere. */
   key: string;
   label: string;
@@ -352,37 +355,60 @@ const lines = (kind: Exclude<LineKind, "text">) => (view: EditorView) =>
 
 /** Shortcuts that work while writing. Settings, Hotkeys lists them. */
 export const FORMATTING_SHORTCUTS: readonly FormattingShortcut[] = [
-  { key: "Mod-b", label: "Bold", run: format("bold") },
-  { key: "Mod-i", label: "Italic", run: format("italic") },
-  { key: "Mod-Shift-x", label: "Strikethrough", run: format("strike") },
-  { key: "Mod-e", label: "Code", run: format("code") },
+  { id: "edit-bold", key: "Mod-b", label: "Bold", run: format("bold") },
+  { id: "edit-italic", key: "Mod-i", label: "Italic", run: format("italic") },
   {
+    id: "edit-strike",
+    key: "Mod-Shift-x",
+    label: "Strikethrough",
+    run: format("strike"),
+  },
+  { id: "edit-code", key: "Mod-e", label: "Code", run: format("code") },
+  {
+    id: "edit-highlight",
+    key: "Mod-Shift-h",
+    label: "Highlight",
+    run: format("highlight"),
+  },
+  {
+    id: "edit-link",
     key: "Mod-k",
     label: "Link the selected text",
     // Without a selection the key opens the command palette.
     run: (view) => !view.state.selection.main.empty && format("link")(view),
   },
-  { key: "Mod-1", label: "Heading 1", run: lines("heading1") },
-  { key: "Mod-2", label: "Heading 2", run: lines("heading2") },
-  { key: "Mod-3", label: "Heading 3", run: lines("heading3") },
-  { key: "Mod-Shift-7", label: "Numbered list", run: lines("ordered") },
-  { key: "Mod-Shift-8", label: "Bullet list", run: lines("list") },
-  { key: "Mod-Shift-9", label: "Task", run: lines("task") },
-  { key: "Mod-Shift-.", label: "Quote", run: lines("quote") },
+  {
+    id: "edit-heading-1",
+    key: "Mod-1",
+    label: "Heading 1",
+    run: lines("heading1"),
+  },
+  {
+    id: "edit-heading-2",
+    key: "Mod-2",
+    label: "Heading 2",
+    run: lines("heading2"),
+  },
+  {
+    id: "edit-heading-3",
+    key: "Mod-3",
+    label: "Heading 3",
+    run: lines("heading3"),
+  },
+  {
+    id: "edit-numbers",
+    key: "Mod-Shift-7",
+    label: "Numbered list",
+    run: lines("ordered"),
+  },
+  {
+    id: "edit-bullets",
+    key: "Mod-Shift-8",
+    label: "Bullet list",
+    run: lines("list"),
+  },
+  { id: "edit-task", key: "Mod-Shift-9", label: "Task", run: lines("task") },
+  { id: "edit-quote", key: "Mod-Shift-.", label: "Quote", run: lines("quote") },
 ];
 
 export const PASTE_PLAIN_KEY = "Mod-Shift-v";
-
-/** A CodeMirror key name the way the platform writes it. */
-export function keyLabel(key: string, mac: boolean): string {
-  const parts = key.split("-");
-  const last = (parts.pop() ?? "").toUpperCase();
-  const shift = parts.includes("Shift");
-  return mac
-    ? `${shift ? "⇧" : ""}⌘${last}`
-    : `Ctrl+${shift ? "Shift+" : ""}${last}`;
-}
-
-export const markdownFormattingKeymap: KeyBinding[] = FORMATTING_SHORTCUTS.map(
-  ({ key, run }) => ({ key, run }),
-);

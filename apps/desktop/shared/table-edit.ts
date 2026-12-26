@@ -159,6 +159,10 @@ export type TableChange =
   | { kind: "delete-row"; at: number }
   | { kind: "insert-column"; at: number }
   | { kind: "delete-column"; at: number }
+  | { kind: "move-row"; from: number; to: number }
+  | { kind: "move-column"; from: number; to: number }
+  /** Puts text into cells and makes the table larger when it has to. */
+  | { kind: "fill"; row: number; column: number; cells: string[][] }
   | { kind: "align"; column: number; side: Align };
 
 /**
@@ -191,6 +195,41 @@ export function changeTable(text: string, change: TableChange): string | null {
       align.splice(change.at, 1);
       for (const row of rows) row.splice(change.at, 1);
       break;
+    case "move-row": {
+      const { from, to } = change;
+      if (from < 1 || to < 1 || from === to) return null;
+      if (from >= rows.length || to >= rows.length) return null;
+      rows.splice(to, 0, ...rows.splice(from, 1));
+      break;
+    }
+    case "move-column": {
+      const { from, to } = change;
+      if (from === to || !(from in align) || !(to in align)) return null;
+      align.splice(to, 0, ...align.splice(from, 1));
+      for (const row of rows) {
+        // A short row has nothing to move past its end.
+        while (row.length < align.length) row.push("");
+        row.splice(to, 0, ...row.splice(from, 1));
+      }
+      break;
+    }
+    case "fill": {
+      const { row: top, column: left, cells } = change;
+      const width = left + Math.max(0, ...cells.map((line) => line.length));
+      while (align.length < width) {
+        align.push("");
+        rows.forEach((row, index) => {
+          row[align.length - 1] = index ? "" : "Column";
+        });
+      }
+      cells.forEach((line, index) => {
+        rows[top + index] ??= align.map(() => "");
+        line.forEach((text, column) => {
+          rows[top + index][left + column] = cellSource(text);
+        });
+      });
+      break;
+    }
     case "align":
       if (align[change.column] === change.side) return null;
       align[change.column] = change.side;

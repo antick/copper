@@ -76,6 +76,7 @@ import {
   useSaveSettings,
   useSettings,
 } from "@/features/settings/settings-provider";
+import { ShortcutSheet } from "@/features/shortcuts/shortcut-sheet";
 import { RecentTabs } from "@/features/tabs/recent-tabs";
 import {
   editorPanes,
@@ -96,6 +97,7 @@ import {
   SAMPLE_TEMPLATE,
 } from "@/features/templates/new-from-template-dialog";
 import { templatePaths, withoutTemplates } from "@/features/templates/template";
+import { TemplateQuestions } from "@/features/templates/template-questions";
 import { UnusedImagesDialog } from "@/features/unused-images/unused-images-dialog";
 import { WhatsNewCard } from "@/features/updates/whats-new";
 import { invalidateIndexedViews, vaultKeys } from "@/features/vault/queries";
@@ -286,6 +288,10 @@ export function AppShell({
     () => registerCommand("random-note", () => randomNote.current()),
     [],
   );
+  useAppRequest("open-settings", ({ page }) => {
+    setSettingsPage(page as SettingsPath);
+    setSettingsOpen(true);
+  });
   useAppRequest("open-note", ({ path }) => openLinkedPath(path));
 
   /** Opens an issue file in Tasks, or false when it is not an issue. */
@@ -1036,6 +1042,7 @@ export function AppShell({
                 "close-split",
               ] as const)),
         ]}
+        editorCommands={workspaceMode === "notes" && activeIsMarkdown}
         open={commandOpen || quickOpen}
         onClose={() => {
           setCommandOpen(false);
@@ -1098,6 +1105,8 @@ export function AppShell({
       ) : null}
       {vaultId ? <NoteHistoryDialog vaultId={vaultId} /> : null}
       {vaultId ? <UnusedImagesDialog vaultId={vaultId} /> : null}
+      <ShortcutSheet />
+      <TemplateQuestions />
       <RecentTabs
         key={vaultId}
         session={session}

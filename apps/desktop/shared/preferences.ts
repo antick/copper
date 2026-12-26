@@ -10,6 +10,11 @@ export interface Preferences {
   useGitignore: boolean;
   /** Makes large pictures smaller when they are pasted or dropped. */
   smallerPictures: boolean;
+  /** Changed keyboard shortcuts, as JSON from command to keys. */
+  shortcuts: string;
+  vimKeys: boolean;
+  /** Shows formatting controls over selected text. */
+  selectionBar: boolean;
 }
 
 export const defaultPreferences: Preferences = {
@@ -17,6 +22,9 @@ export const defaultPreferences: Preferences = {
   showExtensions: false,
   useGitignore: false,
   smallerPictures: false,
+  shortcuts: "",
+  vimKeys: false,
+  selectionBar: true,
 };
 
 /** Keeps known settings of the right type and fills in the rest. */

@@ -11,6 +11,7 @@ export function SettingsDialog({
   onOpenChange,
   onReturnFocus,
   initialFocusRef,
+  wide,
   children,
 }: {
   title: string;
@@ -19,6 +20,8 @@ export function SettingsDialog({
   onOpenChange: (open: boolean) => void;
   onReturnFocus?: () => void;
   initialFocusRef?: RefObject<HTMLElement | null>;
+  /** For content with columns. */
+  wide?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -35,6 +38,7 @@ export function SettingsDialog({
         <Dialog.Overlay className="copper-search-overlay" />
         <Dialog.Content
           className="copper-settings-dialog"
+          data-wide={wide || undefined}
           onOpenAutoFocus={(event) => {
             if (initialFocusRef?.current) {
               event.preventDefault();

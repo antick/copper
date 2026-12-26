@@ -32,6 +32,7 @@ import {
   type TaskTabsState,
 } from "@/features/tasks/task-tabs";
 import { showUnusedImages } from "@/features/unused-images/unused-images-dialog";
+import { requestApp } from "@/lib/app-requests";
 import { copper } from "@/lib/copper";
 import type { WorkspaceMode } from "@/lib/copper/settings";
 
@@ -211,6 +212,9 @@ export function useAppShellCommands({
       registerCommand("open-link-map", () => onOpenPage(MAP_NAV)),
       registerCommand("open-properties", () => onOpenPage(PROPERTIES_NAV)),
       registerCommand("note-map", toggleNoteMap),
+      registerCommand("keyboard-shortcuts", () =>
+        requestApp("show-shortcuts", {}),
+      ),
       registerCommand("unused-images", showUnusedImages),
       registerCommand("note-history", () => {
         if (workspaceMode === "notes" && session.activePath)

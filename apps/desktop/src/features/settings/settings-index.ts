@@ -23,6 +23,12 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   { page: "/settings/editor", label: "Tab size", words: "indent spaces" },
   { page: "/settings/editor", label: "Wrap long lines", words: "word wrap" },
   { page: "/settings/editor", label: "Format bar", words: "toolbar" },
+  {
+    page: "/settings/editor",
+    label: "Bar over selected text",
+    words: "floating toolbar bubble",
+  },
+  { page: "/settings/editor", label: "Vim keys", words: "modal vi" },
   { page: "/settings/editor", label: "Calculations", words: "sums math" },
   { page: "/settings/editor", label: "Currency rates", words: "money euro" },
   {

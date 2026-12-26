@@ -6,8 +6,15 @@ import type {
 import type { EditorView } from "@codemirror/view";
 import { insertFootnote } from "@/features/editor/extensions/footnotes";
 import { frontmatterEnd } from "@/features/editor/extensions/live-preview-decorations";
+import { requestFormulaEditor } from "@/features/formulas/formula-editor";
 
 import { NEW_BOARD } from "../../../../shared/task-board";
+
+/** Opens once the menu is gone, or it would take the focus back. */
+const writeFormula = () => {
+  window.setTimeout(requestFormulaEditor);
+  return true;
+};
 
 const SLASH_ITEMS = [
   { label: "Heading 1", apply: "# ", type: "heading" },
@@ -27,6 +34,7 @@ const SLASH_ITEMS = [
   { label: "Task board", apply: NEW_BOARD, type: "board" },
   { label: "Callout", block: "> [!note]\n> ¦", type: "callout" },
   { label: "Formula", block: "$$\n¦\n$$", type: "formula" },
+  { label: "Formula editor", run: writeFormula, type: "formula" },
   {
     label: "Diagram",
     block: "```mermaid\nflowchart LR\n  ¦Start --> End\n```",
@@ -93,8 +101,10 @@ const slashApply =
 
 export interface EditorTemplate {
   name: string;
-  /** Reads the template with its fields filled in for this note. */
+  /** Reads the template. */
   load: () => Promise<string>;
+  /** Fills in its fields, which can ask the user something. */
+  fill?: (text: string) => Promise<string>;
 }
 
 const FRONTMATTER = /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/;
@@ -146,6 +156,7 @@ function templateCompletion(
       const doc = view.state.doc;
       void template
         .load()
+        .then((text) => template.fill?.(text) ?? text)
         .then((text) => {
           // The note can change while the template loads.
           if (view.dom.isConnected && view.state.doc === doc)
@@ -154,6 +165,38 @@ function templateCompletion(
         .catch(onError);
     },
   };
+}
+
+/** What each block looks like as Markdown, for the box beside the menu. */
+const EXAMPLES: Record<string, string> = {
+  "Heading 1": "# The title of a note",
+  "Heading 2": "## A section",
+  "Heading 3": "### A part of a section",
+  "Bullet list": "- One thing\n- Another thing",
+  "Numbered list": "1. First\n2. Second",
+  Task: "- [ ] Something to do\n- [x] Something done",
+  Quote: "> Words of someone else",
+  "Code block": "```js\nconst x = 1;\n```",
+  Divider: "A line between two parts",
+  Table: "| Name | Day |\n| ---- | --- |\n| Mina | Fri |",
+  "Task board": "Columns with cards to drag",
+  Callout: "> [!tip] Good to know\n> A colored box.\n\n[!tip]- starts closed.",
+  Formula: "$$\nE = mc^2\n$$",
+  "Formula editor": "Write a formula the way it looks",
+  Diagram: "flowchart LR\n  Start --> End",
+  Calculation: "price = 12\nprice * 3 =",
+  "Live list": "tag:work has:todo\n\nNotes that match a search",
+  Contents: "A list of the headings",
+  Footnote: "Words[^1]\n\n[^1]: The note",
+  Image: "A picture from this computer",
+  Link: "[Words](https://example.com)",
+};
+
+function slashExample(label: string) {
+  const node = document.createElement("pre");
+  node.className = "cm-copper-template-preview";
+  node.textContent = EXAMPLES[label] ?? label;
+  return node;
 }
 
 async function templatePreview(template: EditorTemplate) {
@@ -189,6 +232,7 @@ export function slashCompletions(
       label: item.label,
       type: item.type,
       apply: "apply" in item ? item.apply : slashApply(item, pickImage),
+      info: () => slashExample(item.label),
       ...(templates.length ? { section: { name: "Blocks", rank: 1 } } : {}),
     })),
   ];

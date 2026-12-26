@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import { showNotice } from "@/components/shell/notice";
 import {
   attachmentPlace,
@@ -21,6 +22,7 @@ import {
   setCopperEditorQuiet,
   setCopperEditorReadOnly,
   setCopperEditorSpellCheck,
+  setCopperEditorVim,
   syncCopperEditorDocument,
 } from "@/features/editor/create-editor";
 import {
@@ -28,7 +30,11 @@ import {
   isDocumentWriteLocked,
   waitForDocumentWrite,
 } from "@/features/editor/document-write-lock";
-import { EditorContextMenu } from "@/features/editor/editor-context-menu";
+import { followEditorCommands } from "@/features/editor/editor-commands";
+import {
+  EditorContextMenu,
+  type PictureAction,
+} from "@/features/editor/editor-context-menu";
 import { EncodingBanner } from "@/features/editor/encoding-banner";
 import type { EditorLink } from "@/features/editor/extensions/link-clicks";
 import { suggestedLink } from "@/features/editor/extensions/link-completions";
@@ -50,6 +56,7 @@ import { ExternalChangeBanner } from "@/features/editor/external-change-banner";
 import { FormatBar } from "@/features/editor/format-bar";
 import { loadNotePreview } from "@/features/editor/load-note-preview";
 import { loadVaultImage } from "@/features/editor/load-vault-image";
+import { NoteCheck } from "@/features/editor/note-check";
 import { usePublishNoteCount } from "@/features/editor/note-count";
 import { noteFinder } from "@/features/editor/note-finder";
 import {
@@ -68,13 +75,17 @@ import { takeReview } from "@/features/editor/passage-review";
 import { QuietBar } from "@/features/editor/quiet-bar";
 import { useQuietMode } from "@/features/editor/quiet-mode";
 import { RewriteCard } from "@/features/editor/rewrite-card";
+import { SelectionBar } from "@/features/editor/selection-bar";
+import { SidePreview, useSidePreview } from "@/features/editor/side-preview";
 import { TaskBoardCard } from "@/features/editor/task-board-card";
 import { UnavailableDocumentDraft } from "@/features/editor/unavailable-document-draft";
 import {
   type DocumentSaveStatus,
   useEditorDocument,
 } from "@/features/editor/use-editor-document";
-import { noteEmbed } from "@/features/embeds/embed-view";
+import { useSectionMoves } from "@/features/editor/use-section-moves";
+import { type EmbedContext, noteEmbed } from "@/features/embeds/embed-view";
+import { findVaultFile } from "@/features/embeds/find-vault-file";
 import { reactView } from "@/features/embeds/react-view";
 import { exportNote } from "@/features/export/note-export";
 import { isMarkdownPath } from "@/features/file-tree/file-names";
@@ -83,19 +94,21 @@ import {
   type FileTreeNode,
   type SupportedFileKind,
 } from "@/features/file-tree/types";
+import { FormulaEditor } from "@/features/formulas/formula-editor";
 import { changeNote } from "@/features/library/change-note";
 import {
   pdfPageLink,
   requestPdfPage,
 } from "@/features/library/pdf-page-requests";
 import { LiveListView } from "@/features/live-lists/live-list";
+import { PictureStage } from "@/features/media/picture-stage";
 import { openVaultSearch, tagQuery } from "@/features/search/open-search";
 import { useSettings } from "@/features/settings/settings-provider";
+import { templateName, templatePaths } from "@/features/templates/template";
 import {
-  fillTemplate,
-  templateName,
-  templatePaths,
-} from "@/features/templates/template";
+  fillAsking,
+  TemplateCanceled,
+} from "@/features/templates/template-questions";
 import { vaultKeys } from "@/features/vault/queries";
 import { requestApp } from "@/lib/app-requests";
 import { copper } from "@/lib/copper";
@@ -133,7 +146,7 @@ const IMAGE_EXT = /\.(png|jpe?g|gif|webp|svg|avif)$/i;
 export function CopperEditor({
   vaultId,
   path,
-  livePreviewEnabled = true,
+  livePreviewEnabled: livePreview = true,
   fileKind = "markdown",
   reading,
   onEdit,
@@ -155,6 +168,7 @@ export function CopperEditor({
   focused?: boolean;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const [picture, setPicture] = useState<string>();
   const viewRef = useRef<EditorView | null>(null);
   const [view, setView] = useState<EditorView | null>(null);
   const [annotations, setAnnotations] = useState<"add" | "list" | null>(null);
@@ -232,6 +246,34 @@ export function CopperEditor({
     );
   }
 
+  function onPicture(action: PictureAction, url: string) {
+    void (async () => {
+      const external = /^https:/i.test(url) ? url : undefined;
+      if (action === "view" || action === "copy") {
+        const source = external ?? (await loadImage(url));
+        if (action === "view") {
+          setPicture(source);
+          return;
+        }
+        const image = new Image();
+        image.src = source;
+        await image.decode();
+        const { copyPicture } = await import("@/reader/blocks");
+        await copyPicture(image);
+        if (!external) URL.revokeObjectURL(source);
+        showNotice({ text: "Copied the picture." });
+        return;
+      }
+      const files = collectSupportedFilePaths(
+        queryClient.getQueryData<FileTreeNode>(vaultKeys.tree(vaultId)),
+      );
+      const file = findVaultFile(files, path, decodeURI(url));
+      if (!file) throw new Error("This picture is not in the Vault.");
+      if (action === "folder") await copper.files.showInFolder(vaultId, file);
+      else await copper.files.openInApp(vaultId, file);
+    })().catch((cause: unknown) => showNotice({ text: messageOf(cause) }));
+  }
+
   /** The note a wiki link leads to. */
   async function wikiTarget(target: string) {
     const find = noteFinder(
@@ -286,16 +328,17 @@ export function CopperEditor({
         />,
         resized,
       );
-    return noteEmbed(target, {
-      vaultId,
-      path,
-      client: queryClient,
-      resolve: embeddedNote,
-      open: openAt,
-      image: (note, ref) => loadImage(ref, note),
-      resized,
-    });
+    return noteEmbed(target, embedContext(resized));
   }
+  const embedContext = (resized?: () => void): EmbedContext => ({
+    vaultId,
+    path,
+    client: queryClient,
+    resolve: embeddedNote,
+    open: openAt,
+    image: (note, ref) => loadImage(ref, note),
+    resized,
+  });
 
   /** Cmd/Ctrl+click in the editor, matching reading mode's link behavior. */
   async function openEditorLink(link: EditorLink) {
@@ -358,10 +401,8 @@ export function CopperEditor({
       .filter((template) => template !== path)
       .map((template) => ({
         name: templateName(template, folder),
-        load: async () =>
-          fillTemplate((await copper.files.read(vaultId, template))[0], {
-            title: fileStem(path),
-          }),
+        load: async () => (await copper.files.read(vaultId, template))[0],
+        fill: (text: string) => fillAsking(text, fileStem(path)),
       }));
   }
   const templatesRef = useRef(templates);
@@ -427,6 +468,17 @@ export function CopperEditor({
     if (reading) onEdit?.();
     setAnnotations("list");
   }, [view, focused, reading, vaultId, path, onEdit]);
+  const sidePreview = useSidePreview();
+  const sideBySide =
+    sidePreview && !reading && !quiet.on && fileKind === "markdown";
+  // The result is beside the text, so the text shows its Markdown.
+  const livePreviewEnabled = livePreview && !sideBySide;
+  const sectionDialog = useSectionMoves({
+    vaultId,
+    path,
+    view: focused && !reading && fileKind === "markdown" ? view : null,
+    onOpen: onLink,
+  });
   const quietHere = quiet.on && focused && !reading && fileKind === "markdown";
   useEffect(() => {
     if (!view) return;
@@ -528,6 +580,8 @@ export function CopperEditor({
       parent: host,
       doc: document.draft()?.contents ?? payload[0],
       path,
+      notePlace: `${vaultId}:${path}`,
+      vim: current.current.settings.vimKeys,
       mode: fileKind === "markdown" ? "markdown" : "source",
       livePreviewEnabled: fileKind === "markdown" && livePreviewEnabled,
       wrapping: settings.wrapping,
@@ -594,7 +648,10 @@ export function CopperEditor({
           },
         },
         templates: () => templatesRef.current(),
-        onError: (cause) => showNotice({ text: messageOf(cause) }),
+        onError: (cause) => {
+          if (!(cause instanceof TemplateCanceled))
+            showNotice({ text: messageOf(cause) });
+        },
       },
       onPreviewLink: (link) => previewLinkRef.current(link),
       onOpenLink: (link) => {
@@ -701,6 +758,13 @@ export function CopperEditor({
     if (viewRef.current)
       setCopperEditorSpellCheck(viewRef.current, settings.spellCheck);
   }, [settings.spellCheck]);
+  useEffect(() => {
+    if (view) setCopperEditorVim(view, settings.vimKeys);
+  }, [view, settings.vimKeys]);
+  useEffect(() => {
+    if (view && focused && !reading && fileKind === "markdown")
+      return followEditorCommands(() => view);
+  }, [view, focused, reading, fileKind]);
   useLayoutEffect(
     () => () => {
       viewRef.current?.destroy();
@@ -740,7 +804,10 @@ export function CopperEditor({
     />
   );
   return (
-    <div className="copper-editor-document">
+    <div
+      className="copper-editor-document"
+      data-side-preview={sideBySide || undefined}
+    >
       <ExternalChangeBanner
         visible={document.conflict}
         onReload={document.reload}
@@ -837,13 +904,39 @@ export function CopperEditor({
           onLinkToHeading={(heading) => void copyHeadingLink(heading)}
           onAnnotations={(add) => setAnnotations(add ? "add" : "list")}
           onMakeTask={(text) => void makeIssue(text)}
+          onPicture={onPicture}
         >
           {host}
         </EditorContextMenu>
       ) : (
         host
       )}
-      {view && !reading && !quietHere && fileKind === "markdown" ? (
+      {sectionDialog}
+      {view && sideBySide ? (
+        <SidePreview
+          view={view}
+          context={embedContext()}
+          properties={propertiesLength}
+        />
+      ) : null}
+      {view && !reading && fileKind === "markdown" ? (
+        <>
+          {focused ? <FormulaEditor view={view} /> : null}
+          {focused ? (
+            <NoteCheck
+              view={view}
+              vaultId={vaultId}
+              path={path}
+              findNote={wikiTarget}
+            />
+          ) : null}
+        </>
+      ) : null}
+      {view &&
+      !reading &&
+      !quietHere &&
+      !sideBySide &&
+      fileKind === "markdown" ? (
         <NoteOutline
           view={view}
           vaultId={vaultId}
@@ -859,6 +952,33 @@ export function CopperEditor({
       fileKind === "markdown" ? (
         <FormatBar view={view} />
       ) : null}
+      {view &&
+      settings.selectionBar &&
+      focused &&
+      !reading &&
+      fileKind === "markdown" ? (
+        <SelectionBar view={view} />
+      ) : null}
+      {picture
+        ? createPortal(
+            <div
+              className="copper-picture-overlay"
+              role="dialog"
+              aria-label="Picture"
+            >
+              <PictureStage
+                url={picture}
+                label="Picture from the note"
+                onClose={() => {
+                  if (picture.startsWith("blob:")) URL.revokeObjectURL(picture);
+                  setPicture(undefined);
+                  viewRef.current?.focus();
+                }}
+              />
+            </div>,
+            window.document.body,
+          )
+        : null}
       {view && quietHere ? <QuietBar view={view} /> : null}
       {view
         ? boards.map((board) => (
@@ -893,6 +1013,9 @@ export function CopperEditor({
     </div>
   );
 }
+
+const propertiesLength = (text: string) =>
+  /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/.exec(text)?.[0].length ?? 0;
 
 const boardKeys = new WeakMap<HTMLElement, number>();
 let lastBoardKey = 0;

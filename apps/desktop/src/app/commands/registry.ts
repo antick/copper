@@ -1,3 +1,7 @@
+import { shortcutChanges } from "@/features/shortcuts/shortcut-store";
+import { isMacPlatform } from "@/lib/platform";
+import { keyLabel, keyOfEvent } from "../../../shared/key-names";
+
 export type CommandId =
   | "new-note"
   | "add-pdf-to-library"
@@ -49,6 +53,7 @@ export type CommandId =
   | "open-properties"
   | "random-note"
   | "unused-images"
+  | "keyboard-shortcuts"
   | "export-note-pdf"
   | "export-note-html"
   | "open-to-side"
@@ -256,6 +261,11 @@ export const commandDefinitions: CommandDefinition[] = [
     shortcut: { mac: "", default: "" },
   },
   {
+    id: "keyboard-shortcuts",
+    label: "Keyboard shortcuts",
+    shortcut: { mac: "⇧⌘/", default: "Ctrl+Shift+/" },
+  },
+  {
     id: "unused-images",
     label: "Find unused images…",
     shortcut: { mac: "", default: "" },
@@ -394,43 +404,52 @@ export function shortcutLabel(
   definition: CommandDefinition,
   platform?: string,
 ) {
+  const chosen = shortcutChanges()[definition.id];
+  if (chosen !== undefined) return keyLabel(chosen, isMacPlatform(platform));
   return platform === "macos"
     ? definition.shortcut.mac
     : definition.shortcut.default;
 }
 
+/** Keys that commands start with. A command can have more than one. */
+const FIRST_KEYS: Partial<Record<CommandId, readonly string[]>> = {
+  "rename-file": ["F2"],
+  "new-note": ["Mod-n"],
+  "open-vault": ["Mod-o"],
+  "quick-open": ["Mod-p"],
+  "command-palette": ["Mod-k"],
+  "global-search": ["Mod-Shift-f"],
+  save: ["Mod-s"],
+  "close-tab": ["Mod-w"],
+  "toggle-left-sidebar": ["Mod-b"],
+  "toggle-right-sidebar": ["Mod-Shift-b"],
+  "toggle-live-preview": ["Mod-/"],
+  settings: ["Mod-,"],
+  "toggle-tasks": ["Mod-Shift-t"],
+  "toggle-journal": ["Mod-Shift-j"],
+  // Notes shows its recent tabs before Tab gets here.
+  "next-tab": ["Mod-Shift-]", "Mod-PageDown", "Mod-Tab"],
+  "previous-tab": ["Mod-Shift-[", "Mod-PageUp", "Mod-Shift-Tab"],
+  "open-to-side": ["Mod-\\"],
+  "focus-other-pane": ["Mod-Shift-\\"],
+  "keyboard-shortcuts": ["Mod-Shift-/", "F1"],
+};
+
+export const firstKeysOf = (id: CommandId): readonly string[] =>
+  FIRST_KEYS[id] ?? [];
+
 export function commandFromKeyboard(
   event: KeyboardEvent,
 ): CommandId | undefined {
-  const key = event.key.toLowerCase();
-  const mod = event.metaKey || event.ctrlKey;
-  if (key === "f2") {
-    return "rename-file";
-  }
-  if (!mod) {
-    return undefined;
-  }
-  if (key === "n") return "new-note";
-  if (key === "o") return "open-vault";
-  if (key === "p" && !event.shiftKey) return "quick-open";
-  if (key === "k") return "command-palette";
-  if (key === "f" && event.shiftKey) return "global-search";
-  if (key === "s") return "save";
-  if (key === "w") return "close-tab";
-  if (key === "b" && event.shiftKey) return "toggle-right-sidebar";
-  if (key === "b") return "toggle-left-sidebar";
-  if (key === "/") return "toggle-live-preview";
-  if (key === ",") return "settings";
-  if (key === "t" && event.shiftKey) return "toggle-tasks";
-  if (key === "j" && event.shiftKey) return "toggle-journal";
-  if (key === "]" && event.shiftKey) return "next-tab";
-  if (key === "[" && event.shiftKey) return "previous-tab";
-  if (key === "pagedown") return "next-tab";
-  if (key === "pageup") return "previous-tab";
-  // Notes shows its recent tabs before this is reached.
-  if (key === "tab" && event.shiftKey) return "previous-tab";
-  if (key === "tab") return "next-tab";
-  if (event.code === "Backslash")
-    return event.shiftKey ? "focus-other-pane" : "open-to-side";
-  return undefined;
+  const pressed = keyOfEvent(event);
+  if (!pressed) return undefined;
+  const changes = shortcutChanges();
+  // A key the user chose wins over one that a command starts with.
+  const chosen = commandDefinitions.find(({ id }) => changes[id] === pressed);
+  return (
+    chosen ??
+    commandDefinitions.find(
+      ({ id }) => !(id in changes) && firstKeysOf(id).includes(pressed),
+    )
+  )?.id;
 }

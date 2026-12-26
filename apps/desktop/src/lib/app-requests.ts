@@ -12,6 +12,7 @@ interface AppRequests {
   "move-files": { paths: string[] };
   "duplicate-file": { path: string };
   "remove-files": { paths: string[]; to: "trash" | "archive" };
+  "show-shortcuts": Record<string, never>;
   "open-settings": { page: string; row?: string };
 }
 

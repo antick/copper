@@ -6,6 +6,7 @@ import {
   useEffect,
   useState,
 } from "react";
+import { applyShortcuts } from "@/features/shortcuts/shortcut-store";
 import { copper } from "@/lib/copper";
 import { editorFont } from "@/lib/copper/editor-typography";
 import {
@@ -118,6 +119,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     applySettings(settings, systemDark);
   }, [settings, systemDark]);
+  useEffect(() => applyShortcuts(settings.shortcuts), [settings.shortcuts]);
 
   if (query.isPending) {
     return (

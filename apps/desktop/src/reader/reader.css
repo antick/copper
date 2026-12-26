@@ -538,3 +538,25 @@
     display: none;
   }
 }
+
+.reader-long-code {
+  position: relative;
+}
+.reader-long-code > pre {
+  margin-bottom: 0;
+}
+.reader-long-code:not([data-open]) > pre {
+  overflow: hidden;
+  max-height: 22em;
+  mask-image: linear-gradient(#000 80%, transparent);
+}
+.reader-long-code > button {
+  display: block;
+  margin: 4px auto 0;
+  padding: 4px 12px;
+  color: var(--accent);
+  font: 12px var(--font-ui);
+}
+.reader blockquote.callout summary {
+  cursor: pointer;
+}

@@ -11,6 +11,7 @@ import {
   FileDown,
   FolderInput,
   History,
+  ListChecks,
   LoaderCircle,
   MoreHorizontal,
   PanelRight,
@@ -39,7 +40,9 @@ import {
   openAssistant,
   useAssistantReady,
 } from "@/features/assistant/assistant-store";
+import { requestNoteCheck } from "@/features/editor/note-check";
 import { setQuietMode } from "@/features/editor/quiet-mode";
+import { toggleSidePreview } from "@/features/editor/side-preview";
 import { useTitleInNote } from "@/features/editor/use-title-in-note";
 import type { NoteExportFormat } from "@/features/export/note-export";
 import type { NoteExportMessage } from "@/features/export/use-note-export";
@@ -457,6 +460,23 @@ export function EditorPane({
                       >
                         <Code2 size={14} strokeWidth={1.75} />
                         {livePreviewEnabled ? "Show source" : "Live preview"}
+                      </DropdownMenu.Item>
+                      <DropdownMenu.Item
+                        className="copper-menu-item copper-menu-item-with-icon"
+                        onSelect={toggleSidePreview}
+                      >
+                        <Columns2 size={14} strokeWidth={1.75} />
+                        Markdown and result side by side
+                      </DropdownMenu.Item>
+                      <DropdownMenu.Item
+                        className="copper-menu-item copper-menu-item-with-icon"
+                        onSelect={() => {
+                          movedToSide.current = true;
+                          requestNoteCheck();
+                        }}
+                      >
+                        <ListChecks size={14} strokeWidth={1.75} />
+                        Check note
                       </DropdownMenu.Item>
                       <DropdownMenu.Item
                         className="copper-menu-item copper-menu-item-with-icon"

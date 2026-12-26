@@ -1,3 +1,4 @@
+import { unfoldAll } from "@codemirror/language";
 import type { EditorView } from "@codemirror/view";
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import {
@@ -12,26 +13,42 @@ import {
   BookPlus,
   ChevronRight,
   Clipboard,
+  ClipboardCopy,
   ClipboardType,
   Code,
   Copy,
+  Focus,
+  FolderInput,
   Heading,
   Link,
   ListPlus,
   type LucideIcon,
   MessageSquarePlus,
+  Scaling,
   Scissors,
+  Sigma,
   Sparkles,
   SpellCheck,
   Superscript,
+  TextCursorInput,
   Trash2,
+  ZoomIn,
 } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 import {
   openAssistant,
   useAssistantReady,
 } from "@/features/assistant/assistant-store";
+import { copyAs } from "@/features/editor/copy-as";
+import {
+  narrowToSelection,
+  showWholeNote,
+} from "@/features/editor/extensions/focus-range";
 import { insertFootnote } from "@/features/editor/extensions/footnotes";
+import {
+  foldHere,
+  foldToLevel,
+} from "@/features/editor/extensions/lasting-folds";
 import {
   headingAt,
   type NoteHeading,
@@ -45,16 +62,24 @@ import {
   tablePlace,
 } from "@/features/editor/extensions/tables";
 import {
+  imageSource,
+  PRESETS,
+  setImageWidth,
+} from "@/features/editor/image-resize";
+import {
   applyMarkdownFormat,
-  keyLabel,
   type LineKind,
   type MarkdownFormat,
   PASTE_PLAIN_KEY,
   turnLinesInto,
 } from "@/features/editor/markdown-format";
+import { changeCase, clearFormatting } from "@/features/editor/text-commands";
+import { requestSectionMove } from "@/features/editor/use-section-moves";
+import { requestFormulaEditor } from "@/features/formulas/formula-editor";
 import { copper } from "@/lib/copper";
 import { guessPlatform } from "@/lib/copper/platform";
 import { isMacPlatform } from "@/lib/platform";
+import { keyLabel } from "../../../shared/key-names";
 import type { TableChange } from "../../../shared/table-edit";
 
 const FORMATS: { id: MarkdownFormat; label: string; keys: string }[] = [
@@ -62,6 +87,7 @@ const FORMATS: { id: MarkdownFormat; label: string; keys: string }[] = [
   { id: "italic", label: "Italic", keys: "Mod-i" },
   { id: "strike", label: "Strikethrough", keys: "Mod-Shift-x" },
   { id: "code", label: "Code", keys: "Mod-e" },
+  { id: "highlight", label: "Highlight", keys: "Mod-Shift-h" },
   { id: "link", label: "Link", keys: "Mod-k" },
 ];
 const KINDS: { id: LineKind; label: string; keys?: string }[] = [
@@ -132,6 +158,8 @@ function Submenu({
 }
 
 interface Target {
+  /** The picture that was clicked. */
+  picture?: HTMLElement;
   /** The cell that was clicked. */
   table: TablePlace | null;
   selected: string;
@@ -280,12 +308,106 @@ function SpellingItems({
   );
 }
 
+export type PictureAction = "view" | "copy" | "folder" | "app";
+
+function PictureItems({
+  dom,
+  view,
+  writable,
+  onPicture,
+  onKeepFocus,
+}: {
+  dom: HTMLElement;
+  view: () => EditorView | null;
+  writable: boolean;
+  onPicture: (action: PictureAction, url: string) => void;
+  onKeepFocus: () => void;
+}) {
+  const url = dom.dataset.url ?? "";
+  const local = !/^[a-z][a-z\d+.-]*:/i.test(url);
+  const width = dom.dataset.width ?? "";
+  return (
+    <>
+      <Item
+        icon={ZoomIn}
+        label="View picture"
+        onSelect={() => {
+          onKeepFocus();
+          onPicture("view", url);
+        }}
+      />
+      <Item
+        icon={Copy}
+        label="Copy picture"
+        onSelect={() => onPicture("copy", url)}
+      />
+      <Submenu icon={Scaling} label="Size" disabled={!writable}>
+        {PRESETS.map((preset) => (
+          <Item
+            key={preset.label}
+            label={preset.label}
+            hint={String(preset.width ?? "") === width ? "✓" : undefined}
+            onSelect={() => {
+              const editor = view();
+              if (editor) setImageWidth(editor, dom, preset.width);
+            }}
+          />
+        ))}
+      </Submenu>
+      <Item
+        icon={TextCursorInput}
+        label="Edit description"
+        disabled={!writable}
+        onSelect={() => {
+          const editor = view();
+          const place = editor && imageSource(editor, dom);
+          if (place)
+            editor.dispatch({
+              selection: { anchor: place.text.from, head: place.text.to },
+              scrollIntoView: true,
+            });
+        }}
+      />
+      {local ? (
+        <>
+          <ContextMenu.Separator className="copper-menu-separator" />
+          <Item
+            label="Show in folder"
+            onSelect={() => onPicture("folder", url)}
+          />
+          <Item
+            label="Open in another app"
+            onSelect={() => onPicture("app", url)}
+          />
+        </>
+      ) : null}
+      <ContextMenu.Separator className="copper-menu-separator" />
+      <Item
+        icon={Trash2}
+        label="Remove from note"
+        disabled={!writable}
+        onSelect={() => {
+          const editor = view();
+          const place = editor && imageSource(editor, dom);
+          if (place)
+            editor.dispatch({
+              changes: { from: place.from, to: place.to },
+              selection: { anchor: place.from },
+              userEvent: "delete.image",
+            });
+        }}
+      />
+    </>
+  );
+}
+
 /** The right-click menu of a Markdown editor. */
 export function EditorContextMenu({
   view,
   path,
   onLinkToHeading,
   onMakeTask,
+  onPicture,
   onAnnotations,
   children,
 }: {
@@ -295,6 +417,7 @@ export function EditorContextMenu({
   onLinkToHeading: (heading: NoteHeading) => void;
   onAnnotations: (add: boolean) => void;
   onMakeTask: (text: string) => void;
+  onPicture: (action: PictureAction, url: string) => void;
   children: ReactNode;
 }) {
   const assistantReady = useAssistantReady();
@@ -316,6 +439,18 @@ export function EditorContextMenu({
     const table = tablePlace(event.target as HTMLElement);
     if (table) {
       setTarget({ table, selected: "", readOnly: editor.state.readOnly });
+      return;
+    }
+    const picture = (event.target as HTMLElement).closest<HTMLElement>(
+      "[data-url]",
+    );
+    if (picture) {
+      setTarget({
+        table: null,
+        picture,
+        selected: "",
+        readOnly: editor.state.readOnly,
+      });
       return;
     }
     const at = editor.posAtCoords({ x: event.clientX, y: event.clientY });
@@ -396,6 +531,16 @@ export function EditorContextMenu({
                 })()
               }
             />
+          ) : target?.picture ? (
+            <PictureItems
+              dom={target.picture}
+              view={view}
+              writable={writable}
+              onPicture={onPicture}
+              onKeepFocus={() => {
+                keepFocus.current = true;
+              }}
+            />
           ) : (
             <>
               {target?.spelling ? (
@@ -433,6 +578,21 @@ export function EditorContextMenu({
                 disabled={!writable}
                 onSelect={clipboard("paste-plain")}
               />
+              <Submenu icon={ClipboardCopy} label="Copy as">
+                {(
+                  [
+                    ["markdown", "Markdown"],
+                    ["plain", "Plain text"],
+                    ["html", "HTML"],
+                  ] as const
+                ).map(([form, label]) => (
+                  <Item
+                    key={form}
+                    label={label}
+                    onSelect={act((editor) => copyAs(editor, form))}
+                  />
+                ))}
+              </Submenu>
               <ContextMenu.Separator className="copper-menu-separator" />
               <Submenu icon={Bold} label="Format" disabled={!writable}>
                 {FORMATS.map(({ id, label, keys }) => (
@@ -441,6 +601,25 @@ export function EditorContextMenu({
                     label={label}
                     hint={keyLabel(keys, mac)}
                     onSelect={act((editor) => applyMarkdownFormat(editor, id))}
+                  />
+                ))}
+                <Item
+                  label="Clear formatting"
+                  onSelect={act((editor) => clearFormatting(editor))}
+                />
+                <ContextMenu.Separator className="copper-menu-separator" />
+                {(
+                  [
+                    ["upper", "CAPITAL LETTERS"],
+                    ["lower", "small letters"],
+                    ["title", "Title Case"],
+                    ["sentence", "Sentence case"],
+                  ] as const
+                ).map(([kind, label]) => (
+                  <Item
+                    key={kind}
+                    label={label}
+                    onSelect={act((editor) => changeCase(kind)(editor))}
                   />
                 ))}
               </Submenu>
@@ -460,6 +639,68 @@ export function EditorContextMenu({
                   />
                 ))}
               </Submenu>
+              <Submenu icon={Focus} label="Show">
+                <Item
+                  label={
+                    target?.selected.includes("\n")
+                      ? "Only the selected lines"
+                      : "Only this section or list item"
+                  }
+                  onSelect={act((editor) => narrowToSelection(editor))}
+                />
+                <Item
+                  label="The whole note"
+                  onSelect={act((editor) => showWholeNote(editor))}
+                />
+                <ContextMenu.Separator className="copper-menu-separator" />
+                <Item
+                  label="Fold this section"
+                  onSelect={act((editor) => foldHere(editor))}
+                />
+                {[1, 2, 3].map((level) => (
+                  <Item
+                    key={level}
+                    label={`Fold to heading ${level}`}
+                    onSelect={act((editor) => foldToLevel(level)(editor))}
+                  />
+                ))}
+                <Item
+                  label="Unfold everything"
+                  onSelect={act((editor) => unfoldAll(editor))}
+                />
+              </Submenu>
+              <Submenu
+                icon={FolderInput}
+                label={target?.selected ? "Move selection" : "Move section"}
+                disabled={!writable}
+              >
+                {(
+                  [
+                    ["to-new", "To a new note…"],
+                    ["to-note", "To another note…"],
+                    ["split", "Split the note at its headings…"],
+                    ["merge", "Merge the note into another…"],
+                  ] as const
+                ).map(([move, label]) => (
+                  <Item
+                    key={move}
+                    label={label}
+                    onSelect={() => {
+                      keepFocus.current = true;
+                      window.setTimeout(() => requestSectionMove(move));
+                    }}
+                  />
+                ))}
+              </Submenu>
+              <Item
+                icon={Sigma}
+                label="Formula…"
+                disabled={!writable}
+                onSelect={() => {
+                  keepFocus.current = true;
+                  window.setTimeout(requestFormulaEditor);
+                }}
+              />
               {target?.heading?.id ? (
                 <Item
                   icon={Link}

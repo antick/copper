@@ -5,6 +5,7 @@ import {
   onThemeChange,
   themeColors,
 } from "@/features/diagrams/diagram";
+import { isColorText } from "../../shared/color-text";
 import { tagPlaces } from "../../shared/tags";
 
 /** Turns tags in the text into links. Code and links stay as they are. */
@@ -102,6 +103,54 @@ export function codeControls(code: Element, report: (message: string) => void) {
     .map((_, index) => index + 1)
     .join("\n");
   code.before(lines);
+}
+
+const LONG_CODE_LINES = 30;
+
+/** Closes long code to its first lines, with a button for the rest. */
+export function shortenCode(pre: HTMLElement) {
+  const count = (pre.querySelector("code")?.textContent ?? "")
+    .replace(/\n$/, "")
+    .split("\n").length;
+  if (count <= LONG_CODE_LINES) return;
+  const frame = document.createElement("div");
+  frame.className = "reader-long-code";
+  const button = document.createElement("button");
+  button.type = "button";
+  const show = (open: boolean) => {
+    frame.toggleAttribute("data-open", open);
+    button.textContent = open ? "Show less" : `Show all ${count} lines`;
+    button.setAttribute("aria-expanded", String(open));
+  };
+  button.onclick = () => {
+    const open = !frame.hasAttribute("data-open");
+    show(open);
+    if (!open) frame.scrollIntoView({ block: "nearest" });
+  };
+  show(false);
+  pre.replaceWith(frame);
+  frame.append(pre, button);
+}
+
+/** Opens closed callouts and long code around something to look at. */
+export function openAround(node: Element) {
+  for (let at: Element | null = node; at; at = at.parentElement) {
+    if (at instanceof HTMLDetailsElement) at.open = true;
+    if (at.matches(".reader-long-code:not([data-open])"))
+      at.querySelector<HTMLElement>(":scope > button")?.click();
+  }
+}
+
+/** Shows the color that inline code such as `#8c4a2f` names. */
+export function colorCode(root: ParentNode) {
+  for (const code of root.querySelectorAll<HTMLElement>(":not(pre) > code")) {
+    const text = code.textContent ?? "";
+    if (!isColorText(text) || code.querySelector(".color-swatch")) continue;
+    const swatch = document.createElement("span");
+    swatch.className = "color-swatch";
+    swatch.style.background = text.trim();
+    code.prepend(swatch);
+  }
 }
 
 /** Lets people copy the answers of a calculation. */

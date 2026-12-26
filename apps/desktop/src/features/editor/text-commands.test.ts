@@ -1,0 +1,222 @@
+import { foldedRanges } from "@codemirror/language";
+import type { EditorView } from "@codemirror/view";
+import { afterEach, describe, expect, it } from "vitest";
+import { plainText } from "@/features/editor/copy-as";
+import { createCopperEditor } from "@/features/editor/create-editor";
+import {
+  focusRange,
+  narrowToSelection,
+  showWholeNote,
+  zoomIn,
+} from "@/features/editor/extensions/focus-range";
+import {
+  foldHere,
+  foldToLevel,
+} from "@/features/editor/extensions/lasting-folds";
+import {
+  clearFormatting,
+  deleteBlock,
+  deleteSentence,
+  duplicateBlock,
+  growSelection,
+  inCase,
+  moveBySentence,
+  plainWords,
+} from "@/features/editor/text-commands";
+
+let view: EditorView;
+/** `|` marks the cursor, or both ends of a selection. */
+function edit(marked: string, options = {}) {
+  const from = marked.indexOf("|");
+  const to = marked.lastIndexOf("|");
+  const doc = marked.replaceAll("|", "");
+  view = createCopperEditor({ parent: document.body, doc, ...options });
+  if (from >= 0)
+    view.dispatch({
+      selection: { anchor: from, head: to > from ? to - 1 : from },
+    });
+  return view;
+}
+function shown() {
+  const { from, to } = view.state.selection.main;
+  const text = view.state.doc.toString();
+  return from === to
+    ? `${text.slice(0, from)}|${text.slice(from)}`
+    : `${text.slice(0, from)}|${text.slice(from, to)}|${text.slice(to)}`;
+}
+const press = (key: string, init: KeyboardEventInit = {}) =>
+  view.contentDOM.dispatchEvent(
+    new KeyboardEvent("keydown", {
+      key,
+      bubbles: true,
+      cancelable: true,
+      ...init,
+    }),
+  );
+afterEach(() => {
+  view?.destroy();
+  localStorage.clear();
+});
+
+describe("words and formats", () => {
+  it("takes marks and links away and keeps the words", () => {
+    expect(
+      plainWords(
+        "**Bo*l*d** ~~x~~ ==y== `z` [a](https://b.c/(d)) [[N|m]] [[P]]",
+      ),
+    ).toBe("Bold x y z a m P");
+    expect(plainWords("2*3*4 and snake_case_name, <u>u</u>")).toBe(
+      "2*3*4 and snake_case_name, u",
+    );
+    edit("## **Big** |plan|");
+    view.dispatch({ selection: { anchor: 3 } });
+    clearFormatting(view);
+    expect(view.state.doc.toString()).toBe("Big plan");
+  });
+  it("changes letter case also in other languages", () => {
+    expect(inCase("the lord of the rings", "title")).toBe(
+      "The Lord of the Rings",
+    );
+    expect(inCase("ÉCOLE. ça VA?", "sentence")).toBe("École. Ça va?");
+    edit("one |two| three");
+    press("F3", { shiftKey: true });
+    expect(shown()).toBe("one |Two| three");
+    press("F3", { shiftKey: true });
+    expect(shown()).toBe("one |TWO| three");
+    press("F3", { shiftKey: true });
+    expect(shown()).toBe("one |two| three");
+  });
+  it("highlights with a key and takes it away again", () => {
+    edit("a |word| here");
+    press("H", { ctrlKey: true, shiftKey: true, keyCode: 72 });
+    expect(shown()).toBe("a ==|word|== here");
+    press("H", { ctrlKey: true, shiftKey: true, keyCode: 72 });
+    expect(shown()).toBe("a |word| here");
+  });
+});
+
+describe("sentences and blocks", () => {
+  it("moves by sentence, over lines and into the next paragraph", () => {
+    edit("|One is here. Two\ngoes on. Three.\n\nFour.");
+    const next = moveBySentence(1);
+    next(view);
+    expect(shown()).toContain("One is here.| Two");
+    next(view);
+    expect(shown()).toContain("goes on.| Three");
+    next(view);
+    next(view);
+    expect(shown()).toContain("\n\n|Four.");
+    moveBySentence(-1)(view);
+    expect(shown()).toContain("|Three.");
+  });
+  it("deletes a sentence with the space after it", () => {
+    edit("One. T|wo. Three.");
+    deleteSentence(view);
+    expect(shown()).toBe("One. |Three.");
+  });
+  it("selects more with each press", () => {
+    edit("# A\n\nOne. T|wo.\n\n- x");
+    growSelection(view);
+    expect(shown()).toBe("# A\n\nOne. |Two.|\n\n- x");
+    growSelection(view);
+    expect(shown()).toBe("# A\n\n|One. Two.|\n\n- x");
+    growSelection(view);
+    expect(shown()).toBe("|# A\n\nOne. Two.\n\n- x|");
+    expect(growSelection(view)).toBe(false);
+  });
+  it("duplicates and deletes blocks and list items", () => {
+    edit("One.\n\nT|wo.");
+    duplicateBlock(view);
+    expect(shown()).toBe("One.\n\nTwo.\n\nT|wo.");
+    deleteBlock(view);
+    expect(view.state.doc.toString()).toBe("One.\n\nTwo.");
+    view.destroy();
+    edit("- a|\n  - b\n- c");
+    duplicateBlock(view);
+    expect(view.state.doc.toString()).toBe("- a\n  - b\n- a\n  - b\n- c");
+  });
+  it("moves list items with Tab and leaves other text to the page", () => {
+    edit("- a\n- b|");
+    expect(press("Tab")).toBe(false);
+    expect(view.state.doc.toString()).toBe("- a\n  - b");
+    // It is already as deep as it can be.
+    press("Tab");
+    expect(view.state.doc.toString()).toBe("- a\n  - b");
+    press("Tab", { shiftKey: true });
+    expect(view.state.doc.toString()).toBe("- a\n- b");
+    view.destroy();
+    edit("plain|");
+    expect(press("Tab")).toBe(true);
+    expect(view.state.doc.toString()).toBe("plain");
+  });
+});
+
+describe("parts of a note", () => {
+  const NOTE = "# A\n\nstart\n\n## B\n\ninside\n\n## C\n\nend";
+  const range = () => view.state.field(focusRange);
+  it("zooms into a section, keeps the cursor there and goes back", () => {
+    edit(NOTE.replace("inside", "ins|ide"));
+    zoomIn(view);
+    expect(view.state.sliceDoc(range()?.from, range()?.to)).toBe(
+      "## B\n\ninside",
+    );
+    expect(view.dom.querySelector("nav")?.textContent).toBe(
+      "Whole note › A › B",
+    );
+    view.dispatch({
+      selection: { anchor: 0, head: view.state.doc.length },
+      userEvent: "select",
+    });
+    expect(shown()).toContain("|## B\n\ninside|");
+    // Text at the edge belongs to the part.
+    view.dispatch({
+      changes: { from: range()?.to ?? 0, insert: " more" },
+      userEvent: "input",
+    });
+    expect(view.state.sliceDoc(range()?.from, range()?.to)).toBe(
+      "## B\n\ninside more",
+    );
+    showWholeNote(view);
+    expect(range()).toBeNull();
+  });
+  it("shows only chosen lines, and a jump elsewhere ends it", () => {
+    edit(NOTE.replace("start", "|start\n|"));
+    narrowToSelection(view);
+    expect(view.dom.querySelector("nav")?.textContent).toMatch(/Lines 3 to 4/);
+    view.dispatch({ selection: { anchor: view.state.doc.length } });
+    expect(range()).toBeNull();
+    expect(view.state.selection.main.head).toBe(view.state.doc.length);
+  });
+  it("folds by level and remembers the folds of a note", async () => {
+    const folds = () => {
+      const lines: string[] = [];
+      foldedRanges(view.state).between(0, 1e9, (from) => {
+        lines.push(view.state.doc.lineAt(from).text);
+      });
+      return lines;
+    };
+    edit(NOTE, { notePlace: "v:a.md" });
+    foldToLevel(2)(view);
+    expect(folds()).toEqual(["## B", "## C"]);
+    view.dispatch({ selection: { anchor: view.state.doc.line(5).from } });
+    foldHere(view);
+    expect(folds()).toEqual(["## C"]);
+    view.destroy();
+    // The section moved since then.
+    edit(`# New\n\n${NOTE}`, { notePlace: "v:a.md" });
+    await new Promise((done) => setTimeout(done, 5));
+    expect(folds()).toEqual(["## C"]);
+    view.destroy();
+    edit(NOTE, { notePlace: "v:b.md" });
+    await new Promise((done) => setTimeout(done, 5));
+    expect(folds()).toEqual([]);
+  });
+});
+
+it("writes rendered text as plain text", () => {
+  expect(
+    plainText(
+      "<h1>T</h1><p>a<br>b</p><ol><li>x</li><li>y<ul><li>z</li></ul></li></ol><table><tr><th>1</th><th>2</th></tr></table>",
+    ),
+  ).toBe("T\n\na\nb\n\n1. x\n2. y\n  - z1\t2");
+});

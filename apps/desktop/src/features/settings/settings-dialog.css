@@ -31,3 +31,13 @@
   margin: 8px 0 20px;
   font-size: 13px;
 }
+
+.copper-settings-dialog[data-wide] {
+  width: min(760px, calc(100vw - 32px));
+  max-width: none;
+}
+.copper-settings-dialog[data-wide] h3 {
+  margin: 12px 0 4px;
+  color: var(--text-tertiary);
+  font-size: 12px;
+}

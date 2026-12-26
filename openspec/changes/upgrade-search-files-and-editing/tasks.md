@@ -39,26 +39,26 @@
 - [x] 34 File extensions and `.gitignore` options
 
 ## D. Writing and editing
-- [ ] 35 Custom shortcuts and a shortcut sheet
-- [ ] 36 Vim keys
-- [ ] 37 Zoom into a section or list item
-- [ ] 38 Lasting folds and fold levels
-- [ ] 39 Narrow a long note
-- [ ] 40 Source and preview together
-- [ ] 41 Drag, select and paste table rows and columns
-- [ ] 42 Markdown checker
-- [ ] 43 Split, merge and move sections
-- [ ] 44 Folding callouts
-- [ ] 45 Link popup and address over selected text
-- [ ] 46 Picture menu
-- [ ] 47 Block, sentence and Tab keys
-- [ ] 48 Copy as while editing
-- [ ] 49 Highlight, clear formatting and letter case
-- [ ] 50 Formatting bar above selected text
-- [ ] 51 Visual formula editor
-- [ ] 52 Emoji, footnote peek, color swatches and slash previews
-- [ ] 53 Long code blocks
-- [ ] 54 Template questions and conditions
+- [x] 35 Custom shortcuts and a shortcut sheet
+- [x] 36 Vim keys
+- [x] 37 Zoom into a section or list item
+- [x] 38 Lasting folds and fold levels
+- [x] 39 Narrow a long note
+- [x] 40 Source and preview together
+- [x] 41 Drag, select and paste table rows and columns
+- [x] 42 Markdown checker
+- [x] 43 Split, merge and move sections
+- [x] 44 Folding callouts
+- [x] 45 Link popup and address over selected text
+- [x] 46 Picture menu
+- [x] 47 Block, sentence and Tab keys
+- [x] 48 Copy as while editing
+- [x] 49 Highlight, clear formatting and letter case
+- [x] 50 Formatting bar above selected text
+- [x] 51 Visual formula editor
+- [x] 52 Emoji, footnote peek, color swatches and slash previews
+- [x] 53 Long code blocks
+- [x] 54 Template questions and conditions
 
 ## E. Revising and AI
 - [ ] 55 Versions of a phrase

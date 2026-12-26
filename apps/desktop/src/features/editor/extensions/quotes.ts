@@ -1,4 +1,10 @@
-import { RangeSetBuilder } from "@codemirror/state";
+import {
+  foldEffect,
+  foldedRanges,
+  foldService,
+  unfoldEffect,
+} from "@codemirror/language";
+import { type EditorState, RangeSetBuilder } from "@codemirror/state";
 import {
   Decoration,
   type EditorView,
@@ -17,6 +23,74 @@ import { type CalloutHead, calloutHead } from "../../../../shared/callout";
 const QUOTE = /^ {0,3}>[ \t]?/;
 /** How far above the screen to look for the start of a long quote. */
 const LOOK_BACK = 200;
+
+/** Where a callout that can close folds: after its title, to its last line. */
+export function calloutFold(
+  state: EditorState,
+  from: number,
+): { from: number; to: number; closed: boolean } | null {
+  const { doc } = state;
+  const line = doc.lineAt(from);
+  const mark = QUOTE.exec(line.text)?.[0].length;
+  if (mark === undefined) return null;
+  if (line.number > 1 && QUOTE.test(doc.line(line.number - 1).text))
+    return null;
+  const { fold } = calloutHead(line.text.slice(mark).trimEnd()) ?? {};
+  if (!fold) return null;
+  let last = line.number;
+  while (last < doc.lines && QUOTE.test(doc.line(last + 1).text)) last += 1;
+  return last > line.number
+    ? { from: line.to, to: doc.line(last).to, closed: fold === "-" }
+    : null;
+}
+
+/** Closes and opens callouts such as `> [!note]-`. */
+export const foldingCallouts = [
+  foldService.of((state, from) => calloutFold(state, from)),
+  ViewPlugin.define((view) => {
+    const timer = window.setTimeout(() => {
+      const effects = [];
+      for (let number = 1; number <= view.state.doc.lines; number += 1) {
+        const line = view.state.doc.line(number);
+        if (!line.text.startsWith(">")) continue;
+        const range = calloutFold(view.state, line.from);
+        if (range?.closed) effects.push(foldEffect.of(range));
+      }
+      if (effects.length) view.dispatch({ effects });
+    });
+    return { destroy: () => window.clearTimeout(timer) };
+  }),
+];
+
+class FoldArrow extends WidgetType {
+  constructor(private readonly open: boolean) {
+    super();
+  }
+  eq(other: FoldArrow) {
+    return other.open === this.open;
+  }
+  toDOM(view: EditorView) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "cm-copper-callout-arrow";
+    button.textContent = "›";
+    button.setAttribute("aria-expanded", String(this.open));
+    button.setAttribute("aria-label", this.open ? "Close" : "Open");
+    button.onmousedown = (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const range = calloutFold(view.state, view.posAtDOM(button));
+      if (range)
+        view.dispatch({
+          effects: (this.open ? foldEffect : unfoldEffect).of(range),
+        });
+    };
+    return button;
+  }
+  ignoreEvent() {
+    return true;
+  }
+}
 
 class CalloutTitle extends WidgetType {
   constructor(private readonly title: string) {
@@ -49,7 +123,8 @@ export const quotes = ViewPlugin.fromClass(
         update.docChanged ||
         update.selectionSet ||
         update.viewportChanged ||
-        update.focusChanged
+        update.focusChanged ||
+        foldedRanges(update.startState) !== foldedRanges(update.state)
       )
         this.decorations = build(update.view);
     }
@@ -108,6 +183,18 @@ function build(view: EditorView) {
           attributes: head ? { "data-tone": head.tone } : {},
         }),
       );
+      const range = first && head?.fold && calloutFold(view.state, line.from);
+      if (range) {
+        let closed = false;
+        foldedRanges(view.state).between(range.from, range.from, () => {
+          closed = true;
+        });
+        builder.add(
+          line.from,
+          line.from,
+          Decoration.widget({ widget: new FoldArrow(!closed), side: -1 }),
+        );
+      }
       if (number === cursorLine) continue;
       if (first && head) {
         const from = line.from + mark;

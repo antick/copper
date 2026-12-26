@@ -92,3 +92,35 @@ export function previewTone(): string {
     );
   return URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
 }
+
+PREVIEW_DATA_FILES.push([
+  "Data/writing.md",
+  `# Writing tools
+
+Select some **words** to format them. A color such as \`#8c4a2f\` shows itself. Read [the site](https://example.com) or a note[^1].
+
+## A table
+
+| Name | Team | Day |
+| ---- | ---- | --- |
+| Mina | Design | Fri |
+| Sam | Research | Mon |
+
+> [!tip]- Closed at first
+> This text is hidden.
+
+> [!note]+ Open at first
+> This text shows.
+
+## Mistakes
+
+### Steps
+
+- [x]done
+- [ ] todo
+
+A link to [[Nowhere]] and ** bold **.
+
+[^1]: The note at the end.
+`,
+]);

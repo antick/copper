@@ -20,6 +20,32 @@ function wantsPlainText(state: EditorState): boolean {
   return node.name === "InlineCode" && from < node.to;
 }
 
+/** Makes a link of selected words when an address is pasted over them. */
+function linkSelection(view: EditorView, pasted: string): boolean {
+  const address = pasted.trim();
+  const { state } = view;
+  const { from, to } = state.selection.main;
+  const words = state.sliceDoc(from, to);
+  if (
+    !/^https?:\/\/[^\s<>]+$/i.test(address) ||
+    !words.trim() ||
+    /[\n[\]]/.test(words) ||
+    // A new address takes the place of an old one.
+    /^https?:\/\/\S+$/i.test(words.trim()) ||
+    state.selection.ranges.length > 1 ||
+    wantsPlainText(state)
+  )
+    return false;
+  const target = /[()]/.test(address) ? `<${address}>` : address;
+  view.dispatch({
+    changes: { from, to, insert: `[${words}](${target})` },
+    selection: { anchor: from + words.length + target.length + 4 },
+    userEvent: "input.paste",
+    scrollIntoView: true,
+  });
+  return true;
+}
+
 /**
  * Pastes images as files and formatted text as Markdown. Everything else, and
  * Paste as plain text, keeps the editor's own paste.
@@ -51,6 +77,10 @@ export function richPaste(onImages?: (images: File[]) => void) {
         if (images.length && !text.trim() && onImages) {
           event.preventDefault();
           onImages(images);
+          return true;
+        }
+        if (linkSelection(view, text)) {
+          event.preventDefault();
           return true;
         }
         const html = data.getData("text/html");

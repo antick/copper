@@ -49,7 +49,7 @@ import type {
   SessionAction,
   SessionState,
 } from "@/features/tabs/session-reducer";
-import { fillTemplate } from "@/features/templates/template";
+import { fillAsking } from "@/features/templates/template-questions";
 import { refreshAfterRename, vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 import { flushOpenDocuments } from "@/lib/copper/events";
@@ -431,7 +431,7 @@ export function useNoteWorkspaceActions({
     await copper.files.createFile(
       vaultId,
       path,
-      fillTemplate(template, { title: fileStem(path) }),
+      await fillAsking(template, fileStem(path)),
     );
     await indexSavedFile(vaultId, path);
     await refreshVaultData();

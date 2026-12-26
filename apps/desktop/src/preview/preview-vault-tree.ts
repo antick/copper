@@ -92,6 +92,7 @@ export const PREVIEW_VAULT_TREE = {
       children: (
         [
           ["embeds.md", "markdown", "MD"],
+          ["writing.md", "markdown", "MD"],
           ["people.csv", "text", "CSV"],
           ["plan.yaml", "data", "YAML"],
           ["badge.svg", "image", "SVG"],

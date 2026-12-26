@@ -13,11 +13,14 @@ import { PictureStage } from "../features/media/picture-stage";
 import {
   calcControls,
   codeControls,
+  colorCode,
   DIAGRAM_SWITCHED,
   diagramBlock,
   fadeWideBlocks,
   linkTags,
+  openAround,
   pictureControls,
+  shortenCode,
 } from "./blocks";
 import { blockKey, compareBlocks } from "./changes";
 import { equationPeeks } from "./equations";
@@ -307,6 +310,11 @@ export function Reader({
           stops.push(diagramBlock(code, report));
         else codeControls(code, report);
       }
+      for (const pre of root.querySelectorAll<HTMLElement>(
+        "pre:not(.diagram-source)",
+      ))
+        shortenCode(pre);
+      colorCode(root);
       calcControls(root, report);
       stops.push(fadeWideBlocks(root));
       for (const a of root.querySelectorAll("a")) {
@@ -461,7 +469,10 @@ export function Reader({
     const at = (from + step + ranges.length) % ranges.length;
     const range = ranges[at];
     const node = range.startContainer.parentElement;
-    if (node) folds.current?.reveal(node);
+    if (node) {
+      folds.current?.reveal(node);
+      openAround(node);
+    }
     const rect = range.getBoundingClientRect();
     const frame = scroll.getBoundingClientRect();
     if (rect.top < frame.top || rect.bottom > frame.bottom)

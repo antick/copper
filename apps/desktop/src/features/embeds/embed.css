@@ -81,3 +81,31 @@
 .reader .note-embed-source {
   color: var(--text-tertiary);
 }
+
+.color-swatch {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-inline-end: 0.35em;
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+  vertical-align: -0.06em;
+}
+.note-embed-body blockquote {
+  margin: 0.8em 0;
+  border-inline-start: 3px solid var(--border-strong);
+  padding: 2px 14px;
+}
+.note-embed-body blockquote.callout {
+  border-inline-start-color: var(--accent);
+  border-radius: 0 8px 8px 0;
+  padding: 8px 14px;
+  background: var(--pane-bg);
+}
+.note-embed-body .callout-title {
+  margin: 0;
+  font-weight: 600;
+}
+.note-embed-body summary {
+  cursor: pointer;
+}

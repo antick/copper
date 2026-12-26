@@ -6,7 +6,7 @@ import {
   setCopperEditorReadOnly,
 } from "@/features/editor/create-editor";
 import { htmlToMarkdown } from "@/features/editor/extensions/html-to-markdown";
-import { keyLabel } from "@/features/editor/markdown-format";
+import { keyLabel } from "../../../../shared/key-names";
 
 describe("copied HTML", () => {
   it.each([

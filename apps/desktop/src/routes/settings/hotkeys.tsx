@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { EditorHotkeys, HotkeysSettings } from "@/features/settings/hotkeys";
+import { HotkeysSettings } from "@/features/settings/hotkeys";
 import {
   SettingsPage,
   SettingsSection,
@@ -19,16 +19,16 @@ export function HotkeysPage() {
   return (
     <SettingsPage
       title="Hotkeys"
-      description="A quick reference for keyboard-driven navigation and editing."
+      description="Click a shortcut, then press the keys you want."
     >
       <SettingsSection title="Keyboard shortcuts">
-        <HotkeysSettings platform={appInfo.data?.platform} />
+        <HotkeysSettings place="app" platform={appInfo.data?.platform} />
       </SettingsSection>
       <SettingsSection
         title="While writing"
         description="These work in the editor and win over other shortcuts with the same keys. Use one again to remove the format."
       >
-        <EditorHotkeys platform={appInfo.data?.platform} />
+        <HotkeysSettings place="editor" platform={appInfo.data?.platform} />
       </SettingsSection>
     </SettingsPage>
   );
