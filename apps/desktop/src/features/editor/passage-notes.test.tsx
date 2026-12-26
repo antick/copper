@@ -422,3 +422,63 @@ it("warns about damaged annotations and keeps valid notes selectable", () => {
   expect(localStorage.getItem(passageKey("a", "Broken.md"))).toBe("{");
   current.dispose();
 });
+
+it("rechecks the next passage after awaiting the first response", async () => {
+  const { view, run, dispose } = batch();
+  try {
+    expect(run).toHaveBeenCalledTimes(1);
+    act(() =>
+      view.dispatch({ changes: { from: 4, to: 7, insert: "different" } }),
+    );
+    await screen.findByText("First");
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/were skipped/)).toBeTruthy();
+  } finally {
+    dispose();
+  }
+});
+
+it("rechecks a selected note between provider calls", async () => {
+  setAssistantReady(true);
+  const key = passageKey("a", "Other.md");
+  localStorage.setItem(
+    key,
+    JSON.stringify([
+      { id: "1", from: 0, quote: "One", instruction: "Expand" },
+      { id: "2", from: 4, quote: "two", instruction: "Clarify" },
+    ]),
+  );
+  const revision = {
+    hash: "a",
+    size: doc.length,
+    mtimeNs: 1,
+    path: "Other.md",
+  };
+  vi.spyOn(copper.files, "read")
+    .mockResolvedValueOnce([doc, revision])
+    .mockResolvedValue(["One changed", revision]);
+  const run = vi
+    .spyOn(copper.assistant, "run")
+    .mockResolvedValue({ provider: "chatgpt", model: "test", text: "First" });
+  const ui = setup("list");
+  try {
+    fireEvent.click(screen.getByLabelText(/Other.md/));
+    fireEvent.click(screen.getByText("Review with AI (2)"));
+    await screen.findByText(/were skipped/);
+    expect(run).toHaveBeenCalledTimes(1);
+  } finally {
+    ui.dispose();
+  }
+});
+
+it("skips a queued annotation removed while the first request runs", async () => {
+  const { view, run, dispose } = batch();
+  try {
+    const first = view.state.field(passages)[0];
+    act(() => view.dispatch({ effects: replacePassages.of([first]) }));
+    await screen.findByText(/were skipped/);
+    expect(run).toHaveBeenCalledTimes(1);
+  } finally {
+    dispose();
+  }
+});

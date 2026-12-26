@@ -22,12 +22,13 @@ import {
   selectedPassage,
 } from "./passage-notes";
 import {
-  checkedPassages,
   otherNotes,
   passageKey,
+  passageMatchesFile,
   pendingAnswer,
   recordAnswer,
   requestReview,
+  stillAnnotated,
 } from "./passage-review";
 import "./passage-notes.css";
 
@@ -128,23 +129,22 @@ function Review({
     let active: string | null = null;
     try {
       for (const note of queued) {
-        if (!note.rows.length) continue;
-        const check = crypto.randomUUID();
-        active = check;
-        request.current = check;
-        const valid =
-          note.path === path
-            ? note.rows.filter((row) => matches(view.state.doc, row))
-            : await checkedPassages(vaultId, note.path, note.rows);
-        if (request.current !== check) return;
-        if (valid.length !== note.rows.length)
-          setMessage(
-            `Some passages changed in ${note.path}. They were skipped.`,
-          );
-        for (const row of valid) {
+        for (const row of note.rows) {
           const id = crypto.randomUUID();
           active = id;
           request.current = id;
+          const valid =
+            note.path === path
+              ? view.state.field(passages).includes(row) &&
+                matches(view.state.doc, row)
+              : await passageMatchesFile(vaultId, note.path, row);
+          if (request.current !== id) return;
+          if (!valid || !stillAnnotated(note.key, row)) {
+            setMessage(
+              `Some passages changed in ${note.path}. They were skipped.`,
+            );
+            continue;
+          }
           const result = await copper.assistant.run({
             requestId: id,
             task: "rewrite",

@@ -122,25 +122,27 @@ export function otherNotes(vaultId: string, current: string) {
   };
 }
 
-export async function checkedPassages(
+export function stillAnnotated(key: string, row: Passage) {
+  return loadPassages(localStorage.getItem(key)).some(
+    (saved) =>
+      saved.id === row.id &&
+      saved.from === row.from &&
+      saved.instruction === row.instruction &&
+      saved.quote === row.quote,
+  );
+}
+
+export async function passageMatchesFile(
   vaultId: string,
   path: string,
-  rows: Passage[],
+  row: Passage,
 ) {
-  const draft = readDocumentDraft(documentDraftKey(vaultId, path));
+  if (!stillAnnotated(passageKey(vaultId, path), row)) return false;
+  const key = documentDraftKey(vaultId, path);
+  const draft = readDocumentDraft(key);
   const contents =
     draft?.contents ?? (await copper.files.read(vaultId, path))[0];
-  const doc = Text.of(contents.split(/\r\n?|\n/));
-  const current = loadPassages(localStorage.getItem(passageKey(vaultId, path)));
-  return rows.filter(
-    (row) =>
-      matches(doc, row) &&
-      current.some(
-        (saved) =>
-          saved.id === row.id &&
-          saved.from === row.from &&
-          saved.instruction === row.instruction &&
-          saved.quote === row.quote,
-      ),
-  );
+  // A new edit may have arrived while the file read was pending.
+  const latest = readDocumentDraft(key)?.contents ?? contents;
+  return matches(Text.of(latest.split(/\r\n?|\n/)), row);
 }
