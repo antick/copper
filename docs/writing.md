@@ -63,7 +63,7 @@ Sums in normal text still work. End one with `=` and press `Tab`.
 Turn on **Currency rates** in **Settings → Editor**, then write `€100 in USD`. Copper downloads the daily
 reference rates of the European Central Bank, at most twice a day, and sends nothing from your notes.
 When you leave the line, Copper adds the rate it used, such as `@ 1.0842`. The answer then never
-changes. Remove the rate to use a new one.
+changes. Remove the rate to use a new one. When a download fails, Copper tries again a few minutes later.
 
 ### Questions
 
@@ -76,7 +76,7 @@ numbers and nothing is sent again.
 
 **Open all properties** in the command palette lists every property name with its values and notes.
 **Rename in all notes…** says how many notes change first. Notes that already have the new name stay as
-they are and are named in the message. **Undo** is in the same message. Names that Copper uses itself,
+they are and are named in the message. Saved views that use the property follow the new name. **Undo** is in the same message. Names that Copper uses itself,
 such as `tags`, can't be renamed.
 
 ## Unused images

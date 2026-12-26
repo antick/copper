@@ -90,6 +90,11 @@ Focus SHALL let the user name plans made of focus and break steps with their own
 - **WHEN** the plan is edited while a step runs
 - **THEN** the running step keeps its length
 
+#### Scenario: End a step early
+
+- **WHEN** the user stops a step before its time is over
+- **THEN** the next step of the plan can start, and the user can also start the plan again
+
 #### Scenario: Older Vault
 
 - **WHEN** a Vault saved before plans existed opens

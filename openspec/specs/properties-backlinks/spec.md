@@ -223,6 +223,11 @@ A line with only `![[Note]]`, `![[Note#Heading]]` or `![[Note#^id]]` SHALL show 
 - **WHEN** the note or section does not exist
 - **THEN** the embed says what is missing and the text of the note stays
 
+#### Scenario: Source deleted or created
+
+- **WHEN** the source note is deleted, or a missing one is created
+- **THEN** the embed says that it is missing, or shows the new text
+
 ### Requirement: Links to paragraphs
 
 Typing two opening round brackets SHALL offer paragraphs of the Vault by their text. Choosing one SHALL insert a link to it and add a block id to that paragraph when it has none.
@@ -231,6 +236,11 @@ Typing two opening round brackets SHALL offer paragraphs of the Vault by their t
 
 - **WHEN** the user chooses a paragraph without an id
 - **THEN** only that line gains an id and the link opens at it
+
+#### Scenario: To-do with an id
+
+- **WHEN** a to-do with an id gets a due date or a priority
+- **THEN** its id stays at the end of the line and links still open it
 
 #### Scenario: Paragraph changed meanwhile
 
@@ -259,3 +269,8 @@ Renaming a property SHALL show how many notes change, change its name in each no
 
 - **WHEN** a note changes on disk during the rename
 - **THEN** that note is not overwritten and is reported
+
+#### Scenario: Saved views
+
+- **WHEN** a saved view groups, sorts, filters or shows the renamed property
+- **THEN** it uses the new name, and undo gives it the old one back

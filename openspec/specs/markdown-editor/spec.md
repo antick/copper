@@ -559,6 +559,11 @@ The user SHALL be able to edit a table cell without showing the Markdown, move b
 - **WHEN** the user clicks a cell and types a vertical bar
 - **THEN** the table keeps its columns and the bar is saved escaped
 
+#### Scenario: Row with too many cells
+
+- **WHEN** a row has more cells than the header and the table changes shape
+- **THEN** the extra cells stay in the Markdown
+
 #### Scenario: Tab in the last cell
 
 - **WHEN** the user presses Tab in the last cell

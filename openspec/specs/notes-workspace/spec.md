@@ -632,6 +632,11 @@ Copper SHALL list images that no note, board, sketch, Journal entry or issue use
 - **WHEN** an image is only on a board
 - **THEN** it is not listed
 
+#### Scenario: Name written in another way
+
+- **WHEN** a note names an image with escaped signs, HTML entities or another form of the same accented letter
+- **THEN** it is not listed
+
 #### Scenario: Used after the list was made
 
 - **WHEN** a note starts using a listed image before the user confirms

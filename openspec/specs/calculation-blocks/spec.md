@@ -70,6 +70,11 @@ While typing in a calculation the block SHALL suggest names from the note with t
 - **WHEN** the user types hou and presses Tab
 - **THEN** hourly rate is inserted
 
+#### Scenario: Unit after a number
+
+- **WHEN** a name hourly rate exists and the user types 6 h and presses Enter
+- **THEN** a new line starts and 6 h stays as written
+
 ### Requirement: Currency conversion
 
 With rates turned on, a conversion SHALL show the date of the rate and SHALL store the rate in the line, so that its answer does not change later.

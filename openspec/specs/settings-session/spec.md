@@ -124,3 +124,8 @@ Currency conversion SHALL be off by default. When it is on, Copper SHALL downloa
 
 - **WHEN** there is no network
 - **THEN** the last saved rates are used with their date
+
+#### Scenario: Back online
+
+- **WHEN** a download failed and the network returns
+- **THEN** Copper tries again within half an hour
