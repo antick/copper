@@ -505,3 +505,14 @@ Copper SHALL use Markdown source matches for reader navigation, share heading ID
 #### Scenario: A queued passage changes
 - **WHEN** another passage changes or its annotation is removed while a previous request runs
 - **THEN** the remaining request for that passage is skipped and Copper reports the skip
+
+### Requirement: Heading link round trips
+Copper SHALL copy the selected section ID in the editor and follow local reader links by exact ID before visible name.
+
+#### Scenario: Copy the second matching heading
+- **WHEN** a user copies a link to the second Budget heading after a linked Budget heading
+- **THEN** the link retains the target note and resolves to budget-1
+
+#### Scenario: Click a visible name inside a note
+- **WHEN** a local Markdown link names a heading inside a folded parent
+- **THEN** the reader reveals and scrolls to that heading while preserving exact equation and footnote anchors
