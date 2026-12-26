@@ -42,3 +42,17 @@ it("skips a board column when matching a section by name", async () => {
   expect(preview.body.textContent).toContain("Report");
   expect(preview.body.textContent).not.toContain("Example");
 });
+
+it("locates a repeated heading beyond the preview window and retains the title", async () => {
+  read.mockResolvedValue({
+    values: {},
+    body:
+      "# Accounts\r\n\r\n## Budget\r\nFirst amount\r\n\r\n" +
+      "x".repeat(10000) +
+      "\r\n\r\n## Budget\r\nSecond amount",
+  });
+  const preview = await loadNotePreview("v", "plan.md", "budget-1");
+  expect(preview.title).toBe("Accounts");
+  expect(preview.body.textContent).toContain("Second amount");
+  expect(preview.body.textContent).not.toContain("First amount");
+});

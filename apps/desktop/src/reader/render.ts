@@ -7,8 +7,11 @@ import footnote from "markdown-it-footnote";
 import { calloutHead } from "../../shared/callout";
 import { wantsDropCap } from "../../shared/drop-cap";
 import { imageAlt } from "../../shared/image-size";
-import { findBoards, withoutBoardMarks } from "../../shared/task-board";
-import { headingId } from "../features/editor/heading-resolver";
+import {
+  BOARD_COLUMN,
+  headingId,
+  parseNote,
+} from "../features/editor/heading-resolver";
 import { equationLabels, numberEquations } from "./equations";
 import "katex/dist/katex.min.css";
 
@@ -36,35 +39,6 @@ parser.renderer.rules.image = (tokens, i) => {
     '">'
   );
 };
-const BOARD_COLUMN = "data-board-column";
-
-/**
- * Empties the lines of a note's properties, which would read as a heading.
- * The lines stay, so the ones below keep their numbers.
- */
-function withoutProperties(source: string): string {
-  const block = /^---\r?\n[\s\S]*?\r?\n---[ \t]*(?=\r?\n|$)/.exec(source)?.[0];
-  // Without a property inside, the lines are dividers around text.
-  if (!block || !/\n[\w"'-][^\n:]*:(?:\s|$)/.test(block)) return source;
-  return "\n".repeat(block.split("\n").length - 1) + source.slice(block.length);
-}
-
-/** Reads a note. Headings that are columns of a task board are marked. */
-function parseNote(source: string, env: Record<string, unknown>) {
-  const text = withoutProperties(source);
-  const boards = findBoards(text.split("\n"));
-  const tokens = parser.parse(withoutBoardMarks(text), env);
-  for (const token of tokens) {
-    const line = token.map?.[0] ?? -1;
-    if (
-      token.type === "heading_open" &&
-      boards.some(({ start, end }) => start < line && line < end)
-    )
-      token.attrSet(BOARD_COLUMN, "");
-  }
-  return tokens;
-}
-
 export function renderDocument(
   source: string,
   {
@@ -73,7 +47,7 @@ export function renderDocument(
   }: { dropCap?: boolean; sourceLines?: boolean } = {},
 ) {
   const env = {};
-  const tokens = parseNote(source, env);
+  const tokens = parseNote(parser, source, env);
   if (sourceLines) {
     for (const token of tokens) {
       if (token.map && token.nesting === 1 && !token.hidden) {
@@ -195,7 +169,7 @@ export function moveSection(
   to: number,
   apply?: (text: string, swap: SectionSwap) => void,
 ) {
-  const headings = parseNote(source, {}).filter(
+  const headings = parseNote(parser, source, {}).filter(
     (t) => t.type === "heading_open" && t.attrGet(BOARD_COLUMN) === null,
   );
   const start = headings[from],

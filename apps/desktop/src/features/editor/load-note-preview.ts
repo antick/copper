@@ -1,7 +1,11 @@
 import type { LinkPreview } from "@/features/editor/extensions/link-previews";
 import { copper } from "@/lib/copper";
 import { fileStem } from "@/lib/paths";
-import { renderedHeading } from "./heading-resolver";
+import {
+  headingResolver,
+  markdownHeadings,
+  renderedHeading,
+} from "./heading-resolver";
 
 /** Enough text to fill the preview, so long notes stay quick to show. */
 const MAX_CHARACTERS = 2_400;
@@ -15,20 +19,37 @@ export async function loadNotePreview(
   const { values, body } = await copper.properties.read(vaultId, path);
   // The renderer brings the math and code highlighters with it.
   const { renderDocument } = await import("@/reader/render");
-  const { fragment } = renderDocument(body.slice(0, MAX_CHARACTERS * 4), {
+  const limit = MAX_CHARACTERS * 4;
+  let excerpt = body.slice(0, limit);
+  let originalTitle: string | undefined;
+  let positioned = false;
+  if (heading && body.length > limit) {
+    const source = body.replace(/\r\n?/g, "\n");
+    const headings = markdownHeadings(source);
+    const target = headingResolver(headings)(heading);
+    if (target && !target.title) {
+      if (headings[0]?.title) originalTitle = headings[0].label.trim();
+      // Start at the exact occurrence. Re-numbering a slice would lose its ID.
+      let start = 0;
+      for (let i = 0; i < target.line; i++)
+        start = source.indexOf("\n", start) + 1;
+      excerpt = source.slice(start, start + limit);
+      positioned = true;
+    }
+  }
+  const { fragment } = renderDocument(excerpt, {
     dropCap: false,
   });
   let title =
     typeof values.title === "string" && values.title
       ? values.title
-      : fileStem(path);
+      : originalTitle || fileStem(path);
   const first = fragment.firstElementChild;
-  const titleHeading = first?.matches("h1:not([data-board-column])")
-    ? first
-    : null;
+  const titleHeading =
+    !positioned && first?.matches("h1:not([data-board-column])") ? first : null;
   if (titleHeading && !(typeof values.title === "string" && values.title))
     title = titleHeading.textContent?.trim() || title;
-  if (heading) {
+  if (heading && !positioned) {
     const start = renderedHeading(
       fragment.querySelectorAll<HTMLElement>("h1,h2,h3,h4,h5,h6"),
       heading,
