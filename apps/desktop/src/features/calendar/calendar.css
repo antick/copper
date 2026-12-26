@@ -464,3 +464,11 @@
     transition: background-color 120ms ease-out;
   }
 }
+.copper-calendar-month td {
+  container-type: inline-size;
+}
+@container (max-width: 120px) {
+  .copper-calendar-month .copper-calendar-item :is(time, svg) {
+    display: none;
+  }
+}
