@@ -82,7 +82,7 @@ function* extractWikiLinks(line: string) {
     if (index < 0) return;
     const end = line.indexOf("]]", index + 2);
     if (end < 0) return;
-    yield { index, raw: line.slice(index + 2, end) };
+    yield { index, end: end + 2, raw: line.slice(index + 2, end) };
     cursor = end + 2;
   }
 }
@@ -246,12 +246,13 @@ function writeFileIndex(
       const [note, targetHeading] = parseWikiLink(match.raw);
       const start = excerptStart(match.index);
       db.prepare(
-        "INSERT INTO links (source_path, target_raw, target_resolved_path,source_line,source_column,section,excerpt,target_heading) VALUES (?, ?, NULL, ?, ?, ?, ?, ?)",
+        "INSERT INTO links (source_path, target_raw, target_resolved_path,source_line,source_column,citation,section,excerpt,target_heading) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?)",
       ).run(
         relative,
         note,
         lineNo + 1,
         match.index,
+        line.slice(match.index, match.end),
         section,
         line.slice(start, start + 260).trimEnd(),
         targetHeading ?? "",

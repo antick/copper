@@ -39,6 +39,7 @@ describe("backlinks", () => {
         targetRaw: "Product Roadmap",
         line: 1,
         section: "",
+        citation: "[[Product Roadmap]]",
         column: "See [[Plan]] and ".length,
         excerpt: "See [[Plan]] and [[Product Roadmap]]",
         targetHeading: "",
@@ -67,6 +68,7 @@ it("retains distinct source lines, sections and target headings", () => {
       targetHeading: "Ridge",
       section: "Day one",
       line: 2,
+      citation: "[[Guide#Ridge|walk]]",
       column: 4,
       excerpt: "See [[Guide#Ridge|walk]]",
     },
@@ -76,6 +78,7 @@ it("retains distinct source lines, sections and target headings", () => {
       targetHeading: "Ridge",
       section: "Return",
       line: 4,
+      citation: "[[Guide#Ridge]]",
       column: 8,
       excerpt: "Revisit [[Guide#Ridge]]",
     },
@@ -125,6 +128,7 @@ it("excludes literal examples while preserving the real link and its original ex
       line: 11,
       section: "Guide",
       targetHeading: "Budget",
+      citation: "[[Plan#Budget|costs]]",
       column: real.indexOf("[[Plan#Budget"),
       excerpt: real,
     },
@@ -226,6 +230,25 @@ it("keeps both columns when identical citations share a short line", () => {
       line: 1,
       excerpt: line,
       targetHeading: "Ridge",
+    })),
+  );
+});
+
+it("retains full repeated links even when both excerpts end inside the alias", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "copper-long-links-"));
+  temps.push(root);
+  const db = path.join(root, "db");
+  const citation = `[[Guide#Ridge|${"a".repeat(180)}]]`;
+  const part = `${"x".repeat(90)}${citation}`;
+  const line = `${part} and ${part}`;
+  fs.writeFileSync(path.join(root, "Guide.md"), "## Ridge");
+  fs.writeFileSync(path.join(root, "Plan.md"), line);
+  indexVault(db, root);
+  expect(backlinksFor(db, "Guide.md")).toMatchObject(
+    [line.indexOf("[["), line.lastIndexOf("[[")].map((column) => ({
+      column,
+      citation,
+      excerpt: part.slice(0, 260),
     })),
   );
 });

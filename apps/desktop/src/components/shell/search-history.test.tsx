@@ -192,34 +192,45 @@ it.each(["copper", "Inbox/copper", null])(
   },
 );
 
-it("counts and selects the second identical citation on one line", async () => {
-  resetAppShellMocks();
-  const mocks = getAppShellMocks();
-  const excerpt = "See [[copper#budget]] and [[copper#budget]]";
-  mocks.noteText = `## Budget\n${excerpt}`;
-  mocks.backlinks = [excerpt.indexOf("[["), excerpt.lastIndexOf("[[")].map(
-    (column) => ({
-      sourcePath: "Inbox/copper.md",
-      targetRaw: "copper",
-      targetHeading: "budget",
-      line: 2,
-      column,
-      excerpt,
-    }),
-  );
-  renderShell({ realEditor: true });
-  const user = userEvent.setup();
-  await user.click(await screen.findByText("Copper MVP"));
-  await user.click(await screen.findByLabelText("2 references to Budget"));
-  const refs = within(
-    await screen.findByLabelText("References to Budget"),
-  ).getAllByRole("button");
-  await user.click(refs[1]);
-  const host = await screen.findByTestId("copper-editor");
-  const editor = host.querySelector<HTMLElement>(".cm-editor");
-  const view = editor && EditorView.findFromDOM(editor);
-  if (!view) throw Error("Missing editor");
-  const { from, to } = view.state.selection.main;
-  expect(from).toBe(mocks.noteText.lastIndexOf("[["));
-  expect(view.state.sliceDoc(from, to)).toBe("[[copper#budget]]");
-});
+it.each([0, 180])(
+  "counts and selects the second identical citation with alias length %i",
+  async (size) => {
+    resetAppShellMocks();
+    const mocks = getAppShellMocks();
+    const citation = size
+      ? `[[copper#budget|${"a".repeat(size)}]]`
+      : "[[copper#budget]]";
+    const prefix = size ? "x".repeat(90) : "See ";
+    const excerpt = `${prefix}${citation} and ${prefix}${citation}`;
+    mocks.noteText = `## Budget\n${excerpt}`;
+    mocks.backlinks = [excerpt.indexOf("[["), excerpt.lastIndexOf("[[")].map(
+      (column) => ({
+        sourcePath: "Inbox/copper.md",
+        targetRaw: "copper",
+        targetHeading: "budget",
+        line: 2,
+        column,
+        citation,
+        excerpt: size ? excerpt.slice(0, 260) : excerpt,
+      }),
+    );
+    renderShell({ realEditor: true });
+    const user = userEvent.setup();
+    await user.click(await screen.findByText("Copper MVP"));
+    await user.click(await screen.findByLabelText("2 references to Budget"));
+    const refs = within(
+      await screen.findByLabelText("References to Budget"),
+    ).getAllByRole("button");
+    expect(refs[1].querySelector("mark")?.textContent).toBe(
+      citation.slice(0, 170),
+    );
+    await user.click(refs[1]);
+    const host = await screen.findByTestId("copper-editor");
+    const editor = host.querySelector<HTMLElement>(".cm-editor");
+    const view = editor && EditorView.findFromDOM(editor);
+    if (!view) throw Error("Missing editor");
+    const { from, to } = view.state.selection.main;
+    expect(from).toBe(mocks.noteText.lastIndexOf("[["));
+    expect(view.state.sliceDoc(from, to)).toBe(citation);
+  },
+);

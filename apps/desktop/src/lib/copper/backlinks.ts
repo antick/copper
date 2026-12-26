@@ -5,6 +5,7 @@ export interface Backlink {
   targetRaw: string;
   line?: number;
   column?: number;
+  citation?: string;
   section?: string;
   excerpt?: string;
   targetHeading?: string;

@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS links (
   target_raw TEXT NOT NULL,
   source_line INTEGER,
   source_column INTEGER,
+  citation TEXT,
   section TEXT,
   excerpt TEXT,
   target_heading TEXT,

@@ -12,12 +12,9 @@ export function BacklinkButton({
   vaultId?: string;
   onOpen?: (path: string) => void;
 }) {
-  const { column, excerpt } = link;
+  const { column, excerpt, citation } = link;
   const offset = column === undefined ? 0 : column - excerptStart(column);
-  const citation =
-    column === undefined
-      ? undefined
-      : excerpt?.slice(offset).match(/^\[\[.*?\]\]/)?.[0];
+  const visible = citation && excerpt?.slice(offset, offset + citation.length);
   return (
     <button
       type="button"
@@ -39,11 +36,11 @@ export function BacklinkButton({
       {link.section && <small>{link.section}</small>}
       {excerpt && (
         <span>
-          {citation ? (
+          {visible ? (
             <>
               {excerpt.slice(0, offset)}
-              <mark>{citation}</mark>
-              {excerpt.slice(offset + citation.length)}
+              <mark>{visible}</mark>
+              {excerpt.slice(offset + visible.length)}
             </>
           ) : (
             excerpt
