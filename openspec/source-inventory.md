@@ -280,3 +280,4 @@ plans distinguishable from implementation evidence.
 - [Folding](../apps/desktop/src/reader/sections.ts), [equation references](../apps/desktop/src/reader/equations.ts) and [reader tests](../apps/desktop/src/reader/reader.test.tsx)
 - [Annotations](../apps/desktop/src/features/editor/passage-notes.ts), [review](../apps/desktop/src/features/editor/passage-review.ts) and [tests](../apps/desktop/src/features/editor/passage-notes.test.tsx)
 - [Rename review and undo](../apps/desktop/electron/native/rename.ts), [tests](../apps/desktop/electron/native/rename.test.ts) and [folder export](../apps/desktop/src/features/export/folder-export-dialog.tsx)
+- [Heading labels](../apps/desktop/src/features/editor/heading-resolver.ts), [math block recognition](../apps/desktop/shared/heading-blocks.ts), [outline tests](../apps/desktop/src/components/shell/search-history.test.tsx) and [section attribution tests](../apps/desktop/electron/native/backlinks.test.ts)
