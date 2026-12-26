@@ -1,4 +1,5 @@
 import { SEARCH_LIMIT } from "../../shared/search-limit";
+import { searchTerms } from "../../shared/search-terms";
 import { ARCHIVE_DIR, COPPER_DIR } from "../../shared/task-paths";
 import { openIndex } from "./index/db";
 
@@ -29,9 +30,7 @@ export interface SearchHit {
 }
 
 function ftsQuery(query: string): string {
-  const terms = query.match(/[\p{L}\p{M}\p{N}_-]+/gu) ?? [];
-  return terms
-    .filter((term) => /[\p{L}\p{N}]/u.test(term))
+  return searchTerms(query)
     .map((term) => `"${term.replaceAll('"', '""')}"*`)
     .join(" OR ");
 }

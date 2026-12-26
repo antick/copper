@@ -1,3 +1,5 @@
+import { searchTerms } from "../../../shared/search-terms";
+
 // SQLite's default unicode61 tokenizer folds Latin accents. Keep a map only
 // where folding changes the length, so selections retain the original spelling.
 function fold(text: string) {
@@ -29,7 +31,7 @@ export function matchPosition(text: string, query: string) {
   const boundary = "(?<![\\p{L}\\p{N}\\p{M}\\p{Co}])";
   const term = fold(query.trim()).folded;
   const { folded, original } = fold(text.slice(from));
-  const tokens = term.match(/[\p{L}\p{M}\p{N}_-]+/gu) ?? [];
+  const tokens = searchTerms(term);
   for (const part of new Set([term, ...tokens])) {
     if (!part) continue;
     const words = part.match(/[\p{L}\p{N}\p{M}\p{Co}]+/gu);

@@ -85,6 +85,8 @@ it("excludes Copy buttons and includes table headers when source positions are u
 });
 
 it.each([
+  ["missing - budget", "Budget"],
+  ["missing _ budget", "Budget"],
   ["choke", "Choke"],
   ["cafe", "Café"],
   ["café", "Café"],
@@ -92,11 +94,11 @@ it.each([
 ])(
   "locates the indexed prefix %s across preview, editing and reading",
   (query, word) => {
-    const source = `The artichoke\n\n${word} point`;
+    const source = `- The artichoke _example_\n\n${word} point`;
     const view = new EditorView({ doc: source });
     const root = document.createElement("article");
     root.innerHTML =
-      '<p data-source-start="1" data-source-end="1">The artichoke</p><p data-source-start="3" data-source-end="3"></p>';
+      '<p data-source-start="1" data-source-end="1">- The artichoke _example_</p><p data-source-start="3" data-source-end="3"></p>';
     const target = root.lastElementChild;
     if (!target) throw Error("Missing reader paragraph");
     target.textContent = `${word} point`;
