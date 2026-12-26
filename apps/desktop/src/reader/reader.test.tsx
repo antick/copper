@@ -243,3 +243,24 @@ it.each(["FN1", "fn_1"])(
     expect(footnote.scrollIntoView).toHaveBeenCalledOnce();
   },
 );
+
+it.each(["FN1", "FNREF1"])(
+  "navigates the outline to %s even with footnotes",
+  (label) => {
+    const { container } = read(
+      "See note[^a].\n\n## FNREF1\nBody\n\n## FN1\nMore\n\n[^a]: Details",
+    );
+    const heading = container.querySelector<HTMLElement>(
+      `article h2#${label.toLowerCase()}`,
+    );
+    if (!heading) throw Error("Missing heading");
+    heading.scrollIntoView = vi.fn();
+    fireEvent.click(screen.getByText("Outline"));
+    fireEvent.click(screen.getByRole("button", { name: label }));
+    expect(heading.scrollIntoView).toHaveBeenCalledOnce();
+    const ids = [...container.querySelectorAll("article [id]")].map(
+      (n) => n.id,
+    );
+    expect(new Set(ids).size).toBe(ids.length);
+  },
+);

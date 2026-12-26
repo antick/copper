@@ -146,6 +146,20 @@ export function renderDocument(
     quote.dataset.tone = head.tone;
     quote.prepend(title);
   }
+  // Heading slugs never contain colons. Move only conflicting generated
+  // footnotes, keeping existing heading IDs and ordinary local links intact.
+  for (const anchor of fragment.querySelectorAll(
+    ".footnote-item, .footnote-ref a",
+  )) {
+    if (ids.has(anchor.id)) anchor.id = `footnote:${anchor.id}`;
+  }
+  for (const link of fragment.querySelectorAll(
+    ".footnote-ref a, .footnote-backref",
+  )) {
+    const href = link.getAttribute("href");
+    if (href?.startsWith("#") && ids.has(href.slice(1)))
+      link.setAttribute("href", `#footnote:${href.slice(1)}`);
+  }
   for (const ref of fragment.querySelectorAll("sup a")) {
     const href = ref.getAttribute("href");
     if (href?.startsWith("#"))

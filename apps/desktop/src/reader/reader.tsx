@@ -87,36 +87,24 @@ export function Reader({
   const [zoom, enlarge] = useState("");
   const callbacks = useRef({ image, link, track, beforeJump });
   callbacks.current = { image, link, track, beforeJump };
-  const jump = useCallback(
-    (id: string, initial = false, link?: HTMLAnchorElement) => {
-      const root = article.current;
-      if (!root || !id) return;
-      // Footnotes and note headings can both be named fn1 or fnref1.
-      const selector = link?.closest(".footnote-ref")
-        ? ".footnote-item"
-        : link?.classList.contains("footnote-backref")
-          ? ".footnote-ref a"
-          : "[id]";
-      const node =
-        [...root.querySelectorAll(selector)].find((node) => node.id === id) ??
-        renderedHeading(
-          root.querySelectorAll<HTMLElement>("h1,h2,h3,h4,h5,h6"),
-          id,
-        );
-      if (!node) return;
-      if (!initial) callbacks.current.beforeJump?.();
-      folds.current?.reveal(node);
-      node.scrollIntoView({ block: "start" });
-      if (
-        node instanceof HTMLElement &&
-        node.classList.contains("katex-block")
-      ) {
-        node.tabIndex = -1;
-        node.focus({ preventScroll: true });
-      }
-    },
-    [],
-  );
+  const jump = useCallback((id: string, initial = false) => {
+    const root = article.current;
+    if (!root || !id) return;
+    const node =
+      [...root.querySelectorAll("[id]")].find((node) => node.id === id) ??
+      renderedHeading(
+        root.querySelectorAll<HTMLElement>("h1,h2,h3,h4,h5,h6"),
+        id,
+      );
+    if (!node) return;
+    if (!initial) callbacks.current.beforeJump?.();
+    folds.current?.reveal(node);
+    node.scrollIntoView({ block: "start" });
+    if (node instanceof HTMLElement && node.classList.contains("katex-block")) {
+      node.tabIndex = -1;
+      node.focus({ preventScroll: true });
+    }
+  }, []);
   useEffect(() => {
     localStorage.setItem("reading", JSON.stringify(prefs));
   }, [prefs]);
@@ -209,8 +197,7 @@ export function Reader({
           e.preventDefault();
           const href = a.getAttribute("href");
           if (!href) return;
-          if (href.startsWith("#"))
-            jump(decodeURIComponent(href.slice(1)), false, a);
+          if (href.startsWith("#")) jump(decodeURIComponent(href.slice(1)));
           else if (/^https?:/i.test(href)) {
             if (window.viewer) void window.viewer.request("external", "", href);
           } else callbacks.current.link(href);
