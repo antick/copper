@@ -58,6 +58,6 @@ Numbers in brackets refer to the agreed list. Each task includes its tests, prev
 
 ## 9. Integration
 
-- [ ] 9.1 Run all tests, type checks, Biome, builds and `specs:check`
-- [ ] 9.2 Check the main flows in the Electron app in a light and a dark theme
-- [ ] 9.3 Update CHANGELOG, docs, evidence and inventory, and sync the specs
+- [x] 9.1 Run all tests, type checks, Biome, builds and `specs:check`
+- [x] 9.2 Check the main flows in the Electron app in a light and a dark theme
+- [x] 9.3 Update CHANGELOG, docs, evidence and inventory, and sync the specs
