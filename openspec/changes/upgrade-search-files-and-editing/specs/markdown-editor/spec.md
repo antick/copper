@@ -150,3 +150,21 @@ The user SHALL be able to check a note for long sentences, repeated words and, i
 
 - **WHEN** a note holds a long code block
 - **THEN** the check says nothing about it
+
+## MODIFIED Requirements
+
+### Requirement: Quiet writing
+
+The system SHALL offer a mode that shows only the note being written, fades everything but the
+current sentence or paragraph, keeps the cursor in the middle of the screen while typing, and ends
+with Escape. Text SHALL fade more the further it is from the current line.
+
+#### Scenario: Leave
+
+- **WHEN** the user presses Escape and no menu or search in the note is open
+- **THEN** the normal window comes back with the cursor where it was
+
+#### Scenario: Far from the cursor
+
+- **WHEN** a line is many lines away from the current one
+- **THEN** it is fainter than a line near the cursor

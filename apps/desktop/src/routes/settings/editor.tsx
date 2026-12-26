@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { loadRates } from "@/features/calculations/rates";
 import { EditorTypographyControls } from "@/features/settings/editor-typography-controls";
+import { WordGoalSetting } from "@/features/settings/floating-settings";
 import { PreferenceSwitch } from "@/features/settings/preference-switch";
 import {
   SettingsNumberField,
@@ -77,6 +78,7 @@ export function EditorSettings() {
           label="Bar over selected text"
           description="Show formatting controls beside text that you select."
         />
+        <WordGoalSetting />
         <PreferenceSwitch
           setting="vimKeys"
           label="Vim keys"

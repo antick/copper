@@ -1,4 +1,5 @@
 import { app, BrowserWindow, ipcMain } from "electron";
+import type { NoteWindowTarget } from "../../shared/note-window";
 import { validateInvocation } from "../../src/lib/copper/command-contract";
 import { UPDATE_EVENT_CHANNEL } from "../../src/lib/updates/config";
 import { toCopperError } from "../native/errors";
@@ -9,6 +10,13 @@ import {
   handleAssistant,
   startAssistant,
 } from "./assistant";
+import {
+  installBackground,
+  showTray,
+  startsInBackground,
+  staysInBackground,
+  syncBackground,
+} from "./background";
 import { applyNativeBrand, brandIconPath } from "./brand";
 import {
   captureInvoke,
@@ -25,6 +33,16 @@ import { APP_IDENTITY, userDataPath } from "./identity";
 import { allowMedia, serveMedia } from "./media";
 import { installApplicationMenu } from "./menu";
 import { exportNote, type NoteExportFormat } from "./note-export";
+import {
+  floatingShortcutWorks,
+  floatNote,
+  installNoteWindows,
+  isNoteWindow,
+  noteWindowInvoke,
+  openNoteWindow,
+  sendToNoteWindows,
+  syncFloatingShortcut,
+} from "./note-window";
 import { passwordStore } from "./password-store";
 import { assertTrustedSender, openExternalLink } from "./security";
 import { appState } from "./state";
@@ -37,7 +55,7 @@ import {
 } from "./updater";
 import { startKeepingVersions } from "./versions";
 import { installViewer } from "./viewer";
-import { setWatchWindow } from "./watch";
+import { alsoSendTo, setWatchWindow } from "./watch";
 import { createMainWindow } from "./window";
 
 app.setName(APP_IDENTITY.appName);
@@ -79,6 +97,12 @@ ipcMain.handle(
           command,
           validateInvocation(command, args),
         );
+      if (isNoteWindow(event))
+        return await noteWindowInvoke(
+          event,
+          command,
+          validateInvocation(command, args),
+        );
       assertTrustedSender(event);
       const payload = validateInvocation(command, args);
       if (command === "focus_desktop")
@@ -90,6 +114,13 @@ ipcMain.handle(
       if (command === "terminal_command")
         return terminalCommand(payload.action as string | undefined);
       if (command === "capture_shortcut") return captureShortcut();
+      if (command === "floating_shortcut") return floatingShortcutWorks();
+      if (command === "open_note_window") {
+        const { vaultId, path, float } = payload as unknown as NoteWindowTarget;
+        if (float) floatNote(vaultId, path);
+        else openNoteWindow({ vaultId, path, float });
+        return null;
+      }
       if (command === "export_note")
         return await exportNote(
           event.sender,
@@ -109,7 +140,11 @@ ipcMain.handle(
       if (ASSISTANT_COMMANDS.has(command))
         return await handleAssistant(command, payload);
       const result = await handleCommand(command, payload);
-      if (command === "save_settings") syncCaptureShortcut();
+      if (command === "save_settings") {
+        syncCaptureShortcut();
+        syncFloatingShortcut();
+        syncBackground();
+      }
       return result;
     } catch (error) {
       const copper = toCopperError(error);
@@ -154,6 +189,10 @@ if (primary)
     });
     installApplicationMenu();
     installCapture(() => showMain());
+    installNoteWindows(showMain);
+    alsoSendTo(sendToNoteWindows);
+    installBackground();
+    if (startsInBackground(process.argv)) showTray(() => showMain());
     viewer.start();
     startAssistant((event) => {
       if (main && !main.isDestroyed() && !main.webContents.isDestroyed())
@@ -169,7 +208,7 @@ if (primary)
   });
 
 app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") {
+  if (process.platform !== "darwin" && !staysInBackground()) {
     app.quit();
   }
 });

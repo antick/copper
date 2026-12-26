@@ -94,6 +94,15 @@ export async function invalidateVaultNoteQueries(vaultId: string) {
   ]);
 }
 
+/** Brings a note window up to date. The main window keeps the index. */
+export async function handleNoteWindowEvent(
+  vaultId: string,
+  event: FileSystemEvent,
+) {
+  reloadDocument(vaultId, event);
+  await invalidateVaultNoteQueries(vaultId);
+}
+
 const ignore = () => undefined;
 
 /** Brings the index up to date. Many files go in one step. */

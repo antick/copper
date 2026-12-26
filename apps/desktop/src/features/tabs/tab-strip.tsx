@@ -19,6 +19,8 @@ export interface WorkspaceTab {
   preview?: boolean;
   group?: TabGroup;
   onGroup?: (path: string, group?: TabGroup, toggle?: boolean) => void;
+  /** Moves the tab to a window of its own. */
+  onNewWindow?: () => void;
 }
 
 export function TabStrip({
@@ -272,6 +274,7 @@ export function TabStrip({
                 group={group}
                 groups={groups}
                 change={(g) => tab.onGroup?.(tab.id, g)}
+                newWindow={tab.onNewWindow}
                 close={
                   onCloseMany && {
                     tab: () => onClose(tab.id),

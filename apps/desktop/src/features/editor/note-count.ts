@@ -1,5 +1,5 @@
 import type { EditorView } from "@codemirror/view";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { countWords, readingMinutes } from "../../../shared/count-words";
 import { SELECTION_EVENT } from "./outline-event";
 
@@ -27,13 +27,21 @@ export function noteCount(
 }
 
 /** Counts the words of the note that is being written, for the status bar. */
-export function usePublishNoteCount(view: EditorView | null, active: boolean) {
+export function usePublishNoteCount(
+  view: EditorView | null,
+  active: boolean,
+  /** Hears how many words the note has while it is open. */
+  written?: (words: number) => void,
+) {
+  const latest = useRef(written);
+  latest.current = written;
   useEffect(() => {
     if (!view || !active) return;
     let timer = 0;
     const count = () => {
       const { doc, selection } = view.state;
       const { from, to } = selection.main;
+      latest.current?.(countWords(doc.toString()));
       publish(
         noteCount(
           doc.toString(),

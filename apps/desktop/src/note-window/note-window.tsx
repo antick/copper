@@ -1,0 +1,119 @@
+import { BookOpen, ExternalLink, Pin, X } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { NoticeBar } from "@/components/shell/notice";
+import { IconButton } from "@/components/ui/icon-button";
+import { Tooltip } from "@/components/ui/tooltip";
+import { CopperEditor } from "@/features/editor/copper-editor";
+import { useVaultTree } from "@/features/file-tree/queries";
+import { useNoteList } from "@/features/search/queries";
+import { TemplateQuestions } from "@/features/templates/template-questions";
+import { requestApp, useAppRequest } from "@/lib/app-requests";
+import { copper } from "@/lib/copper";
+import {
+  type FileSystemEvent,
+  handleNoteWindowEvent,
+} from "@/lib/copper/events";
+import { fileStem } from "@/lib/paths";
+import type { NoteWindowTarget } from "../../shared/note-window";
+import "./note-window.css";
+
+/** One note in a window of its own. */
+export function NoteWindow({ target }: { target: NoteWindowTarget }) {
+  const { vaultId, float } = target;
+  const [path, setPath] = useState(target.path);
+  const [reading, setReading] = useState(false);
+  const [pinned, setPinned] = useState(float);
+  // Links and embeds look names up in these lists.
+  useVaultTree(vaultId);
+  useNoteList(vaultId, "all", "");
+  useEffect(
+    () =>
+      window.copperDesktop?.on("vault://fs", (payload) => {
+        const event = payload as FileSystemEvent;
+        if (event.type === "renamed" && event.from === path) {
+          setPath(event.to);
+          void copper.system.noteWindow("moved", event.to);
+        }
+        void handleNoteWindowEvent(vaultId, event);
+      }),
+    [vaultId, path],
+  );
+  const openMain = useCallback(
+    (note?: string) => void copper.system.noteWindow("main", note),
+    [],
+  );
+  useAppRequest("open-note", ({ path: note }) => openMain(note));
+  useEffect(() => {
+    const close = (event: KeyboardEvent) => {
+      if (
+        !event.defaultPrevented &&
+        ((event.key === "Escape" && float) ||
+          ((event.ctrlKey || event.metaKey) && event.key === "w"))
+      ) {
+        event.preventDefault();
+        void copper.system.noteWindow("close");
+      }
+    };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [float]);
+  return (
+    <main className="copper-note-window" data-float={float || undefined}>
+      <header>
+        <strong>{fileStem(path)}</strong>
+        <Tooltip content="Reading mode">
+          <IconButton
+            label="Reading mode"
+            aria-pressed={reading}
+            onClick={() => setReading(!reading)}
+          >
+            <BookOpen size={15} strokeWidth={1.75} />
+          </IconButton>
+        </Tooltip>
+        <Tooltip content={pinned ? "Stop staying on top" : "Stay on top"}>
+          <IconButton
+            label="Stay on top of other windows"
+            aria-pressed={pinned}
+            onClick={() => void copper.system.noteWindow("pin").then(setPinned)}
+          >
+            <Pin
+              size={15}
+              strokeWidth={1.75}
+              fill={pinned ? "currentColor" : "none"}
+            />
+          </IconButton>
+        </Tooltip>
+        <Tooltip content="Open in the main window">
+          <IconButton
+            label="Open in the main window"
+            onClick={() => openMain()}
+          >
+            <ExternalLink size={15} strokeWidth={1.75} />
+          </IconButton>
+        </Tooltip>
+        <Tooltip content={float ? "Hide" : "Close"}>
+          <IconButton
+            label={float ? "Hide the floating note" : "Close window"}
+            onClick={() => void copper.system.noteWindow("close")}
+          >
+            <X size={15} strokeWidth={1.75} />
+          </IconButton>
+        </Tooltip>
+      </header>
+      <div className="copper-pane-editor copper-note-window-body">
+        <CopperEditor
+          key={path}
+          vaultId={vaultId}
+          path={path}
+          fileKind="markdown"
+          reading={reading}
+          onEdit={() => setReading(false)}
+          onLink={(note) => requestApp("open-note", { path: note })}
+          focused
+        />
+      </div>
+      <TemplateQuestions />
+      <NoticeBar />
+    </main>
+  );
+}

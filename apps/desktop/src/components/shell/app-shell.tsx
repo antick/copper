@@ -633,6 +633,8 @@ export function AppShell({
     onRenameFile: canRenameFile ? noteActions.renameActiveFile : undefined,
     onOpenVault: () => void navigate({ to: "/welcome" }),
     onOpenAssistantSettings: openAssistantSettings,
+    vaultId,
+    onDailyNote: (step) => void noteActions.openDailyNote(step),
   });
 
   const searchPalette = useCallback(
@@ -986,6 +988,8 @@ export function AppShell({
           ...(workspaceMode === "notes" && activeIsMarkdown
             ? []
             : ([
+                "open-note-window",
+                "float-note",
                 "note-history",
                 "board-from-outline",
                 "export-note-pdf",

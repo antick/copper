@@ -49,7 +49,11 @@ import type {
   SessionAction,
   SessionState,
 } from "@/features/tabs/session-reducer";
-import { fillAsking } from "@/features/templates/template-questions";
+import { formatTemplateDate } from "@/features/templates/template";
+import {
+  fillAsking,
+  TemplateCanceled,
+} from "@/features/templates/template-questions";
 import { refreshAfterRename, vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 import { flushOpenDocuments } from "@/lib/copper/events";
@@ -61,6 +65,11 @@ import {
 } from "@/lib/copper/index-saved";
 import type { SearchHit } from "@/lib/copper/search";
 import { fileName, fileStem } from "@/lib/paths";
+import {
+  dailyNotePath,
+  dayOfNote,
+  neighborDay,
+} from "../../../shared/daily-note";
 import { outlineDiagram } from "../../../shared/diagram";
 import type { WebClipResult } from "../../../shared/web-clip";
 
@@ -438,6 +447,72 @@ export function useNoteWorkspaceActions({
     openPinned(path);
   }
 
+  /** Opens the note of a day, and makes today's note when it is missing. */
+  async function openDailyNote(step: -1 | 0 | 1) {
+    if (!vaultId) return;
+    const pathOf = (day: Date) =>
+      dailyNotePath(
+        settings.dailyFolder,
+        settings.dailyName,
+        day,
+        formatTemplateDate,
+      );
+    const files = new Set([
+      ...collectSupportedFilePaths(
+        queryClient.getQueryData<FileTreeNode>(vaultKeys.tree(vaultId)),
+      ),
+      ...notes.map((note) => note.path),
+    ]);
+    let day = new Date();
+    if (step) {
+      const open = session.activePath?.startsWith(settings.dailyFolder)
+        ? dayOfNote(session.activePath, pathOf)
+        : undefined;
+      const next = neighborDay(open ?? day, step, (at) =>
+        files.has(pathOf(at)),
+      );
+      if (!next) {
+        showNotice({
+          text:
+            step < 0
+              ? "There is no earlier daily note."
+              : "There is no later daily note.",
+        });
+        return;
+      }
+      day = next;
+    }
+    const path = pathOf(day);
+    if (files.has(path)) {
+      openPinned(path);
+      return;
+    }
+    try {
+      const template = settings.dailyTemplate
+        ? await copper.files.read(vaultId, settings.dailyTemplate).then(
+            ([text]) => text,
+            () => {
+              showNotice({
+                text: `The template “${settings.dailyTemplate}” can’t be read, so the note starts empty.`,
+              });
+              return "";
+            },
+          )
+        : "";
+      await copper.files.createFile(
+        vaultId,
+        path,
+        await fillAsking(template, fileStem(path)),
+      );
+      await indexSavedFile(vaultId, path);
+      await refreshVaultData();
+      openPinned(path);
+    } catch (error) {
+      if (!(error instanceof TemplateCanceled))
+        window.alert(operationError("Couldn’t open the daily note", error));
+    }
+  }
+
   /** Creates an empty board or sketch in a folder and opens it. */
   async function createDrawing(
     kind: DrawingKind,
@@ -534,6 +609,7 @@ export function useNoteWorkspaceActions({
     addPdfToLibrary,
     openClippedPage,
     openLibraryNote,
+    openDailyNote,
     nameDialog,
     renameFileTo,
     moveFile,

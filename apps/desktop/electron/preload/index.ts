@@ -1,6 +1,10 @@
 import { contextBridge, ipcRenderer, webFrame, webUtils } from "electron";
 import { ASSISTANT_EVENT_CHANNEL } from "../../shared/assistant";
 import { CAPTURE_SHOW_CHANNEL } from "../../shared/capture";
+import {
+  type NoteWindowTarget,
+  readNoteWindow,
+} from "../../shared/note-window";
 import { validateInvocation } from "../../src/lib/copper/command-contract";
 import { safeExternalUrl } from "../../src/lib/safe-url";
 import { UPDATE_EVENT_CHANNEL } from "../../src/lib/updates/config";
@@ -11,6 +15,8 @@ export type CopperDesktopApi = {
   packaged: boolean;
   /** This is the small quick capture window. */
   capture: boolean;
+  /** The note that this window shows, when it is not the main window. */
+  note?: NoteWindowTarget;
   updatesSupported: boolean;
   pathForFile: (file: File) => string;
   /** Corrections for a misspelled word, or null when it is fine. */
@@ -43,6 +49,7 @@ const api: CopperDesktopApi = {
   },
   packaged: !process.env.ELECTRON_RENDERER_URL,
   capture: process.argv.includes("--copper-capture"),
+  note: readNoteWindow(process.argv),
   updatesSupported:
     !process.env.ELECTRON_RENDERER_URL &&
     process.platform === "darwin" &&

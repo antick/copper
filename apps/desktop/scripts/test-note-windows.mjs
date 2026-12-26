@@ -1,0 +1,151 @@
+// Run from apps/desktop after pnpm build with a graphical session.
+// Checks notes in their own window, the floating note and the daily note
+// against real files and real windows.
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import electron from "electron";
+import { _electron } from "playwright-core";
+
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), "copper-window-test-"));
+const vault = path.join(profile, "WindowTest");
+fs.mkdirSync(vault);
+const read = (name) => fs.readFileSync(path.join(vault, name), "utf8");
+fs.writeFileSync(path.join(vault, "Plan.md"), "# Plan\n\nBeans in May\n");
+const canonical = fs.realpathSync(vault);
+const id = createHash("sha256").update(canonical).digest("hex");
+fs.writeFileSync(
+  path.join(profile, "recent-vaults.json"),
+  JSON.stringify({ vaults: [{ id, name: "WindowTest", path: canonical }] }),
+);
+const env = { ...process.env, COPPER_USER_DATA_DIR: profile };
+delete env.ELECTRON_RUN_AS_NODE;
+const app = await _electron.launch({
+  executablePath: electron,
+  args: ["."],
+  env,
+  timeout: 15000,
+});
+// Closing can wait for an answer that nobody gives, so never hang.
+const watchdog = setTimeout(() => {
+  console.error("The check took too long.");
+  app.process().kill("SIGKILL");
+  process.exit(1);
+}, 45_000);
+
+async function until(check, what) {
+  const end = Date.now() + 8000;
+  while (!(await check())) {
+    assert.ok(Date.now() < end, `Timed out: ${what}`);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
+
+try {
+  const page = await app.firstWindow();
+  page.setDefaultTimeout(8000);
+  const run = async (command) => {
+    await page.keyboard.press("ControlOrMeta+k");
+    await page.keyboard.type(command);
+    await page.getByRole("option", { name: command }).first().click();
+  };
+  await page.getByText("WindowTest", { exact: true }).first().click();
+  await page.getByRole("button", { name: /All Notes/ }).waitFor();
+  await page.keyboard.press("ControlOrMeta+p");
+  await page.keyboard.type("plan");
+  await page.keyboard.press("Enter");
+  await page.locator(".cm-content", { hasText: "Beans in May" }).waitFor();
+
+  // A note window edits the same file, and the main window follows.
+  let opened = app.waitForEvent("window", { timeout: 8000 });
+  await run("Open note in a new window");
+  const own = await opened;
+  own.setDefaultTimeout(8000);
+  const text = own.locator(".cm-content", { hasText: "Beans in May" });
+  await text.click();
+  await own.keyboard.press("ControlOrMeta+End");
+  await own.keyboard.type("Peas in June");
+  await until(
+    () => read("Plan.md").includes("Peas in June"),
+    "own window saves",
+  );
+  await page.locator(".cm-content", { hasText: "Peas in June" }).waitFor();
+  const refused = await own.evaluate(
+    (vaultId) =>
+      Promise.all(
+        [
+          ["close_vault", { vaultId }],
+          ["read_file", { vaultId: "0".repeat(64), path: "Plan.md" }],
+        ].map(([command, args]) =>
+          window.copperDesktop.invoke(command, args).then(
+            () => "allowed",
+            () => "refused",
+          ),
+        ),
+      ),
+    id,
+  );
+  assert.deepEqual(refused, ["refused", "refused"]);
+  await own.getByRole("button", { name: "Close window" }).click();
+  await until(() => app.windows().length === 1, "own window closes");
+  console.log("ok note window");
+
+  // The floating note stays on top, hides on close and comes back.
+  opened = app.waitForEvent("window", { timeout: 8000 });
+  await run("Float this note over other apps");
+  const floating = await opened;
+  floating.setDefaultTimeout(8000);
+  await floating.locator(".cm-content", { hasText: "Peas in June" }).waitFor();
+  const float = await app.browserWindow(floating);
+  assert.equal(await float.evaluate((window) => window.isAlwaysOnTop()), true);
+  await floating
+    .getByRole("button", { name: "Hide the floating note" })
+    .click();
+  await until(
+    () =>
+      float.evaluate((window) => !window.isDestroyed() && !window.isVisible()),
+    "the floating note hides",
+  );
+  console.log("ok floating note");
+
+  // Today's note is made once and opens again after that.
+  const now = new Date();
+  const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+    .map((part) => String(part).padStart(2, "0"))
+    .join("-");
+  await run("Open today's note");
+  const daily = () =>
+    fs
+      .readdirSync(vault, { recursive: true })
+      .filter((name) => name.endsWith(`${day}.md`));
+  await until(() => daily().length === 1, "the daily note is made");
+  await page.locator(".cm-content").first().waitFor();
+  await run("Open today's note");
+  assert.equal(daily().length, 1);
+  console.log("ok daily note");
+} catch (error) {
+  const picture = path.join(os.tmpdir(), "copper-note-windows-failure.png");
+  await app.windows()[0]?.screenshot({ path: picture });
+  console.error(`See ${picture}`);
+  throw error;
+} finally {
+  const exited = new Promise((resolve) => app.process().once("exit", resolve));
+  await app
+    .evaluate(({ app: copper }) => void setTimeout(() => copper.quit(), 50))
+    .catch(() => {});
+  let limit;
+  const quit = await Promise.race([
+    exited.then(() => true),
+    new Promise((resolve) => {
+      limit = setTimeout(() => resolve(false), 15_000);
+    }),
+  ]);
+  clearTimeout(limit);
+  if (!quit) app.process().kill("SIGKILL");
+  await exited;
+  clearTimeout(watchdog);
+  fs.rmSync(profile, { recursive: true, force: true });
+  assert.ok(quit, "Copper must quit while a floating note is hidden");
+}

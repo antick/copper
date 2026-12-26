@@ -54,6 +54,12 @@ export type CommandId =
   | "random-note"
   | "unused-images"
   | "keyboard-shortcuts"
+  | "open-note-window"
+  | "float-note"
+  | "daily-note"
+  | "previous-daily-note"
+  | "next-daily-note"
+  | "private-mode"
   | "export-note-pdf"
   | "export-note-html"
   | "open-to-side"
@@ -265,6 +271,36 @@ export const commandDefinitions: CommandDefinition[] = [
     shortcut: { mac: "", default: "" },
   },
   {
+    id: "open-note-window",
+    label: "Open note in a new window",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "float-note",
+    label: "Float this note over other apps",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "daily-note",
+    label: "Open today's note",
+    shortcut: { mac: "⌥⌘D", default: "Ctrl+Alt+D" },
+  },
+  {
+    id: "previous-daily-note",
+    label: "Previous daily note",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "next-daily-note",
+    label: "Next daily note",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "private-mode",
+    label: "Private mode",
+    shortcut: { mac: "⌥⌘P", default: "Ctrl+Alt+P" },
+  },
+  {
     id: "keyboard-shortcuts",
     label: "Keyboard shortcuts",
     shortcut: { mac: "⇧⌘/", default: "Ctrl+Shift+/" },
@@ -457,6 +493,8 @@ const FIRST_KEYS: Partial<Record<CommandId, readonly string[]>> = {
   "open-to-side": ["Mod-\\"],
   "focus-other-pane": ["Mod-Shift-\\"],
   "keyboard-shortcuts": ["Mod-Shift-/", "F1"],
+  "daily-note": ["Mod-Alt-d"],
+  "private-mode": ["Mod-Alt-p"],
 };
 
 export const firstKeysOf = (id: CommandId): readonly string[] =>

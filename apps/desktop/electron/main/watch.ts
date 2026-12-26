@@ -8,6 +8,12 @@ let mainWindow: BrowserWindow | null = null;
 let coalesceTimer: NodeJS.Timeout | null = null;
 const pending = new Map<string, FileSystemEvent>();
 
+/** Note windows hear of changes too. */
+let toOthers: (channel: string, payload: unknown) => void = () => undefined;
+export function alsoSendTo(send: typeof toOthers): void {
+  toOthers = send;
+}
+
 export function setWatchWindow(window: BrowserWindow | null): void {
   mainWindow = window;
 }
@@ -38,6 +44,7 @@ function flush(): void {
   coalesceTimer = null;
   for (const payload of events) {
     mainWindow?.webContents.send("vault://fs", payload);
+    toOthers("vault://fs", payload);
   }
 }
 

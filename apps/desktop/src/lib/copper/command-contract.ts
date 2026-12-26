@@ -63,7 +63,13 @@ const projectFields = {
 const preferences = Object.fromEntries(
   Object.entries(defaultPreferences).map(([name, value]) => [
     name,
-    optional(typeof value === "boolean" ? boolean : text),
+    optional(
+      typeof value === "boolean"
+        ? boolean
+        : typeof value === "number"
+          ? number
+          : text,
+    ),
   ]),
 );
 const settings = object({
@@ -189,6 +195,9 @@ const commands: Record<string, Record<string, Rule>> = {
     hash: optional(text),
   },
   app_info: {},
+  open_note_window: { ...file, float: boolean },
+  note_window: { action: text, path: optional(text) },
+  floating_shortcut: {},
   stay_on_top: { on: optional(boolean) },
   edit_selection: {
     action: (value) =>

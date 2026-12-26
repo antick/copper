@@ -48,6 +48,14 @@ export function placeItems(
     ...(isMarkdownPath(path)
       ? [
           {
+            label: "Open in a new window",
+            run: () => say(copper.system.openNoteWindow(vaultId, path)),
+          },
+          {
+            label: "Float over other apps",
+            run: () => say(copper.system.openNoteWindow(vaultId, path, true)),
+          },
+          {
             label: "Copy link",
             run: () => copy(`[[${fileStem(path)}]]`, "link"),
           },

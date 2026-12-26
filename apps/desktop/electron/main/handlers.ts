@@ -1,4 +1,4 @@
-import { app, dialog, shell } from "electron";
+import { app, dialog, shell, type WebContents } from "electron";
 import { localDay } from "../../shared/local-day";
 import type { PropertyScalar } from "../../shared/moved-value";
 import {
@@ -139,6 +139,18 @@ import { moveToTrash } from "./vault-trash";
 import { followVersions, listNoteVersions, noteVersionText } from "./versions";
 import { stopVaultWatcher, watchVault } from "./watch";
 
+/** The page itself may not read the clipboard. */
+export function editSelection(
+  contents: WebContents | undefined,
+  { action }: Record<string, unknown>,
+): null {
+  if (action === "cut") contents?.cut();
+  else if (action === "copy") contents?.copy();
+  else if (action === "paste-plain") contents?.pasteAndMatchStyle();
+  else contents?.paste();
+  return null;
+}
+
 export function vaultRoot(vaultId: string): string {
   if (!appState.vaults) {
     throw CopperError.notFound("Vault is not open");
@@ -208,15 +220,8 @@ export async function handleCommand(
       if (typeof args.on === "boolean") mainWindow()?.setAlwaysOnTop(args.on);
       return mainWindow()?.isAlwaysOnTop() ?? false;
     }
-    case "edit_selection": {
-      // The page itself may not read the clipboard.
-      const contents = mainWindow()?.webContents;
-      if (args.action === "cut") contents?.cut();
-      else if (args.action === "copy") contents?.copy();
-      else if (args.action === "paste-plain") contents?.pasteAndMatchStyle();
-      else contents?.paste();
-      return null;
-    }
+    case "edit_selection":
+      return editSelection(mainWindow()?.webContents, args);
     case "add_spelling_word": {
       const contents = mainWindow()?.webContents;
       return contents ? addSpellingWord(contents.session, str("word")) : false;

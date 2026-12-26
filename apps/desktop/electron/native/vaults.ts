@@ -64,6 +64,15 @@ export class VaultManager {
     return info;
   }
 
+  /** Opens a known Vault for a small window, without showing it. */
+  openForWindow(folder: string): VaultInfo | null {
+    const info =
+      this.findByPath(folder) ??
+      this.listRecent().find((item) => item.path === folder);
+    if (info) this.open.set(info.id, info);
+    return info ?? null;
+  }
+
   close(vaultId: string): void {
     const info = this.open.get(vaultId);
     if (info) this.grants.delete(info.path);

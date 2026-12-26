@@ -46,7 +46,19 @@
 }
 
 .cm-copper-dim {
-  opacity: 0.38;
+  opacity: 0.5;
+}
+.cm-copper-dim-1 {
+  opacity: 0.4;
+}
+.cm-copper-dim-2 {
+  opacity: 0.31;
+}
+.cm-copper-dim-3 {
+  opacity: 0.23;
+}
+.cm-copper-dim-4 {
+  opacity: 0.16;
 }
 
 @media (prefers-contrast: more) {
@@ -578,4 +590,33 @@ button.copper-source-reference {
   max-height: min(400px, var(--radix-popover-content-available-height));
   overflow: auto;
   z-index: 80;
+}
+
+/* Private mode: names and text outside the editor are out of sight too. */
+[data-private]
+:is(
+  .copper-note-body,
+  .copper-note-thumbnail,
+  .copper-tree-name,
+  .copper-nav-label,
+  .copper-link-preview,
+  .copper-title-heading,
+  .copper-pane-properties,
+  .copper-side-preview,
+  .copper-margin-notes,
+  .copper-match-preview,
+  .copper-file-peek
+) {
+  filter: blur(5px);
+}
+[data-private]
+  :is(.copper-note-row, .copper-tree-row):is(:hover, :focus-visible)
+  :is(.copper-note-body, .copper-tree-name) {
+  filter: none;
+}
+[data-private] .reader article > * {
+  filter: blur(6px);
+}
+[data-private] .reader article > :hover {
+  filter: none;
 }

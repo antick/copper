@@ -17,6 +17,7 @@ import {
   relativeAsset,
   saveDocument,
 } from "../native/standalone";
+import { startsInBackground } from "./background";
 import { confirmBeforeUnload } from "./confirm-before-unload";
 import { exportNote } from "./note-export";
 import { resolvePreloadScript } from "./preload-path";
@@ -242,6 +243,8 @@ export function installViewer(
   );
   let started = false;
   let capturing = wantsCapture(process.argv);
+  // Copper that starts with the computer waits for the floating note.
+  const waiting = startsInBackground(process.argv);
   app.on("open-file", (event, file) => {
     event.preventDefault();
     if (started) launch([file]);
@@ -266,7 +269,8 @@ export function installViewer(
       started = true;
       // Capturing alone opens only its small window, and Copper quits after it.
       if (capturing) capture();
-      if (initial.length || !capturing) launch([...new Set(initial)]);
+      if (initial.length || !(capturing || waiting))
+        launch([...new Set(initial)]);
     },
   };
 }

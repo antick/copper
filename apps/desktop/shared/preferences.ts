@@ -19,6 +19,20 @@ export interface Preferences {
   previewRequests: boolean;
   /** What other AI apps may do: `off`, `read` or `write`. */
   mcpAccess: string;
+  /** Shows and hides the floating note from any app. */
+  floatingShortcut: string;
+  /** The note that floats, as JSON with its Vault folder and path. */
+  floatingNote: string;
+  startWithComputer: boolean;
+  /** Keeps windows out of screen sharing where the system can. */
+  hideFromCapture: boolean;
+  dailyFolder: string;
+  /** Name of a daily note, as a date pattern. */
+  dailyName: string;
+  /** Vault path of the template for daily notes, or empty. */
+  dailyTemplate: string;
+  /** Words to add each day. 0 is no goal. */
+  wordGoal: number;
 }
 
 /** Settings that take one of a few values. */
@@ -36,6 +50,14 @@ export const defaultPreferences: Preferences = {
   selectionBar: true,
   previewRequests: false,
   mcpAccess: "off",
+  floatingShortcut: "",
+  floatingNote: "",
+  startWithComputer: false,
+  hideFromCapture: false,
+  dailyFolder: "Daily",
+  dailyName: "YYYY-MM-DD",
+  dailyTemplate: "",
+  wordGoal: 0,
 };
 
 /** Keeps known settings of the right type and fills in the rest. */

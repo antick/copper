@@ -73,14 +73,14 @@
 - [x] 64 Refine, translate, shorten, draft and ideas
 
 ## F. Floating note and focus
-- [ ] 65 Floating note
-- [ ] 66 Notes in their own window
-- [ ] 67 Daily note
-- [ ] 68 Private mode
-- [ ] 69 Hide from screen sharing
-- [ ] 70 Start with the computer
-- [ ] 71 Daily word goal
-- [ ] 72 Softer fade in Quiet writing
+- [x] 65 Floating note
+- [x] 66 Notes in their own window
+- [x] 67 Daily note
+- [x] 68 Private mode
+- [x] 69 Hide from screen sharing
+- [x] 70 Start with the computer
+- [x] 71 Daily word goal
+- [x] 72 Softer fade in Quiet writing
 
 ## G. Calendar and long documents
 - [ ] 73 One calendar with dragging

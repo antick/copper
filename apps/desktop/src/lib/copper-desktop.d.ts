@@ -6,6 +6,7 @@ declare global {
       setFocusSaving?: (pending: boolean) => void;
       packaged: boolean;
       capture?: boolean;
+      note?: import("../../shared/note-window").NoteWindowTarget;
       updatesSupported: boolean;
       invoke: <T>(
         command: string,

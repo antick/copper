@@ -19,6 +19,7 @@ import {
   createCopperEditor,
   reconfigureCopperEditor,
   setCopperEditorCalculations,
+  setCopperEditorPrivate,
   setCopperEditorQuiet,
   setCopperEditorReadOnly,
   setCopperEditorSpellCheck,
@@ -73,6 +74,7 @@ import {
 import { NoteOutline } from "@/features/editor/note-outline";
 import { PassageNotes } from "@/features/editor/passage-notes-panel";
 import { takeReview } from "@/features/editor/passage-review";
+import { usePrivateMode } from "@/features/editor/private-mode";
 import { QuietBar } from "@/features/editor/quiet-bar";
 import { useQuietMode } from "@/features/editor/quiet-mode";
 import { RewriteCard } from "@/features/editor/rewrite-card";
@@ -85,6 +87,7 @@ import {
   useEditorDocument,
 } from "@/features/editor/use-editor-document";
 import { useSectionMoves } from "@/features/editor/use-section-moves";
+import { countWritten } from "@/features/editor/word-goal";
 import { type EmbedContext, noteEmbed } from "@/features/embeds/embed-view";
 import { findVaultFile } from "@/features/embeds/find-vault-file";
 import { reactView } from "@/features/embeds/react-view";
@@ -462,7 +465,10 @@ export function CopperEditor({
   useReadingLocation(view, vaultId, path, !!reading);
   usePublishNoteCount(
     view,
-    focused && !reading && !quiet.on && fileKind === "markdown",
+    focused && !reading && fileKind === "markdown",
+    settings.wordGoal > 0
+      ? (words) => countWritten(vaultId, path, words)
+      : undefined,
   );
   useEffect(() => {
     if (!view || !focused || !takeReview(vaultId, path)) return;
@@ -761,6 +767,10 @@ export function CopperEditor({
     if (viewRef.current)
       setCopperEditorSpellCheck(viewRef.current, settings.spellCheck);
   }, [settings.spellCheck]);
+  const privately = usePrivateMode();
+  useEffect(() => {
+    if (view) setCopperEditorPrivate(view, privately);
+  }, [view, privately]);
   useEffect(() => {
     if (view) setCopperEditorVim(view, settings.vimKeys);
   }, [view, settings.vimKeys]);

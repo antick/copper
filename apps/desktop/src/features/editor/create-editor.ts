@@ -85,6 +85,7 @@ import {
   OUTLINE_EVENT,
   SELECTION_EVENT,
 } from "@/features/editor/outline-event";
+import { privateText } from "@/features/editor/private-mode";
 import type { EmbedView } from "@/features/embeds/embed-view";
 
 /** Keys of the editor library that Copper uses for its own commands. */
@@ -184,6 +185,7 @@ export function createCopperEditor({
   const sums = new Compartment();
   const spelling = new Compartment();
   const modal = new Compartment();
+  const veil = new Compartment();
   const state = EditorState.create({
     doc,
     extensions: [
@@ -199,6 +201,7 @@ export function createCopperEditor({
       ),
       // Its keys come before all others.
       modal.of([]),
+      veil.of([]),
       editable.of([]),
       quiet.of([]),
       sums.of(markdown && calculate ? calculations : []),
@@ -291,6 +294,7 @@ export function createCopperEditor({
     sums,
     spelling,
     modal,
+    veil,
     markdown,
     completions,
     compact,
@@ -331,6 +335,7 @@ const presentations = new WeakMap<
     sums: Compartment;
     spelling: Compartment;
     modal: Compartment;
+    veil: Compartment;
     vim?: boolean;
     markdown: boolean;
     completions: EditorCompletions;
@@ -411,6 +416,15 @@ export function setCopperEditorVim(view: EditorView, on: boolean) {
     },
   );
   if (!on) view.dispatch({ effects: presentation.modal.reconfigure([]) });
+}
+
+/** Blurs all text but the sentence being written, or shows it again. */
+export function setCopperEditorPrivate(view: EditorView, on: boolean) {
+  const presentation = presentations.get(view);
+  if (presentation)
+    view.dispatch({
+      effects: presentation.veil.reconfigure(on ? privateText : []),
+    });
 }
 
 /** Turns quiet writing on with what to fade, or off with null. */
