@@ -175,4 +175,36 @@ describe("zones that Copper writes", () => {
     ]);
     expect(outlook.match(/BEGIN:VTIMEZONE/g)).toHaveLength(1);
   });
+
+  it("keeps zones apart that share a name of their own", () => {
+    vi.stubEnv("TZ", "UTC");
+    const zone = (more = "") =>
+      OUTLOOK.replace("W. Europe Standard Time", "Custom").replace(
+        "BEGIN:STANDARD",
+        `${more}BEGIN:STANDARD`,
+      );
+    const america = zone()
+      .replaceAll("+0100", "-0500")
+      .replaceAll("+0200", "-0400");
+    const one = file("Custom", "20260106", "", america);
+    const other = file(
+      "Custom",
+      "20260107",
+      "EXDATE;TZID=Custom:20260114T090000\nRRULE:FREQ=WEEKLY;COUNT=3\nDESCRIPTION:in ;TZID=Custom: too\n",
+      zone(),
+    ).replace("UID:a", "UID:b");
+    const merged = mergeCalendars("", [one, other]);
+    expect(starts(merged, "2026-01-01", "2026-01-31")).toEqual([
+      "2026-01-06T14:00",
+      "2026-01-07T08:00",
+      "2026-01-21T08:00",
+    ]);
+    expect(merged).toContain("DESCRIPTION:in ;TZID=Custom: too");
+    // Importing again, with a note of the program in the zone, adds nothing.
+    const again = mergeCalendars(merged, [
+      other.replace(zone(), zone("X-MADE-BY:me\n")),
+    ]);
+    expect(again.match(/BEGIN:VTIMEZONE/g)).toHaveLength(2);
+    expect(starts(again, "2026-01-01", "2026-01-31")).toHaveLength(3);
+  });
 });

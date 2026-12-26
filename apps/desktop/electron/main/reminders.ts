@@ -1,6 +1,6 @@
 /** Notifications for events and for work that is due. */
 import { Notification } from "electron";
-import { moveDay } from "../../shared/calendar";
+import { type CalendarEvent, moveDay } from "../../shared/calendar";
 import { localDay } from "../../shared/local-day";
 import {
   type DueWork,
@@ -9,7 +9,7 @@ import {
   type Reminder,
   workReminder,
 } from "../../shared/reminders";
-import { calendarEvents } from "../native/calendar";
+import { calendarEvents, calendarStamp } from "../native/calendar";
 import { indexPathFor } from "../native/index/db";
 import { listNoteTodos } from "../native/note-todos";
 import { loadSettings } from "../native/settings";
@@ -47,6 +47,31 @@ function openWork(
   return [...issues, ...todos];
 }
 
+let ahead: { key: string; events: CalendarEvent[] } | undefined;
+/**
+ * The events of the next days. Working out a long series takes a while, so it
+ * is done again only for another day or after a calendar changed.
+ */
+function eventsAhead(root: string, folder: string, today: string) {
+  const key = [
+    root,
+    folder,
+    today,
+    Intl.DateTimeFormat().resolvedOptions().timeZone,
+    calendarStamp(root, folder),
+  ].join("\n");
+  if (ahead?.key === key) return ahead.events;
+  const { events, problems } = calendarEvents(
+    root,
+    folder,
+    today,
+    moveDay(today, AHEAD_DAYS),
+  );
+  // A file that can't be read now can be back at the next check.
+  ahead = problems.length ? undefined : { key, events };
+  return events;
+}
+
 export function remindersBetween(
   root: string,
   dbPath: string,
@@ -59,12 +84,7 @@ export function remindersBetween(
   if (settings.remindEvents)
     found.push(
       ...dueEvents(
-        calendarEvents(
-          root,
-          settings.calendarFolder,
-          today,
-          moveDay(today, AHEAD_DAYS),
-        ).events,
+        eventsAhead(root, settings.calendarFolder, today),
         since,
         now,
         settings.remindWorkAt || "09:00",

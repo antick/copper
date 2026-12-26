@@ -13,8 +13,10 @@ import {
   wallIn,
   type Zone,
   type Zones,
+  zoneBlocks,
   zoneLines,
   zoneNamed,
+  zoneRules,
 } from "./calendar-zones";
 
 /**
@@ -431,6 +433,9 @@ const HEAD = [
   "CALSCALE:GREGORIAN",
 ];
 
+const zoneParameter = (name: string) =>
+  /[:;,]/.test(name) ? `"${name}"` : name;
+
 /** A repeated time keeps its zone, so that it stays at the same hour. */
 function writeMoment(
   name: string,
@@ -443,8 +448,7 @@ function writeMoment(
   if (zone === null) return `${name}:${stamp(wallOf(time))}`;
   if (!zone || zone.name === "UTC" || zone.unknown)
     return `${name}:${stamp(instant)}Z`;
-  const id = /[:;,]/.test(zone.name) ? `"${zone.name}"` : zone.name;
-  return `${name};TZID=${id}:${stamp(wallIn(zone, instant))}`;
+  return `${name};TZID=${zoneParameter(zone.name)}:${stamp(wallIn(zone, instant))}`;
 }
 
 function alarmLines(minutes: number, title: string) {
@@ -776,6 +780,38 @@ export function isCalendarText(source: string): boolean {
 export const countEvents = (source: string) =>
   new Set(blocksOf(unfold(source)).map(uidOf)).size;
 
+/**
+ * The name under which a zone can be in a file. Two programs can give one name
+ * to zones that differ, and then the second one gets a number.
+ */
+function freeZoneName(
+  lines: readonly string[],
+  zone: { name: string; lines: readonly string[] },
+): { id: string; free: boolean } {
+  const there = new Map(
+    zoneBlocks(lines).map((block) => [block.name, zoneRules(block.lines)]),
+  );
+  const own = zoneRules(zone.lines);
+  for (let count = 1; ; count += 1) {
+    const id = count === 1 ? zone.name : `${zone.name} ${count}`;
+    const rules = there.get(id);
+    if (rules === undefined) return { id, free: true };
+    // A name that every computer knows means the same everywhere.
+    if (rules === own || !zoneNamed(id).unknown) return { id, free: false };
+  }
+}
+/** Writes a line of an event with the new name of its zone. */
+function inZone(line: string, names: ReadonlyMap<string, string>): string {
+  const old = readProperty(line)?.params.TZID;
+  const next = old === undefined ? undefined : names.get(old);
+  return next === undefined || next === old
+    ? line
+    : line.replace(
+        /;TZID=("[^"]*"|[^;:]*)/i,
+        () => `;TZID=${zoneParameter(next)}`,
+      );
+}
+
 /** Adds the events of a file to another. The same event is replaced. */
 export function mergeCalendars(into: string, sources: readonly string[]) {
   let lines = into.trim() ? unfold(into) : [...HEAD, "END:VCALENDAR"];
@@ -790,17 +826,18 @@ export function mergeCalendars(into: string, sources: readonly string[]) {
       ),
     );
     const zones: string[] = [];
-    let zone: string[] | null = null;
-    for (const line of from) {
-      const mark = line.trim().toUpperCase();
-      if (mark === "BEGIN:VTIMEZONE") zone = [];
-      zone?.push(line);
-      if (mark === "END:VTIMEZONE" && zone) {
-        const id = zone.find((item) => /^TZID/i.test(item));
-        if (id && !lines.some((item) => item.trim() === id.trim()))
-          zones.push(...zone);
-        zone = null;
-      }
+    const names = new Map<string, string>();
+    for (const zone of zoneBlocks(from)) {
+      const name = freeZoneName([...lines, ...zones], zone);
+      names.set(zone.name, name.id);
+      if (name.free)
+        zones.push(
+          "BEGIN:VTIMEZONE",
+          ...zone.lines.map((line) =>
+            /^TZID\b/i.test(line.trim()) ? `TZID:${name.id}` : line,
+          ),
+          "END:VTIMEZONE",
+        );
     }
     const end = lastLine(lines);
     if (end < 0) throw new Error("This is not a calendar file");
@@ -808,7 +845,9 @@ export function mergeCalendars(into: string, sources: readonly string[]) {
       end,
       0,
       ...zones,
-      ...blocks.flatMap((block) => from.slice(block.from, block.to + 1)),
+      ...blocks.flatMap((block) =>
+        from.slice(block.from, block.to + 1).map((line) => inZone(line, names)),
+      ),
     );
   }
   return join(lines);

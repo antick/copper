@@ -55,6 +55,15 @@ export function calendarFiles(root: string, folder: string): string[] {
     .map((name) => `${folder}/${name}`);
 }
 
+/** Changes when a calendar is added, removed or written. */
+export const calendarStamp = (root: string, folder: string): string =>
+  calendarFiles(root, folder)
+    .map((file) => {
+      const { mtimeMs, size } = fs.statSync(resolveInVault(root, file));
+      return `${file}:${mtimeMs}:${size}`;
+    })
+    .join("\n");
+
 /** Reading a large calendar again for each view would be slow. */
 const texts = new Map<string, { stamp: string; text: string }>();
 function calendarText(root: string, file: string): string {

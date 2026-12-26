@@ -170,13 +170,7 @@ const known = new Map<string, Zone>();
 /** The zones that a file describes. Takes its unfolded lines. */
 export function readZones(lines: readonly string[]): Zones {
   const zones = new Map<string, Zone>();
-  let from = -1;
-  for (const [at, line] of lines.entries()) {
-    const mark = line.trim().toUpperCase();
-    if (mark === "BEGIN:VTIMEZONE") from = at;
-    if (mark !== "END:VTIMEZONE" || from < 0) continue;
-    const own = lines.slice(from + 1, at);
-    from = -1;
+  for (const { lines: own } of zoneBlocks(lines)) {
     const text = own.join("\n");
     let zone = known.get(text);
     if (!zone) {
@@ -188,6 +182,33 @@ export function readZones(lines: readonly string[]): Zones {
   }
   return zones;
 }
+
+/** The descriptions of zones in a file, without their BEGIN and END. */
+export function zoneBlocks(lines: readonly string[]) {
+  const blocks: { name: string; lines: string[] }[] = [];
+  let from = -1;
+  for (const [at, line] of lines.entries()) {
+    const mark = line.trim().toUpperCase();
+    if (mark === "BEGIN:VTIMEZONE") from = at;
+    if (mark !== "END:VTIMEZONE" || from < 0) continue;
+    const own = lines.slice(from + 1, at);
+    from = -1;
+    const name = own.map(zoneName).find(Boolean);
+    if (name) blocks.push({ name, lines: own });
+  }
+  return blocks;
+}
+const zoneName = (line: string) =>
+  /^TZID(?:;[^:]*)?:(.*)$/i.exec(line.trim())?.[1]?.trim();
+
+/** What a description says about the clock, without names and dates of editing. */
+export const zoneRules = (lines: readonly string[]) =>
+  lines
+    .map((line) => line.trim().toUpperCase())
+    .filter((line) =>
+      /^(BEGIN|END|DTSTART|TZOFFSETFROM|TZOFFSETTO|RRULE|RDATE)\b/.test(line),
+    )
+    .join("\n");
 function readZone(lines: readonly string[]): Zone {
   let name = "";
   let part: [string, string][] = [];
