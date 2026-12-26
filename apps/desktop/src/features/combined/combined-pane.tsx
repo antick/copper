@@ -23,9 +23,15 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { CopperEditor } from "@/features/editor/copper-editor";
 import { fileKeys } from "@/features/editor/file-keys";
 import { noteFinder } from "@/features/editor/note-finder";
+import { loadNoteLinks, noteLinks } from "@/features/editor/note-links";
 import { useVaultTree } from "@/features/file-tree/queries";
+import {
+  collectSupportedFilePaths,
+  type FileTreeNode,
+} from "@/features/file-tree/types";
 import { changeNote } from "@/features/library/change-note";
 import { useNoteList } from "@/features/search/queries";
+import { vaultKeys } from "@/features/vault/queries";
 import { requestApp } from "@/lib/app-requests";
 import { copper } from "@/lib/copper";
 import { indexSavedFile } from "@/lib/copper/index-saved";
@@ -229,8 +235,16 @@ function CombinedPage({
       showNotice({ text: `Couldn’t create the note: ${messageOf(cause)}` });
       return;
     }
-    if (!part.target)
-      await edit((text) => renamePart(text, part.at, `[[${file}]]`));
+    if (!part.target) {
+      const files = collectSupportedFilePaths(
+        queryClient.getQueryData<FileTreeNode>(vaultKeys.tree(vaultId)),
+      );
+      const links = await loadNoteLinks(vaultId, [...files, created]).catch(
+        () => noteLinks([]),
+      );
+      const link = links.write(path, created);
+      await edit((text) => renamePart(text, part.at, link));
+    }
     // A file name can’t hold every sign that a link can.
     else if (part.target.replace(/\.md$/i, "") !== place)
       await edit((text) =>

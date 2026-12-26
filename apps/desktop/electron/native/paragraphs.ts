@@ -1,9 +1,10 @@
 import { foldText } from "../../shared/find-lines";
+import { wikiNamer } from "../../shared/link-namer";
 import { noteParagraphs } from "../../shared/note-blocks";
 import { fitsWikiLink } from "../../shared/note-links";
 import type { ParagraphSuggestion } from "../../shared/paragraph-suggestion";
 import { openIndex } from "./index/db";
-import { linkableNotes, wikiNamer } from "./note-links";
+import { linkableNotes } from "./note-links";
 import { searchNotes } from "./search";
 
 const LIMIT = 12;

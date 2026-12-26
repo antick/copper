@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { noteLinks } from "@/features/editor/note-links";
 import {
   partAsNote,
   relinked,
@@ -12,6 +13,10 @@ import { formulaAt, formulaSource } from "@/features/formulas/formula-editor";
 import { fillTemplate, templateQuestions } from "@/features/templates/template";
 import { checkNote, fixNote } from "../../../shared/check-note";
 
+const note = (path: string) => ({
+  path,
+  title: path.replace(/^.*\/|\.md$/g, ""),
+});
 const messages = (text: string) =>
   checkNote(text).map(({ message, target }) => [message, target?.name]);
 
@@ -91,12 +96,22 @@ describe("moving parts of notes", () => {
     expect(withPart("one\n\n\n", "\ntwo\n")).toBe("one\n\ntwo\n");
     expect(withPart("", "two")).toBe("two\n");
     expect(withoutProperties("---\na: 1\n---\n\nx")).toBe("x");
+    const all = noteLinks(
+      [
+        "Old.md",
+        "New.md",
+        "Other.md",
+        "Work/Old plan.md",
+        "Done/New one.md",
+      ].map(note),
+    );
     expect(
       relinked(
         "[[Old|x]] [[Old#H]] [[Other]] `[[Old]]`",
         "a.md",
         "Old.md",
         "New.md",
+        all,
       ),
     ).toBe("[[New|x]] [[New#H]] [[Other]] `[[Old]]`");
     expect(
@@ -104,10 +119,11 @@ describe("moving parts of notes", () => {
         "[see](../Work/Old%20plan.md#Goals) [a](Old%20plan.md) ![](<../Work/Old plan.md>) [[Work/Old plan]]",
         "Daily/today.md",
         "Work/Old plan.md",
-        "Done/New.md",
+        "Done/New one.md",
+        all,
       ),
     ).toBe(
-      "[see](../Done/New.md#Goals) [a](Old%20plan.md) ![](../Done/New.md) [[New]]",
+      "[see](../Done/New%20one.md#Goals) [a](Old%20plan.md) ![](../Done/New%20one.md) [[New one]]",
     );
     expect(relocated("[a](x.md)", "a/n.md", "a/m.md")).toBe("[a](x.md)");
   });
@@ -162,4 +178,27 @@ it("finds the formula at the cursor", () => {
   expect(formulaAt(doc, 16)).toMatchObject({ latex: "", from: 16, to: 16 });
   expect(formulaSource(" y ", true)).toBe("$$\ny\n$$");
   expect(formulaSource("y", false)).toBe("$y$");
+});
+
+it("tells notes with the same name apart", () => {
+  const paths = [
+    "Plan.md",
+    "Old/Plan.md",
+    "Home/Index.md",
+    "Work/Index.md",
+    "Work/a#b.md",
+  ];
+  const links = noteLinks(paths.map(note));
+  const text = "[[Plan]] [[Old/Plan]] [[Old/Plan#Goals|goals]]";
+  const next = relinked(text, "n.md", "Old/Plan.md", "Work/Index.md", links);
+  expect(next).toBe("[[Plan]] [[Work/Index]] [[Work/Index#Goals|goals]]");
+  expect(links.find("Work/Index")).toBe("Work/Index.md");
+  expect(links.write("n.md", "Work/Index.md")).toBe("[[Work/Index|Index]]");
+  // This name would end the link too early.
+  expect(links.write("Home/n.md", "Work/a#b.md")).toBe(
+    "[a#b](../Work/a%23b.md)",
+  );
+  expect(
+    relinked("[[Old/Plan]]", "n.md", "Old/Plan.md", "Work/a#b.md", links),
+  ).toBe("[Old/Plan](Work/a%23b.md)");
 });

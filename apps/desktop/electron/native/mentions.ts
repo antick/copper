@@ -1,4 +1,5 @@
 import path from "node:path";
+import { wikiNamer } from "../../shared/link-namer";
 import {
   type MentionSnippet,
   readMentions,
@@ -9,7 +10,7 @@ import { linkTarget, relativePath } from "../../shared/vault-links";
 import { backlinksFor } from "./backlinks";
 import { readFile, saveFile } from "./files/service";
 import { openIndex } from "./index/db";
-import { linkableNotes, wikiNamer } from "./note-links";
+import { linkableNotes } from "./note-links";
 import { visibleFolders, visibleNotes } from "./visible-notes";
 
 export interface NoteMention {

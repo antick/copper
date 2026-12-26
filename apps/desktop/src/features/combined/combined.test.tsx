@@ -141,3 +141,20 @@ it("keeps notes with the same name apart", () => {
     "---\ncombined: true\n---\n\n- [[A/Plan|Plan]]\n- [[B/Plan|Plan]]\n- [[Other]]\n",
   );
 });
+
+it("names the folder of a note, as another one can have its name", () => {
+  expect(combinedContents(["A/Plan.md"])).toContain("- [[A/Plan|Plan]]\n");
+});
+
+it("links a planned note to the new file when the name is there already", async () => {
+  files.set("Other/Calm.md", "Another calm\n");
+  files.set("Books/One.md", "---\ncombined: true\n---\n\n- Calm\n");
+  show("Books/One.md");
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Create the note" }),
+  );
+  await waitFor(() =>
+    expect(files.get("Books/One.md")).toContain("- [[Books/Calm|Calm]]\n"),
+  );
+  expect(await screen.findByText("Editor of Books/Calm.md")).toBeVisible();
+});

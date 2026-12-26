@@ -2,6 +2,7 @@ import type { EditorView } from "@codemirror/view";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { showNotice } from "@/components/shell/notice";
+import { loadNoteLinks } from "@/features/editor/note-links";
 import {
   chosenPart,
   partAsNote,
@@ -89,7 +90,8 @@ export function useSectionMoves({
       onSubmit: async (name) => {
         const target = newPath(name);
         await create(target, partAsNote(part, path, target));
-        replacePart(editor, part, `[[${fileStem(target)}]]`);
+        const links = await loadNoteLinks(vaultId, [...files(), target]);
+        replacePart(editor, part, links.write(path, target));
         await refresh();
         done(`Moved to “${fileStem(target)}”.`, target);
       },
@@ -185,6 +187,7 @@ export function useSectionMoves({
     )
       return;
     const made = new Set<string>();
+    const known = files();
     for (const part of parts) {
       const target = newPath(part.title || fileStem(path), made);
       await create(
@@ -193,9 +196,10 @@ export function useSectionMoves({
       );
       made.add(target);
     }
+    const names = await loadNoteLinks(vaultId, [...known, ...made]);
     if (editor.state.doc.toString() !== source)
       throw new Error("The note changed meanwhile, so its text stays here.");
-    const links = [...made].map((target) => `- [[${fileStem(target)}]]`);
+    const links = [...made].map((target) => `- ${names.write(path, target)}`);
     editor.dispatch({
       changes: {
         from: 0,
@@ -215,6 +219,7 @@ export function useSectionMoves({
       "Merge",
       async (target) => {
         await flushOpenDocuments(vaultId);
+        const links = await loadNoteLinks(vaultId, files());
         const [source] = await copper.files.read(vaultId, path);
         const title = fileStem(path);
         const body = withoutProperties(source).trim();
@@ -231,7 +236,7 @@ export function useSectionMoves({
         let failed = 0;
         for (const place of places)
           await changeNote(queryClient, vaultId, place, (contents) =>
-            relinked(contents, place, path, target),
+            relinked(contents, place, path, target, links),
           ).catch(() => {
             failed += 1;
           });

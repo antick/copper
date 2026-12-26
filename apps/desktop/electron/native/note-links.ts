@@ -2,7 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { kindOfName } from "../../shared/file-kinds";
 import { JOURNAL_DIR } from "../../shared/journal";
-import { changeLinks, fitsWikiLink } from "../../shared/note-links";
+import { wikiNamer } from "../../shared/link-namer";
+import { changeLinks } from "../../shared/note-links";
 import {
   relativePath,
   resolveVaultPath,
@@ -19,30 +20,6 @@ export interface IndexedNote {
 }
 
 const stemOf = (notePath: string) => path.posix.parse(notePath).name;
-/** Wiki links leave out `.md` but need any other extension. */
-const withoutMd = (notePath: string) => notePath.replace(/\.md$/i, "");
-
-/**
- * Names notes in wiki links: the file name when only one note answers to it,
- * and the Vault path otherwise. Null when the name can't stand in a wiki link.
- */
-export function wikiNamer(notes: readonly IndexedNote[]) {
-  const owners = new Map<string, Set<string>>();
-  for (const note of notes)
-    for (const name of [stemOf(note.path), note.title]) {
-      const key = name.toLowerCase();
-      const found = owners.get(key);
-      if (found) found.add(note.path);
-      else owners.set(key, new Set([note.path]));
-    }
-  return (notePath: string, usePath = false): string | null => {
-    const stem = stemOf(notePath);
-    const alone = (owners.get(stem.toLowerCase())?.size ?? 0) <= 1;
-    const name = alone && !usePath ? stem : withoutMd(notePath);
-    return fitsWikiLink(name) ? name : null;
-  };
-}
-
 /** Notes a wiki link can lead to. Journal entries have no names of their own. */
 export function linkableNotes(dbPath: string): IndexedNote[] {
   const db = openIndex(dbPath);

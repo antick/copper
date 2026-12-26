@@ -7,8 +7,8 @@ import {
   noteHeadings,
 } from "@/features/editor/extensions/note-headings";
 import { markdownHeadings } from "@/features/editor/heading-resolver";
-import { fileStem } from "@/lib/paths";
-import { changeLinks, fitsWikiLink } from "../../../shared/note-links";
+import type { NoteLinks } from "@/features/editor/note-links";
+import { changeLinks } from "../../../shared/note-links";
 import { relativePath, resolveVaultPath } from "../../../shared/vault-links";
 
 const PROPERTIES = /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/;
@@ -124,26 +124,27 @@ export function splitParts(
   };
 }
 
-/** Points links to one note at another one. `place` is the note with the links. */
+/**
+ * Points links to one note at another one. `place` is the note with the links.
+ * Links that only share the name, but open another note, stay.
+ */
 export function relinked(
   text: string,
   place: string,
   from: string,
   target: string,
+  { find, name }: Pick<NoteLinks, "find" | "name">,
 ): string {
   const bare = from.replace(/\.md$/i, "");
-  const old = new Set([bare, fileStem(bare)].map((name) => name.toLowerCase()));
-  const to = fileStem(target);
   const folder = place.split("/").slice(0, -1).join("/");
+  const destination = relativePath(place, target);
   return changeLinks(text, {
     wiki: (note) =>
-      old.has(note.replace(/\.md$/i, "").toLowerCase()) && fitsWikiLink(to)
-        ? to
-        : null,
+      find(note) === from ? (name(target) ?? { destination }) : null,
     // The extension can be missing from a link too.
     path: (path) =>
       [from, bare].includes(resolveVaultPath(folder, path) ?? "")
-        ? relativePath(place, target)
+        ? destination
         : null,
   });
 }

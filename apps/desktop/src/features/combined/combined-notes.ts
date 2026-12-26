@@ -4,13 +4,11 @@ import { COMBINED } from "../../../shared/note-parts";
 
 /** A note that lists other notes, to write them as one page. */
 export function combinedContents(paths: readonly string[]): string {
-  const stems = paths.map(fileStem);
-  const links = paths.map((path, at) => {
-    const stem = stems[at] ?? "";
-    // Two notes with one name need their folder too.
-    return stems.indexOf(stem) === stems.lastIndexOf(stem)
-      ? `- [[${stem}]]`
-      : `- [[${path.replace(/\.(md|markdown)$/i, "")}|${stem}]]`;
+  const links = paths.map((path) => {
+    // Another note can have the same name, so the folder is in the link.
+    const place = path.replace(/\.(md|markdown)$/i, "");
+    const stem = fileStem(path);
+    return place === stem ? `- [[${stem}]]` : `- [[${place}|${stem}]]`;
   });
   return `---\n${COMBINED}: true\n---\n\n${links.join("\n")}\n`;
 }

@@ -1,4 +1,5 @@
 import path from "node:path";
+import { wikiNamer } from "../../shared/link-namer";
 import {
   changeTodoLine,
   findTodoLine,
@@ -12,7 +13,7 @@ import { CopperError } from "./errors";
 import type { DiskRevision } from "./files/revision";
 import { readFile, saveFile } from "./files/service";
 import { openIndex } from "./index/db";
-import { linkableNotes, wikiNamer } from "./note-links";
+import { linkableNotes } from "./note-links";
 import { createIssue } from "./tasks/service";
 import type { TaskIssue } from "./tasks/types";
 import { visibleFolders, visibleNotes } from "./visible-notes";
