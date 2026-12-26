@@ -30,6 +30,7 @@ describe("mentions in text", () => {
     const kept = [
       "---\ntitle: Plan\n---",
       "# Plan",
+      "## Use `x` in Plan",
       "[[Plan]] ![[Plan]] [Plan](x.md) [the Plan][ref]",
       "`Plan` https://example.com/Plan #Plan Plans re-Plan",
       "[ref]: Plan.md",
@@ -56,6 +57,11 @@ describe("mentions in text", () => {
       match: "plan",
       after: " again, plan",
     });
+    expect(readMentions("`Plan` and [[Plan]], then Plan.", ["Plan"])).toEqual({
+      before: "`Plan` and [[Plan]], then ",
+      match: "Plan",
+      after: ".",
+    });
   });
 });
 
@@ -81,13 +87,16 @@ describe("mentions in a Vault", () => {
 
   it("links mentions and keeps the words as written", () => {
     write("Garden plan.md", "");
-    write("a.md", "Garden plan, the garden plan.\n\n| garden plan |\n| - |\n");
+    write(
+      "a.md",
+      "Garden plan, the garden plan.\n\n| garden plan |\n| - |\n| [[A]] garden plan [[B]] |\n| `a` garden plan `b` |\n",
+    );
     indexVault(db, root);
     expect(
       linkMentions(root, db, "Garden plan.md", ["a.md", "missing.md"]),
     ).toEqual({ linked: ["a.md"], failed: 1 });
     expect(read("a.md")).toBe(
-      "[[Garden plan]], the [[Garden plan|garden plan]].\n\n| [[Garden plan\\|garden plan]] |\n| - |\n",
+      "[[Garden plan]], the [[Garden plan|garden plan]].\n\n| [[Garden plan\\|garden plan]] |\n| - |\n| [[A]] [[Garden plan\\|garden plan]] [[B]] |\n| `a` [[Garden plan\\|garden plan]] `b` |\n",
     );
     indexVault(db, root);
     expect(unlinkedMentions(root, db, "Garden plan.md")).toEqual([]);

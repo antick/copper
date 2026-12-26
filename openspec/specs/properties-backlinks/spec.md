@@ -76,6 +76,11 @@ it, and SHALL turn those mentions into links on request.
 - **WHEN** the user links the mentions of several notes
 - **THEN** Copper asks first, keeps the words as written, and says how many notes changed and failed
 
+#### Scenario: Mention in a table
+
+- **WHEN** a mention in a table becomes a link
+- **THEN** the table keeps its cells, also between other links or code in the same cell
+
 #### Scenario: Left out
 
 - **WHEN** a note is archived, hidden, a template or a Journal entry
