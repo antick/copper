@@ -166,7 +166,10 @@ export function openCapture(): void {
     win = createWindow();
     return;
   }
-  win.webContents.send(CAPTURE_SHOW_CHANNEL, captureState());
+  win.webContents.send(CAPTURE_SHOW_CHANNEL, {
+    ...captureState(),
+    open: win.isVisible(),
+  } satisfies CaptureState);
   win.show();
   win.focus();
 }

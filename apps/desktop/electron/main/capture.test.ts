@@ -179,6 +179,10 @@ it("stays ready behind other windows and leaves with the last one", async () => 
   openCapture();
   expect(windows()).toHaveLength(2);
   expect(capture.visible).toBe(true);
+  openCapture();
+  expect(
+    capture.webContents.send.mock.calls.map(([, state]) => state.open),
+  ).toEqual([false, true]);
   // An open capture window outlives the main one, a hidden one does not.
   main.destroy();
   expect(capture.destroyed).toBe(false);

@@ -160,6 +160,17 @@ it("forgets untouched copied text when the desktop closed the window", async () 
   expect(await box()).toHaveValue("New!");
 });
 
+it("keeps untouched copied text when the window is already open", async () => {
+  mock.copiedText.mockResolvedValueOnce("A quote");
+  open();
+  await waitFor(async () => expect(await box()).toHaveValue("A quote"));
+  act(() => show({ vault: { id: "v1", name: "Home" }, open: true }));
+  expect(await box()).toHaveValue("A quote");
+  // It still counts as untouched, so closing forgets it.
+  await userEvent.click(screen.getByRole("button", { name: /^Close/ }));
+  expect(await box()).toHaveValue("");
+});
+
 it("keeps unsaved text instead of copied text", async () => {
   localStorage.setItem("copper:capture-draft:v1", "Mine");
   mock.copiedText.mockResolvedValue("Copied");

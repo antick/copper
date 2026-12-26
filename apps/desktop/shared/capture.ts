@@ -7,6 +7,8 @@ export const wantsCapture = (args: readonly string[]) =>
 export interface CaptureState {
   /** The Vault an entry goes to: the one on screen, or the last one used. */
   vault: { id: string; name: string } | null;
+  /** The window was already open when it was asked to show. */
+  open?: boolean;
 }
 
 export interface CaptureShortcutState {

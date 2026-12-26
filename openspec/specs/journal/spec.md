@@ -421,6 +421,11 @@ off by default.
 - **WHEN** the window opens again and the clipboard has not changed since that text was offered
 - **THEN** the window starts empty
 
+#### Scenario: Shortcut while the window is open
+
+- **WHEN** the user presses the shortcut again while the window shows untouched copied text
+- **THEN** the text stays
+
 #### Scenario: Private text
 
 - **WHEN** the window closes without a change to the filled-in text, or a password manager marked the

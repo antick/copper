@@ -94,8 +94,9 @@ export function CaptureWindow() {
         setFilled("");
         setText(id ? (localStorage.getItem(draftKey(id)) ?? "") : "");
       }
-      // The desktop can close the window too, which only hides it.
-      if (current.current.filled) {
+      // The desktop can close the window too, which only hides it. A window
+      // that is still open keeps what it shows.
+      if (current.current.filled && !next.open) {
         setFilled("");
         setText("");
       }
