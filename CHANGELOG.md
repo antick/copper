@@ -27,6 +27,12 @@
 - Calculations read names of several words, `10% off 250`, `5% on 200`, `15 as % of 60`, `5k`, `3 million`, rates such as `$25/h * 8 h`, and `255 in hex`. Copper suggests names with their values.
 - Turn on **Currency rates** in Settings → Editor to convert money, such as `€100 in USD`. Copper stores the rate in the line, so the answer never changes later.
 - Start a line of a calculation with `?` to write a question, and choose **Ask AI** to turn it into a formula. Copper works out the answer itself.
+- Make your own Focus plans, such as 50 minutes of focus, a 10 minute break and 50 more minutes. Reorder, duplicate and rename them in Focus → Settings. The timer shows every step of the plan or Pomodoro, and the notification names the next one.
+- Let breaks or focus start by themselves in Focus → Settings, and choose a sound for the end of a step and of a plan. These are off until you turn them on.
+- Copy, cut, paste and duplicate board cards with the arrows between them, also between boards. Text from another app becomes a card.
+- Board cards snap to the grid and line up with other cards, with guide lines while you move them. Turn this off with the magnet button.
+- Save a whole board as a PNG or SVG picture, or copy it as a picture.
+- Build a mind map with the keyboard. `Tab` adds a connected card and `Shift+Enter` adds one beside it with the same parent.
 - Choose an accent color for all themes in Settings → Appearance.
 - [Work across notes](docs/linked-reading.md) with pinned previews, contextual backlinks, Vault search previews, reading positions and colored tab groups.
 - Fold sections and follow numbered equation references in reading mode. Export selected notes in a folder to one HTML document or PDF with linked contents.

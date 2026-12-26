@@ -42,13 +42,13 @@ Numbers in brackets refer to the agreed list. Each task includes its tests, prev
 
 ## 6. Focus
 
-- [ ] 6.1 Plans, editor and timer steps [59, 60, 64], verified by model and view tests
-- [ ] 6.2 Automatic starts, notifications and sounds [61, 62, 63], verified by model and provider tests
+- [x] 6.1 Plans, editor and timer steps [59, 60, 64], verified by model and view tests
+- [x] 6.2 Automatic starts, notifications and sounds [61, 62, 63], verified by model and provider tests
 
 ## 7. Boards
 
-- [ ] 7.1 Copy, paste, duplicate and snapping [65, 66], verified by board tests
-- [ ] 7.2 Export, copy as image and mind map keys [67, 68, 69], verified by board tests and in Chromium
+- [x] 7.1 Copy, paste, duplicate and snapping [65, 66], verified by board tests
+- [x] 7.2 Export, copy as image and mind map keys [67, 68, 69], verified by board tests and in Chromium
 
 ## 8. PDF reader and app
 

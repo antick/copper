@@ -16,6 +16,7 @@ import {
 import { beforeEach, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { BoardEdge, BoardNode } from "@/features/boards/board-flow";
+import { requestBoardItem } from "@/features/boards/board-item-requests";
 import { BoardView } from "@/features/boards/board-view";
 import { flushOpenDocuments } from "@/lib/copper/events";
 
@@ -374,4 +375,114 @@ it("offers no files from hidden folders", async () => {
   const files = await screen.findByRole("list", { name: "Files" });
   await waitFor(() => expect(files).toHaveTextContent("Trips"));
   expect(files).not.toHaveTextContent("Private");
+});
+
+const frame = () => document.querySelector(".copper-board") as HTMLElement;
+function clipboard(type: "copy" | "cut" | "paste", text = "") {
+  const data = new Map([["text/plain", text]]);
+  const event = Object.assign(
+    new Event(type, { bubbles: true, cancelable: true }),
+    {
+      clipboardData: {
+        getData: (key: string) => data.get(key) ?? "",
+        setData: (key: string, value: string) => data.set(key, value),
+      },
+    },
+  );
+  act(() => {
+    frame().dispatchEvent(event);
+  });
+  return data.get("text/plain") ?? "";
+}
+
+it("pastes copied cards with their arrow as one undo step", async () => {
+  const user = await setup();
+  change(
+    { type: "select", id: "in", selected: true },
+    { type: "select", id: "out", selected: true },
+  );
+  const text = clipboard("copy");
+  clipboard("paste", text);
+  expect(ids()).toHaveLength(5);
+  expect(flow().edges).toHaveLength(2);
+  const [, copy] = flow().edges ?? [];
+  expect(ids()?.slice(3)).toEqual([copy.source, copy.target]);
+  await user.click(screen.getByRole("button", { name: "Undo" }));
+  expect(ids()).toEqual(["g", "in", "out"]);
+  clipboard("paste", "Call the hotel");
+  expect(flow().nodes?.at(-1)?.data.card).toMatchObject({
+    type: "text",
+    text: "Call the hotel",
+  });
+  change({ type: "select", id: "g", selected: true });
+  // A group takes its cards with it.
+  clipboard("cut");
+  expect(ids()).toEqual(["out"]);
+});
+
+it("adds a child with Tab and a sibling with Shift and Enter", async () => {
+  await setup();
+  change({ type: "select", id: "out", selected: true });
+  fireEvent.keyDown(screen.getByTestId("out"), { key: "Tab" });
+  const child = flow().nodes?.at(-1);
+  expect(child?.selected).toBe(true);
+  expect(flow().edges?.at(-1)).toMatchObject({
+    source: "out",
+    target: child?.id,
+  });
+  expect(
+    screen.getByTestId(child?.id ?? "").querySelector("textarea"),
+  ).not.toBeNull();
+  const field = screen.getByLabelText("Card text");
+  fireEvent.change(field, { target: { value: "First idea" } });
+  fireEvent.keyDown(field, { key: "Escape" });
+  expect(flow().nodes?.at(-1)?.data.card.text).toBe("First idea");
+  fireEvent.keyDown(screen.getByTestId(child?.id ?? ""), {
+    key: "Enter",
+    shiftKey: true,
+  });
+  expect(flow().edges?.at(-1)).toMatchObject({
+    source: "out",
+    target: flow().nodes?.at(-1)?.id,
+  });
+  // The first undo takes the card and its arrow.
+  fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+  expect(flow().nodes).toHaveLength(4);
+  expect(flow().edges).toHaveLength(2);
+  change({ type: "select", id: child?.id ?? "", selected: false });
+  const tab = new KeyboardEvent("keydown", {
+    key: "Tab",
+    bubbles: true,
+    cancelable: true,
+  });
+  frame().dispatchEvent(tab);
+  expect(tab.defaultPrevented).toBe(false);
+});
+
+it("lines up a dragged card and keeps the choice to snap", async () => {
+  const user = await setup();
+  const drag = (x: number, y: number, dragging = true) =>
+    change({ type: "position", id: "out", position: { x, y }, dragging });
+  act(() => flow().onNodeDragStart?.({} as never, {} as never, []));
+  drag(504, 23);
+  // The other card is 20 below the top.
+  expect(at("out")).toEqual({ x: 504, y: 20 });
+  drag(504, 23, false);
+  expect(at("out")).toEqual({ x: 504, y: 20 });
+  const snap = screen.getByRole("button", {
+    name: "Snap to the grid and other cards",
+  });
+  await user.click(snap);
+  expect(flow().snapToGrid).toBe(false);
+  drag(504, 23);
+  expect(at("out")).toEqual({ x: 504, y: 23 });
+  expect(localStorage.getItem("copper:board-snap")).toBe("off");
+});
+
+it("selects the card that a search result asks for", async () => {
+  requestBoardItem("v", "b.canvas", "out");
+  await setup();
+  await waitFor(() =>
+    expect(flow().nodes?.find(({ selected }) => selected)?.id).toBe("out"),
+  );
 });

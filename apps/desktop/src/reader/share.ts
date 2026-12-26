@@ -21,6 +21,8 @@ export async function share(
   if (action === "Save PDF") return window.print();
   const base = name.replace(/\.(md|markdown)$/i, "");
   const copy = article.cloneNode(true) as HTMLElement;
+  for (const answer of copy.querySelectorAll(".calc-answer"))
+    answer.replaceWith(` = ${answer.textContent}`);
   for (const extra of copy.querySelectorAll(
     "button,.reader-lines,.diagram-problem[hidden],.diagram-source[hidden]",
   ))
@@ -78,7 +80,8 @@ export async function share(
         backgroundColor:
           getComputedStyle(article).getPropertyValue("--editor-bg"),
         filter: (n) =>
-          n.nodeName !== "BUTTON" &&
+          (n.nodeName !== "BUTTON" ||
+            (n as Element).classList.contains("calc-answer")) &&
           !(n instanceof HTMLElement && n.classList.contains("diagram-tools")),
         pixelRatio: 1,
         skipFonts: true,
