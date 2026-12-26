@@ -717,12 +717,22 @@ The user SHALL be able to open a short tour as an ordinary note with to-dos. Cop
 
 ### Requirement: Recordings
 
-The user SHALL be able to record sound in a note, pause it, and put it in the note as an attachment. A recording that runs while its note closes SHALL be saved. Only the main window SHALL get the microphone, and no window SHALL get a camera.
+The user SHALL be able to record sound in a note, pause it, and put it in the note as an attachment. The sound SHALL be written to the file while the recording runs, so that its length has no limit in memory. A recording SHALL go on while the user works in other notes, and SHALL end and be saved when the Vault closes. Only the main window SHALL get the microphone, and no window SHALL get a camera.
 
 #### Scenario: Stop
 
 - **WHEN** the user stops a recording
 - **THEN** the sound is in the attachments folder and plays in the note
+
+#### Scenario: Other note
+
+- **WHEN** the user opens or edits another note while a recording runs
+- **THEN** the recording goes on, and its link goes into the note where it started
+
+#### Scenario: Disk is full for a while
+
+- **WHEN** a part of the sound can't be written
+- **THEN** Copper says so, keeps that part and tries again
 
 ### Requirement: Fact cards
 

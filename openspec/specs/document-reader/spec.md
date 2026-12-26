@@ -136,7 +136,7 @@ A file opened outside a Vault SHALL show its properties in a section that can be
 
 ### Requirement: Tables and trees for data files
 
-CSV and TSV files SHALL open as a table that the user can sort, filter and edit, and an edit SHALL leave the other cells of the file as they are written. JSON and YAML files SHALL offer a tree with a search. Each file SHALL also open as text, and Copper SHALL remember the choice for each file type.
+CSV and TSV files SHALL open as a table that the user can sort, filter and edit, and an edit SHALL leave the other cells of the file as they are written. Copper SHALL find the sign between the cells, also with commas in numbers, and the user SHALL be able to choose another one. JSON and YAML files SHALL offer a tree with a search. Each file SHALL also open as text, and Copper SHALL remember the choice for each file type.
 
 #### Scenario: Edit one cell
 

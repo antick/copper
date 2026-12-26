@@ -47,6 +47,26 @@ Events SHALL be kept in `.ics` files in a folder that the user chooses. Copper S
 - **WHEN** the user changes an event that another app wrote with lines of its own
 - **THEN** these lines stay in the file
 
+#### Scenario: Zone with a name of its own
+
+- **WHEN** a file names a time zone in its own way and describes its clock changes
+- **THEN** Copper shows the events at the right local time
+
+#### Scenario: Zone without a meaning
+
+- **WHEN** a file names a time zone that nothing explains
+- **THEN** the event shows the time as it is written and says that it can be wrong
+
+#### Scenario: Repeating event in another app
+
+- **WHEN** Copper saves an event in a named time zone
+- **THEN** the file describes the clock changes of that zone
+
+#### Scenario: Several calendars
+
+- **WHEN** the user adds an event and the folder has several calendars
+- **THEN** the dialog names the calendar, and the event is saved in that one
+
 ### Requirement: Calendar import and export
 
 The user SHALL be able to import a `.ics` file and to export all events as one `.ics` file. An event that is imported again SHALL replace the earlier one.
@@ -78,6 +98,16 @@ Copper SHALL show a notification at the reminder time of an event. The user SHAL
 
 - **WHEN** the chosen time comes and three issues or to-dos are due
 - **THEN** one notification names them
+
+#### Scenario: Hidden to-dos
+
+- **WHEN** a to-do that is due is in a hidden folder or in a template
+- **THEN** the notification leaves it out
+
+#### Scenario: Vault that was closed
+
+- **WHEN** the user closes the Vault
+- **THEN** Copper does not open it again to remind about it
 
 ### Requirement: Today page
 

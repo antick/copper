@@ -388,6 +388,11 @@ Copper SHALL let other apps on the computer read notes over MCP only after the u
 - **WHEN** an app with read access asks to create a note
 - **THEN** Copper refuses and no file is written
 
+#### Scenario: Hidden folder
+
+- **WHEN** an app names a note in a hidden folder by its path
+- **THEN** Copper refuses to read, create or change it
+
 #### Scenario: Change through an app
 
 - **WHEN** an app with full access changes a note

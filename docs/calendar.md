@@ -17,7 +17,7 @@ A date that you change here changes in the file of the item. A to-do keeps its l
 
 ## Events
 
-Events are saved in `Calendar/Events.ics` in your Vault. Other calendar apps can open this file. Copper shows every `.ics` file in the folder, each with its own color, and keeps lines that it does not know. Change the folder in **Settings → Workspace**.
+Events are saved in `Calendar/Events.ics` in your Vault. Other calendar apps can open this file. Copper shows every `.ics` file in the folder, each with its own color, and keeps lines that it does not know. With several calendars, choose where a new event goes. Change the folder in **Settings → Workspace**.
 
 An event can take whole days, repeat, have a reminder and hold notes. Write `[[Plan]]` in its notes to link to a note. **New note for it** creates a note that belongs to the event. The note keeps the id of the event as a property, so you can move and rename it.
 
@@ -26,6 +26,8 @@ When you change one event of a series, choose **Only this event** or **All event
 ## Import and export
 
 **Import a calendar…** copies an `.ics` file into the Vault. When you import a newer copy with the same name, its events are updated. **Export the calendar…** saves all events in one file.
+
+Times from other programs are shown in your own time zone. When a file does not explain its time zone, the event says so.
 
 Copper does not follow a calendar on the internet. Import the file again to see changes.
 

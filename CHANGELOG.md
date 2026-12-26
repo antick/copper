@@ -9,7 +9,7 @@
 - Put a live list of notes in a note with a `query` block. It follows your notes, and exports keep the results.
 - See your tags as a tree, click one to search, and rename a tag in every note with one undo.
 - The file tree lists every file. Files that Copper can't show get a page with buttons for another app and the folder. Select several files to move, archive or trash them, and undo a move.
-- Sort, filter and edit CSV and TSV files as tables. Fold and search JSON and YAML files as trees.
+- Sort, filter and edit CSV and TSV files as tables, and choose the sign between the cells. Fold and search JSON and YAML files as trees.
 - Play sound and video, also inside notes. Look at pictures, also SVG, with zoom and the next and previous picture. Show PDF pages, boards and data files in a note with `![[file]]`.
 - Open and save drawings in `.excalidraw.md` files.
 - Copper keeps up to 50 earlier versions of a note for 90 days, also without Git.
@@ -34,7 +34,7 @@
 - Set the text width and code size, justify text and reduce motion. Choose a high contrast theme, or make a theme from four colors.
 - **Check this Vault…** says what works in a Vault from another notes app and brings over its settings. A getting started note shows you around.
 - Move your settings to another computer in one file from **Settings → About & Diagnostics**.
-- Record sound in a note, show a note's properties as a fact card with a `card` block, and open recent notes from the Dock, the taskbar or the tray. Copper says when you clip a page that you saved before.
+- Record sound in a note, also for hours and while you work in other notes. Show a note's properties as a fact card with a `card` block, and open recent notes from the Dock, the taskbar or the tray. Copper says when you clip a page that you saved before.
 - Reading mode shows wiki links, `==highlights==`, sized pictures such as `![[map.png|300]]` and keyboard keys. It hides `%%comments%%` and block ids.
 - When another app changes the file you read, Copper keeps your place, marks what changed and goes to a change you can't see.
 - Find in reading mode marks every match, counts them and goes both ways. `Ctrl` or `⌘` with `+`, `-` and `0` changes only the text size.
