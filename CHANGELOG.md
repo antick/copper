@@ -75,6 +75,7 @@
 
 ### Fixed
 
+- Rename review and backlinks distinguish escaped backticks from code and skip indented examples. Formatted headings share numbering with plain headings. Annotation review identifies unreadable notes and keeps the rest available.
 - Copied links to repeated headings now reach the same section in editing and reading modes. A stray backtick in another paragraph no longer hides links from backlinks or rename review.
 - Backlinks and heading counts ignore wiki links inside code and show resolved links only on the intended note when filenames match.
 - Copied heading links open the intended section in reading mode. Double-clicking a search result pins it with one history entry. Open to review switches the destination pane to editing and shows the suggestion.
