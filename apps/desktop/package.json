@@ -15,6 +15,7 @@
     "postinstall": "electron-builder install-app-deps",
     "test": "vitest run --config vite.config.ts && vitest run --config vitest.native.config.ts",
     "test:startup": "node scripts/test-startup.mjs",
+    "test:export": "node scripts/test-export.mjs",
     "test:windows": "node scripts/test-note-windows.mjs",
     "test:speed": "node scripts/test-speed.mjs",
     "test:watch": "vitest --config vite.config.ts",

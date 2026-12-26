@@ -31,10 +31,12 @@ import {
 import {
   answerCommand,
   complain,
+  exportFolder,
+  exportInCopy,
   readWindowCommand,
   say,
 } from "./command-line";
-import { prepareExport, runExport } from "./export-job";
+import { runExport } from "./export-job";
 import { focusDesktop, miniAction } from "./focus";
 import { handleCommand, vaultRoot } from "./handlers";
 import { APP_IDENTITY, userDataPath } from "./identity";
@@ -190,9 +192,13 @@ ipcMain.handle("copper:open-external", openExternalLink);
 let main: BrowserWindow | undefined;
 const asked =
   exitCode === null ? readWindowCommand(app.getPath("userData")) : null;
-if (typeof asked === "number") app.exit(asked);
 const job = asked && typeof asked === "object" ? asked : null;
-if (job?.kind === "export") prepareExport();
+const elsewhere = job?.kind === "export" ? exportInCopy() : null;
+if (elsewhere !== null) process.exit(elsewhere);
+if (typeof asked === "number") app.exit(asked);
+// An open Copper is not disturbed by a browser with a place of its own.
+const folder = job?.kind === "export" && exportFolder();
+if (folder) app.setPath("sessionData", folder);
 const wanted =
   job?.kind === "open"
     ? job.link

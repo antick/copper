@@ -1,8 +1,7 @@
 /** Runs one export for the terminal in a window that nobody sees. */
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
-import { app, BrowserWindow, ipcMain } from "electron";
+import { BrowserWindow, ipcMain } from "electron";
 import { type ExportJob, exportArgument } from "../../shared/export-job";
 import type { AppCommand } from "../native/command-line/app-commands";
 import { indexPathFor } from "../native/index/db";
@@ -28,19 +27,6 @@ const READING = new Set([
   "list_note_todos",
   "load_settings",
 ]);
-
-/** Its own place for the browser, so that an open Copper is not disturbed. */
-export function prepareExport(): void {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "copper-export-"));
-  app.setPath("sessionData", folder);
-  app.on("quit", () => fs.rmSync(folder, { recursive: true, force: true }));
-  if (
-    process.platform === "linux" &&
-    !process.env.DISPLAY &&
-    !process.env.WAYLAND_DISPLAY
-  )
-    app.commandLine.appendSwitch("ozone-platform", "headless");
-}
 
 async function save(
   job: ExportJob,
