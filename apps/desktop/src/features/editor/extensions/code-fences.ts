@@ -56,7 +56,11 @@ function build(view: EditorView) {
       builder.add(
         line.from,
         line.from,
-        Decoration.line({ class: classes.join(" ") }),
+        Decoration.line({
+          class: classes.join(" "),
+          // Code is not prose, so its words are not mistakes.
+          attributes: { spellcheck: "false" },
+        }),
       );
     }
   }

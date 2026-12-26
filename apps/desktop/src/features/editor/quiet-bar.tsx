@@ -7,13 +7,9 @@ import {
   setQuietMode,
   useQuietMode,
 } from "@/features/editor/quiet-mode";
+import { countWords } from "../../../shared/count-words";
 
-const FRONTMATTER = /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/;
-const words = (view: EditorView) =>
-  view.state.doc
-    .toString()
-    .replace(FRONTMATTER, "")
-    .match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu)?.length ?? 0;
+const words = (view: EditorView) => countWords(view.state.doc.toString());
 
 /** The only controls on screen while writing quietly. */
 export function QuietBar({ view }: { view: EditorView }) {

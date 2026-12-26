@@ -5,6 +5,7 @@ import {
   createCopperEditor,
   setCopperEditorCalculations,
   setCopperEditorReadOnly,
+  setCopperEditorSpellCheck,
   syncCopperEditorDocument,
 } from "@/features/editor/create-editor";
 import { loadVaultImage } from "@/features/editor/load-vault-image";
@@ -39,7 +40,7 @@ export const JournalEditor = forwardRef<
   const { vaultId, value, label, placeholder, readOnly } = props;
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
-  const { attachmentFolder, calculations } = useSettings();
+  const { attachmentFolder, calculations, spellCheck } = useSettings();
   const latest = useRef({ ...props, attachmentFolder, calculations });
   latest.current = { ...props, attachmentFolder, calculations };
 
@@ -98,6 +99,9 @@ export const JournalEditor = forwardRef<
   useEffect(() => {
     if (view.current) setCopperEditorCalculations(view.current, calculations);
   }, [calculations]);
+  useEffect(() => {
+    if (view.current) setCopperEditorSpellCheck(view.current, spellCheck);
+  }, [spellCheck]);
   useEffect(() => {
     if (view.current) setCopperEditorReadOnly(view.current, Boolean(readOnly));
   }, [readOnly]);

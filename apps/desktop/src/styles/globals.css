@@ -552,6 +552,10 @@ textarea,
   font-size: var(--font-size-meta);
 }
 
+.copper-note-count {
+  font-variant-numeric: tabular-nums;
+}
+
 .copper-status-bar .copper-header-spacer {
   flex: 1;
 }

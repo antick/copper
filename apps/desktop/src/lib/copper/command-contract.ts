@@ -69,6 +69,9 @@ const settings = object({
   wrapping: boolean,
   formatBar: optional(boolean),
   calculations: optional(boolean),
+  spellCheck: optional(boolean),
+  currencyRates: optional(boolean),
+  accentColor: optional(text),
   attachmentFolder: text,
   libraryFolder: optional(text),
   templatesFolder: optional(text),
@@ -151,6 +154,7 @@ const commands: Record<string, Record<string, Rule>> = {
     action: (value) =>
       ["cut", "copy", "paste", "paste-plain"].includes(value as string),
   },
+  add_spelling_word: { word: text },
   list_recent_vaults: {},
   pick_vault_folder: {},
   open_vault: { path: text },

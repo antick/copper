@@ -64,6 +64,14 @@ blockquote.callout { background: #f6f4f0; border-left-color: #773e25; }
 .callout-title { color: #773e25; font-weight: 600; }
 table { border-collapse: collapse; margin: 1em 0; }
 td, th { border: 1px solid #d8d1c4; padding: 0.35em 0.7em; text-align: left; }
+nav.contents a { display: block; }
+nav.contents a[data-level="1"] { margin-left: 1.2em; }
+nav.contents a[data-level="2"] { margin-left: 2.4em; }
+nav.contents a[data-level="3"] { margin-left: 3.6em; }
+nav.contents a[data-level="4"] { margin-left: 4.8em; }
+nav.contents a[data-level="5"] { margin-left: 6.0em; }
+mark { background: #dfefe4; }
+kbd { border: 1px solid #d8d1c4; border-radius: 4px; padding: 0 0.35em; font-size: 0.85em; }
 hr { border: 0; border-top: 1px solid #e4dfd6; margin: 2em 0; }
 li > input[type="checkbox"] { margin-right: 0.4em; }
 .hljs-comment, .hljs-quote { color: #6f6a61; font-style: italic; }

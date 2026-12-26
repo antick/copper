@@ -287,6 +287,9 @@ let previewSettings = {
   wrapping: true,
   formatBar: true,
   calculations: true,
+  spellCheck: true,
+  currencyRates: false,
+  accentColor: "",
   attachmentFolder: "attachments",
   libraryFolder: "Library/Inbox",
   templatesFolder: "Templates",
@@ -652,6 +655,8 @@ function dispatch(cmd: string, args?: Record<string, unknown>): unknown {
       previewOnTop =
         payload.on === undefined ? previewOnTop : payload.on === true;
       return previewOnTop;
+    case "add_spelling_word":
+      return true;
     case "edit_selection":
       document.execCommand(String(payload.action));
       return null;

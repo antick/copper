@@ -18,6 +18,11 @@ export function editSelection(
   return copperInvoke<null>("edit_selection", { action });
 }
 
+/** Keeps a word from being marked as a mistake. */
+export function addSpellingWord(word: string): Promise<boolean> {
+  return copperInvoke<boolean>("add_spelling_word", { word });
+}
+
 /** Keeps the window above others, or only asks when `on` is left out. */
 export function stayOnTop(on?: boolean): Promise<boolean> {
   return copperInvoke<boolean>("stay_on_top", on === undefined ? {} : { on });

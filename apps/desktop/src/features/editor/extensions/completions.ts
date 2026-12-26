@@ -4,6 +4,7 @@ import {
   type CompletionSource,
 } from "@codemirror/autocomplete";
 import { EditorView } from "@codemirror/view";
+import { formulaCompletions } from "@/features/editor/extensions/formula-completions";
 import {
   linkCompletions,
   type SuggestLinks,
@@ -19,6 +20,21 @@ export interface EditorCompletions {
   suggestLinks?: SuggestLinks;
   templates?: () => EditorTemplate[];
   onError?: (error: unknown) => void;
+  /** Saves images chosen from the computer and puts them in the note. */
+  addImages?: (images: File[]) => void;
+}
+
+/** Asks for pictures from the computer. */
+function pickImages(add: (images: File[]) => void) {
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = "image/*";
+  input.multiple = true;
+  input.onchange = () => {
+    const files = [...(input.files ?? [])];
+    if (files.length) add(files);
+  };
+  input.click();
 }
 
 /** Path data of the icons in the menu, drawn on a 24px grid. */
@@ -32,11 +48,24 @@ const ICONS: Record<string, string> = {
   divider: "M4 12h16",
   table: "M3 4h18v16H3zM3 10h18M10 4v16",
   board: "M3 4h5v16H3zM10 4h5v10h-5zM17 4h4v13h-4z",
+  callout:
+    "M12 9v4M12 17h.01M10.3 3.9 2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z",
+  formula: "M18 7V4H6l6 8-6 8h12v-3",
+  diagram: "M3 3h7v7H3zM14 14h7v7h-7zM6.5 10v4a3 3 0 0 0 3 3H14",
+  calculation:
+    "M4 2h16v20H4zM8 6h8M8 11h.01M12 11h.01M16 11h.01M8 16h.01M12 16h.01M16 16h.01",
+  contents: "M4 6h16M8 12h12M8 18h12M4 12h.01M4 18h.01",
+  footnote:
+    "M4 19l8-8M12 19l-8-8M20 12h-4c0-1.5.4-2 1.5-2.5S20 8.3 20 7a1.9 1.9 0 0 0-3.8-.4",
+  image:
+    "M3 4h18v16H3zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 16l-5-5L6 20",
+  link: "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7",
   template: "M6 2h12v20H6zM9 7h6M9 11h6M9 15h4",
 };
 const SVG = "http://www.w3.org/2000/svg";
 
 function icon(completion: Completion) {
+  if (completion.type === "formula" && "symbol" in completion) return null;
   const node = document.createElement("span");
   node.className = "cm-copper-completion-icon";
   node.setAttribute("aria-hidden", "true");
@@ -51,15 +80,30 @@ function icon(completion: Completion) {
   return node;
 }
 
+/** Shows what a formula command looks like. */
+function symbol(completion: Completion) {
+  if (completion.type !== "formula" || !("symbol" in completion)) return null;
+  const node = document.createElement("span");
+  node.className = "cm-copper-completion-symbol";
+  node.setAttribute("aria-hidden", "true");
+  node.textContent = String(completion.symbol);
+  return node;
+}
+
 /** The menus for `/` blocks and templates and for `[[` links. */
 export function editorCompletions(
-  { path, suggestLinks, templates, onError }: EditorCompletions,
+  { path, suggestLinks, templates, onError, addImages }: EditorCompletions,
   slash: boolean,
 ) {
-  const sources: CompletionSource[] = [];
+  const sources: CompletionSource[] = [formulaCompletions];
   if (slash)
     sources.push((context) =>
-      slashCompletions(context, templates?.() ?? [], onError),
+      slashCompletions(
+        context,
+        templates?.() ?? [],
+        onError,
+        addImages && (() => pickImages(addImages)),
+      ),
     );
   if (suggestLinks) sources.push(linkCompletions(suggestLinks, path ?? ""));
   return [
@@ -67,7 +111,10 @@ export function editorCompletions(
       override: sources,
       activateOnTyping: true,
       icons: false,
-      addToOptions: [{ render: icon, position: 20 }],
+      addToOptions: [
+        { render: icon, position: 20 },
+        { render: symbol, position: 20 },
+      ],
     }),
     menuTheme,
   ];
@@ -119,6 +166,13 @@ const menuTheme = EditorView.theme({
     width: "15px",
     height: "15px",
     color: "var(--text-tertiary)",
+  },
+  ".cm-copper-completion-symbol": {
+    flex: "none",
+    minWidth: "30px",
+    textAlign: "center",
+    fontFamily: "KaTeX_Main, serif",
+    fontSize: "15px",
   },
   "li[aria-selected] .cm-copper-completion-icon": { color: "inherit" },
   ".cm-copper-completion-icon svg": {

@@ -398,6 +398,37 @@
   border-radius: 99px;
   background: var(--accent-muted);
 }
+.reader article .contents {
+  display: grid;
+  gap: 3px;
+  margin: 1em 0;
+  padding: 11px 15px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--pane-bg);
+  font-size: 0.9em;
+}
+.reader article .contents a {
+  text-decoration: none;
+}
+.reader article .contents a:hover {
+  text-decoration: underline;
+}
+.reader article .contents [data-level="1"] {
+  margin-left: 16px;
+}
+.reader article .contents [data-level="2"] {
+  margin-left: 32px;
+}
+.reader article .contents [data-level="3"] {
+  margin-left: 48px;
+}
+.reader article .contents [data-level="4"] {
+  margin-left: 64px;
+}
+.reader article .contents [data-level="5"] {
+  margin-left: 80px;
+}
 .reader .read-zoom {
   position: fixed;
   inset: 0;

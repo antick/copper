@@ -9,6 +9,12 @@
 - Find in reading mode marks every match, counts them and goes both ways. `Ctrl` or `⌘` with `+`, `-` and `0` changes only the text size.
 - Diagrams use your theme's colors, explain a mistake above their code, and let you copy or show the code. Copy pictures with one click, and number the lines of code.
 - Files opened outside a Vault show their properties.
+- Formulas and diagrams are drawn while you write. Click one to edit it. The last correct drawing stays while you type.
+- Edit a table cell by clicking it. `Tab` goes to the next cell and adds a row after the last one. Right-click a cell to add, delete or align rows and columns, or to edit the Markdown.
+- The `/` menu adds callouts, formulas, diagrams, footnotes, pictures, links, calculations and a `[toc]` list of headings.
+- Footnotes number themselves. Type `\` in a formula to pick a command. Brackets, quotes and backticks close themselves.
+- Copper checks spelling, counts words in the status bar, copies with formatting for other apps and shows Arabic, Hebrew and Persian from right to left. Turn off spelling in Settings → Editor.
+- Choose an accent color for all themes in Settings → Appearance.
 - [Work across notes](docs/linked-reading.md) with pinned previews, contextual backlinks, Vault search previews, reading positions and colored tab groups.
 - Fold sections and follow numbered equation references in reading mode. Export selected notes in a folder to one HTML document or PDF with linked contents.
 - Save local passage annotations, turn them into tasks and review optional Assistant suggestions across selected notes.

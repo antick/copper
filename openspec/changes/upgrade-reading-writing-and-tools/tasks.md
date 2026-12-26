@@ -13,11 +13,11 @@ Numbers in brackets refer to the agreed list. Each task includes its tests, prev
 
 ## 2. Editor
 
-- [ ] 2.1 Live formulas and diagrams that keep the last drawing [17, 18, 19], verified by extension tests
-- [ ] 2.2 Table cell editing and structure menu [20, 21], verified by `table-edit` and extension tests
-- [ ] 2.3 Slash menu entries, footnotes, formula suggestions and pairs [22, 23, 24, 25], verified by extension tests
-- [ ] 2.4 Contents block in the editor, reader and exports [26], verified by tests of each
-- [ ] 2.5 Word count, spell check, formatted copy and text direction [27, 28, 29, 30], verified by tests and in Electron
+- [x] 2.1 Live formulas and diagrams that keep the last drawing [17, 18, 19], verified by extension tests
+- [x] 2.2 Table cell editing and structure menu [20, 21], verified by `table-edit` and extension tests
+- [x] 2.3 Slash menu entries, footnotes, formula suggestions and pairs [22, 23, 24, 25], verified by extension tests
+- [x] 2.4 Contents block in the editor, reader and exports [26], verified by tests of each
+- [x] 2.5 Word count, spell check, formatted copy and text direction [27, 28, 29, 30], verified by tests and in Electron
 
 ## 3. Links and properties
 

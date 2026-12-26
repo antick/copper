@@ -1,10 +1,19 @@
 import type { EditorView } from "@codemirror/view";
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import {
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
+  BetweenHorizontalEnd,
+  BetweenHorizontalStart,
+  BetweenVerticalEnd,
+  BetweenVerticalStart,
   Bold,
+  BookPlus,
   ChevronRight,
   Clipboard,
   ClipboardType,
+  Code,
   Copy,
   Heading,
   Link,
@@ -13,18 +22,28 @@ import {
   MessageSquarePlus,
   Scissors,
   Sparkles,
+  SpellCheck,
+  Superscript,
+  Trash2,
 } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 import {
   openAssistant,
   useAssistantReady,
 } from "@/features/assistant/assistant-store";
+import { insertFootnote } from "@/features/editor/extensions/footnotes";
 import {
   headingAt,
   type NoteHeading,
   noteHeadings,
 } from "@/features/editor/extensions/note-headings";
 import { startRewrite } from "@/features/editor/extensions/rewrite";
+import {
+  editTableSource,
+  reshapeTable,
+  type TablePlace,
+  tablePlace,
+} from "@/features/editor/extensions/tables";
 import {
   applyMarkdownFormat,
   keyLabel,
@@ -36,6 +55,7 @@ import {
 import { copper } from "@/lib/copper";
 import { guessPlatform } from "@/lib/copper/platform";
 import { isMacPlatform } from "@/lib/platform";
+import type { TableChange } from "../../../shared/table-edit";
 
 const FORMATS: { id: MarkdownFormat; label: string; keys: string }[] = [
   { id: "bold", label: "Bold", keys: "Mod-b" },
@@ -112,9 +132,152 @@ function Submenu({
 }
 
 interface Target {
+  /** The cell that was clicked. */
+  table: TablePlace | null;
   selected: string;
+  /** A misspelled word that was clicked, with its corrections. */
+  spelling?: { from: number; to: number; word: string; words: string[] };
   heading?: NoteHeading;
   readOnly: boolean;
+}
+
+function TableItems({
+  place,
+  writable,
+  run,
+}: {
+  place: TablePlace;
+  writable: boolean;
+  run: (action: (view: EditorView) => void) => void;
+}) {
+  const { row, column, rows, columns, align } = place;
+  const item = (
+    label: string,
+    icon: LucideIcon,
+    change: TableChange,
+    disabled = false,
+  ) => (
+    <Item
+      icon={icon}
+      label={label}
+      disabled={!writable || disabled}
+      onSelect={() => run((view) => reshapeTable(view, place, change))}
+    />
+  );
+  return (
+    <>
+      {item(
+        "Insert row above",
+        BetweenHorizontalEnd,
+        { kind: "insert-row", at: row },
+        row === 0,
+      )}
+      {item("Insert row below", BetweenHorizontalStart, {
+        kind: "insert-row",
+        at: row + 1,
+      })}
+      {item("Insert column left", BetweenVerticalEnd, {
+        kind: "insert-column",
+        at: column,
+      })}
+      {item("Insert column right", BetweenVerticalStart, {
+        kind: "insert-column",
+        at: column + 1,
+      })}
+      <ContextMenu.Separator className="copper-menu-separator" />
+      {(
+        [
+          ["left", "Align left", AlignLeft],
+          ["center", "Align center", AlignCenter],
+          ["right", "Align right", AlignRight],
+        ] as const
+      ).map(([side, label, Icon]) => (
+        <Item
+          key={side}
+          icon={Icon}
+          label={label}
+          hint={align === side ? "✓" : undefined}
+          disabled={!writable}
+          onSelect={() =>
+            run((view) =>
+              reshapeTable(view, place, {
+                kind: "align",
+                column,
+                side: align === side ? "" : side,
+              }),
+            )
+          }
+        />
+      ))}
+      <ContextMenu.Separator className="copper-menu-separator" />
+      {item(
+        "Delete row",
+        Trash2,
+        { kind: "delete-row", at: row },
+        row === 0 || rows < 2,
+      )}
+      {item(
+        "Delete column",
+        Trash2,
+        { kind: "delete-column", at: column },
+        columns < 2,
+      )}
+      <ContextMenu.Separator className="copper-menu-separator" />
+      <Item
+        icon={Code}
+        label="Edit as Markdown"
+        onSelect={() => run((view) => editTableSource(view, place))}
+      />
+    </>
+  );
+}
+
+function SpellingItems({
+  spelling: { from, to, word, words },
+  writable,
+  view,
+}: {
+  spelling: NonNullable<Target["spelling"]>;
+  writable: boolean;
+  view: () => EditorView | null;
+}) {
+  const correct = (insert: string) => {
+    const editor = view();
+    // The note can change while the menu is open.
+    if (editor?.state.sliceDoc(from, to) !== word) return;
+    editor.dispatch({
+      changes: { from, to, insert },
+      selection: { anchor: from + insert.length },
+      userEvent: "input.spelling",
+    });
+  };
+  return (
+    <>
+      {words.map((item) => (
+        <Item
+          key={item}
+          icon={SpellCheck}
+          label={item}
+          disabled={!writable}
+          onSelect={() => correct(item)}
+        />
+      ))}
+      {words.length ? null : (
+        <Item
+          icon={SpellCheck}
+          label="No corrections"
+          disabled
+          onSelect={() => undefined}
+        />
+      )}
+      <Item
+        icon={BookPlus}
+        label={`Add “${word}” to the dictionary`}
+        onSelect={() => void copper.system.addSpellingWord(word)}
+      />
+      <ContextMenu.Separator className="copper-menu-separator" />
+    </>
+  );
 }
 
 /** The right-click menu of a Markdown editor. */
@@ -150,6 +313,11 @@ export function EditorContextMenu({
       )
     )
       return;
+    const table = tablePlace(event.target as HTMLElement);
+    if (table) {
+      setTarget({ table, selected: "", readOnly: editor.state.readOnly });
+      return;
+    }
     const at = editor.posAtCoords({ x: event.clientX, y: event.clientY });
     const { main } = editor.state.selection;
     if (at !== null && (main.empty || at < main.from || at > main.to))
@@ -157,10 +325,27 @@ export function EditorContextMenu({
     const { state } = editor;
     const { from, to } = state.selection.main;
     const headings = noteHeadings(state);
+    const clicked = from === to ? state.wordAt(from) : null;
+    const word = clicked ? state.sliceDoc(clicked.from, clicked.to) : "";
+    const words =
+      word && editor.contentDOM.spellcheck
+        ? window.copperDesktop?.spelling?.(word)
+        : null;
     setTarget({
+      table: null,
       selected: state.sliceDoc(from, to),
       heading: headingAt(headings, state.doc.lineAt(from).to),
       readOnly: state.readOnly,
+      ...(clicked && words
+        ? {
+            spelling: {
+              from: clicked.from,
+              to: clicked.to,
+              word,
+              words: words.slice(0, 5),
+            },
+          }
+        : {}),
     });
   }
 
@@ -199,114 +384,145 @@ export function EditorContextMenu({
             keepFocus.current = false;
           }}
         >
-          <Item
-            icon={Scissors}
-            label="Cut"
-            hint={keyLabel("Mod-X", mac)}
-            disabled={!writable || !target?.selected}
-            onSelect={clipboard("cut")}
-          />
-          <Item
-            icon={Copy}
-            label="Copy"
-            hint={keyLabel("Mod-C", mac)}
-            disabled={!target?.selected}
-            onSelect={clipboard("copy")}
-          />
-          <Item
-            icon={Clipboard}
-            label="Paste"
-            hint={keyLabel("Mod-V", mac)}
-            disabled={!writable}
-            onSelect={clipboard("paste")}
-          />
-          <Item
-            icon={ClipboardType}
-            label="Paste as plain text"
-            hint={keyLabel(PASTE_PLAIN_KEY, mac)}
-            disabled={!writable}
-            onSelect={clipboard("paste-plain")}
-          />
-          <ContextMenu.Separator className="copper-menu-separator" />
-          <Submenu icon={Bold} label="Format" disabled={!writable}>
-            {FORMATS.map(({ id, label, keys }) => (
-              <Item
-                key={id}
-                label={label}
-                hint={keyLabel(keys, mac)}
-                onSelect={act((editor) => applyMarkdownFormat(editor, id))}
-              />
-            ))}
-          </Submenu>
-          <Submenu icon={Heading} label="Turn into" disabled={!writable}>
-            {KINDS.map(({ id, label, keys }) => (
-              <Item
-                key={id}
-                label={label}
-                hint={keys && keyLabel(keys, mac)}
-                onSelect={act((editor) => turnLinesInto(editor, id))}
-              />
-            ))}
-          </Submenu>
-          {target?.heading?.id ? (
-            <Item
-              icon={Link}
-              label="Copy link to this heading"
-              onSelect={() => target.heading && onLinkToHeading(target.heading)}
+          {target?.table ? (
+            <TableItems
+              place={target.table}
+              writable={writable}
+              run={(action) =>
+                act((editor) => {
+                  // The cell takes the focus once the menu has closed.
+                  keepFocus.current = true;
+                  window.setTimeout(() => action(editor));
+                })()
+              }
             />
-          ) : null}
-          <ContextMenu.Separator className="copper-menu-separator" />
-          {target?.selected.trim() ? (
-            <Item
-              icon={MessageSquarePlus}
-              label="Annotate selection…"
-              onSelect={() => {
-                keepFocus.current = true;
-                onAnnotations(true);
-              }}
-            />
-          ) : null}
-          <Item
-            icon={MessageSquarePlus}
-            label="Annotations…"
-            onSelect={() => {
-              keepFocus.current = true;
-              onAnnotations(false);
-            }}
-          />
-          {assistantReady ? (
+          ) : (
             <>
+              {target?.spelling ? (
+                <SpellingItems
+                  spelling={target.spelling}
+                  writable={writable}
+                  view={view}
+                />
+              ) : null}
               <Item
-                icon={Sparkles}
-                label="Rewrite with AI…"
-                disabled={!writable || !target?.selected.trim()}
-                onSelect={act((editor) => {
-                  keepFocus.current = startRewrite(editor);
-                })}
+                icon={Scissors}
+                label="Cut"
+                hint={keyLabel("Mod-X", mac)}
+                disabled={!writable || !target?.selected}
+                onSelect={clipboard("cut")}
               />
               <Item
-                icon={Sparkles}
-                label="Explain with AI"
-                disabled={!target?.selected.trim()}
+                icon={Copy}
+                label="Copy"
+                hint={keyLabel("Mod-C", mac)}
+                disabled={!target?.selected}
+                onSelect={clipboard("copy")}
+              />
+              <Item
+                icon={Clipboard}
+                label="Paste"
+                hint={keyLabel("Mod-V", mac)}
+                disabled={!writable}
+                onSelect={clipboard("paste")}
+              />
+              <Item
+                icon={ClipboardType}
+                label="Paste as plain text"
+                hint={keyLabel(PASTE_PLAIN_KEY, mac)}
+                disabled={!writable}
+                onSelect={clipboard("paste-plain")}
+              />
+              <ContextMenu.Separator className="copper-menu-separator" />
+              <Submenu icon={Bold} label="Format" disabled={!writable}>
+                {FORMATS.map(({ id, label, keys }) => (
+                  <Item
+                    key={id}
+                    label={label}
+                    hint={keyLabel(keys, mac)}
+                    onSelect={act((editor) => applyMarkdownFormat(editor, id))}
+                  />
+                ))}
+              </Submenu>
+              <Item
+                icon={Superscript}
+                label="Insert footnote"
+                disabled={!writable}
+                onSelect={act((editor) => insertFootnote(editor))}
+              />
+              <Submenu icon={Heading} label="Turn into" disabled={!writable}>
+                {KINDS.map(({ id, label, keys }) => (
+                  <Item
+                    key={id}
+                    label={label}
+                    hint={keys && keyLabel(keys, mac)}
+                    onSelect={act((editor) => turnLinesInto(editor, id))}
+                  />
+                ))}
+              </Submenu>
+              {target?.heading?.id ? (
+                <Item
+                  icon={Link}
+                  label="Copy link to this heading"
+                  onSelect={() =>
+                    target.heading && onLinkToHeading(target.heading)
+                  }
+                />
+              ) : null}
+              <ContextMenu.Separator className="copper-menu-separator" />
+              {target?.selected.trim() ? (
+                <Item
+                  icon={MessageSquarePlus}
+                  label="Annotate selection…"
+                  onSelect={() => {
+                    keepFocus.current = true;
+                    onAnnotations(true);
+                  }}
+                />
+              ) : null}
+              <Item
+                icon={MessageSquarePlus}
+                label="Annotations…"
                 onSelect={() => {
                   keepFocus.current = true;
-                  openAssistant({
-                    kind: "explain",
-                    path,
-                    quote: target?.selected.trim() ?? "",
-                  });
+                  onAnnotations(false);
                 }}
               />
+              {assistantReady ? (
+                <>
+                  <Item
+                    icon={Sparkles}
+                    label="Rewrite with AI…"
+                    disabled={!writable || !target?.selected.trim()}
+                    onSelect={act((editor) => {
+                      keepFocus.current = startRewrite(editor);
+                    })}
+                  />
+                  <Item
+                    icon={Sparkles}
+                    label="Explain with AI"
+                    disabled={!target?.selected.trim()}
+                    onSelect={() => {
+                      keepFocus.current = true;
+                      openAssistant({
+                        kind: "explain",
+                        path,
+                        quote: target?.selected.trim() ?? "",
+                      });
+                    }}
+                  />
+                </>
+              ) : null}
+              <Item
+                icon={ListPlus}
+                label="Create issue from text"
+                disabled={!(target?.selected.trim() || line().trim())}
+                onSelect={() =>
+                  onMakeTask(target?.selected.trim() || line().trim())
+                }
+              />
             </>
-          ) : null}
-          <Item
-            icon={ListPlus}
-            label="Create issue from text"
-            disabled={!(target?.selected.trim() || line().trim())}
-            onSelect={() =>
-              onMakeTask(target?.selected.trim() || line().trim())
-            }
-          />
+          )}
         </ContextMenu.Content>
       </ContextMenu.Portal>
     </ContextMenu.Root>

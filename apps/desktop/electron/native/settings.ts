@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { normalizeAccelerator } from "../../shared/accelerator";
+import { normalizeAccent } from "../../shared/accent-color";
 import { groupFields, type TabGroup } from "../../shared/tab-group";
 import {
   DEFAULT_ATTACHMENT_FOLDER,
@@ -49,6 +50,11 @@ export interface CopperSettings extends EditorTypography {
   /** Shows formatting controls over the bottom of a note. */
   formatBar: boolean;
   calculations: boolean;
+  spellCheck: boolean;
+  /** Downloads daily exchange rates for calculations. */
+  currencyRates: boolean;
+  /** A hex color that takes the place of the one in the theme, or empty. */
+  accentColor: string;
   attachmentFolder: string;
   libraryFolder: string;
   /** Folder with notes that new notes can start from. */
@@ -127,6 +133,9 @@ export const defaultSettings: CopperSettings = {
   wrapping: true,
   formatBar: true,
   calculations: true,
+  spellCheck: true,
+  currencyRates: false,
+  accentColor: "",
   attachmentFolder: DEFAULT_ATTACHMENT_FOLDER,
   libraryFolder: DEFAULT_LIBRARY_FOLDER,
   templatesFolder: DEFAULT_TEMPLATES_FOLDER,
@@ -148,6 +157,9 @@ export function normalizeSettings(
     ...normalizeEditorTypography(merged),
     formatBar: merged.formatBar !== false,
     calculations: merged.calculations !== false,
+    spellCheck: merged.spellCheck !== false,
+    currencyRates: merged.currencyRates === true,
+    accentColor: normalizeAccent(merged.accentColor),
     captureCopiedText: merged.captureCopiedText === true,
     attachmentFolder: normalizeAttachmentFolder(merged.attachmentFolder),
     libraryFolder: normalizeLibraryFolder(merged.libraryFolder),

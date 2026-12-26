@@ -1,6 +1,7 @@
 import { Moon, Sun } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
+import { useNoteCount } from "@/features/editor/note-count";
 import { FocusStatus } from "@/features/focus/links";
 import { GitStatusControl } from "@/features/git/git-status-control";
 import {
@@ -14,6 +15,7 @@ export function StatusBar({ vaultId }: { vaultId?: string }) {
   const settings = useSettings();
   const effectiveTheme = useEffectiveTheme();
   const save = useSaveSettings();
+  const count = useNoteCount();
   const dark = effectiveTheme === "dark";
 
   return (
@@ -21,6 +23,7 @@ export function StatusBar({ vaultId }: { vaultId?: string }) {
       <GitStatusControl vaultId={vaultId} />
       <UpdateStatusControl />
       <span className="copper-header-spacer" data-copper-drag-region />
+      {count ? <span className="copper-note-count">{count}</span> : null}
       <FocusStatus />
       <Tooltip content={dark ? "Light theme" : "Dark theme"}>
         <IconButton

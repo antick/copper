@@ -1,11 +1,20 @@
 import { Text } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createCopperEditor } from "@/features/editor/create-editor";
+import {
+  createCopperEditor,
+  setCopperEditorReadOnly,
+} from "@/features/editor/create-editor";
 import { linkRangeAt } from "@/features/editor/extensions/link-clicks";
-import { findTables, tableCells } from "@/features/editor/extensions/tables";
+import {
+  editTableSource,
+  findTables,
+  reshapeTable,
+  tablePlace,
+} from "@/features/editor/extensions/tables";
 import { renderDocument } from "@/reader/render";
 import { calloutHead } from "../../../../shared/callout";
+import { tableCells } from "../../../../shared/table-edit";
 
 let view: EditorView | undefined;
 afterEach(() => {
@@ -19,6 +28,32 @@ function edit(
   view = createCopperEditor({ parent: document.body, doc, ...options });
   return view;
 }
+function clickCell(editor: EditorView, index: number) {
+  const cell = editor.dom.querySelectorAll("td")[index];
+  if (!cell) throw new Error("No such cell");
+  cell.dispatchEvent(
+    new MouseEvent("mousedown", { bubbles: true, cancelable: true }),
+  );
+  return cell;
+}
+function typeInCell(cell: HTMLElement, text: string) {
+  cell.textContent = text;
+  cell.dispatchEvent(new InputEvent("input", { bubbles: true }));
+}
+function press(key: string, options: KeyboardEventInit = {}) {
+  document.activeElement?.dispatchEvent(
+    new KeyboardEvent("keydown", {
+      key,
+      bubbles: true,
+      cancelable: true,
+      ...options,
+    }),
+  );
+}
+const place = () => {
+  const { row, column } = (document.activeElement as HTMLElement).dataset;
+  return [row, column];
+};
 const TABLE = "| Name | Count |\n| :--- | ---: |\n| **Tea** | 2 |\n| a \\| b |";
 
 describe("tables", () => {
@@ -57,15 +92,79 @@ describe("tables", () => {
     expect(editor.state.doc.toString()).toContain(TABLE);
   });
 
-  it("puts the cursor in the cell that is clicked", () => {
+  it("edits the cell that is clicked and keeps the table drawn", () => {
     const editor = edit(`Intro\n\n${TABLE}`);
-    editor.dom
-      .querySelectorAll("td")[1]
-      ?.dispatchEvent(
-        new MouseEvent("mousedown", { bubbles: true, cancelable: true }),
-      );
+    const cell = clickCell(editor, 1);
+    expect(document.activeElement).toBe(cell);
+    expect(cell.textContent).toBe("2");
+    typeInCell(cell, "2 | 3");
+    expect(editor.dom.querySelector("table")).not.toBeNull();
+    expect(editor.dom.querySelectorAll("td")[1]).toBe(cell);
+    expect(editor.state.doc.line(5).text).toBe("| **Tea** | 2 \\| 3 |");
+    // The short last row gets the cell that was missing.
+    typeInCell(clickCell(editor, 3), "new");
+    expect(editor.state.doc.line(6).text).toBe("| a \\| b | new |");
+    cell.blur();
+    expect(cell.textContent).toBe("2 | 3");
+  });
+
+  it("shows Markdown while a cell is edited and draws it after", () => {
+    const editor = edit(`Intro\n\n${TABLE}`);
+    const cell = clickCell(editor, 0);
+    expect(cell.textContent).toBe("**Tea**");
+    cell.blur();
+    expect(cell.querySelector("strong")?.textContent).toBe("Tea");
+    expect(editor.state.doc.toString()).toBe(`Intro\n\n${TABLE}`);
+  });
+
+  it("moves with the keyboard, adds a row after the last cell and undoes", () => {
+    const editor = edit(`Intro\n\n${TABLE}\n\nEnd`);
+    clickCell(editor, 2);
+    press("Tab");
+    expect(place()).toEqual(["2", "1"]);
+    press("Tab");
+    expect(place()).toEqual(["3", "0"]);
+    expect(editor.state.doc.line(7).text).toBe("|  |  |");
+    press("z", { ctrlKey: true });
+    expect(editor.state.doc.toString()).toBe(`Intro\n\n${TABLE}\n\nEnd`);
+    clickCell(editor, 0);
+    press("Tab", { shiftKey: true });
+    expect(place()).toEqual(["0", "1"]);
+    press("Enter");
+    expect(place()).toEqual(["1", "1"]);
+    press("Escape");
+    expect(
+      editor.state.doc.lineAt(editor.state.selection.main.head).number,
+    ).toBe(7);
+  });
+
+  it("changes the shape as one step and can show the Markdown", () => {
+    const editor = edit(`Intro\n\n${TABLE}`);
+    const at = () => {
+      const found = tablePlace(document.activeElement);
+      if (!found) throw new Error("No cell");
+      return found;
+    };
+    clickCell(editor, 1);
+    expect(at()).toMatchObject({ row: 1, column: 1, rows: 3, align: "right" });
+    reshapeTable(editor, at(), { kind: "align", column: 1, side: "center" });
+    expect(editor.state.doc.line(4).text).toBe("| :--- | :---: |");
+    expect(place()).toEqual(["1", "1"]);
+    press("z", { ctrlKey: true });
+    expect(editor.state.doc.line(4).text).toBe("| :--- | ---: |");
+    clickCell(editor, 1);
+    editTableSource(editor, at());
+    expect(editor.dom.querySelector("table")).toBeNull();
     const { head } = editor.state.selection.main;
     expect(editor.state.sliceDoc(head, head + 3)).toBe("2 |");
+  });
+
+  it("cannot be changed in a locked note", () => {
+    const editor = edit(`Intro\n\n${TABLE}`);
+    setCopperEditorReadOnly(editor, true);
+    const cell = clickCell(editor, 1);
+    expect(document.activeElement).not.toBe(cell);
+    expect(cell.hasAttribute("contenteditable")).toBe(false);
   });
 
   it("opens a link in a cell with the modifier", () => {
@@ -106,9 +205,12 @@ describe("tables", () => {
         cancelable: true,
       }),
     );
+    expect(place()).toEqual(["0", "0"]);
+    press("ArrowUp");
+    expect(document.activeElement).toBe(editor.contentDOM);
     expect(
       editor.state.doc.lineAt(editor.state.selection.main.head).number,
-    ).toBe(2);
+    ).toBe(1);
   });
 });
 

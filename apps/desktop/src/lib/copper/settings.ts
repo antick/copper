@@ -34,6 +34,7 @@ import {
   type LightThemeId,
 } from "@/lib/copper/themes";
 import { normalizeAccelerator } from "../../../shared/accelerator";
+import { normalizeAccent } from "../../../shared/accent-color";
 import { isJournalTagPath } from "../../../shared/journal";
 import { groupFields, type TabGroup } from "../../../shared/tab-group";
 
@@ -49,6 +50,9 @@ export interface CopperSettings extends EditorTypography {
   formatBar: boolean;
   /** Offers answers to sums in notes and keeps them right. */
   calculations: boolean;
+  spellCheck: boolean;
+  currencyRates: boolean;
+  accentColor: string;
   attachmentFolder: string;
   libraryFolder: string;
   /** Folder with notes that new notes can start from. */
@@ -209,6 +213,9 @@ export const defaultSettings: CopperSettings = {
   wrapping: true,
   formatBar: true,
   calculations: true,
+  spellCheck: true,
+  currencyRates: false,
+  accentColor: "",
   attachmentFolder: "attachments",
   libraryFolder: "Library/Inbox",
   templatesFolder: DEFAULT_TEMPLATES_FOLDER,
@@ -228,6 +235,9 @@ export function normalizeSettings(
     ...normalizeEditorTypography(merged),
     formatBar: merged.formatBar !== false,
     calculations: merged.calculations !== false,
+    spellCheck: merged.spellCheck !== false,
+    currencyRates: merged.currencyRates === true,
+    accentColor: normalizeAccent(merged.accentColor),
     captureCopiedText: merged.captureCopiedText === true,
     templatesFolder: normalizeTemplatesFolder(merged.templatesFolder),
     hiddenFolders: normalizeHiddenFolders(merged.hiddenFolders),

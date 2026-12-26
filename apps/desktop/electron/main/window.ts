@@ -17,6 +17,7 @@ import { resolvePreloadScript } from "./preload-path";
 import { isPackagedApp } from "./runtime";
 import { secureWindow } from "./security";
 import { rendererLocation } from "./security-policy";
+import { syncSpellChecker } from "./spelling";
 import { pinWindowTitle } from "./window-title";
 
 export function createMainWindow(): BrowserWindow {
@@ -49,6 +50,7 @@ export function createMainWindow(): BrowserWindow {
     : undefined;
   const location = rendererLocation(import.meta.dirname, developmentUrl);
   secureWindow(window, location, developmentUrl);
+  syncSpellChecker(window.webContents.session);
   window.webContents.on("preload-error", (_event, preloadPath, error) => {
     console.error(`Copper preload failed (${preloadPath}):`, error);
   });

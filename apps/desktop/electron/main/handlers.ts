@@ -111,6 +111,7 @@ import type {
 import { downloadPage } from "../native/web-fetch";
 import { APP_IDENTITY } from "./identity";
 import { mainWindow } from "./security";
+import { addSpellingWord, syncSpellChecker } from "./spelling";
 import { appState } from "./state";
 import { stopVaultWatcher, watchVault } from "./watch";
 
@@ -184,6 +185,10 @@ export async function handleCommand(
       else if (args.action === "paste-plain") contents?.pasteAndMatchStyle();
       else contents?.paste();
       return null;
+    }
+    case "add_spelling_word": {
+      const contents = mainWindow()?.webContents;
+      return contents ? addSpellingWord(contents.session, str("word")) : false;
     }
     case "list_recent_vaults":
       return appState.vaults?.listRecent() ?? [];
@@ -488,6 +493,7 @@ export async function handleCommand(
       return loadSettings(appState.configDir);
     case "save_settings":
       saveSettings(appState.configDir, args.settings as CopperSettings);
+      syncSpellChecker();
       return null;
     case "load_sketch_library":
       return loadSketchLibrary(appState.configDir);

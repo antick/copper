@@ -71,6 +71,19 @@ export function EditorSettings() {
           }
         />
         <SettingsRow
+          label="Check spelling"
+          description="Mark misspelled words in the languages of your system. Your text stays on this device. On Linux and Windows the dictionary is downloaded once."
+          control={
+            <SettingsSwitch
+              label="Check spelling"
+              checked={settings.spellCheck}
+              onCheckedChange={(spellCheck) =>
+                save.mutate({ ...settings, spellCheck })
+              }
+            />
+          }
+        />
+        <SettingsRow
           label="Calculations"
           description="End a sum with = to get its answer. Answers change when their numbers do."
           control={

@@ -9,6 +9,7 @@ import { wantsDropCap } from "../../shared/drop-cap";
 import { BOARD_COLUMN, parseNote } from "../../shared/heading-blocks";
 import { imageAlt } from "../../shared/image-size";
 import { noteSyntax } from "../../shared/note-syntax";
+import { readsRightToLeft } from "../../shared/text-direction";
 import {
   headingId,
   renderedLabels,
@@ -93,6 +94,11 @@ export function renderDocument(
       return { label, id, level: Number(node.tagName[1]) };
     },
   );
+  for (const node of fragment.querySelectorAll<HTMLElement>(
+    "p,li,h1,h2,h3,h4,h5,h6,td,th,blockquote",
+  ))
+    if (readsRightToLeft(node.textContent ?? "")) node.dir = "rtl";
+  addContents(fragment, headings);
   // Keep board anchors available without shifting any real section's ID.
   for (const column of fragment.querySelectorAll(`[${BOARD_COLUMN}]`))
     column.id = headingId(column.textContent ?? "", ids);
@@ -173,6 +179,39 @@ export function renderDocument(
   numberEquations(fragment, equations, ids);
   return { fragment, headings };
 }
+/** A line that says only `[toc]` becomes a list of the headings. */
+function addContents(
+  fragment: DocumentFragment,
+  headings: { id: string; level: number }[],
+) {
+  const lines = [...fragment.querySelectorAll<HTMLElement>("p")].filter(
+    (line) =>
+      !line.childElementCount &&
+      /^\s*\[toc\]\s*$/i.test(line.textContent ?? ""),
+  );
+  if (!lines.length) return;
+  const top = Math.min(...headings.map(({ level }) => level));
+  for (const line of lines) {
+    const contents = document.createElement("nav");
+    contents.className = "contents";
+    contents.setAttribute("aria-label", "Contents");
+    Object.assign(contents.dataset, line.dataset);
+    for (const { id, level } of headings) {
+      const link = document.createElement("a");
+      link.setAttribute("href", `#${id}`);
+      // Rendered names leave out marks and links of the heading.
+      link.textContent =
+        [...fragment.querySelectorAll("h1,h2,h3,h4,h5,h6")]
+          .find((node) => node.id === id)
+          ?.textContent?.trim() ?? id;
+      link.dataset.level = String(level - top);
+      contents.append(link);
+    }
+    if (!headings.length) contents.textContent = "No headings yet";
+    line.replaceWith(contents);
+  }
+}
+
 /** Two adjoining ranges of one-based lines, with an exclusive end. */
 export interface SectionSwap {
   first: number;

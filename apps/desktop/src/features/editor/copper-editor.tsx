@@ -16,6 +16,7 @@ import {
   setCopperEditorCalculations,
   setCopperEditorQuiet,
   setCopperEditorReadOnly,
+  setCopperEditorSpellCheck,
   syncCopperEditorDocument,
 } from "@/features/editor/create-editor";
 import {
@@ -43,6 +44,7 @@ import { ExternalChangeBanner } from "@/features/editor/external-change-banner";
 import { FormatBar } from "@/features/editor/format-bar";
 import { loadNotePreview } from "@/features/editor/load-note-preview";
 import { loadVaultImage } from "@/features/editor/load-vault-image";
+import { usePublishNoteCount } from "@/features/editor/note-count";
 import {
   NOTE_HEADING_EVENT,
   requestNoteHeading,
@@ -344,6 +346,10 @@ export function CopperEditor({
   }
 
   useReadingLocation(view, vaultId, path, !!reading);
+  usePublishNoteCount(
+    view,
+    focused && !reading && !quiet.on && fileKind === "markdown",
+  );
   useEffect(() => {
     if (!view || !focused || !takeReview(vaultId, path)) return;
     if (reading) onEdit?.();
@@ -441,6 +447,7 @@ export function CopperEditor({
       livePreviewEnabled: fileKind === "markdown" && livePreviewEnabled,
       wrapping: settings.wrapping,
       calculate: current.current.settings.calculations,
+      spellCheck: current.current.settings.spellCheck,
       loadImage: (imagePath) => loadImageRef.current(imagePath),
       onDocChanged: (contents) => {
         current.current.onInteraction?.();
@@ -558,6 +565,10 @@ export function CopperEditor({
     if (viewRef.current)
       setCopperEditorCalculations(viewRef.current, settings.calculations);
   }, [settings.calculations]);
+  useEffect(() => {
+    if (viewRef.current)
+      setCopperEditorSpellCheck(viewRef.current, settings.spellCheck);
+  }, [settings.spellCheck]);
   useLayoutEffect(
     () => () => {
       viewRef.current?.destroy();
