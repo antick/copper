@@ -322,9 +322,10 @@ export function CopperEditor({
 
   useReadingLocation(view, vaultId, path, !!reading);
   useEffect(() => {
-    if (view && focused && !reading && takeReview(vaultId, path))
-      setAnnotations("list");
-  }, [view, focused, reading, vaultId, path]);
+    if (!view || !focused || !takeReview(vaultId, path)) return;
+    if (reading) onEdit?.();
+    setAnnotations("list");
+  }, [view, focused, reading, vaultId, path, onEdit]);
   const quietHere = quiet.on && focused && !reading && fileKind === "markdown";
   useEffect(() => {
     if (!view) return;

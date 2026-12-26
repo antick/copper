@@ -69,6 +69,7 @@ function Review({
   const [draft, setDraft] = useState(() =>
     mode === "add" ? selectedPassage(view) : null,
   );
+  const openingNote = useRef(false);
   const input = useRef<HTMLTextAreaElement>(null);
   const key = passageKey(vaultId, path);
   const [, refresh] = useReducer((value: number) => value + 1, 0);
@@ -215,7 +216,9 @@ function Review({
       onOpenChange={(open) => {
         if (!open) close();
       }}
-      onReturnFocus={() => view.focus()}
+      onReturnFocus={() => {
+        if (!openingNote.current) view.focus();
+      }}
       initialFocusRef={input}
     >
       <div className="copper-passages">
@@ -334,6 +337,7 @@ function Review({
                         <SettingsButton
                           disabled={busy}
                           onClick={() => {
+                            openingNote.current = true;
                             requestReview(vaultId, note.path);
                             close();
                             openNote?.(note.path);

@@ -7,6 +7,7 @@ import {
   renderShell,
   resetAppShellMocks,
 } from "@/components/shell/app-shell-test-harness";
+import { passageKey, recordAnswer } from "@/features/editor/passage-review";
 
 const mocks = getAppShellMocks();
 beforeEach(resetAppShellMocks);
@@ -386,4 +387,51 @@ it("restores the focused pane position after following another note", async () =
     ).toHaveAttribute("aria-selected", "true"),
   );
   await waitFor(() => expect(editorView(right).scrollDOM.scrollTop).toBe(420));
+});
+
+it("opens a pending suggestion in a reading pane and accepts it there", async () => {
+  const user = userEvent.setup();
+  const a = "Inbox/quick-thought.md",
+    b = "Projects/architecture.md";
+  restore({
+    tabs: [tab(a)],
+    activePath: a,
+    notesSplit: {
+      panes: [{ tabs: [tab(b)], activePath: b }],
+      focusedIndex: 0,
+      sizes: null,
+    },
+  });
+  mocks.noteText = "Original passage";
+  const key = passageKey("demo", b);
+  const row = {
+    id: crypto.randomUUID(),
+    from: 0,
+    quote: "Original",
+    instruction: "Update",
+  };
+  localStorage.setItem(key, JSON.stringify([row]));
+  recordAnswer(key, row, "Revised");
+  try {
+    renderShell({ realEditor: true });
+    const left = await screen.findByRole("region", { name: "Editor 1 of 2" });
+    const right = screen.getByRole("region", { name: "Editor 2 of 2" });
+    await user.click(
+      within(right).getByRole("button", { name: "Reading mode" }),
+    );
+    await within(right).findByRole("region", { name: "Reading mode" });
+    fireEvent.pointerDown(editorView(left).contentDOM);
+    fireEvent.contextMenu(editorView(left).contentDOM);
+    await user.click(await screen.findByText("Annotations…"));
+    await user.click(await screen.findByText("Open to review"));
+    await user.click(await screen.findByRole("button", { name: "Accept" }));
+    expect(editorView(right).state.doc.toString()).toBe("Revised passage");
+    expect(editorView(left).state.doc.toString()).toBe("Original passage");
+    expect(
+      within(right).queryByRole("region", { name: "Reading mode" }),
+    ).toBeNull();
+  } finally {
+    localStorage.removeItem(key);
+    recordAnswer(key, row, "");
+  }
 });
