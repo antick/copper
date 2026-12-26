@@ -214,3 +214,32 @@ it("follows visible labels and skips display math before dividers", () => {
     expect(target.scrollIntoView).toHaveBeenCalledOnce();
   }
 });
+
+it("reveals a folded heading when a local Markdown link uses its visible name", () => {
+  const { container } = read(
+    "[Go to budget](#Budget)\n\n# Parent\n## [Budget](prices.md)\nFirst\n\n## Budget\nSecond",
+  );
+  const heading = container.querySelector<HTMLElement>("#budget");
+  if (!heading) throw Error("Missing budget heading");
+  heading.scrollIntoView = vi.fn();
+  fireEvent.click(screen.getByLabelText("Toggle section Parent"));
+  expect(heading.closest("[hidden]")).toBeTruthy();
+  fireEvent.click(screen.getByRole("link", { name: "Go to budget" }));
+  expect(heading.closest("[hidden]")).toBeNull();
+  expect(heading.scrollIntoView).toHaveBeenCalledOnce();
+});
+
+it.each(["FN1", "fn_1"])(
+  "prioritizes an exact footnote anchor over heading %s",
+  (label) => {
+    const { container } = read(
+      `See note[^a].\n\n## ${label}\nBody\n\n[^a]: Details`,
+    );
+    const ref = container.querySelector<HTMLAnchorElement>(".footnote-ref a");
+    const footnote = container.querySelector<HTMLElement>("li.footnote-item");
+    if (!ref || !footnote) throw Error("Missing footnote");
+    footnote.scrollIntoView = vi.fn();
+    fireEvent.click(ref);
+    expect(footnote.scrollIntoView).toHaveBeenCalledOnce();
+  },
+);
