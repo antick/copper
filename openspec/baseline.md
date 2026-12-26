@@ -31,6 +31,11 @@ in this adoption. See the PR validation report for commands actually run.
 | Electron IPC, watcher, updates | desktop-platform | Packaged update acceptance on every release platform; Stay on top and the capture shortcut on each window manager |
 | PDF Library, reader, highlights | library | Very large and scanned PDFs in the packaged app; rotated pages with saved areas |
 | Boards and sketches | boards | Save dialog of board pictures on macOS and Windows, touch and pen input, very large drawings |
+| Calendar, events, reminders | calendar | Notifications on each platform; calendars from other apps with their own time zone definitions; very large calendars |
+| Several notes as one page | combined-notes | Hundreds of notes on a slow computer; screen reader acceptance |
+| Vault check and settings of another app | vault-import | Very large Vaults; settings of older versions of the other app |
+| Word, ePub and website export | document-reader | Acceptance in Microsoft Word and in e-book readers |
+| Floating note, note windows, tray, links from other apps, recordings | desktop-platform, notes-workspace | Packaged acceptance on macOS and Windows: tray, Dock and taskbar menus, `copper://` registration, screen sharing protection, microphone permission |
 | Assistant | assistant | Real ChatGPT, Claude and API key accounts: checked only with stand-in servers |
 | Marketing site | landing-site | Accessibility, responsive layout and download link policy |
 

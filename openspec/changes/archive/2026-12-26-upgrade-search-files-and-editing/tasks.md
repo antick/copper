@@ -103,5 +103,5 @@
 - [x] 88 Clip warning, audio recording, recent files and fact cards
 
 ## Finish
-- [ ] 89 Changelog, docs, specs, inventory and baseline
-- [ ] 90 Full checks, browser and packaged startup checks
+- [x] 89 Changelog, docs, specs, inventory and baseline
+- [x] 90 Full checks, browser and packaged startup checks

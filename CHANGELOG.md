@@ -4,6 +4,37 @@
 
 ### Added
 
+- **Search for all words.** A search lists notes that hold every word, best match first. When no note has them all, Copper offers notes with any of them. Search also finds other forms of a word, synonyms of your Vault, and words in Chinese, Japanese and other languages without spaces.
+- Narrow a search with filters such as `tag:work`, `folder:Projects`, `has:todo`, `changed:7d`, `-word` and `OR`. **Filters** builds them for you. Open all results on one page.
+- Put a live list of notes in a note with a `query` block. It follows your notes, and exports keep the results.
+- See your tags as a tree, click one to search, and rename a tag in every note with one undo.
+- The file tree lists every file. Files that Copper can't show get a page with buttons for another app and the folder. Select several files to move, archive or trash them, and undo a move.
+- Sort, filter and edit CSV and TSV files as tables. Fold and search JSON and YAML files as trees.
+- Play sound and video, also inside notes. Look at pictures, also SVG, with zoom and the next and previous picture. Show PDF pages, boards and data files in a note with `![[file]]`.
+- Open and save drawings in `.excalidraw.md` files.
+- Copper keeps up to 50 earlier versions of a note for 90 days, also without Git.
+- Change any shortcut in **Settings → Hotkeys** and see all keys on one sheet. Vim keys are an option.
+- Write with several cursors, zoom into a section, narrow a note to chosen lines, and see source and preview side by side. Folds are still there when you open a note again.
+- Drag table rows and columns, select several cells, and copy to and from spreadsheets.
+- **Check note** finds broken links, missing pictures and Markdown mistakes, and corrects what it can.
+- Move a section to another note, split a note at its headings, or merge two notes. Links follow.
+- A bar over selected text, a link popup, a picture menu, a visual formula editor, emoji after `:`, footnote previews, color swatches and commands for case, highlight and copying as Markdown, text or HTML.
+- Templates can ask questions and leave out parts by the answers.
+- Keep several versions of a phrase, set text aside in **Cuts** and see comments in the margin. They are saved in the Vault and don't change your Markdown.
+- Check your writing for long sentences, repeated words and more without AI.
+- Choose folders and tags that AI never gets, and look at each request before it goes out. Ask questions about chosen notes, review changes to a whole note one by one, and get drafts and ideas. A style note tells AI how you write. Shorten text by an amount with a slider.
+- Let other AI apps read your notes through MCP. This is off until you turn it on. Changes need a separate choice, and Copper keeps the version from before each one. Folders can be only for reading.
+- Open a note in its own window, or float one over other apps with a shortcut. Copper can start with the computer.
+- **Open today's note** makes a daily note from a template. **Private mode** blurs all but the sentence you write. Set a daily word goal. Keep Copper out of screen sharing on macOS and Windows.
+- **Calendar** shows events, due issues and to-dos, time blocks and Journal entries in a week or a month. Drag to change a date. Events are plain `.ics` files with repeats and reminders. **Today** shows the day at a glance. See [docs/calendar.md](docs/calendar.md).
+- **Write as one page** edits many notes as one long page. Each one stays in its own file, and an outline plans their order. See [docs/writing.md](docs/writing.md#write-several-notes-as-one-page).
+- Export to Word, ePub and a linked website as well as PDF and HTML. Choose a page, manuscript or book style with a preview, and start a note with a contents list.
+- `copper export` and `copper open` work from the terminal, and `copper://` links open notes from other apps.
+- Copper remembers the size and place of its window. Save named sets of tabs with **Tab layouts…**.
+- Set the text width and code size, justify text and reduce motion. Choose a high contrast theme, or make a theme from four colors.
+- **Check this Vault…** says what works in a Vault from another notes app and brings over its settings. A getting started note shows you around.
+- Move your settings to another computer in one file from **Settings → About & Diagnostics**.
+- Record sound in a note, show a note's properties as a fact card with a `card` block, and open recent notes from the Dock, the taskbar or the tray. Copper says when you clip a page that you saved before.
 - Reading mode shows wiki links, `==highlights==`, sized pictures such as `![[map.png|300]]` and keyboard keys. It hides `%%comments%%` and block ids.
 - When another app changes the file you read, Copper keeps your place, marks what changed and goes to a change you can't see.
 - Find in reading mode marks every match, counts them and goes both ways. `Ctrl` or `⌘` with `+`, `-` and `0` changes only the text size.
@@ -97,6 +128,8 @@
 
 ### Changed
 
+- A search with several words shows only notes that hold all of them. Before, one word was enough.
+- An identical picture that you paste again uses the file that is already in the folder.
 - `⌘K` and `⌘P`, or `Ctrl+K` and `Ctrl+P`, open one list of commands and notes. It finds the text of notes, works with the arrow keys and can create a note.
 - The note list shows each note's folder, first image and finished to-dos.
 - The sidebar and the work have calmer surfaces without dividers. Issue status and priority have their own marks, and grouping and order moved into **Display**.
@@ -108,6 +141,11 @@
 
 ### Fixed
 
+- A save keeps the permissions, line endings and byte order mark of a file.
+- A file or folder can be renamed when only its letter case changes.
+- When the system has no Trash for a drive, Copper offers a `.trash` folder in the Vault and never deletes the file.
+- Text files in another encoding open for reading and can be converted to UTF-8.
+- Formulas in exported files no longer have their source beside them in other apps.
 - Wiki links with escaped aliases in Markdown tables open and preview the intended note or section.
 - Wiki links to notes that differ only by case keep separate backlinks. Renaming one leaves references to the other intact.
 - Wiki links, backlinks and rename previews prefer an exact Vault path over a nested match. Find in reading mode reveals matching text inside folded sections.

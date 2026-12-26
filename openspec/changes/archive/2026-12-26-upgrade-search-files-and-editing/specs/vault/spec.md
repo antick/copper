@@ -87,3 +87,26 @@ The attachment folder SHALL accept the name and folder of the note. Copper SHALL
 
 - **WHEN** the user pastes the same picture two times
 - **THEN** the folder holds it once and both places show it
+
+### Requirement: Files that open from the tree
+
+The system SHALL list PDF, `.canvas` and `.excalidraw` files in the Vault tree as openable items alongside
+Markdown, text, code, data and image files.
+
+#### Scenario: PDF in a folder
+
+- **WHEN** a Vault folder contains `manual.pdf`
+- **THEN** the tree shows it with a PDF icon and opening it starts the PDF reader
+
+#### Scenario: Other files
+
+- **WHEN** a folder contains a file that Copper cannot show, such as `archive.zip`
+- **THEN** the tree lists it, unless the user turned off Show every file
+
+## REMOVED Requirements
+
+### Requirement: PDF, board and sketch files in the tree
+
+**Reason**: The tree now lists every file, so files that Copper cannot show are no longer hidden.
+
+**Migration**: "Files that open from the tree" and "Every file in the list" replace it.

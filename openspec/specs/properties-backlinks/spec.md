@@ -274,3 +274,12 @@ Renaming a property SHALL show how many notes change, change its name in each no
 
 - **WHEN** a saved view groups, sorts, filters or shows the renamed property
 - **THEN** it uses the new name, and undo gives it the old one back
+
+### Requirement: Links to missing notes
+
+The properties pane SHALL list links to notes that do not exist and SHALL create such a note on request.
+
+#### Scenario: Create the note
+
+- **WHEN** the user clicks a link to a missing note in the pane
+- **THEN** Copper creates the note with that name and opens it

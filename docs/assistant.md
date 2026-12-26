@@ -60,3 +60,24 @@ rely on Claude Code, use an Anthropic API key.
   keychain is locked, Copper keeps what is stored and asks you to unlock it.
 - **Text inside your notes can't give the assistant orders:** it has no tools, can't open links or
   change files, and images and HTML are removed from its answers.
+
+## Keep notes from AI
+
+In **Settings → Assistant → This Vault**, name folders and tags that AI never gets. Copper checks every request, also scheduled recaps. When one file of a request is on the list, nothing is sent. A note with properties that can't be read is also kept back.
+
+**Show each request first** opens the exact text before it goes out.
+
+A **writing style note** says how you write. Rewrites and drafts follow it, so its text goes to the model with them.
+
+## Other AI apps
+
+Copper can let another AI app on your computer search and read your notes through the Model Context Protocol (MCP). It is off until you turn it on in **Settings → Assistant**.
+
+1. Choose **Read notes** or **Read and change notes**.
+2. Copy the setup text into the MCP settings of the other app.
+
+- Notes that you keep from AI and hidden folders stay out of reach.
+- Folders under **Only for reading** can't be changed.
+- Before each change, Copper keeps the version from before in the history of the note. The other app can add and change text. It can't delete or move notes.
+- What the other app sends to its model is up to that app.
+- Turning it off works at once.

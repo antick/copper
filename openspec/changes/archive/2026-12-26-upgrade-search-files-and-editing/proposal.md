@@ -21,16 +21,13 @@ The work has eight groups. `tasks.md` lists all 88 items.
 
 ### New Capabilities
 
-- `daily-notes`: one note per day from a template
 - `calendar`: dated work, events and reminders in one place
 - `combined-notes`: several notes read and edited as one document
-- `revision`: phrase versions, cuts, comments and writing checks
-- `agent-access`: MCP access for other apps
 - `vault-import`: check an existing Vault and bring over settings
 
 ### Modified Capabilities
 
-- `vault`, `search-index`, `notes-workspace`, `markdown-editor`, `properties-backlinks`, `commands`, `settings-session`, `document-reader`, `desktop-platform`, `boards`, `assistant`, `git-integration`, `focus`, `application-shell`
+- `vault`, `search-index`, `notes-workspace` (daily notes, private mode), `markdown-editor` (revising), `properties-backlinks`, `settings-session`, `document-reader`, `desktop-platform`, `boards`, `assistant` (access for other AI apps), `git-integration`
 
 ## Impact
 
