@@ -79,6 +79,11 @@ try {
   });
   await page.getByText("NotesTest", { exact: true }).first().click();
   await button(/All Notes/).waitFor();
+  // This card is for people who update. It covers controls in a small window.
+  await page
+    .getByRole("button", { name: "Close what is new" })
+    .click({ timeout: 4000 })
+    .catch(() => {});
 
   // Palette: finds a note by its text, and runs with the keyboard alone.
   await page.keyboard.press("ControlOrMeta+k");
@@ -166,6 +171,9 @@ try {
   await page.keyboard.type("version history");
   await page.keyboard.press("Enter");
   const history = dialogOf("Version history");
+  // Copper's own versions come first. Git has a place of its own.
+  await history.getByRole("button", { name: /Before a change/ }).waitFor();
+  await history.getByRole("button", { name: "Git", exact: true }).click();
   await history.getByRole("button", { name: "Enable Git…" }).click();
   await history.getByRole("button", { name: /First plan/ }).click();
   await history.locator("ins", { hasText: "Beans in April" }).waitFor();

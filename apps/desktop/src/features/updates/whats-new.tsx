@@ -14,38 +14,43 @@ export const WHATS_NEW = {
   version: "0.4.0",
   changes: [
     {
-      title: "Write formulas, tables and sums in place",
+      title: "Plan your days",
+      text: "Calendar shows events, due work, time blocks and Journal entries together. Drag to change a date, or start with the Today page.",
+      short: true,
+    },
+    {
+      title: "Find and connect notes",
+      text: "Search needs every word and takes filters. Put live lists in notes, show a note in another one with ![[Note]], and see all links on a map.",
+      short: true,
+    },
+    {
+      title: "Write long texts",
+      text: "Edit several notes as one page, then export them to PDF, Word, ePub or a website.",
+      short: true,
+    },
+    {
+      title: "Formulas, tables and sums in place",
       text: "Formulas and diagrams are drawn while you type, table cells are edited where they are, and calculations show an answer beside each line.",
-      short: true,
-    },
-    {
-      title: "Connect your notes",
-      text: "Show a note inside another one with ![[Note]], link to a single paragraph with ((, and see all links on a map.",
-      short: true,
-    },
-    {
-      title: "Find the exact line",
-      text: "Vault search lists every matching line, also on boards, and can match case, whole words or a regular expression.",
-      short: true,
-    },
-    {
-      title: "Plan your focus",
-      text: "Make plans of focus and break steps, and let the notification name the next one.",
       short: false,
     },
     {
-      title: "Faster tabs",
-      text: "Hold Ctrl and press Tab for recent tabs, and bring back the ones you closed.",
+      title: "All your files",
+      text: "The tree lists every file. Edit CSV files as tables, play sound and video, and keep earlier versions of notes without Git.",
       short: false,
     },
     {
-      title: "Better boards and PDFs",
-      text: "Copy cards between boards, save a board as a picture, open the contents of a PDF and keep a part of a page as a picture.",
+      title: "Revise with care",
+      text: "Keep versions of a phrase, set text aside, comment in the margin, and choose what AI may never see.",
       short: false,
     },
     {
-      title: "Reading and your own color",
-      text: "Reading mode keeps your place when a file changes, and Settings has an accent color for all themes.",
+      title: "Your windows and keys",
+      text: "Open notes in their own windows, float one over other apps, save sets of tabs, change every shortcut and make your own theme.",
+      short: false,
+    },
+    {
+      title: "Focus, boards and PDFs",
+      text: "Make plans of focus and break steps, copy cards between boards, and keep a part of a PDF page as a picture.",
       short: false,
     },
   ],

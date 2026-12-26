@@ -33,7 +33,6 @@ it("names what doesn't work without changing a file", () => {
   expect(at("UTF-8")).toEqual(["Old.md"]);
   expect(at("exist yet")).toEqual(["Plan.md"]);
   expect(at("add-ons")).toEqual(["Trip.md"]);
-  expect(at("%% signs")).toEqual(["Trip.md"]);
   expect(at("Template commands")).toEqual(["Trip.md"]);
   expect(fs.readFileSync(path.join(root, "Old.md"))).toEqual(before);
 });

@@ -144,7 +144,6 @@ export function checkVault(root: string): VaultReport {
     clash: [],
     links: [],
     foreign: [],
-    comments: [],
     scripts: [],
   };
   const seen = new Map<string, string>();
@@ -167,7 +166,6 @@ export function checkVault(root: string): VaultReport {
     const contents = bytes.toString("utf8");
     if (FOREIGN.test(contents)) found.foreign?.push(note);
     if (/<%[\s\S]*?%>/.test(contents)) found.scripts?.push(note);
-    if (/%%[^%\n]+%%/.test(contents)) found.comments?.push(note);
     let broken = false;
     if (contents.includes("[["))
       mapOutsideInlineCode(contents, (part) => {
@@ -195,7 +193,6 @@ export function checkVault(root: string): VaultReport {
     links: "Notes with links to notes that don’t exist yet",
     foreign: "Blocks of add-ons, which Copper shows as code",
     scripts: "Template commands of an add-on, which Copper shows as text",
-    comments: "Comments between %% signs, which Copper shows as text",
   };
   return {
     notes: notes.length,
