@@ -1,4 +1,5 @@
 import { wantsDropCap } from "../../shared/drop-cap";
+import { renderedHeadingResolver } from "../features/editor/heading-resolver";
 import { diagram, renderDocument } from "./render";
 
 export type ExportFormat = "pdf" | "html";
@@ -131,6 +132,27 @@ async function renderArticle({ title, source, image }: ExportSource) {
   const { fragment } = renderDocument(body, {
     dropCap: wantsDropCap(source),
   });
+  // Static documents have no reader click handler. Resolve visible names
+  // before collection export prefixes each article's IDs and fragments.
+  const ids = new Set(
+    [...fragment.querySelectorAll("[id]")].map((node) => node.id),
+  );
+  const resolve = renderedHeadingResolver(
+    fragment.querySelectorAll<HTMLElement>("h1,h2,h3,h4,h5,h6"),
+  );
+  for (const link of fragment.querySelectorAll<HTMLAnchorElement>(
+    'a[href^="#"]',
+  )) {
+    let name: string;
+    try {
+      name = decodeURIComponent(link.hash.slice(1));
+    } catch {
+      continue; // Keep malformed escapes verbatim.
+    }
+    if (!name || ids.has(name)) continue;
+    const target = resolve(name);
+    if (target) link.setAttribute("href", `#${target.id}`);
+  }
   const container = document.createElement("article");
   container.append(fragment);
 

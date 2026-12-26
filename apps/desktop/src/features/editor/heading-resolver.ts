@@ -76,7 +76,7 @@ export const renderedLabels = new WeakMap<
   { text: string; label: string }
 >();
 
-export function renderedHeading(nodes: NodeListOf<HTMLElement>, name: string) {
+export function renderedHeadingResolver(nodes: NodeListOf<HTMLElement>) {
   const headings = [...nodes]
     .filter((node) => !node.hasAttribute("data-board-column"))
     .map((node) => {
@@ -94,5 +94,10 @@ export function renderedHeading(nodes: NodeListOf<HTMLElement>, name: string) {
         .join("");
       return { node, text, id: node.id };
     });
-  return headingResolver(headings)(name)?.node;
+  const resolve = headingResolver(headings);
+  return (name: string) => resolve(name)?.node;
+}
+
+export function renderedHeading(nodes: NodeListOf<HTMLElement>, name: string) {
+  return renderedHeadingResolver(nodes)(name);
 }

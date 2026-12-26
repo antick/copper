@@ -210,3 +210,47 @@ it.each(["pdf", "html"] as const)(
     expect(files.readBinary).toHaveBeenCalledWith(vaultId, "Work/pic.png");
   },
 );
+
+it.each(["html", "pdf"] as const)(
+  "resolves visible names and encoded spaces within each %s article",
+  async (format) => {
+    files.read.mockResolvedValue([
+      "[Budget link](#Budget) [Steps](#Next%20Steps) [Second](#budget-1)\n\n## [Budget](prices.md)\n\n## Budget\n\n## Next Steps",
+    ]);
+    await exportFolder(vaultId, "Work", ["Work/A.md", "Work/B.md"], format);
+    const doc = parse(files.exportNote.mock.calls[0][2]);
+    const articles = doc.querySelectorAll("article");
+    expect(articles).toHaveLength(2);
+    for (const article of articles) {
+      const targets = [
+        ...article.querySelectorAll<HTMLAnchorElement>('a[href^="#"]'),
+      ].map((a) => doc.getElementById(decodeURIComponent(a.hash.slice(1))));
+      const headings = article.querySelectorAll("h2");
+      expect(targets).toEqual([headings[0], headings[2], headings[1]]);
+    }
+  },
+);
+
+it("keeps repeated footnote links, return links and equation anchors distinct from headings", async () => {
+  files.read.mockResolvedValue([
+    "See note[^a] twice[^a].\n\n## FN1\n\n## FNREF1\n\n$$x \\label{x}$$\n\nSee \\eqref{x}\n\n[^a]: Details",
+  ]);
+  await exportFolder(vaultId, "Work", ["Work/A.md"], "html");
+  const doc = parse(files.exportNote.mock.calls[0][2]);
+  const target = (a: HTMLAnchorElement) => doc.getElementById(a.hash.slice(1));
+  const refs = [...doc.querySelectorAll<HTMLAnchorElement>(".footnote-ref a")];
+  const back = [
+    ...doc.querySelectorAll<HTMLAnchorElement>(".footnote-backref"),
+  ];
+  const item = doc.querySelector("li.footnote-item");
+  expect(item).toBeTruthy();
+  expect(doc.querySelector(".katex-block")).toBeTruthy();
+  expect(refs).toHaveLength(2);
+  expect(refs.map(target)).toEqual([item, item]);
+  expect(back.map(target)).toEqual(refs);
+  expect(
+    [...doc.querySelectorAll<HTMLAnchorElement>(".equation-ref")].map(target),
+  ).toEqual([doc.querySelector(".katex-block")]);
+  const ids = [...doc.querySelectorAll("[id]")].map((n) => n.id);
+  expect(new Set(ids).size).toBe(ids.length);
+});
