@@ -48,6 +48,17 @@ it("moves settings without the parts of one computer", () => {
     startWithComputer: false,
     floatingNote: "here",
   });
+  // Nobody else's file can let other apps in, or shut them out.
+  expect(
+    settingsFile({ ...defaultSettings, mcpAccess: "write" }),
+  ).not.toContain("mcpAccess");
+  for (const mcpAccess of ["off", "read"])
+    expect(
+      readSettingsFile(
+        '{"kind":"copper-settings","settings":{"mcpAccess":"write"}}',
+        { ...defaultSettings, mcpAccess },
+      ).mcpAccess,
+    ).toBe(mcpAccess);
   expect(
     readSettingsFile(
       '{"kind":"copper-settings","settings":{"tabSize":"x","evil":1}}',

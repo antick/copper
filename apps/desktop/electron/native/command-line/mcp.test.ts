@@ -177,6 +177,55 @@ it("keeps folders that Copper hides out of every tool", () => {
   expect(fs.readdirSync(path.join(root, "Private"))).toEqual(["diary.md"]);
 });
 
+it("follows links in the Vault and other ways to write a folder", () => {
+  saveSettings(dataDir, {
+    ...defaultSettings,
+    mcpAccess: "write",
+    hiddenFolders: ["Private"],
+  });
+  put("Caf\u00e9/a.md", "keep this");
+  put("Done/old.md", "Final words");
+  put(".copper/own.md", "own file");
+  for (const [name, target] of [
+    ["Alias", "Private"],
+    ["Coffee", "Caf\u00e9"],
+    ["Finished", "Done"],
+    ["Own", ".copper"],
+    ["Open", "New"],
+  ]) {
+    fs.mkdirSync(path.join(root, target), { recursive: true });
+    fs.symlinkSync(target, path.join(root, name), "dir");
+  }
+  writeVaultAssistant(root, {
+    ...rules,
+    // The same letters, stored in another way.
+    folders: ["Cafe\u0301"],
+    readOnly: ["Done"],
+  });
+  const { use } = connect();
+  for (const at of [
+    "Alias/diary.md",
+    "Coffee/a.md",
+    "Caf\u00e9/a.md",
+    "Own/own.md",
+  ])
+    expect(use("read_note", { path: at }), at).toMatchObject({ error: true });
+  expect(use("create_note", { path: "Alias/new.md", text: "x" }).error).toBe(
+    true,
+  );
+  expect(use("read_note", { path: "Finished/old.md" }).text).toBe(
+    "Final words",
+  );
+  expect(
+    use("append_to_note", { path: "Finished/old.md", text: "x" }).error,
+  ).toBe(true);
+  expect(fs.readdirSync(path.join(root, "Private"))).toEqual(["diary.md"]);
+  // A link to an open folder still works.
+  expect(use("create_note", { path: "Open/a.md", text: "x" }).error).toBe(
+    undefined,
+  );
+});
+
 it("changes notes only when allowed and keeps the version from before", () => {
   allow("write");
   const { use } = connect();

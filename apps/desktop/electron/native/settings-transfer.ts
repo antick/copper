@@ -7,8 +7,11 @@ import {
 } from "./settings";
 
 const KIND = "copper-settings";
-/** These name files of this computer, or change how it starts. */
-const LOCAL = ["floatingNote", "startWithComputer"] as const;
+/**
+ * These name files of this computer, change how it starts, or let other apps
+ * read notes, which the user allows on each computer.
+ */
+const LOCAL = ["floatingNote", "startWithComputer", "mcpAccess"] as const;
 
 export function settingsFile(settings: CopperSettings): string {
   const moved = Object.fromEntries(

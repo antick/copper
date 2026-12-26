@@ -6,7 +6,12 @@ import {
 } from "../../../shared/vault-assistant";
 import { readFile } from "../files/service";
 import { parseFrontmatter } from "../markdown/frontmatter";
-import { normalizeRelative, resolveInVault, toPosix } from "../path";
+import {
+  folderAround,
+  normalizeRelative,
+  resolveInVault,
+  toPosix,
+} from "../path";
 import { readVaultJson, writeVaultJson } from "../vault-json";
 import { assistantError } from "./providers";
 
@@ -25,13 +30,6 @@ export function writeVaultAssistant(
   writeVaultJson(root, FILE, next);
   return next;
 }
-
-const inside = (path: string, folder: string) => {
-  // Some systems treat "Private" and "private" as one folder.
-  const at = path.toLowerCase();
-  const home = folder.toLowerCase();
-  return at === home || at.startsWith(`${home}/`);
-};
 
 function tagsOf(root: string, path: string): string[] {
   if (!/\.(md|markdown)$/i.test(path)) return [];
@@ -52,7 +50,7 @@ export function excludedBy(
   rules: VaultAssistant,
 ): string | undefined {
   const relative = toPosix(normalizeRelative(path));
-  const folder = rules.folders.find((item) => inside(relative, item));
+  const folder = folderAround(root, relative, rules.folders);
   if (folder) return `the folder “${folder}”`;
   if (!rules.tags.length) return undefined;
   if (!fs.existsSync(resolveInVault(root, relative))) return undefined;
@@ -75,8 +73,7 @@ export function assertWritable(
   path: string,
   rules = readVaultAssistant(root),
 ): void {
-  const relative = toPosix(normalizeRelative(path));
-  const folder = rules.readOnly.find((item) => inside(relative, item));
+  const folder = folderAround(root, path, rules.readOnly);
   if (folder)
     throw assistantError(
       "input",

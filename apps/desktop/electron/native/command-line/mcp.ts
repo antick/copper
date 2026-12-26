@@ -14,7 +14,7 @@ import { createFile, readFile, saveFile } from "../files/service";
 import { indexPathFor, isIndexReady } from "../index/db";
 import { indexSavedFiles, indexVault } from "../index/indexer";
 import { keepVersion, versionsPathFor } from "../note-versions";
-import { normalizeRelative, toPosix } from "../path";
+import { folderAround, normalizeRelative, placesOf, toPosix } from "../path";
 import { notesInFolder, searchNotes } from "../search";
 import { loadSettings } from "../settings";
 import { readSynonyms } from "../synonyms";
@@ -140,14 +140,13 @@ export function createMcpServer(place: McpPlace) {
     const notePath = () => {
       const path = toPosix(normalizeRelative(str("path")));
       // Copper's own files are not notes.
-      if (path.split("/").some((part) => part.startsWith(".")))
-        throw new Error("Hidden files are not notes.");
-      const at = `${path.toLowerCase()}/`;
       if (
-        settings.hiddenFolders.some((folder) =>
-          at.startsWith(`${folder.toLowerCase()}/`),
+        placesOf(root, path).some((place) =>
+          place.split("/").some((part) => part.startsWith(".")),
         )
       )
+        throw new Error("Hidden files are not notes.");
+      if (folderAround(root, path, settings.hiddenFolders))
         throw new Error("This note is in a folder that Copper hides.");
       assertAllowed(root, [path], rules);
       return path;

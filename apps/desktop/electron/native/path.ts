@@ -102,3 +102,38 @@ function entryExists(candidate: string): boolean {
     throw error;
   }
 }
+
+const folded = (value: string) => value.normalize("NFC").toLowerCase();
+
+/**
+ * The names of a file for a rule about folders: as it is written, and where it
+ * really is after links in the Vault are followed.
+ */
+export function placesOf(root: string, requested: string): string[] {
+  const written = normalizeRelative(requested);
+  try {
+    const real = toPosix(
+      path.relative(fs.realpathSync(root), resolveInVault(root, written)),
+    );
+    return real === written ? [written] : [written, real];
+  } catch {
+    // It leads out of the Vault, where nothing can open it.
+    return [written];
+  }
+}
+
+/**
+ * The first of some folders that a file is in. Some systems treat "Private"
+ * and "private" as one folder, or two ways to write "é" as one letter.
+ */
+export function folderAround(
+  root: string,
+  requested: string,
+  folders: readonly string[],
+): string | undefined {
+  if (!folders.length) return undefined;
+  const places = placesOf(root, requested).map((place) => `${folded(place)}/`);
+  return folders.find((folder) =>
+    places.some((place) => place.startsWith(`${folded(folder)}/`)),
+  );
+}
