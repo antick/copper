@@ -11,6 +11,31 @@ import {
 import { useSettings } from "@/features/settings/settings-provider";
 import { vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
+import { isExact, type SearchOptions } from "../../../shared/find-lines";
+
+/** Notes and boards with the lines that match a search. */
+export function usePassages(
+  vaultId: string | undefined,
+  text: string,
+  options: SearchOptions,
+) {
+  // Spaces can be part of an expression.
+  const query = isExact(options) ? text : text.trim();
+  return useQuery({
+    queryKey: [
+      ...vaultKeys.notes(vaultId ?? "", ":passages"),
+      query,
+      options.matchCase,
+      options.wholeWord,
+      options.pattern,
+    ],
+    queryFn: () => copper.search.passages(vaultId ?? "", query, options),
+    enabled: Boolean(vaultId && query.trim()),
+    staleTime: 0,
+    // A wrong expression stays wrong.
+    retry: false,
+  });
+}
 
 export function useNoteList(
   vaultId: string | undefined,

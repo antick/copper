@@ -310,6 +310,9 @@ export function NotesWorkspace({
         onActivateTab={actions.activateTab}
         onPinTab={(tab) => updateSession({ type: "pin", path: tab })}
         onCloseTab={(tab) => updateSession({ type: "close", path: tab })}
+        onCloseTabs={(tab, which) =>
+          updateSession({ type: "close-many", path: tab, which })
+        }
         onReorderTab={(from, to) => {
           if (!focused) focusPane();
           updateSession({ type: "reorder", from, to });

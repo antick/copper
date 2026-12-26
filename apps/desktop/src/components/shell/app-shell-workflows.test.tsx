@@ -153,7 +153,10 @@ describe("AppShell workspace workflows", () => {
       expect(tab).toHaveTextContent(
         action === "create" ? "Untitled.md" : "architecture.md",
       );
-      expect(tab).toHaveAttribute("data-preview", String(action === "search"));
+      expect(tab).toHaveAttribute(
+        "data-preview",
+        String(action === "search" || action === "quick"),
+      );
     },
   );
 

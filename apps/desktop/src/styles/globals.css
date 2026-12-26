@@ -2296,3 +2296,9 @@ textarea,
 .copper-sidebar-header > .copper-pane-title {
   margin-right: auto;
 }
+
+.copper-tab-label > small {
+  margin-left: 6px;
+  color: var(--text-tertiary);
+  font-size: 0.86em;
+}

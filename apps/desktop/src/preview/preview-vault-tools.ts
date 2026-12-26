@@ -1,10 +1,17 @@
 /** Paragraphs, links, property names and images for the browser preview. */
 
+import {
+  findTermLines,
+  isExact,
+  lineExcerpt,
+  searchExpression,
+} from "../../shared/find-lines";
 import type { LinkMap } from "../../shared/link-map";
 import { createNoteResolver } from "../../shared/link-resolver";
 import { noteParagraphs } from "../../shared/note-blocks";
 import { wikiLinkParts } from "../../shared/note-links";
 import type { PropertyRename } from "../../shared/property-names";
+import { searchTerms } from "../../shared/search-terms";
 
 export const PREVIEW_TOOL_UNHANDLED = Symbol("unhandled");
 
@@ -75,6 +82,79 @@ export function dispatchPreviewTool(
         }
       });
       return { nodes, links: [...links.values()] } satisfies LinkMap;
+    }
+    case "search_passages": {
+      const query = String(args.query);
+      const options = {
+        matchCase: args.matchCase === true,
+        wholeWord: args.wholeWord === true,
+        pattern: args.pattern === true,
+      };
+      const words = searchTerms(query);
+      const find = (text: string) => {
+        if (!isExact(options)) return findTermLines(text, words, 20);
+        const expression = searchExpression(query, options);
+        const matches = text.split("\n").flatMap((line, index) => {
+          expression.lastIndex = 0;
+          const match = expression.exec(line);
+          return match?.[0]
+            ? [
+                {
+                  line: index,
+                  from: match.index,
+                  to: match.index + match[0].length,
+                },
+              ]
+            : [];
+        });
+        return { matches: matches.slice(0, 20), total: matches.length };
+      };
+      return [...files].flatMap(([path, contents]) => {
+        const board = path.endsWith(".canvas");
+        if (!board && !isNote(path)) return [];
+        const cards = board
+          ? (JSON.parse(contents).nodes as { id: string; text?: string }[])
+              .filter(({ text }) => text)
+              .map(({ id, text = "" }) => ({
+                id,
+                text: text.replace(/\s+/g, " "),
+              }))
+          : [];
+        const text = board
+          ? cards.map((card) => card.text).join("\n")
+          : contents.replace(FRONTMATTER, (block) =>
+              block.replace(/[^\n]/g, ""),
+            );
+        const { matches, total } = find(text);
+        if (!total) return [];
+        const lines = text.split("\n");
+        return [
+          {
+            path,
+            title: titleOf(path, board ? "" : contents),
+            kind: board ? "board" : "note",
+            snippet: "",
+            tags: [],
+            mtimeNs: Date.now() * 1_000_000,
+            total,
+            passages: matches.map(({ line, from, to }) => ({
+              ...lineExcerpt(lines[line], from, to),
+              match: lines[line].slice(from, to),
+              column: from,
+              ...(board
+                ? { item: cards[line].id, heading: "Card" }
+                : {
+                    line: line + 1,
+                    heading: lines
+                      .slice(0, line)
+                      .reverse()
+                      .find((item) => /^##+ /.test(item))
+                      ?.replace(/^#+ /, ""),
+                  }),
+            })),
+          },
+        ];
+      });
     }
     case "rename_property": {
       const from = String(args.from);

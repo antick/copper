@@ -232,6 +232,7 @@ vi.mock("@/lib/copper", () => ({
         );
       },
       query: async () => mocks.searchHits,
+      passages: async () => mocks.searchHits,
       records: async () => [
         {
           path: "Trips/Lisbon.md",

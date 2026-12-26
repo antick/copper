@@ -66,7 +66,12 @@ import {
   useSaveSettings,
   useSettings,
 } from "@/features/settings/settings-provider";
-import { emptySession, sessionReducer } from "@/features/tabs/session-reducer";
+import { RecentTabs } from "@/features/tabs/recent-tabs";
+import {
+  editorPanes,
+  emptySession,
+  sessionReducer,
+} from "@/features/tabs/session-reducer";
 import { TaskSourceProvider } from "@/features/tasks/task-source";
 import {
   initialTaskTabsState,
@@ -537,6 +542,21 @@ export function AppShell({
     setQuickOpen,
     setVaultSearchOpen,
     setLivePreviewEnabled,
+    onReopenTab: () => {
+      const existing = new Set([
+        ...collectSupportedFilePaths(vaultTree.data),
+        ...(archiveNotes.data ?? []).map((note) => note.path),
+      ]);
+      const last = [...(session.closed ?? [])]
+        .reverse()
+        .find(({ path }) => existing.has(path) || isTaskSourcePath(path));
+      if (!last) {
+        showNotice({ text: "There is no closed tab to open." });
+        return;
+      }
+      activateNotes();
+      updateSession({ type: "reopen", path: last.path });
+    },
     onCreateNote: () => void noteActions.createNote(),
     onAddPdfToLibrary: () => void noteActions.addPdfToLibrary(),
     onNewDrawing: (kind) => void noteActions.createDrawing(kind),
@@ -943,6 +963,16 @@ export function AppShell({
                 "assistant-links",
                 "assistant-diagram",
               ] as const)),
+          ...(workspaceMode === "notes" && session.closed?.length
+            ? []
+            : (["reopen-tab"] as const)),
+          ...(workspaceMode === "notes" && session.tabs.length > 1
+            ? []
+            : (["close-other-tabs", "close-tabs-right"] as const)),
+          ...(workspaceMode === "notes" &&
+          editorPanes(session).length + session.tabs.length > 2
+            ? []
+            : (["recent-tab"] as const)),
           ...(workspaceMode === "notes" && session.split
             ? []
             : ([
@@ -960,7 +990,13 @@ export function AppShell({
         first={quickOpen ? "notes" : "commands"}
         notes={allNotes.data}
         searchText={searchPalette}
-        onOpenNote={noteActions.openPinned}
+        onOpenNote={(path, place) => {
+          if (place === "side") {
+            activateNotes();
+            updateSession({ type: "open-to-side", path });
+          } else if (place === "tab") noteActions.openPinned(path);
+          else noteActions.openPreview(path);
+        }}
         onCreateNote={vaultId ? createNamedNote : undefined}
       />
       <VaultSearchDialog
@@ -1007,6 +1043,16 @@ export function AppShell({
       ) : null}
       {vaultId ? <NoteHistoryDialog vaultId={vaultId} /> : null}
       {vaultId ? <UnusedImagesDialog vaultId={vaultId} /> : null}
+      <RecentTabs
+        key={vaultId}
+        session={session}
+        enabled={workspaceMode === "notes" && !settingsOpen}
+        titles={allNotes.data}
+        onChoose={(path) => {
+          activateNotes();
+          noteActions.activateTab(path);
+        }}
+      />
       <NoticeBar />
     </div>
   );

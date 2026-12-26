@@ -3,10 +3,25 @@ import { Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
+import { requestBoardItem } from "@/features/boards/board-item-requests";
 import { requestNoteLine } from "@/features/editor/note-heading-requests";
 import { PassagePreview } from "@/features/search/passage-preview";
-import { useNoteList } from "@/features/search/queries";
+import {
+  PassageResults,
+  useSearchRows,
+} from "@/features/search/passage-results";
+import { useNoteList, usePassages } from "@/features/search/queries";
 import { SearchResults } from "@/features/search/search-results";
+import type { PassageHit } from "@/lib/copper/search";
+import { isExact, type SearchOptions } from "../../../shared/find-lines";
+import type { Passage } from "../../../shared/passage-search";
+
+const NO_HITS: PassageHit[] = [];
+const OPTIONS = [
+  { id: "matchCase", label: "Match case", sign: "Aa" },
+  { id: "wholeWord", label: "Whole word", sign: "ab|" },
+  { id: "pattern", label: "Regular expression", sign: ".*" },
+] as const;
 
 export function VaultSearchDialog({
   open,
@@ -34,12 +49,40 @@ export function VaultSearchDialog({
   const [input, setInput] = useState("");
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
-  const results = useNoteList(vaultId, "all", query);
-
-  const notes = results.data ?? [];
-  const current = notes[index] ?? notes[0];
-  function openResult(path: string, pin = false) {
-    if (vaultId && query.trim() && /\.(md|markdown)$/i.test(path))
+  const [options, setOptions] = useState<SearchOptions>({});
+  const exact = isExact(options);
+  const searching = Boolean(query.trim());
+  const recent = useNoteList(vaultId, "all", "");
+  const found = usePassages(vaultId, query, options);
+  const { rows, expand } = useSearchRows(
+    searching ? (found.data ?? NO_HITS) : NO_HITS,
+  );
+  const notes = recent.data ?? [];
+  const count = searching ? rows.length : notes.length;
+  const row = searching ? (rows[index] ?? rows[0]) : undefined;
+  const current = searching ? row?.hit : (notes[index] ?? notes[0]);
+  function openResult(
+    path: string,
+    pin = false,
+    passage: Passage | undefined = row?.hit.path === path
+      ? (row.passage ?? row.hit.passages?.[0])
+      : undefined,
+  ) {
+    if (vaultId && passage?.item) requestBoardItem(vaultId, path, passage.item);
+    else if (vaultId && passage?.line)
+      requestNoteLine(vaultId, path, {
+        line: passage.line,
+        raw: passage.match,
+        column: passage.column,
+        partial: true,
+      });
+    // A note can match by its name alone.
+    else if (
+      vaultId &&
+      query.trim() &&
+      !exact &&
+      /\.(md|markdown)$/i.test(path)
+    )
       requestNoteLine(vaultId, path, {
         line: 0,
         raw: query.trim(),
@@ -94,13 +137,17 @@ export function VaultSearchDialog({
                 Math.max(
                   0,
                   Math.min(
-                    notes.length - 1,
+                    count - 1,
                     index + (event.key === "ArrowDown" ? 1 : -1),
                   ),
                 ),
               );
             } else if (typing && event.key === "Enter") {
               event.preventDefault();
+              if (row?.more) {
+                expand(row.hit.path);
+                return;
+              }
               openResult(current.path, event.ctrlKey || event.metaKey);
               onOpenChange(false);
             } else if (
@@ -109,13 +156,13 @@ export function VaultSearchDialog({
                 event.ctrlKey ||
                 event.metaKey ||
                 (!typing &&
-                  (event.target as HTMLElement).closest(".copper-note-row")))
+                  (event.target as HTMLElement).closest("[data-row-index]")))
             ) {
               event.preventDefault();
-              const row = (event.target as HTMLElement).closest<HTMLElement>(
-                ".copper-note-row",
+              const target = (event.target as HTMLElement).closest<HTMLElement>(
+                "[data-row-index]",
               );
-              if (row) setIndex(Number(row.dataset.rowIndex));
+              if (target) setIndex(Number(target.dataset.rowIndex));
               setPeek(!peek);
             }
           }}
@@ -142,13 +189,38 @@ export function VaultSearchDialog({
               ref={inputRef}
               value={input}
               aria-label="Search Vault"
-              placeholder="Search titles and note contents…"
+              placeholder={
+                options.pattern
+                  ? "Search with a regular expression…"
+                  : "Search notes and boards…"
+              }
               onChange={(event) => {
                 browsing.current = false;
                 setIndex(0);
                 setInput(event.target.value);
               }}
             />
+            <fieldset
+              className="copper-search-options"
+              aria-label="Search options"
+            >
+              {OPTIONS.map(({ id, label, sign }) => (
+                <Tooltip key={id} content={label}>
+                  <button
+                    type="button"
+                    aria-label={label}
+                    aria-pressed={Boolean(options[id])}
+                    onClick={() => {
+                      setIndex(0);
+                      setOptions((old) => ({ ...old, [id]: !old[id] }));
+                      inputRef.current?.focus();
+                    }}
+                  >
+                    {sign}
+                  </button>
+                </Tooltip>
+              ))}
+            </fieldset>
             {current && (
               <button
                 className="copper-text-button"
@@ -160,7 +232,7 @@ export function VaultSearchDialog({
                 Preview
               </button>
             )}
-            {onSaveSearch && input.trim() ? (
+            {onSaveSearch && input.trim() && !exact ? (
               <button
                 type="button"
                 className="copper-text-button copper-vault-search-save"
@@ -174,14 +246,38 @@ export function VaultSearchDialog({
             className="copper-vault-search-results"
             data-peek={peek && !!current}
           >
-            {results.isPending ? (
+            {searching && found.isError ? (
+              <p className="copper-empty" role="alert">
+                {found.error.message}
+              </p>
+            ) : (searching ? found.isPending : recent.isPending) ? (
               <p className="copper-empty" role="status">
                 Searching…
               </p>
+            ) : searching && rows.length ? (
+              <PassageResults
+                rows={rows}
+                cursor={Math.min(index, rows.length - 1)}
+                onChoose={(chosen, at) => {
+                  setIndex(at);
+                  if (chosen.more) expand(chosen.hit.path);
+                  else
+                    openResult(
+                      chosen.hit.path,
+                      false,
+                      chosen.passage ?? chosen.hit.passages?.[0],
+                    );
+                }}
+                onKeep={({ hit }) => {
+                  // The first click already navigated to this match.
+                  onPin(hit.path);
+                  onOpenChange(false);
+                }}
+              />
             ) : (
               <SearchResults
                 vaultId={vaultId}
-                notes={results.data ?? []}
+                notes={searching ? [] : notes}
                 selectedPath={current?.path ?? selectedPath}
                 cursor={index}
                 onOpen={(path) => {
@@ -204,6 +300,7 @@ export function VaultSearchDialog({
                 note={current}
                 vaultId={vaultId}
                 query={query}
+                at={row?.passage ?? row?.hit.passages?.[0]}
                 onOpen={() => {
                   openResult(current.path);
                   onOpenChange(false);

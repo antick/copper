@@ -52,6 +52,24 @@ describe("TabStrip", () => {
     expect(onPin).toHaveBeenCalledWith("Notes/preview.md");
   });
 
+  it("closes with the middle button and tells same names apart", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const onActivate = vi.fn();
+    render(
+      <TabStrip
+        tabs={[{ id: "api/README.md", label: "README.md", detail: "api" }]}
+        onActivate={onActivate}
+        onPin={vi.fn()}
+        onClose={onClose}
+      />,
+    );
+    const tab = screen.getByRole("tab", { name: /README\.md in api/ });
+    await user.pointer({ keys: "[MouseMiddle]", target: tab });
+    expect(onClose).toHaveBeenCalledWith("api/README.md");
+    expect(onActivate).not.toHaveBeenCalled();
+  });
+
   it("activates from the keyboard and closes without pinning", async () => {
     const user = userEvent.setup();
     const onActivate = vi.fn();

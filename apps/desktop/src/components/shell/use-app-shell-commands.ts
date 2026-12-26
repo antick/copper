@@ -20,6 +20,7 @@ import { requestNoteExport } from "@/features/export/use-note-export";
 import { showNoteHistory } from "@/features/git/note-history-dialog";
 import { toggleNoteMap } from "@/features/link-map/note-map";
 import { TODOS_NAV } from "@/features/note-todos/queries";
+import { switchToLastTab } from "@/features/tabs/recent-tabs";
 import {
   cycleTab,
   type SessionAction,
@@ -51,6 +52,7 @@ export function useAppShellCommands({
   setVaultSearchOpen,
   setLivePreviewEnabled,
   onActivateTab,
+  onReopenTab,
   onCreateNote,
   onAddPdfToLibrary,
   onNewDrawing,
@@ -76,6 +78,7 @@ export function useAppShellCommands({
   setVaultSearchOpen: Dispatch<SetStateAction<boolean>>;
   setLivePreviewEnabled: Dispatch<SetStateAction<boolean>>;
   onActivateTab: (path: string) => void;
+  onReopenTab: () => void;
   onCreateNote: () => void;
   onAddPdfToLibrary: () => void;
   onNewDrawing: (kind: "canvas" | "sketch") => void;
@@ -129,6 +132,21 @@ export function useAppShellCommands({
         else if (workspaceMode === "notes" && session.activePath)
           updateSession({ type: "close", path: session.activePath });
       }),
+      registerCommand("reopen-tab", onReopenTab),
+      ...(["others", "right"] as const).map((which) =>
+        registerCommand(
+          which === "others" ? "close-other-tabs" : "close-tabs-right",
+          () => {
+            if (session.activePath)
+              updateSession({
+                type: "close-many",
+                path: session.activePath,
+                which,
+              });
+          },
+        ),
+      ),
+      registerCommand("recent-tab", switchToLastTab),
       registerCommand("next-tab", () => {
         if (workspaceMode === "tasks") {
           const id = cycleTaskTab(taskTabs, 1);

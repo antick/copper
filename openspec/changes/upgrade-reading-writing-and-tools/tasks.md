@@ -29,10 +29,10 @@ Numbers in brackets refer to the agreed list. Each task includes its tests, prev
 
 ## 4. Tabs and search
 
-- [ ] 4.1 Recent tab switcher and folder names on tabs [37, 38], verified by reducer and view tests
-- [ ] 4.2 Reopen, middle button, close others and to the right [39, 40, 41], verified by reducer and strip tests
-- [ ] 4.3 Choose where quick open puts a note [42], verified by menu tests
-- [ ] 4.4 Exact options, several results and words on boards [43, 44, 45], verified by native and view tests
+- [x] 4.1 Recent tab switcher and folder names on tabs [37, 38], verified by reducer and view tests
+- [x] 4.2 Reopen, middle button, close others and to the right [39, 40, 41], verified by reducer and strip tests
+- [x] 4.3 Choose where quick open puts a note [42], verified by menu tests
+- [x] 4.4 Exact options, several results and words on boards [43, 44, 45], verified by native and view tests
 
 ## 5. Calculations
 

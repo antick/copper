@@ -69,6 +69,7 @@ import {
   todoToIssue,
 } from "../native/note-todos";
 import { suggestParagraphs } from "../native/paragraphs";
+import { searchPassages } from "../native/passage-search";
 import { resolveInVault } from "../native/path";
 import { previewRename, renameWithLinks, undoRename } from "../native/rename";
 import { renameProperty, undoPropertyRename } from "../native/rename-property";
@@ -403,6 +404,17 @@ export async function handleCommand(
         dbPath(str("vaultId")),
         str("query"),
         str("folder") === "Archive",
+        hiddenFolders(),
+      );
+    case "search_passages":
+      return searchPassages(
+        dbPath(str("vaultId")),
+        str("query"),
+        {
+          matchCase: args.matchCase === true,
+          wholeWord: args.wholeWord === true,
+          pattern: args.pattern === true,
+        },
         hiddenFolders(),
       );
     case "suggest_links":

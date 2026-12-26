@@ -1,6 +1,7 @@
 import { copperInvoke } from "@/lib/copper/invoke";
 import type { NoteRecord } from "@/lib/copper/note-views";
 import type { ParagraphSuggestion } from "../../../shared/paragraph-suggestion";
+import type { Passage, PassageOptions } from "../../../shared/passage-search";
 
 export interface SearchHit {
   path: string;
@@ -10,6 +11,28 @@ export interface SearchHit {
   mtimeNs: number;
   /** Vault path of the first image in the note. */
   image?: string;
+}
+
+export interface PassageHit extends SearchHit {
+  /** Absent in lists that come from elsewhere. */
+  kind?: "note" | "board";
+  passages?: Passage[];
+  total?: number;
+}
+
+/** Notes and boards with the lines that match. */
+export function passages(
+  vaultId: string,
+  text: string,
+  { matchCase, wholeWord, pattern }: PassageOptions = {},
+): Promise<PassageHit[]> {
+  return copperInvoke<PassageHit[]>("search_passages", {
+    vaultId,
+    query: text,
+    matchCase,
+    wholeWord,
+    pattern,
+  });
 }
 
 export function query(

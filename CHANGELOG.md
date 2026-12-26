@@ -19,6 +19,10 @@
 - Open **Map** in the sidebar to see all notes, boards and links. Search it, or hide boards and notes without links. The map button in the Properties pane shows the links of the open note.
 - **Open all properties** lists each property name with its values and notes. Rename a property in all notes at one time, and undo it.
 - **Find unused images…** lists pictures that nothing in the Vault names and moves the chosen ones to the Trash.
+- Hold `Ctrl` and press `Tab` to see your open tabs, last used first. Release `Ctrl` to open the chosen one. On Windows and Linux, `Ctrl+PageDown` and `Ctrl+PageUp` now go to the next and previous tab.
+- Tabs with the same file name show their folder. Close a tab with the middle mouse button, close the other tabs or the ones to the right from a tab's menu, and bring tabs back with **Reopen closed tab**.
+- Quick open puts a note in the usual tab with `Enter`, in a new tab with `Ctrl` or `⌘` and `Enter`, or to the side with `Alt+Enter`.
+- Vault search lists every matching line below its note, with its heading and line number. It also finds words on boards, and can match case, whole words or a regular expression.
 - Choose an accent color for all themes in Settings → Appearance.
 - [Work across notes](docs/linked-reading.md) with pinned previews, contextual backlinks, Vault search previews, reading positions and colored tab groups.
 - Fold sections and follow numbered equation references in reading mode. Export selected notes in a folder to one HTML document or PDF with linked contents.

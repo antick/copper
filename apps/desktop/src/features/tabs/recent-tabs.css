@@ -1,0 +1,65 @@
+.copper-recent-tabs {
+  position: fixed;
+  z-index: 82;
+  top: 18vh;
+  left: 50%;
+  display: flex;
+  width: min(420px, calc(100% - 32px));
+  max-height: 60vh;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--elevated-bg);
+  box-shadow: 0 24px 72px rgba(28, 27, 25, 0.24);
+  transform: translateX(-50%);
+}
+.copper-recent-tabs ul {
+  overflow: auto;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+}
+.copper-recent-tabs button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: var(--text-primary);
+  font-size: 13.5px;
+  text-align: left;
+}
+.copper-recent-tabs button[aria-current] {
+  background: var(--nav-selected-bg);
+  color: var(--nav-selected-fg);
+}
+.copper-recent-tabs button > svg {
+  flex: none;
+}
+.copper-recent-tabs button > span {
+  overflow: hidden;
+  flex: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.copper-recent-tabs small {
+  color: var(--text-tertiary);
+  font-size: 12px;
+}
+.copper-recent-tabs button[aria-current] small {
+  color: inherit;
+}
+.copper-recent-tabs footer {
+  padding: 8px 14px;
+  border-top: 1px solid var(--border-subtle);
+  color: var(--text-tertiary);
+  font-size: 11.5px;
+}
+@media (forced-colors: active) {
+  .copper-recent-tabs button[aria-current] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

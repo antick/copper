@@ -17,14 +17,14 @@ afterEach(() => {
 });
 
 function show(props: Partial<Parameters<typeof CommandMenu>[0]> = {}) {
-  const all = {
+  const mocks = {
     onClose: vi.fn(),
     onOpenNote: vi.fn(),
     onCreateNote: vi.fn(),
-    ...props,
   };
+  const all = { ...mocks, ...props };
   render(<CommandMenu open canRenameFile={false} notes={notes} {...all} />);
-  return all;
+  return mocks;
 }
 const groups = () =>
   screen.getAllByRole("group").map((group) => group.getAttribute("aria-label"));
@@ -49,8 +49,20 @@ describe("command palette", () => {
     await user.keyboard("{ArrowUp}{ArrowUp}");
     expect(selected()).toBe(screen.getAllByRole("option").at(-1));
     await user.keyboard("{ArrowDown}{Enter}");
-    expect(onOpenNote).toHaveBeenCalledWith("Work/plan.md");
+    expect(onOpenNote).toHaveBeenCalledWith("Work/plan.md", "here");
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("opens a note in a kept tab or to the side with a modifier", async () => {
+    const user = userEvent.setup();
+    const { onOpenNote } = show({ first: "notes" });
+    expect(screen.getByText("New tab")).toBeVisible();
+    await user.keyboard("{Control>}{Enter}{/Control}");
+    await user.keyboard("{Alt>}{Enter}{/Alt}");
+    expect(onOpenNote.mock.calls).toEqual([
+      ["Work/plan.md", "tab"],
+      ["Work/plan.md", "side"],
+    ]);
   });
 
   it("finds notes by title and by their text, each once", async () => {

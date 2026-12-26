@@ -217,6 +217,13 @@ const commands: Record<string, Record<string, Rule>> = {
   index_file_path: file,
   remove_indexed_file: file,
   search_vault: { ...vault, query: text, folder: optional(text) },
+  search_passages: {
+    ...vault,
+    query: text,
+    matchCase: optional(boolean),
+    wholeWord: optional(boolean),
+    pattern: optional(boolean),
+  },
   suggest_links: { ...vault, query: text, path: text },
   suggest_paragraphs: { ...vault, query: text, path: text },
   link_map: vault,
