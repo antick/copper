@@ -1,5 +1,7 @@
 /** Files of other kinds for the browser preview. */
 import { emptySketchNote, withSketchJson } from "@/features/sketch/sketch-note";
+import { addEvent } from "../../shared/calendar";
+import { localDay } from "../../shared/local-day";
 
 export const PREVIEW_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120"><rect width="240" height="120" rx="24" fill="#8c4a2f"/><circle cx="60" cy="60" r="32" fill="#f6e3d3"/><text x="110" y="70" font-size="28" fill="#fff" font-family="sans-serif">Copper</text></svg>`;
 
@@ -124,3 +126,55 @@ A link to [[Nowhere]] and ** bold **.
 [^1]: The note at the end.
 `,
 ]);
+
+{
+  const at = (hour: number, length: number, days = 0) => {
+    const start = new Date();
+    start.setDate(start.getDate() + days);
+    start.setHours(hour, 0, 0, 0);
+    const time = (date: Date) =>
+      `${localDay(date)}T${date.toTimeString().slice(0, 5)}`;
+    return {
+      start: time(start),
+      end: time(new Date(start.getTime() + length * 60_000)),
+    };
+  };
+  const event = { repeat: null, place: "", notes: "", remind: null };
+  const work = [
+    { ...event, title: "Stand-up", ...at(9, 30), repeat: "FREQ=DAILY" },
+    {
+      ...event,
+      title: "Design review",
+      ...at(13, 60),
+      place: "Studio",
+      notes: "Bring [[Architecture]].",
+      remind: 10,
+    },
+    { ...event, title: "Call with Sam", ...at(13, 30, 1) },
+  ].reduce((text, draft, at) => addEvent(text, `work-${at}`, draft), "");
+  const home = addEvent("", "home-1", {
+    ...event,
+    title: "Trip to the lake",
+    start: localDay(new Date(Date.now() + 2 * 86_400_000)),
+    end: localDay(new Date(Date.now() + 4 * 86_400_000)),
+  });
+  PREVIEW_DATA_FILES.push(
+    ["Calendar/Events.ics", work],
+    ["Calendar/Home.ics", home],
+  );
+}
+
+PREVIEW_DATA_FILES.push(
+  [
+    "Data/Book.md",
+    "---\ncombined: true\n---\n\n- [[First chapter]]\n- [[Second chapter]]\n  - [[writing]]\n  - What the harbor sounds like\n- [[Last chapter]]\n",
+  ],
+  [
+    "Data/First chapter.md",
+    "The boat left before the town woke up. Mina counted the lamps on the quay and wrote each one down.\n\nNobody asked her **why**.\n",
+  ],
+  [
+    "Data/Second chapter.md",
+    "By noon the wind had turned. The map was no help, so they followed the birds.\n",
+  ],
+);

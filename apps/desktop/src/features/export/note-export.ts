@@ -136,17 +136,31 @@ export async function exportFolder(
   paths: string[],
   format: NoteExportFormat,
 ) {
-  const title = folder.split("/").at(-1) || "Notes";
+  return exportNotes(
+    vaultId,
+    folder.split("/").at(-1) || "Notes",
+    paths.map((path) => ({
+      path,
+      label: path
+        .slice(folder ? folder.length + 1 : 0)
+        .replace(/\.(md|markdown)$/i, ""),
+    })),
+    format,
+  );
+}
+
+/** Several notes in this order as one document. */
+export async function exportNotes(
+  vaultId: string,
+  title: string,
+  parts: readonly { path: string; label: string }[],
+  format: NoteExportFormat,
+) {
   await flushForExport(vaultId);
   async function* notes() {
-    for (const path of paths) {
+    for (const { path, label } of parts) {
       const source = await readSource(vaultId, path);
-      yield {
-        ...exportSource(vaultId, path, source),
-        label: path
-          .slice(folder ? folder.length + 1 : 0)
-          .replace(/\.(md|markdown)$/i, ""),
-      };
+      yield { ...exportSource(vaultId, path, source), label };
     }
   }
   const html = await buildCollectionDocument(title, notes());

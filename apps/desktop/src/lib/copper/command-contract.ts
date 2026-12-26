@@ -40,6 +40,15 @@ const sha256: Rule = (value) =>
 const vault = { vaultId: sha256 };
 const file = { ...vault, path: text };
 const entity = { ...vault, id: text };
+const draft = object({
+  title: text,
+  start: text,
+  end: text,
+  repeat: nullable(text),
+  place: text,
+  notes: text,
+  remind: nullable(number),
+});
 const issueFields = {
   title: optional(text),
   status: optional(text),
@@ -323,6 +332,27 @@ const commands: Record<string, Record<string, Rule>> = {
       priority: optional(nullable(text)),
     }),
   },
+  calendar_events: { ...vault, from: text, to: text },
+  create_calendar_event: { ...vault, file: optional(text), event: draft },
+  update_calendar_event: {
+    ...vault,
+    before: object({
+      file: text,
+      uid: text,
+      occurrence: nullable(text),
+      start: text,
+    }),
+    event: draft,
+    only: boolean,
+  },
+  delete_calendar_event: {
+    ...file,
+    uid: text,
+    occurrence: nullable(text),
+    only: boolean,
+  },
+  import_calendar: vault,
+  export_calendars: vault,
   note_todo_to_issue: { ...file, line: number, raw: text },
   load_settings: {},
   save_settings: { settings },

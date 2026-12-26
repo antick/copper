@@ -1,6 +1,14 @@
 /** Paragraphs, links, property names and images for the browser preview. */
 
 import {
+  addEvent,
+  type CalendarEvent,
+  changeEvent,
+  type EventDraft,
+  eventsBetween,
+  removeEvent,
+} from "../../shared/calendar";
+import {
   findTermLines,
   isExact,
   lineExcerpt,
@@ -84,6 +92,60 @@ export function dispatchPreviewTool(
       });
       return { nodes, links: [...links.values()] } satisfies LinkMap;
     }
+    case "calendar_events": {
+      const events = [...files]
+        .filter(([path]) => path.endsWith(".ics"))
+        .flatMap(([path, text]) =>
+          eventsBetween(text, path, String(args.from), String(args.to)),
+        );
+      return {
+        events,
+        files: [...files.keys()].filter((path) => path.endsWith(".ics")),
+        problems: [],
+        notes: notes.flatMap(([path, contents]) => {
+          const uid = /^event: "(.+)"$/m.exec(contents)?.[1];
+          return uid ? [{ uid, path, title: titleOf(path, contents) }] : [];
+        }),
+      };
+    }
+    case "create_calendar_event": {
+      const file = String(args.file ?? "Calendar/Events.ics");
+      const uid = crypto.randomUUID();
+      files.set(
+        file,
+        addEvent(files.get(file) ?? "", uid, args.event as EventDraft),
+      );
+      return { file, uid };
+    }
+    case "update_calendar_event": {
+      const before = args.before as CalendarEvent;
+      files.set(
+        before.file,
+        changeEvent(
+          files.get(before.file) ?? "",
+          before,
+          args.event as EventDraft,
+          args.only === true,
+        ),
+      );
+      return null;
+    }
+    case "delete_calendar_event": {
+      const file = String(args.path);
+      files.set(
+        file,
+        removeEvent(
+          files.get(file) ?? "",
+          args as unknown as CalendarEvent,
+          args.only === true,
+        ),
+      );
+      return null;
+    }
+    case "import_calendar":
+      return null;
+    case "export_calendars":
+      return false;
     case "list_tags": {
       const counts = new Map<string, number>();
       for (const [, contents] of notes)

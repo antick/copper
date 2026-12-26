@@ -68,6 +68,21 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   },
   {
     page: "/settings/workspace",
+    label: "Folder for calendars",
+    words: "events ics",
+  },
+  {
+    page: "/settings/workspace",
+    label: "Remind me of events",
+    words: "notification reminder",
+  },
+  {
+    page: "/settings/workspace",
+    label: "Tell me about due work at",
+    words: "notification reminder overdue",
+  },
+  {
+    page: "/settings/workspace",
     label: "Folder for daily notes",
     words: "today",
   },

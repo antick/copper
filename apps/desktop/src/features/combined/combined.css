@@ -1,0 +1,184 @@
+.copper-combined-switch {
+  flex: none;
+}
+.copper-combined {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+}
+.copper-combined nav {
+  display: flex;
+  width: 230px;
+  min-height: 0;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 0 14px 14px;
+  font-size: 13px;
+}
+.copper-combined nav > p {
+  margin: 0;
+  padding-left: 8px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.copper-combined ol {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.copper-combined li {
+  border-block: 2px solid transparent;
+}
+.copper-combined li[data-over="before"] {
+  border-top-color: var(--accent);
+}
+.copper-combined li[data-over="after"] {
+  border-bottom-color: var(--accent);
+}
+.copper-combined li button {
+  display: flex;
+  width: 100%;
+  min-height: 26px;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: grab;
+}
+.copper-combined li button:hover {
+  background: var(--hover-bg);
+}
+.copper-combined li[data-active] button {
+  background: var(--selected-bg);
+}
+.copper-combined li [data-plan] span {
+  color: var(--text-secondary);
+  font-style: italic;
+}
+.copper-combined li span {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.copper-combined li small {
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.copper-combined nav input {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--pane-bg);
+  color: var(--text-primary);
+}
+.copper-combined-export {
+  display: flex;
+  gap: 4px;
+}
+.copper-combined-export button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.copper-combined-page {
+  min-width: 0;
+  flex: 1;
+  overflow: auto;
+  padding: 0 0 40vh;
+}
+.copper-combined-page > section {
+  scroll-margin-top: 8px;
+}
+.copper-combined-page > section > header,
+.copper-combined-empty {
+  max-width: 720px;
+  margin-inline: auto;
+  padding-inline: 40px 24px;
+}
+.copper-combined-page > section > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 26px 2px;
+}
+.copper-combined-page h2 {
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.copper-combined-page h2[data-depth="1"] {
+  font-size: 20px;
+}
+.copper-combined-page h2:is([data-depth="2"], [data-depth="3"]) {
+  font-size: 17px;
+}
+/* The note has a title of its own under it. */
+.copper-combined-page h2[data-titled] {
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.copper-combined-tools {
+  display: flex;
+  opacity: 0;
+}
+.copper-combined-page section:is(:hover, :focus-within) .copper-combined-tools {
+  opacity: 1;
+}
+.copper-combined-empty {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+.copper-combined-waiting {
+  height: 240px;
+}
+/* The page scrolls, not each note. */
+.copper-pane-editor .copper-combined .copper-editor-document,
+.copper-combined .copper-editor-host,
+.copper-combined .copper-editor-host .cm-editor {
+  height: auto;
+}
+.copper-combined .copper-editor-host .cm-scroller {
+  overflow: visible;
+}
+.copper-pane-editor .copper-combined .copper-editor-host .cm-content {
+  min-height: 60px;
+  padding-block: 6px 10px;
+}
+@container (max-width: 640px) {
+  .copper-combined nav {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .copper-combined nav {
+    display: none;
+  }
+}
+@media (hover: none) {
+  .copper-combined-tools {
+    opacity: 1;
+  }
+}
+/* These lie over a note that fills its pane. Here several notes share it. */
+.copper-combined
+:is(.copper-note-outline, .copper-format-bar:not(.copper-selection-bar)) {
+  display: none;
+}

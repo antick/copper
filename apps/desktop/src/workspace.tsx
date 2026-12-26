@@ -51,10 +51,12 @@ async function boot() {
 }
 
 export async function openDocument(payload: unknown) {
-  const { path, issue, note } = payload as {
+  const { path, issue, note, today } = payload as {
     path: string;
     issue?: string;
     note?: string;
+    /** Shows the Today page. */
+    today?: boolean;
   };
   try {
     const { copper } = await import("@/lib/copper");
@@ -68,6 +70,10 @@ export async function openDocument(payload: unknown) {
       to: "/vault/$vaultId",
       params: { vaultId: vault.id },
     });
+    if (today) {
+      sessionStorage.setItem(`calendar-today:${vault.id}`, "yes");
+      window.dispatchEvent(new CustomEvent("calendar-today"));
+    }
     if (note) {
       sessionStorage.setItem(`viewer-note:${vault.id}`, note);
       window.dispatchEvent(new CustomEvent("viewer-note"));

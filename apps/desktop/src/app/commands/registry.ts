@@ -37,6 +37,7 @@ export type CommandId =
   | "toggle-tasks"
   | "open-focus"
   | "toggle-journal"
+  | "toggle-calendar"
   | "new-journal-entry"
   | "new-issue"
   | "new-project"
@@ -189,6 +190,11 @@ export const commandDefinitions: CommandDefinition[] = [
     id: "open-focus",
     label: "Open Focus timer",
     shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "toggle-calendar",
+    label: "Toggle Calendar",
+    shortcut: { mac: "⌥⌘C", default: "Ctrl+Alt+C" },
   },
   {
     id: "toggle-journal",
@@ -487,6 +493,7 @@ const FIRST_KEYS: Partial<Record<CommandId, readonly string[]>> = {
   settings: ["Mod-,"],
   "toggle-tasks": ["Mod-Shift-t"],
   "toggle-journal": ["Mod-Shift-j"],
+  "toggle-calendar": ["Mod-Alt-c"],
   // Notes shows its recent tabs before Tab gets here.
   "next-tab": ["Mod-Shift-]", "Mod-PageDown", "Mod-Tab"],
   "previous-tab": ["Mod-Shift-[", "Mod-PageUp", "Mod-Shift-Tab"],

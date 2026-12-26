@@ -24,6 +24,7 @@ import type { NoteWorkspaceActions } from "@/components/shell/use-note-workspace
 import { WorkspaceTopBar } from "@/components/shell/workspace-top-bar";
 import { PaneResizer } from "@/components/ui/pane-resizer";
 import { BoardPane } from "@/features/boards/board-pane";
+import { CombinedPane } from "@/features/combined/combined-pane";
 import {
   DataFilePane,
   hasDataView,
@@ -37,6 +38,7 @@ import {
   EXPORT_NOTE_EVENT,
   useNoteExport,
 } from "@/features/export/use-note-export";
+import { isMarkdownPath } from "@/features/file-tree/file-names";
 import type { NoteFileActions } from "@/features/file-tree/note-context-menu";
 import { useVaultTree } from "@/features/file-tree/queries";
 import {
@@ -412,8 +414,13 @@ export function NotesWorkspace({
               />
             ) : (
               withDataView(
-                path,
-                vaultId,
+                {
+                  path,
+                  vaultId,
+                  focused,
+                  livePreview: livePreviewEnabled && !paneReading,
+                  onOpen: onOpenLink ?? actions.openPinned,
+                },
                 <CopperEditor
                   reading={paneReading}
                   focused={focused}
@@ -689,10 +696,16 @@ export function NotesWorkspace({
   );
 }
 
-/** Tables and trees for data files. Other files get the editor alone. */
-function withDataView(path: string, vaultId: string, editor: ReactNode) {
+/** Tables and trees for data files, and one page for a list of notes. */
+function withDataView(
+  combined: Omit<ComponentProps<typeof CombinedPane>, "editor">,
+  editor: ReactNode,
+) {
+  const { path, vaultId } = combined;
   return hasDataView(path) ? (
     <DataFilePane key={path} vaultId={vaultId} path={path} editor={editor} />
+  ) : isMarkdownPath(path) && !path.startsWith(".") ? (
+    <CombinedPane key={path} {...combined} editor={editor} />
   ) : (
     editor
   );

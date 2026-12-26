@@ -1,0 +1,120 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, expect, it, vi } from "vitest";
+import { queryClient } from "@/app/query-client";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { combinedContents } from "@/features/combined/combined-notes";
+import { CombinedPane } from "@/features/combined/combined-pane";
+
+vi.mock("@/features/editor/copper-editor", () => ({
+  CopperEditor: ({ path }: { path: string }) => <p>Editor of {path}</p>,
+}));
+
+const vaultId = "a".repeat(64);
+const files = new Map<string, string>();
+const node = (path: string) => ({
+  name: path,
+  path,
+  kind: "file",
+  fileKind: "markdown",
+  children: [],
+});
+
+beforeEach(() => {
+  queryClient.clear();
+  files.clear();
+  files.set("Start.md", "One two three\n");
+  files.set("End.md", "---\ntag: x\n---\nFour five\n");
+  files.set("Book.md", combinedContents(["Start.md", "End.md"]));
+  window.copperDesktop = {
+    on: () => () => undefined,
+    invoke: async (command: string, args: Record<string, string>) => {
+      const path = args.path ?? "";
+      const revision = { path, hash: files.get(path) };
+      if (command === "read_file") return [files.get(path), revision];
+      if (command === "save_file") {
+        files.set(path, args.contents ?? "");
+        return { path, hash: args.contents };
+      }
+      if (command === "create_file") {
+        files.set(path, args.contents ?? "");
+        return path;
+      }
+      if (command === "vault_tree")
+        return {
+          name: "Vault",
+          path: "",
+          kind: "directory",
+          children: [...files.keys()].map(node),
+        };
+      return [];
+    },
+  } as unknown as typeof window.copperDesktop;
+});
+
+const show = (path = "Book.md") =>
+  render(
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <CombinedPane
+          vaultId={vaultId}
+          path={path}
+          focused
+          livePreview
+          onOpen={vi.fn()}
+          editor={<p>Plain editor</p>}
+        />
+      </TooltipProvider>
+    </QueryClientProvider>,
+  );
+
+it("shows the listed notes as one page, and the list on request", async () => {
+  show();
+  expect(await screen.findByText("Editor of Start.md")).toBeVisible();
+  expect(screen.getByText("Editor of End.md")).toBeVisible();
+  await waitFor(() =>
+    expect(screen.getByRole("status")).toHaveTextContent("5 words in 2 notes"),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "List" }));
+  expect(screen.getByText("Plain editor")).toBeVisible();
+});
+
+it("leaves other notes alone", async () => {
+  show("Start.md");
+  await screen.findByText("Plain editor");
+  expect(screen.queryByRole("button", { name: "One page" })).toBeNull();
+});
+
+it("moves, plans and creates notes without renaming a file", async () => {
+  show();
+  const end = await screen.findByRole("button", { name: /^End/ });
+  fireEvent.keyDown(end, { key: "ArrowUp", altKey: true });
+  await waitFor(() =>
+    expect(files.get("Book.md")).toContain("- [[End]]\n- [[Start]]\n"),
+  );
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: /^End/ })).toHaveFocus(),
+  );
+  const add = screen.getByRole("combobox", { name: "Add a note or a plan" });
+  fireEvent.change(add, { target: { value: "The storm" } });
+  fireEvent.submit(add);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Create the note" }),
+  );
+  await waitFor(() =>
+    expect(files.get("Book.md")).toContain("- [[The storm]]\n"),
+  );
+  expect(await screen.findByText("Editor of The storm.md")).toBeVisible();
+  expect([...files.keys()]).toEqual([
+    "Start.md",
+    "End.md",
+    "Book.md",
+    "The storm.md",
+  ]);
+});
+
+it("keeps notes with the same name apart", () => {
+  expect(combinedContents(["A/Plan.md", "B/Plan.md", "Other.md"])).toBe(
+    "---\ncombined: true\n---\n\n- [[A/Plan|Plan]]\n- [[B/Plan|Plan]]\n- [[Other]]\n",
+  );
+});

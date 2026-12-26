@@ -1,6 +1,7 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useMemo, useRef, useState } from "react";
 import { showNotice } from "@/components/shell/notice";
+import { writeAsOnePage } from "@/features/combined/combined-notes";
 import { FolderExportDialog } from "@/features/export/folder-export-dialog";
 import { useFileNameDialog } from "@/features/file-tree/file-name-dialog";
 import { childPath, renamedPath } from "@/features/file-tree/file-names";
@@ -24,6 +25,7 @@ import {
   type VisibleTreeRow,
   withoutHiddenFolders,
 } from "@/features/file-tree/types";
+import { collectMarkdownNotes } from "@/features/search/notes-from-tree";
 import type { FolderStyle, FolderStyles } from "@/lib/copper/folder-styles";
 
 const VIRTUALIZE_AFTER = 200;
@@ -275,6 +277,16 @@ export function FileTree({
             ? (returnFocus) => setExporting({ folder: row.node, returnFocus })
             : undefined
         }
+        onCombine={() => {
+          const paths = collectMarkdownNotes(row.node).map(({ path }) => path);
+          if (paths.length)
+            writeAsOnePage(
+              paths,
+              `${row.node.name || "All notes"} as one page`,
+              row.node.path,
+            );
+          else showNotice({ text: "This folder has no notes." });
+        }}
         onStyle={
           onFolderStyle
             ? (returnFocus) => setStyling({ path: row.node.path, returnFocus })

@@ -1,0 +1,835 @@
+/** Events in iCalendar (`.ics`) files. Copper keeps the lines it doesn't know. */
+
+import { RRule } from "rrule";
+
+/**
+ * Times are local, as `YYYY-MM-DDTHH:mm`. An event for whole days has only
+ * `YYYY-MM-DD`, and its end is its last day.
+ */
+export interface EventDraft {
+  title: string;
+  start: string;
+  end: string;
+  /** An iCalendar rule such as `FREQ=WEEKLY`. */
+  repeat: string | null;
+  place: string;
+  notes: string;
+  /** Minutes before the start, or null without a reminder. */
+  remind: number | null;
+}
+
+export interface CalendarEvent extends EventDraft {
+  /** Vault path of the calendar file. */
+  file: string;
+  uid: string;
+  /** Which event of a series this is, as its first planned time. */
+  occurrence: string | null;
+}
+
+export const isWholeDay = (time: string) => time.length === 10;
+export const dayOf = (time: string) => time.slice(0, 10);
+
+const DAY_MS = 86_400_000;
+/** More of one series than anyone looks at in a view. */
+const MOST = 1000;
+
+/** A wall clock time as if it were UTC, so that no zone changes it. */
+type Wall = number;
+const wallOf = (time: string): Wall =>
+  Date.parse(isWholeDay(time) ? `${time}T00:00Z` : `${time.slice(0, 16)}Z`);
+const textOf = (wall: Wall, whole: boolean) =>
+  new Date(wall).toISOString().slice(0, whole ? 10 : 16);
+
+/** Moves a day or a time by whole minutes. */
+export const moveTime = (time: string, minutes: number) =>
+  textOf(wallOf(time) + minutes * 60_000, isWholeDay(time));
+export const minutesBetween = (from: string, to: string) =>
+  Math.round((wallOf(to) - wallOf(from)) / 60_000);
+export const moveDay = (day: string, days: number) =>
+  textOf(wallOf(dayOf(day)) + days * DAY_MS, true);
+
+const formats = new Map<string, Intl.DateTimeFormat | null>();
+function formatOf(zone: string) {
+  let format = formats.get(zone);
+  if (format === undefined) {
+    try {
+      format = new Intl.DateTimeFormat("en-CA-u-hc-h23", {
+        timeZone: zone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      });
+    } catch {
+      // Some programs name zones in a way of their own.
+      format = null;
+    }
+    formats.set(zone, format);
+  }
+  return format;
+}
+function wallIn(zone: string, instant: number): Wall {
+  if (zone === "UTC") return instant;
+  const format = formatOf(zone);
+  if (!format) return localWall(instant);
+  const part = Object.fromEntries(
+    format.formatToParts(instant).map(({ type, value }) => [type, value]),
+  );
+  return Date.UTC(
+    Number(part.year),
+    Number(part.month) - 1,
+    Number(part.day),
+    Number(part.hour),
+    Number(part.minute),
+    Number(part.second),
+  );
+}
+const localWall = (instant: number): Wall =>
+  instant - new Date(instant).getTimezoneOffset() * 60_000;
+const localInstant = (wall: Wall): number => {
+  const date = new Date(wall);
+  return new Date(
+    date.getUTCFullYear(),
+    date.getUTCMonth(),
+    date.getUTCDate(),
+    date.getUTCHours(),
+    date.getUTCMinutes(),
+    date.getUTCSeconds(),
+  ).getTime();
+};
+function instantOf(zone: string | null, wall: Wall): number {
+  if (zone === "UTC") return wall;
+  if (!zone || !formatOf(zone)) return localInstant(wall);
+  // The offset can differ on the two sides of a clock change.
+  let instant = wall - (wallIn(zone, wall) - wall);
+  instant -= wallIn(zone, instant) - wall;
+  return instant;
+}
+/** The instant of a local time, for reminders. */
+export const instantOfTime = (time: string) => localInstant(wallOf(time));
+
+interface Property {
+  name: string;
+  params: Record<string, string>;
+  value: string;
+}
+
+function readProperty(line: string): Property | null {
+  let quoted = false;
+  let colon = -1;
+  const breaks: number[] = [];
+  for (let at = 0; at < line.length; at += 1) {
+    const char = line[at];
+    if (char === '"') quoted = !quoted;
+    else if (!quoted && char === ";") breaks.push(at);
+    else if (!quoted && char === ":") {
+      colon = at;
+      break;
+    }
+  }
+  if (colon < 1) return null;
+  const [name = "", ...params] = [0, ...breaks.map((at) => at + 1)].map(
+    (from, index) => line.slice(from, breaks[index] ?? colon),
+  );
+  return {
+    name: name.toUpperCase(),
+    params: Object.fromEntries(
+      params.map((param) => {
+        const equal = param.indexOf("=");
+        return [
+          param.slice(0, equal).toUpperCase(),
+          param.slice(equal + 1).replace(/^"|"$/g, ""),
+        ];
+      }),
+    ),
+    value: line.slice(colon + 1),
+  };
+}
+
+const readText = (value: string) =>
+  value.replace(/\\([\\;,nN])/g, (_, char: string) =>
+    char.toLowerCase() === "n" ? "\n" : char,
+  );
+const writeText = (value: string) =>
+  value.replace(/[\\;,]/g, "\\$&").replace(/\r?\n/g, "\\n");
+
+interface Moment {
+  wall: Wall;
+  whole: boolean;
+  /** Null for a time that is the same on every clock. */
+  zone: string | null;
+}
+function readMoment(value: string, params: Record<string, string>) {
+  const match = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/i.exec(
+    value.trim(),
+  );
+  if (!match) return null;
+  const [year, month, day, hour = 0, minute = 0, second = 0] = match
+    .slice(1, 7)
+    .map((part) => (part === undefined ? undefined : Number(part)));
+  const wall = Date.UTC(year ?? 0, (month ?? 1) - 1, day, hour, minute, second);
+  if (Number.isNaN(wall)) return null;
+  const moment: Moment = {
+    wall,
+    whole: match[4] === undefined,
+    zone: match[7] ? "UTC" : (params.TZID ?? null),
+  };
+  return moment;
+}
+const stamp = (wall: Wall, whole = false) =>
+  new Date(wall)
+    .toISOString()
+    .replace(/[-:]|\.\d{3}Z$/g, "")
+    .slice(0, whole ? 8 : 15);
+
+function readDuration(value: string): number | null {
+  const match =
+    /^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/i.exec(
+      value.trim(),
+    );
+  if (!match) return null;
+  const [weeks = 0, days = 0, hours = 0, minutes = 0, seconds = 0] = match
+    .slice(2)
+    .map((part) => Number(part ?? 0));
+  const minutesLong =
+    ((weeks * 7 + days) * 24 + hours) * 60 + minutes + seconds / 60;
+  return match[1] === "-" ? -minutesLong : minutesLong;
+}
+
+interface Block {
+  /** First and last line, with BEGIN and END. */
+  from: number;
+  to: number;
+  properties: Property[];
+  alarms: { from: number; to: number; properties: Property[] }[];
+}
+
+/** Long lines go on after a line break and a space. */
+const unfold = (source: string) =>
+  source
+    .replace(/^\uFEFF/, "")
+    .replace(/\r?\n[ \t]/g, "")
+    .split(/\r?\n/);
+function fold(line: string): string {
+  const encoder = new TextEncoder();
+  if (line.length < 73 && encoder.encode(line).length <= 73) return line;
+  const parts: string[] = [];
+  let part = "";
+  let size = 0;
+  for (const char of line) {
+    const bytes = encoder.encode(char).length;
+    if (size + bytes > 73) {
+      parts.push(part);
+      part = "";
+      size = 0;
+    }
+    part += char;
+    size += bytes;
+  }
+  return [...parts, part].join("\r\n ");
+}
+const join = (lines: readonly string[]) =>
+  `${lines
+    .filter((line) => line.trim())
+    .map(fold)
+    .join("\r\n")}\r\n`;
+
+function blocksOf(lines: readonly string[]): Block[] {
+  const blocks: Block[] = [];
+  let block: Block | null = null;
+  let alarm: Block["alarms"][number] | null = null;
+  for (const [at, line] of lines.entries()) {
+    const mark = line.trim().toUpperCase();
+    if (mark === "BEGIN:VEVENT")
+      block = { from: at, to: at, properties: [], alarms: [] };
+    else if (!block) continue;
+    else if (mark === "END:VEVENT") {
+      blocks.push({ ...block, to: at });
+      block = null;
+      alarm = null;
+    } else if (mark === "BEGIN:VALARM")
+      alarm = { from: at, to: at, properties: [] };
+    else if (mark === "END:VALARM") {
+      if (alarm) block.alarms.push({ ...alarm, to: at });
+      alarm = null;
+    } else {
+      const property = readProperty(line);
+      if (property) (alarm ?? block).properties.push(property);
+    }
+  }
+  return blocks;
+}
+
+const first = (block: { properties: Property[] }, name: string) =>
+  block.properties.find((property) => property.name === name);
+const momentOf = (block: Block, name: string) => {
+  const property = first(block, name);
+  return property ? readMoment(property.value, property.params) : null;
+};
+const uidOf = (block: Block) => first(block, "UID")?.value.trim() ?? "";
+
+function remindOf(block: Block): number | null {
+  for (const alarm of block.alarms) {
+    const trigger = first(alarm, "TRIGGER");
+    const minutes = trigger && readDuration(trigger.value);
+    if (minutes !== null && minutes !== undefined && minutes <= 0)
+      return Math.round(Math.abs(minutes));
+  }
+  return null;
+}
+
+/** One name for each time of a series, whatever zone it is written in. */
+const keyOf = ({ wall, whole, zone }: Moment) =>
+  whole ? stamp(wall, true) : `${stamp(instantOf(zone, wall))}Z`;
+
+function lengthOf(block: Block, start: Moment): number {
+  const end = momentOf(block, "DTEND");
+  if (end)
+    return Math.max(
+      0,
+      start.whole
+        ? end.wall - start.wall
+        : instantOf(end.zone, end.wall) - instantOf(start.zone, start.wall),
+    );
+  const duration = first(block, "DURATION");
+  const minutes = duration ? readDuration(duration.value) : null;
+  return minutes ? Math.max(0, minutes * 60_000) : start.whole ? DAY_MS : 0;
+}
+
+function eventOf(
+  file: string,
+  block: Block,
+  start: Moment,
+  length: number,
+  occurrence: string | null,
+  repeat: string | null,
+): CalendarEvent {
+  const wall = start.whole
+    ? start.wall
+    : localWall(instantOf(start.zone, start.wall));
+  return {
+    file,
+    uid: uidOf(block),
+    title: readText(first(block, "SUMMARY")?.value ?? "") || "Event",
+    start: textOf(wall, start.whole),
+    end: textOf(
+      start.whole ? wall + Math.max(0, length - DAY_MS) : wall + length,
+      start.whole,
+    ),
+    repeat,
+    place: readText(first(block, "LOCATION")?.value ?? ""),
+    notes: readText(first(block, "DESCRIPTION")?.value ?? ""),
+    remind: remindOf(block),
+    occurrence,
+  };
+}
+
+function ruleOf(block: Block, start: Moment): RRule | null {
+  const value = first(block, "RRULE")?.value;
+  if (!value) return null;
+  try {
+    const options = RRule.parseString(value);
+    // Nothing in a calendar happens each second, and it would never end.
+    if (options.freq === undefined || options.freq > RRule.HOURLY) return null;
+    if (options.until && /UNTIL=\d{8}T\d{6}Z/i.test(value) && !start.whole) {
+      const until = options.until.getTime();
+      options.until = new Date(
+        start.zone ? wallIn(start.zone, until) : localWall(until),
+      );
+    }
+    return new RRule({ ...options, tzid: null, dtstart: new Date(start.wall) });
+  } catch {
+    return null;
+  }
+}
+
+/** The events of a file that touch the days from `from` to `to`. */
+export function eventsBetween(
+  source: string,
+  file: string,
+  from: string,
+  to: string,
+): CalendarEvent[] {
+  const all = blocksOf(unfold(source));
+  const blocks = all.filter(
+    (block) => uidOf(block) && first(block, "STATUS")?.value !== "CANCELLED",
+  );
+  const moved = new Map<string, Set<string>>();
+  for (const block of all) {
+    const id = momentOf(block, "RECURRENCE-ID");
+    if (!id) continue;
+    const uid = uidOf(block);
+    moved.set(uid, (moved.get(uid) ?? new Set()).add(keyOf(id)));
+  }
+  const inside = (event: CalendarEvent) =>
+    dayOf(event.start) <= to && dayOf(event.end) >= from;
+  return blocks.flatMap((block) => {
+    const start = momentOf(block, "DTSTART");
+    if (!start) return [];
+    const length = lengthOf(block, start);
+    const id = momentOf(block, "RECURRENCE-ID");
+    const rule = id ? null : ruleOf(block, start);
+    if (!rule) {
+      const event = eventOf(
+        file,
+        block,
+        start,
+        length,
+        id ? keyOf(id) : null,
+        id
+          ? (first(
+              blocks.find(
+                (other) =>
+                  uidOf(other) === uidOf(block) &&
+                  !first(other, "RECURRENCE-ID"),
+              ) ?? block,
+              "RRULE",
+            )?.value ?? null)
+          : null,
+      );
+      return inside(event) ? [event] : [];
+    }
+    const skipped = new Set(moved.get(uidOf(block)));
+    for (const property of block.properties)
+      if (property.name === "EXDATE")
+        for (const value of property.value.split(",")) {
+          const day = readMoment(value, property.params);
+          if (day) skipped.add(keyOf(day));
+        }
+    // A zone can move a time by a day at most.
+    const times = rule.between(
+      new Date(wallOf(from) - length - DAY_MS),
+      new Date(wallOf(to) + 2 * DAY_MS),
+      true,
+      (_, count) => count < MOST,
+    );
+    const extra = block.properties.flatMap((property) =>
+      property.name === "RDATE"
+        ? property.value.split(",").flatMap((value) => {
+            const day = readMoment(value, property.params);
+            return day ? [day] : [];
+          })
+        : [],
+    );
+    return [
+      ...times.map((time): Moment => ({ ...start, wall: time.getTime() })),
+      ...extra,
+    ].flatMap((time) => {
+      const key = keyOf(time);
+      if (skipped.has(key)) return [];
+      const event = eventOf(
+        file,
+        block,
+        time,
+        length,
+        key,
+        first(block, "RRULE")?.value ?? null,
+      );
+      return inside(event) ? [event] : [];
+    });
+  });
+}
+
+const lastLine = (lines: readonly string[]) =>
+  lines.map((line) => line.trim().toUpperCase()).lastIndexOf("END:VCALENDAR");
+
+const HEAD = [
+  "BEGIN:VCALENDAR",
+  "VERSION:2.0",
+  "PRODID:-//Copper//Calendar//EN",
+  "CALSCALE:GREGORIAN",
+];
+
+const localZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/** A repeated time keeps its zone, so that it stays at the same hour. */
+function writeMoment(
+  name: string,
+  time: string,
+  zone: string | null | undefined,
+): string {
+  if (isWholeDay(time))
+    return `${name};VALUE=DATE:${stamp(wallOf(time), true)}`;
+  const instant = instantOfTime(time);
+  if (zone === null) return `${name}:${stamp(wallOf(time))}`;
+  if (!zone || zone === "UTC" || !formatOf(zone))
+    return `${name}:${stamp(instant)}Z`;
+  return `${name};TZID=${zone}:${stamp(wallIn(zone, instant))}`;
+}
+
+function alarmLines(minutes: number, title: string) {
+  return [
+    "BEGIN:VALARM",
+    "ACTION:DISPLAY",
+    `DESCRIPTION:${writeText(title)}`,
+    `TRIGGER:-PT${minutes}M`,
+    "END:VALARM",
+  ];
+}
+
+function linesFor(
+  draft: EventDraft,
+  zone: string | null | undefined,
+): Record<string, string | null> {
+  const whole = isWholeDay(draft.start);
+  return {
+    SUMMARY: `SUMMARY:${writeText(draft.title)}`,
+    DTSTART: writeMoment("DTSTART", draft.start, zone),
+    DTEND: writeMoment(
+      "DTEND",
+      whole ? moveDay(draft.end, 1) : draft.end,
+      zone,
+    ),
+    DURATION: null,
+    LOCATION: draft.place ? `LOCATION:${writeText(draft.place)}` : null,
+    DESCRIPTION: draft.notes ? `DESCRIPTION:${writeText(draft.notes)}` : null,
+  };
+}
+
+export function addEvent(
+  source: string,
+  uid: string,
+  draft: EventDraft,
+  now = Date.now(),
+): string {
+  const lines = source.trim() ? unfold(source) : [...HEAD, "END:VCALENDAR"];
+  const fields = linesFor(draft, draft.repeat ? localZone() : undefined);
+  const event = [
+    "BEGIN:VEVENT",
+    `UID:${uid}`,
+    `DTSTAMP:${stamp(now)}Z`,
+    ...Object.values(fields).filter((line) => line !== null),
+    ...(draft.repeat ? [`RRULE:${draft.repeat}`] : []),
+    ...(draft.remind === null ? [] : alarmLines(draft.remind, draft.title)),
+    "END:VEVENT",
+  ];
+  const end = lastLine(lines);
+  if (end < 0) throw new Error("This is not a calendar file");
+  lines.splice(end, 0, ...event);
+  return join(lines);
+}
+
+/** Puts new lines into one event. A null removes a property. */
+function rewrite(
+  lines: string[],
+  block: Block,
+  fields: Record<string, string | null>,
+  remind?: { minutes: number | null; title: string },
+): string[] {
+  const own = lines.slice(block.from, block.to + 1);
+  const alarmsAt = new Set(
+    block.alarms.flatMap(({ from, to }) =>
+      Array.from({ length: to - from + 1 }, (_, at) => from - block.from + at),
+    ),
+  );
+  const missing = new Map(Object.entries(fields));
+  const kept = own.flatMap((line, at) => {
+    if (at === 0 || at === own.length - 1) return [line];
+    if (alarmsAt.has(at)) return remind ? [] : [line];
+    const name = readProperty(line)?.name ?? "";
+    if (!(name in fields)) return [line];
+    const next = missing.get(name);
+    missing.delete(name);
+    return next ? [next] : [];
+  });
+  kept.splice(1, 0, ...[...missing.values()].filter((line) => line !== null));
+  if (remind && remind.minutes !== null)
+    kept.splice(-1, 0, ...alarmLines(remind.minutes, remind.title));
+  return kept;
+}
+
+const DAYS = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
+/** A weekly rule names its days, so they move with the first event. */
+function shiftRule(rule: string, days: number): string {
+  if (!days) return rule;
+  const weekly = /FREQ=WEEKLY/i.test(rule);
+  return rule
+    .split(";")
+    .flatMap((part) => {
+      if (!/^BY(DAY|MONTHDAY|MONTH|YEARDAY|WEEKNO|SETPOS)=/i.test(part))
+        return [part];
+      if (!weekly || !/^BYDAY=/i.test(part)) return [];
+      return [
+        `BYDAY=${part
+          .slice(6)
+          .split(",")
+          .map(
+            (day) =>
+              DAYS[(((DAYS.indexOf(day.trim()) + days) % 7) + 7) % 7] ?? day,
+          )
+          .join(",")}`,
+      ];
+    })
+    .join(";");
+}
+
+const stampFields = (block: Block, now: number) => ({
+  DTSTAMP: `DTSTAMP:${stamp(now)}Z`,
+  "LAST-MODIFIED": `LAST-MODIFIED:${stamp(now)}Z`,
+  SEQUENCE: `SEQUENCE:${(Number(first(block, "SEQUENCE")?.value) || 0) + 1}`,
+});
+
+function findBlocks(lines: string[], uid: string) {
+  const blocks = blocksOf(lines).filter((block) => uidOf(block) === uid);
+  const series = blocks.find((block) => !first(block, "RECURRENCE-ID"));
+  const single = (key: string) =>
+    blocks.find((block) => {
+      const id = momentOf(block, "RECURRENCE-ID");
+      return id !== null && keyOf(id) === key;
+    });
+  if (!blocks.length) throw new Error("This event is not in the file anymore");
+  return { blocks, series, single };
+}
+
+function replaceBlocks(
+  lines: string[],
+  changes: readonly (readonly [Block, string[]])[],
+) {
+  const next = [...lines];
+  for (const [block, own] of [...changes].sort((a, b) => b[0].from - a[0].from))
+    next.splice(block.from, block.to - block.from + 1, ...own);
+  return next;
+}
+
+/** The time of a series with this key, written like its first time. */
+function occurrenceLine(name: string, series: Block, key: string): string {
+  const start = momentOf(series, "DTSTART");
+  if (!start || start.whole) return `${name};VALUE=DATE:${key}`;
+  return `${name}:${key}`;
+}
+
+/**
+ * Changes an event. For a series, `before` is the event that was shown: with
+ * `only` just that one changes, or else all of them move the same way.
+ */
+export function changeEvent(
+  source: string,
+  before: Pick<CalendarEvent, "uid" | "occurrence" | "start">,
+  draft: EventDraft,
+  only: boolean,
+  now = Date.now(),
+): string {
+  const lines = unfold(source);
+  const { blocks, series, single } = findBlocks(lines, before.uid);
+  const own = before.occurrence ? single(before.occurrence) : series;
+  const remindFor = (block: Block) =>
+    remindOf(block) === draft.remind
+      ? undefined
+      : { minutes: draft.remind, title: draft.title };
+  if (before.occurrence && (only || !series)) {
+    if (own)
+      return join(
+        replaceBlocks(lines, [
+          [
+            own,
+            rewrite(
+              lines,
+              own,
+              { ...stampFields(own, now), ...linesFor(draft, undefined) },
+              remindFor(own),
+            ),
+          ],
+        ]),
+      );
+    if (!series) throw new Error("This event is not in the file anymore");
+    // The copy keeps what Copper doesn't know, but not the rule.
+    const copy = rewrite(
+      lines,
+      series,
+      {
+        ...stampFields(series, now),
+        ...linesFor(draft, undefined),
+        RRULE: null,
+        EXDATE: null,
+        RDATE: null,
+        "RECURRENCE-ID": occurrenceLine(
+          "RECURRENCE-ID",
+          series,
+          before.occurrence,
+        ),
+      },
+      remindFor(series),
+    );
+    const next = [...lines];
+    next.splice(series.to + 1, 0, ...copy);
+    return join(next);
+  }
+  if (!series) throw new Error("This event is not in the file anymore");
+  const began = momentOf(series, "DTSTART");
+  if (!began) throw new Error("This event has no start");
+  const firstTime = textOf(
+    began.whole ? began.wall : localWall(instantOf(began.zone, began.wall)),
+    began.whole,
+  );
+  const whole = isWholeDay(draft.start);
+  const sameKind = whole === began.whole;
+  // The other events of a series move as far as the one that was changed.
+  const moved = before.occurrence
+    ? minutesBetween(dayOf(before.start), dayOf(draft.start)) +
+      (whole || !sameKind
+        ? 0
+        : minutesBetween(
+            `2000-01-01T${before.start.slice(11)}`,
+            `2000-01-01T${draft.start.slice(11)}`,
+          ))
+    : 0;
+  const start = before.occurrence
+    ? sameKind
+      ? moveTime(firstTime, moved)
+      : `${moveDay(firstTime, Math.round(moved / 1440))}${draft.start.slice(10)}`
+    : draft.start;
+  const end = moveTime(start, minutesBetween(draft.start, draft.end));
+  const days = Math.round(
+    minutesBetween(dayOf(firstTime), dayOf(start)) / 1440,
+  );
+  const oldRule = first(series, "RRULE")?.value ?? null;
+  const rule =
+    draft.repeat && draft.repeat === oldRule
+      ? shiftRule(draft.repeat, days)
+      : draft.repeat;
+  const zone = rule
+    ? began.zone === "UTC" || began.whole
+      ? localZone()
+      : began.zone
+    : undefined;
+  const shift = (property: Property) => {
+    const times = property.value.split(",").flatMap((value) => {
+      const moment = readMoment(value, property.params);
+      if (!moment) return [];
+      const time = textOf(
+        moment.whole
+          ? moment.wall
+          : localWall(instantOf(moment.zone, moment.wall)),
+        moment.whole,
+      );
+      const next = sameKind
+        ? moveTime(time, moved || minutesBetween(firstTime, start))
+        : `${dayOf(time)}${start.slice(10)}`;
+      return [writeMoment(property.name, next, undefined).split(":")[1] ?? ""];
+    });
+    return `${property.name}${whole ? ";VALUE=DATE" : ""}:${times.join(",")}`;
+  };
+  const changes = blocks.map((block): readonly [Block, string[]] => {
+    const id = first(block, "RECURRENCE-ID");
+    if (id)
+      return [block, rewrite(lines, block, { "RECURRENCE-ID": shift(id) })];
+    const skips = block.properties.filter(({ name }) => name === "EXDATE");
+    const all = skips.flatMap((skip) => {
+      const line = shift(skip);
+      return line.slice(line.indexOf(":") + 1).split(",");
+    });
+    return [
+      block,
+      rewrite(
+        lines,
+        block,
+        {
+          ...stampFields(block, now),
+          ...linesFor({ ...draft, start, end }, zone),
+          RRULE: rule ? `RRULE:${rule}` : null,
+          ...(skips.length
+            ? {
+                EXDATE: rule
+                  ? `EXDATE${whole ? ";VALUE=DATE" : ""}:${all.join(",")}`
+                  : null,
+              }
+            : {}),
+        },
+        remindFor(block),
+      ),
+    ];
+  });
+  return join(
+    replaceBlocks(
+      lines,
+      // Without a rule there are no other events to change.
+      rule
+        ? changes
+        : changes.map(([block, own]) =>
+            block === series ? [block, own] : [block, []],
+          ),
+    ),
+  );
+}
+
+/** Removes an event, a whole series, or one event of a series. */
+export function removeEvent(
+  source: string,
+  { uid, occurrence }: Pick<CalendarEvent, "uid" | "occurrence">,
+  only: boolean,
+): string {
+  const lines = unfold(source);
+  const { blocks, series, single } = findBlocks(lines, uid);
+  if (!only || !occurrence)
+    return join(
+      replaceBlocks(
+        lines,
+        blocks.map((block) => [block, []] as const),
+      ),
+    );
+  const own = single(occurrence);
+  const changes: [Block, string[]][] = own ? [[own, []]] : [];
+  if (series) {
+    const event = lines.slice(series.from, series.to + 1);
+    event.splice(1, 0, occurrenceLine("EXDATE", series, occurrence));
+    changes.push([series, event]);
+  }
+  return join(replaceBlocks(lines, changes));
+}
+
+export function isCalendarText(source: string): boolean {
+  return /^\s*BEGIN:VCALENDAR\s*$/im.test(source);
+}
+export const countEvents = (source: string) =>
+  new Set(blocksOf(unfold(source)).map(uidOf)).size;
+
+/** Adds the events of a file to another. The same event is replaced. */
+export function mergeCalendars(into: string, sources: readonly string[]) {
+  let lines = into.trim() ? unfold(into) : [...HEAD, "END:VCALENDAR"];
+  for (const source of sources) {
+    const from = unfold(source);
+    const blocks = blocksOf(from);
+    const taken = new Set(blocks.map(uidOf));
+    lines = replaceBlocks(
+      lines,
+      blocksOf(lines).flatMap((block) =>
+        taken.has(uidOf(block)) ? [[block, []] as const] : [],
+      ),
+    );
+    const zones: string[] = [];
+    let zone: string[] | null = null;
+    for (const line of from) {
+      const mark = line.trim().toUpperCase();
+      if (mark === "BEGIN:VTIMEZONE") zone = [];
+      zone?.push(line);
+      if (mark === "END:VTIMEZONE" && zone) {
+        const id = zone.find((item) => /^TZID/i.test(item));
+        if (id && !lines.some((item) => item.trim() === id.trim()))
+          zones.push(...zone);
+        zone = null;
+      }
+    }
+    const end = lastLine(lines);
+    if (end < 0) throw new Error("This is not a calendar file");
+    lines.splice(
+      end,
+      0,
+      ...zones,
+      ...blocks.flatMap((block) => from.slice(block.from, block.to + 1)),
+    );
+  }
+  return join(lines);
+}
+
+/** What a rule means, in words. */
+export function repeatLabel(repeat: string | null): string {
+  if (!repeat) return "";
+  try {
+    const text = RRule.fromString(repeat).toText();
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  } catch {
+    return "Repeats";
+  }
+}

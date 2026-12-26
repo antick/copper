@@ -1,8 +1,16 @@
-import { Archive, FolderInput, Link, Trash2, X } from "lucide-react";
+import {
+  Archive,
+  FolderInput,
+  Link,
+  NotebookText,
+  Trash2,
+  X,
+} from "lucide-react";
 import { type MouseEvent, useMemo, useState } from "react";
 import { showNotice } from "@/components/shell/notice";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
+import { writeAsOnePage } from "@/features/combined/combined-notes";
 import { isMarkdownPath } from "@/features/file-tree/file-names";
 import { requestApp } from "@/lib/app-requests";
 import { fileStem } from "@/lib/paths";
@@ -88,6 +96,19 @@ export function FileSelectionBar({ chosen, clear }: FileSelection) {
                 .then(() =>
                   showNotice({ text: `Copied ${notes.length} links.` }),
                 ),
+          },
+          {
+            label: "Write as one page",
+            icon: NotebookText,
+            run: () => {
+              const [first = ""] = notes;
+              writeAsOnePage(
+                notes,
+                `${fileStem(first)} and others`,
+                first.split("/").slice(0, -1).join("/"),
+              );
+              clear();
+            },
           },
           {
             label: "Archive",

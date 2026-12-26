@@ -4,6 +4,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useMemo,
   useReducer,
   useRef,
   useState,
@@ -32,6 +33,7 @@ import {
 import { ASSISTANT_KEY, useAssistantSetup } from "@/features/assistant/queries";
 import { RequestGate } from "@/features/assistant/request-gate";
 import { loadRates } from "@/features/calculations/rates";
+import { CalendarWorkspace } from "@/features/calendar/calendar-workspace";
 import { followMarks } from "@/features/editor/note-marks";
 import { setQuietMode, useQuietMode } from "@/features/editor/quiet-mode";
 import { useVaultTree } from "@/features/file-tree/queries";
@@ -503,6 +505,19 @@ export function AppShell({
     return () => window.removeEventListener("viewer-note", open);
   }, [vaultId, restoredVaultId, noteActions]);
 
+  // A reminder opens the Today page.
+  useEffect(() => {
+    if (!vaultId || restoredVaultId !== vaultId) return;
+    function show() {
+      if (!sessionStorage.getItem(`calendar-today:${vaultId}`)) return;
+      setSettingsOpen(false);
+      setWorkspaceMode("calendar");
+    }
+    show();
+    window.addEventListener("calendar-today", show);
+    return () => window.removeEventListener("calendar-today", show);
+  }, [vaultId, restoredVaultId]);
+
   useEffect(() => {
     if (
       !validateRestoredSession.current ||
@@ -705,6 +720,28 @@ export function AppShell({
     setSettingsOpen(false);
     setWorkspaceMode("focus");
   }
+  /** Opens the note that a link in an entry or an event means. */
+  function openLinkTarget(target: string) {
+    const path = resolveNoteLink(
+      journalLinkableNotes(
+        collectSupportedFilePaths(vaultTree.data),
+        allNotes.data ?? [],
+      ),
+      target,
+    );
+    if (!path) return false;
+    noteActions.openPinned(path);
+    return true;
+  }
+  const recentNotes = useMemo(
+    () =>
+      workspaceMode === "calendar"
+        ? [...(allNotes.data ?? [])]
+            .sort((a, b) => (b.mtimeNs ?? 0) - (a.mtimeNs ?? 0))
+            .slice(0, 6)
+        : [],
+    [workspaceMode, allNotes.data],
+  );
   const shell = (
     <div
       className="copper-shell"
@@ -725,6 +762,15 @@ export function AppShell({
           platform={appInfo.data?.platform ?? guessPlatform()}
           focusActive={!settingsOpen && workspaceMode === "focus"}
           onOpenFocus={vaultId ? showFocus : undefined}
+          calendarActive={!settingsOpen && workspaceMode === "calendar"}
+          onOpenCalendar={
+            vaultId
+              ? () => {
+                  setSettingsOpen(false);
+                  setWorkspaceMode("calendar");
+                }
+              : undefined
+          }
           notesActive={!settingsOpen && workspaceMode === "notes"}
           tasksActive={!settingsOpen && workspaceMode === "tasks"}
           journalActive={!settingsOpen && workspaceMode === "journal"}
@@ -756,6 +802,18 @@ export function AppShell({
             collapsed={session.leftCollapsed}
             toggle={() => updateSession({ type: "toggle-left" })}
           />
+        ) : workspaceMode === "calendar" && vaultId ? (
+          <CalendarWorkspace
+            key={vaultId}
+            vaultId={vaultId}
+            collapsed={session.leftCollapsed}
+            toggle={() => updateSession({ type: "toggle-left" })}
+            recent={recentNotes}
+            onOpenNote={openLinkedPath}
+            onOpenLink={openLinkTarget}
+            onOpenIssue={openIssue}
+            onDailyNote={() => void noteActions.openDailyNote(0)}
+          />
         ) : workspaceMode === "journal" && vaultId ? (
           <JournalWorkspace
             key={vaultId}
@@ -766,18 +824,7 @@ export function AppShell({
             onToggleLeft={() => updateSession({ type: "toggle-left" })}
             navigation={journalView}
             onNavigate={dispatchJournalView}
-            onOpenNote={(target) => {
-              const path = resolveNoteLink(
-                journalLinkableNotes(
-                  collectSupportedFilePaths(vaultTree.data),
-                  allNotes.data ?? [],
-                ),
-                target,
-              );
-              if (!path) return false;
-              noteActions.openPinned(path);
-              return true;
-            }}
+            onOpenNote={openLinkTarget}
             onCreateNote={async (title, body) => {
               const path = journalNotePath(
                 title,

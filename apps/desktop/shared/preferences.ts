@@ -33,6 +33,12 @@ export interface Preferences {
   dailyTemplate: string;
   /** Words to add each day. 0 is no goal. */
   wordGoal: number;
+  /** Folder of the calendar files. */
+  calendarFolder: string;
+  /** Shows the reminders that events have. */
+  remindEvents: boolean;
+  /** Time of day to tell about due work, as `HH:MM`, or empty. */
+  remindWorkAt: string;
 }
 
 /** Settings that take one of a few values. */
@@ -58,6 +64,9 @@ export const defaultPreferences: Preferences = {
   dailyName: "YYYY-MM-DD",
   dailyTemplate: "",
   wordGoal: 0,
+  calendarFolder: "Calendar",
+  remindEvents: true,
+  remindWorkAt: "",
 };
 
 /** Keeps known settings of the right type and fills in the rest. */

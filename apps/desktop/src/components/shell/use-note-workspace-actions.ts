@@ -419,7 +419,9 @@ export function useNoteWorkspaceActions({
       await copper.files.createFile(
         vaultId,
         path,
-        fileStem(path) === title ? contents : `# ${title}\n\n${contents}`,
+        fileStem(path) === title || contents.startsWith("---\n")
+          ? contents
+          : `# ${title}\n\n${contents}`,
       );
       await indexSavedFile(vaultId, path);
       await refreshVaultData();

@@ -190,6 +190,12 @@ export function useAppShellCommands({
         setSettingsOpen(false);
         setWorkspaceMode((mode) => (mode === "journal" ? "notes" : "journal"));
       }),
+      registerCommand("toggle-calendar", () => {
+        setSettingsOpen(false);
+        setWorkspaceMode((mode) =>
+          mode === "calendar" ? "notes" : "calendar",
+        );
+      }),
       registerCommand("new-journal-entry", () => {
         setSettingsOpen(false);
         setWorkspaceMode("journal");

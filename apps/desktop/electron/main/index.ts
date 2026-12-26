@@ -44,6 +44,7 @@ import {
   syncFloatingShortcut,
 } from "./note-window";
 import { passwordStore } from "./password-store";
+import { installReminders } from "./reminders";
 import { assertTrustedSender, openExternalLink } from "./security";
 import { appState } from "./state";
 import { terminalCommand } from "./terminal-command";
@@ -159,7 +160,12 @@ ipcMain.handle("copper:open-external", openExternalLink);
 let main: BrowserWindow | undefined;
 const primary = exitCode === null && app.requestSingleInstanceLock();
 if (!primary && exitCode === null) app.quit();
-function showMain(folder?: string, issue?: string, note?: string): void {
+function showMain(
+  folder?: string,
+  issue?: string,
+  note?: string,
+  today?: boolean,
+): void {
   if (!main || main.isDestroyed()) {
     main = createMainWindow();
     setWatchWindow(main);
@@ -170,7 +176,8 @@ function showMain(folder?: string, issue?: string, note?: string): void {
   if (folder) {
     const path = appState.vaults?.grantSelection(folder);
     const target = main.webContents;
-    const send = () => target.send("workspace:open", { path, issue, note });
+    const send = () =>
+      target.send("workspace:open", { path, issue, note, today });
     if (target.isLoadingMainFrame()) target.once("did-finish-load", send);
     else send();
   }
@@ -192,6 +199,7 @@ if (primary)
     installNoteWindows(showMain);
     alsoSendTo(sendToNoteWindows);
     installBackground();
+    installReminders((root) => showMain(root, undefined, undefined, true));
     if (startsInBackground(process.argv)) showTray(() => showMain());
     viewer.start();
     startAssistant((event) => {

@@ -87,7 +87,12 @@ export type SessionTabInput =
       group?: TabGroup;
     };
 
-export type WorkspaceMode = "notes" | "tasks" | "journal" | "focus";
+export type WorkspaceMode =
+  | "notes"
+  | "tasks"
+  | "journal"
+  | "focus"
+  | "calendar";
 export type JournalView = "all" | "today" | "pinned" | "open" | "archived";
 export const JOURNAL_VIEWS: readonly JournalView[] = [
   "all",
@@ -440,7 +445,8 @@ export function normalizeVaultSession(
     workspaceMode:
       session?.workspaceMode === "tasks" ||
       session?.workspaceMode === "journal" ||
-      session?.workspaceMode === "focus"
+      session?.workspaceMode === "focus" ||
+      session?.workspaceMode === "calendar"
         ? session.workspaceMode
         : "notes",
     tasksView,

@@ -1,4 +1,6 @@
+import fs from "node:fs";
 import { app, dialog, shell, type WebContents } from "electron";
+import type { CalendarEvent, EventDraft } from "../../shared/calendar";
 import { localDay } from "../../shared/local-day";
 import type { PropertyScalar } from "../../shared/moved-value";
 import {
@@ -14,6 +16,15 @@ import {
   writeVaultAssistant,
 } from "../native/assistant/exclusions";
 import { backlinksFor } from "../native/backlinks";
+import {
+  calendarEvents,
+  createEvent,
+  deleteEvent,
+  eventNotes,
+  exportCalendars,
+  importCalendar,
+  updateEvent,
+} from "../native/calendar";
 import { captureNote } from "../native/capture-note";
 import { currencyRates } from "../native/currency-rates";
 import { CopperError } from "../native/errors";
@@ -164,6 +175,10 @@ function dbPath(vaultId: string): string {
 
 function hiddenFolders(): string[] {
   return loadSettings(appState.configDir).hiddenFolders;
+}
+
+function calendarFolder(): string {
+  return loadSettings(appState.configDir).calendarFolder || "Calendar";
 }
 
 function templatesFolder(): string {
@@ -642,6 +657,65 @@ export async function handleCommand(
       const saved = changeNoteTodo(root, todoPlace(args), change);
       indexSavedFile(dbPath(str("vaultId")), root, str("path"));
       return saved;
+    }
+    case "calendar_events": {
+      const root = vaultRoot(str("vaultId"));
+      return {
+        ...calendarEvents(root, calendarFolder(), str("from"), str("to")),
+        notes: eventNotes(dbPath(str("vaultId"))),
+      };
+    }
+    case "create_calendar_event":
+      return createEvent(
+        vaultRoot(str("vaultId")),
+        calendarFolder(),
+        args.event as EventDraft,
+        typeof args.file === "string" ? args.file : undefined,
+      );
+    case "update_calendar_event":
+      updateEvent(
+        vaultRoot(str("vaultId")),
+        calendarFolder(),
+        args.before as CalendarEvent,
+        args.event as EventDraft,
+        args.only === true,
+      );
+      return null;
+    case "delete_calendar_event":
+      deleteEvent(
+        vaultRoot(str("vaultId")),
+        calendarFolder(),
+        {
+          file: str("path"),
+          uid: str("uid"),
+          occurrence:
+            typeof args.occurrence === "string" ? args.occurrence : null,
+        },
+        args.only === true,
+      );
+      return null;
+    case "import_calendar": {
+      const root = vaultRoot(str("vaultId"));
+      const picked = await dialog.showOpenDialog({
+        title: "Import a calendar",
+        properties: ["openFile"],
+        filters: [{ name: "Calendar", extensions: ["ics"] }],
+      });
+      const source = picked.filePaths[0];
+      return picked.canceled || !source
+        ? null
+        : importCalendar(root, calendarFolder(), source);
+    }
+    case "export_calendars": {
+      const text = exportCalendars(vaultRoot(str("vaultId")), calendarFolder());
+      const { filePath } = await dialog.showSaveDialog({
+        title: "Export the calendar",
+        defaultPath: "Calendar.ics",
+        filters: [{ name: "Calendar", extensions: ["ics"] }],
+      });
+      if (!filePath) return false;
+      fs.writeFileSync(filePath, text);
+      return true;
     }
     case "note_todo_to_issue": {
       const root = vaultRoot(str("vaultId"));

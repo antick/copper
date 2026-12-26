@@ -79,7 +79,12 @@ export interface SessionTab {
   preview: boolean;
 }
 
-export type WorkspaceMode = "notes" | "tasks" | "journal" | "focus";
+export type WorkspaceMode =
+  | "notes"
+  | "tasks"
+  | "journal"
+  | "focus"
+  | "calendar";
 export type TasksView = "list" | "board";
 export type TasksDestination =
   | "all"
@@ -303,7 +308,8 @@ export function normalizeSession(
     workspaceMode:
       raw?.workspaceMode === "tasks" ||
       raw?.workspaceMode === "journal" ||
-      raw?.workspaceMode === "focus"
+      raw?.workspaceMode === "focus" ||
+      raw?.workspaceMode === "calendar"
         ? raw.workspaceMode
         : "notes",
     tasksView: raw?.tasksView === "list" ? "list" : "board",

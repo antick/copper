@@ -20,6 +20,7 @@ export function FileTreeContextMenu({
   onNewDrawing,
   onStyle,
   onExport,
+  onCombine,
   onHide,
   places = [],
 }: {
@@ -38,6 +39,8 @@ export function FileTreeContextMenu({
   onOpenLibraryNote?: () => void;
   onNewDrawing?: (kind: "canvas" | "sketch") => void;
   onExport?: (returnFocus: () => void) => void;
+  /** Shows the notes of a folder as one page. */
+  onCombine?: () => void;
   onStyle?: (returnFocus: () => void) => void;
   onHide?: () => void;
   /** Entries for the place of the file, such as moving it. */
@@ -87,6 +90,14 @@ export function FileTreeContextMenu({
                   Export notes…
                 </ContextMenu.Item>
               )}
+              {onCombine ? (
+                <ContextMenu.Item
+                  className="copper-menu-item"
+                  onSelect={onCombine}
+                >
+                  Write as one page
+                </ContextMenu.Item>
+              ) : null}
               {onNewDrawing ? (
                 <>
                   <ContextMenu.Item

@@ -91,6 +91,9 @@ export const PREVIEW_VAULT_TREE = {
       kind: "directory",
       children: (
         [
+          ["Book.md", "markdown", "MD"],
+          ["First chapter.md", "markdown", "MD"],
+          ["Second chapter.md", "markdown", "MD"],
           ["embeds.md", "markdown", "MD"],
           ["writing.md", "markdown", "MD"],
           ["people.csv", "text", "CSV"],

@@ -1,5 +1,6 @@
 import {
   BookOpenText,
+  CalendarDays,
   FolderOpen,
   NotebookPen,
   Settings,
@@ -13,6 +14,8 @@ export function ActivityRail({
   platform,
   focusActive,
   onOpenFocus,
+  calendarActive,
+  onOpenCalendar,
   notesActive = true,
   tasksActive = false,
   journalActive = false,
@@ -26,6 +29,8 @@ export function ActivityRail({
   platform?: string;
   focusActive?: boolean;
   onOpenFocus?: () => void;
+  calendarActive?: boolean;
+  onOpenCalendar?: () => void;
   notesActive?: boolean;
   tasksActive?: boolean;
   journalActive?: boolean;
@@ -71,6 +76,17 @@ export function ActivityRail({
             <BookOpenText size={16} strokeWidth={1.75} />
           </IconButton>
         </Tooltip>
+        {onOpenCalendar && (
+          <Tooltip content="Calendar" side="right">
+            <IconButton
+              label="Calendar"
+              aria-pressed={calendarActive}
+              onClick={onOpenCalendar}
+            >
+              <CalendarDays size={16} strokeWidth={1.75} />
+            </IconButton>
+          </Tooltip>
+        )}
         {onOpenFocus && (
           <Tooltip content="Focus" side="right">
             <IconButton

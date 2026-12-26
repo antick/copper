@@ -153,12 +153,48 @@ export function DailyNoteSettings() {
   );
 }
 
+/** Where events are kept, and what Copper reminds of. */
+export function CalendarSettings() {
+  const settings = useSettings();
+  const save = useSaveSettings();
+  return (
+    <SettingsSection title="Calendar">
+      <TextRow
+        setting="calendarFolder"
+        label="Folder for calendars"
+        description="Copper shows every calendar file (.ics) in this folder and saves new events there."
+      />
+      <PreferenceSwitch
+        setting="remindEvents"
+        label="Remind me of events"
+        description="Shows a notification at the time that is set in the event. Copper must be running."
+      />
+      <SettingsRow
+        label="Tell me about due work at"
+        description="One notification each day for issues and to-dos that are due or overdue. Leave it empty for none."
+        control={
+          <input
+            type="time"
+            className="copper-settings-text copper-settings-time"
+            aria-label="Tell me about due work at"
+            defaultValue={settings.remindWorkAt}
+            onBlur={({ target }) => {
+              if (target.value !== settings.remindWorkAt)
+                save.mutate({ ...settings, remindWorkAt: target.value });
+            }}
+          />
+        }
+      />
+    </SettingsSection>
+  );
+}
+
 function TextRow({
   setting,
   label,
   description,
 }: {
-  setting: "dailyFolder" | "dailyName" | "dailyTemplate";
+  setting: "dailyFolder" | "dailyName" | "dailyTemplate" | "calendarFolder";
   label: string;
   description: string;
 }) {

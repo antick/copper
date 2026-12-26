@@ -83,12 +83,12 @@
 - [x] 72 Softer fade in Quiet writing
 
 ## G. Calendar and long documents
-- [ ] 73 One calendar with dragging
-- [ ] 74 Reminders
-- [ ] 75 Events as `.ics` files linked to notes
-- [ ] 76 Today page
-- [ ] 77 Combined notes
-- [ ] 78 Linked outline
+- [x] 73 One calendar with dragging
+- [x] 74 Reminders
+- [x] 75 Events as `.ics` files linked to notes
+- [x] 76 Today page
+- [x] 77 Combined notes
+- [x] 78 Linked outline
 
 ## H. Import, export and appearance
 - [ ] 79 Vault check and settings import

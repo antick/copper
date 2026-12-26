@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { CaptureSetting } from "@/features/settings/capture-setting";
 import {
+  CalendarSettings,
   DailyNoteSettings,
   FloatingSettings,
 } from "@/features/settings/floating-settings";
@@ -58,6 +59,7 @@ export function WorkspaceSettings() {
       <SettingsSection title="Tasks">
         <IssuePrefixSetting />
       </SettingsSection>
+      <CalendarSettings />
       <DailyNoteSettings />
       <FloatingSettings />
       <p className="copper-settings-footnote">
