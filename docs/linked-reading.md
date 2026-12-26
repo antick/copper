@@ -30,6 +30,8 @@ Hover or focus a reference to inspect the equation. Follow it to reveal the targ
 
 Select text and choose **Annotate selection** from the context menu. Use **Annotations** to edit or remove a comment, or turn it into a task. Converting removes the annotation after creating the task. When you reorder sections, annotations move with their passages. A selection crossing a moved section boundary is marked stale. Annotations stay in local storage on this device and do not travel with Markdown files.
 
+When you rename or move a note or folder in Copper, its annotations follow it. If the destination already has local annotations, Copper saves those older records separately on this device and names the affected paths in the notice. There is no in-app restore for these backups.
+
 If the Assistant is configured, choose which additional notes to include before selecting **Review with AI**. If Copper cannot read another note’s annotations, it names that note and leaves the others available for selection. Each request sends a note title, a marked passage and its instruction to the configured provider. Check each suggestion, then accept or reject it. Use **Open to review** to accept edits in another note. If that note is open in reading mode, Copper switches its pane to editing and shows the suggestion. Accepted changes use the editor's ordinary save and undo. Moving a note or folder to Trash clears its local annotations and suggestions, even if you later restore it. Pending suggestions last only until the window closes. Copper checks each passage before sending it and skips any that changed or lost their annotation while waiting.
 
 ## Rename and export

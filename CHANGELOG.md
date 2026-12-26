@@ -75,6 +75,7 @@
 
 ### Fixed
 
+- Folder moves preserve annotations and report conflicts. A failed search refresh after rename, trash or undo leaves tabs and pins in sync with the files.
 - HTML and PDF exports follow local links by heading name, including names with spaces. Headings named FN1 or FNREF1 no longer interfere with footnote links or outline navigation.
 - Copy link to this heading keeps the selected occurrence in the editor. Local Markdown links in reading mode reveal folded destinations by heading name.
 - Heading links now follow the first matching visible name, including linked text. Display equations followed by dividers no longer appear as headings or displace backlink sections.
