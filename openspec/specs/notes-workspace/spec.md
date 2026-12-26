@@ -327,6 +327,11 @@ Upcoming by day, All by note and Done. To-dos SHALL NOT appear on issue boards.
 - **WHEN** no line has that text any more
 - **THEN** nothing is written, the reason is shown and the list is read again
 
+#### Scenario: Move some to-dos to today
+
+- **WHEN** the user moves overdue to-dos to today and some of them can't be changed
+- **THEN** the others are moved, the message says how many of each, and Undo is offered for the moved ones
+
 #### Scenario: Type a due date
 
 - **WHEN** the user types a due date with the keyboard

@@ -14,11 +14,12 @@ const mocks = vi.hoisted(() => ({
   list: vi.fn(),
   change: vi.fn(),
   toIssue: vi.fn(),
+  indexFile: vi.fn(),
 }));
 vi.mock("@/lib/copper", () => ({
   copper: {
     noteTodos: mocks,
-    search: { indexFile: async () => undefined },
+    search: { indexFile: mocks.indexFile },
   },
 }));
 
@@ -36,6 +37,7 @@ function todo(raw: string, line: number, path = "Work/plan.md"): NoteTodoItem {
 let todos: NoteTodoItem[];
 beforeEach(() => {
   for (const mock of Object.values(mocks)) mock.mockReset();
+  mocks.indexFile.mockResolvedValue(undefined);
   todos = [
     todo(`- [ ] Late [due:: ${shifted(-2)}]`, 1),
     todo(`- [ ] Now [due:: ${shifted(0)}] [priority:: high]`, 2),
@@ -115,6 +117,45 @@ describe("to-dos view", () => {
       target: { value: "" },
     });
     await waitFor(() => expect(todos[1]?.due).toBeNull());
+  });
+
+  it("moves the to-dos it can and offers to undo those", async () => {
+    const user = userEvent.setup();
+    const late = [-4, -3, -2].map((days, index) =>
+      todo(`- [ ] Late ${index + 1} [due:: ${shifted(days)}]`, index + 1),
+    );
+    todos = late;
+    const change = mocks.change.getMockImplementation();
+    mocks.change.mockImplementation(async (vault, item, next) => {
+      if (item.line === 2) throw new Error("This to-do changed");
+      return change?.(vault, item, next);
+    });
+    show();
+    await user.click(
+      await screen.findByRole("button", { name: "Move to today" }),
+    );
+    expect(
+      await screen.findByText(
+        "Moved 2 to-dos to today. Couldn’t change 1 to-do: This to-do changed",
+      ),
+    ).toBeVisible();
+    expect(todos.map(({ due }) => due)).toEqual([
+      shifted(0),
+      shifted(-3),
+      shifted(0),
+    ]);
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() =>
+      expect(todos.map(({ due }) => due)).toEqual(late.map(({ due }) => due)),
+    );
+  });
+
+  it("reports a saved change as done while the index is busy", async () => {
+    const user = userEvent.setup();
+    mocks.indexFile.mockRejectedValue(new Error("database is locked"));
+    show();
+    await user.click(await screen.findByRole("checkbox", { name: "Now" }));
+    expect(await screen.findByText("To-do done.")).toBeVisible();
   });
 
   it("saves a typed date once, when it is complete", async () => {

@@ -49,6 +49,8 @@ const EMPTY: Record<TodoView, string> = {
 /** Keeps very long lists quick. */
 const PAGE = 200;
 
+const countLabel = (count: number) =>
+  `${count} ${count === 1 ? "to-do" : "to-dos"}`;
 const messageOf = (cause: unknown) =>
   cause instanceof Error ? cause.message : String(cause);
 
@@ -122,22 +124,46 @@ export function TodosPane({
       });
     });
 
-  const reschedule = (items: readonly NoteTodoItem[]) =>
+  /** Sets each due date it can. One at a time: several can be in one note. */
+  async function setDates(
+    items: readonly { todo: NoteTodoItem; due: string | null }[],
+  ) {
+    const changed: { todo: NoteTodoItem; due: string | null }[] = [];
+    let reason: unknown;
+    for (const { todo, due } of items)
+      try {
+        changed.push({ todo: await change(todo, { due }), due: todo.due });
+      } catch (cause) {
+        reason ??= cause;
+      }
+    const missed = items.length - changed.length;
+    if (missed && !changed.length) throw reason;
+    // The list may be behind the notes.
+    if (missed) void query.refetch();
+    return {
+      changed,
+      problem: missed
+        ? ` Couldn’t change ${countLabel(missed)}: ${messageOf(reason)}`
+        : "",
+    };
+  }
+
+  const moveToToday = (items: readonly NoteTodoItem[]) =>
     run(async () => {
-      const changed: { todo: NoteTodoItem; due: string | null }[] = [];
-      // One at a time, because several can be in one note.
-      for (const todo of items)
-        changed.push({
-          todo: await change(todo, { due: today }),
-          due: todo.due,
-        });
+      const { changed, problem } = await setDates(
+        items.map((todo) => ({ todo, due: today })),
+      );
       showNotice({
-        text: `Moved ${items.length} ${items.length === 1 ? "to-do" : "to-dos"} to today.`,
+        text: `Moved ${countLabel(changed.length)} to today.${problem}`,
         action: {
           label: "Undo",
           run: () =>
             void run(async () => {
-              for (const { todo, due } of changed) await change(todo, { due });
+              const undone = await setDates(changed);
+              if (undone.problem)
+                showNotice({
+                  text: `Moved ${countLabel(undone.changed.length)} back.${undone.problem}`,
+                });
             }),
         },
       });
@@ -229,7 +255,7 @@ export function TodosPane({
                     type="button"
                     className="copper-text-button"
                     disabled={busy}
-                    onClick={() => void reschedule(group.todos)}
+                    onClick={() => void moveToToday(group.todos)}
                   >
                     Move to today
                   </button>
