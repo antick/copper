@@ -1,0 +1,9 @@
+{
+  "notes": "Limits for a shared CI runner. They catch a step that became several times slower, not small changes. See docs/performance-budget.md.",
+  "startMs": 6000,
+  "firstIndexMs": 20000,
+  "searchMs": 600,
+  "openLargeNoteMs": 2500,
+  "keystrokeP95Ms": 60,
+  "memoryMb": 1500
+}

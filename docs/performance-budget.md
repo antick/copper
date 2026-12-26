@@ -42,3 +42,12 @@ These budgets are release criteria. A feature that works but regularly misses th
 - Index and search work stay off the editor transaction path.
 
 Latest measured jsdom dispatch numbers live in `docs/performance-baseline.md`.
+
+## Check before a release
+
+```bash
+pnpm build:desktop
+pnpm --filter @copper/desktop test:speed
+```
+
+The check starts the built app with 2,000 notes. It measures the start, the first index, a search, a 1 MB note, typing and memory. CI runs it on each pull request and fails when a number is over its limit in `apps/desktop/scripts/speed-budgets.json`. The limits allow for slow CI computers, so they are higher than the targets above. Use `-- --report` to print the numbers without the limits, and compare them with the last release on the same computer.
