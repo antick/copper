@@ -21,6 +21,7 @@ plans distinguishable from implementation evidence.
 ## Architecture and release docs
 
 - [docs/library.md](../docs/library.md)
+- [docs/writing.md](../docs/writing.md)
 - [docs/assistant.md](../docs/assistant.md)
 - [docs/INSTALL.md](../docs/INSTALL.md)
 - [docs/release/github.md](../docs/release/github.md)
@@ -204,6 +205,8 @@ plans distinguishable from implementation evidence.
 
 - [vault](specs/vault/spec.md)
 - [notes-workspace](specs/notes-workspace/spec.md)
+- [link-map](specs/link-map/spec.md)
+- [calculation-blocks](specs/calculation-blocks/spec.md)
 - [markdown-editor](specs/markdown-editor/spec.md)
 - [tasks](specs/tasks/spec.md)
 - [journal](specs/journal/spec.md)
@@ -290,3 +293,27 @@ plans distinguishable from implementation evidence.
 - [Shared search terms](../apps/desktop/shared/search-terms.ts), [citation previews](../apps/desktop/src/features/backlinks/backlink-button.tsx) and [long citation tests](../apps/desktop/electron/native/backlinks.test.ts)
 - [Reader search](../apps/desktop/src/features/editor/reading-location.ts), [display equation positions](../apps/desktop/src/reader/equations.ts) and [folded search tests](../apps/desktop/src/reader/reader.test.tsx)
 - [Export heading IDs](../apps/desktop/src/reader/render.ts), [article rendering](../apps/desktop/src/reader/export-document.ts) and [wiki heading export tests](../apps/desktop/src/features/export/note-export.test.ts)
+
+## Reading, writing and tool upgrades
+
+- [Note syntax](../apps/desktop/shared/note-syntax.ts) and [render tests](../apps/desktop/src/reader/render.test.ts)
+- [Reader changes and find](../apps/desktop/src/reader/changes.ts) and [tests](../apps/desktop/src/reader/reader.test.tsx)
+- [Formulas and diagrams while writing](../apps/desktop/src/features/editor/extensions/live-blocks.ts) and [tests](../apps/desktop/src/features/editor/extensions/live-blocks.test.ts)
+- [Table edits](../apps/desktop/shared/table-edit.ts) and [tests](../apps/desktop/src/features/editor/table-edit.test.ts)
+- [Embedded notes](../apps/desktop/src/features/embeds/embed-view.ts) and [tests](../apps/desktop/src/features/embeds/embeds.test.ts)
+- [Paragraph links](../apps/desktop/src/features/editor/extensions/paragraph-completions.ts) and [tests](../apps/desktop/src/features/editor/extensions/paragraph-completions.test.ts)
+- [Paragraphs, map, property names and unused images, native](../apps/desktop/electron/native/link-map.ts) and [tests](../apps/desktop/electron/native/vault-tools.test.ts)
+- [Map](../apps/desktop/src/features/link-map/link-map-pane.tsx) and [tests](../apps/desktop/src/features/link-map/link-map.test.tsx)
+- [Properties page](../apps/desktop/src/features/properties/properties-page.tsx) and [tests](../apps/desktop/src/features/properties/properties-page.test.tsx)
+- [Unused images](../apps/desktop/src/features/unused-images/unused-images-dialog.tsx) and [tests](../apps/desktop/src/features/unused-images/unused-images.test.tsx)
+- [Recent tabs](../apps/desktop/src/features/tabs/recent-tabs.tsx) and [tests](../apps/desktop/src/features/tabs/recent-tabs.test.tsx)
+- [Closed tabs](../apps/desktop/src/features/tabs/session-reducer.ts) and [tests](../apps/desktop/src/features/tabs/closed-tabs.test.ts)
+- [Passage search](../apps/desktop/electron/native/passage-search.ts) and [tests](../apps/desktop/electron/native/passage-search.test.ts)
+- [Vault search window](../apps/desktop/src/components/ui/vault-search-dialog.tsx) and [tests](../apps/desktop/src/components/ui/vault-search-dialog.test.tsx)
+- [Calculation blocks](../apps/desktop/src/features/editor/extensions/calc-blocks.ts) and [tests](../apps/desktop/src/features/editor/extensions/calc-blocks.test.ts)
+- [Currency rates](../apps/desktop/electron/native/currency-rates.ts) and [tests](../apps/desktop/electron/native/currency-rates.test.ts)
+- [Focus plans](../apps/desktop/src/features/focus/plans.tsx) and [tests](../apps/desktop/src/features/focus/plans.test.tsx)
+- [Board clipboard, guides and pictures](../apps/desktop/src/features/boards/board-picture.ts) and [tests](../apps/desktop/src/features/boards/board-tools.test.ts)
+- [PDF areas](../apps/desktop/src/features/library/pdf-area.ts) and [tests](../apps/desktop/src/features/library/pdf-reader.test.tsx)
+- [What is new](../apps/desktop/src/features/updates/whats-new.tsx) and [tests](../apps/desktop/src/features/updates/whats-new.test.tsx)
+- [Accent color](../apps/desktop/shared/accent-color.ts) and [tests](../apps/desktop/src/features/settings/accent-picker.test.tsx)

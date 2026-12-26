@@ -28,7 +28,11 @@ export function MarkdownBlock({
     const element = host.current;
     if (!element) return;
     try {
-      element.replaceChildren(renderDocument(source).fragment);
+      const { fragment } = renderDocument(source);
+      // A picture of the board copies the markup, not the state.
+      for (const box of fragment.querySelectorAll("input"))
+        box.toggleAttribute("checked", box.checked);
+      element.replaceChildren(fragment);
     } catch {
       element.textContent = source;
     }

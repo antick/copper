@@ -552,6 +552,10 @@ textarea,
   font-size: var(--font-size-meta);
 }
 
+.copper-note-count {
+  font-variant-numeric: tabular-nums;
+}
+
 .copper-status-bar .copper-header-spacer {
   flex: 1;
 }
@@ -2287,4 +2291,14 @@ textarea,
 }
 .copper-tab-group[aria-pressed="true"] {
   outline: 2px solid var(--accent);
+}
+
+.copper-sidebar-header > .copper-pane-title {
+  margin-right: auto;
+}
+
+.copper-tab-label > small {
+  margin-left: 6px;
+  color: var(--text-tertiary);
+  font-size: 0.86em;
 }

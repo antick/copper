@@ -4,6 +4,39 @@
 
 ### Added
 
+- Reading mode shows wiki links, `==highlights==`, sized pictures such as `![[map.png|300]]` and keyboard keys. It hides `%%comments%%` and block ids.
+- When another app changes the file you read, Copper keeps your place, marks what changed and goes to a change you can't see.
+- Find in reading mode marks every match, counts them and goes both ways. `Ctrl` or `⌘` with `+`, `-` and `0` changes only the text size.
+- Diagrams use your theme's colors, explain a mistake above their code, and let you copy or show the code. Copy pictures with one click, and number the lines of code.
+- Files opened outside a Vault show their properties.
+- Formulas and diagrams are drawn while you write. Click one to edit it. The last correct drawing stays while you type.
+- Edit a table cell by clicking it. `Tab` goes to the next cell and adds a row after the last one. Right-click a cell to add, delete or align rows and columns, or to edit the Markdown.
+- The `/` menu adds callouts, formulas, diagrams, footnotes, pictures, links, calculations and a `[toc]` list of headings.
+- Footnotes number themselves. Type `\` in a formula to pick a command. Brackets, quotes and backticks close themselves.
+- Copper checks spelling, counts words in the status bar, copies with formatting for other apps and shows Arabic, Hebrew and Persian from right to left. Turn off spelling in Settings → Editor.
+- Show a note, a section or a paragraph inside another note with `![[Note]]`, `![[Note#Heading]]` or `![[Note#^id]]`. The text follows its source, and exports include it.
+- Type `((` to search for a paragraph and link to it. Copper adds a short id to the end of that paragraph.
+- Open **Map** in the sidebar to see all notes, boards and links. Search it, or hide boards and notes without links. The map button in the Properties pane shows the links of the open note.
+- **Open all properties** lists each property name with its values and notes. Rename a property in all notes and saved views at one time, and undo it.
+- **Find unused images…** lists pictures that nothing in the Vault names and moves the chosen ones to the Trash.
+- Hold `Ctrl` and press `Tab` to see your open tabs, last used first. Release `Ctrl` to open the chosen one. On Windows and Linux, `Ctrl+PageDown` and `Ctrl+PageUp` now go to the next and previous tab.
+- Tabs with the same file name show their folder. Close a tab with the middle mouse button, close the other tabs or the ones to the right from a tab's menu, and bring tabs back with **Reopen closed tab**.
+- Quick open puts a note in the usual tab with `Enter`, in a new tab with `Ctrl` or `⌘` and `Enter`, or to the side with `Alt+Enter`.
+- Vault search lists every matching line below its note, with its heading and line number. It also finds words on boards, and can match case, whole words or a regular expression.
+- Add a **Calculation** from the `/` menu to write several sums. Each line shows its answer while you type, `total` and `average` read the lines above, and a click copies an answer. Only what you type is saved, and reading mode and exports show the answers.
+- Calculations read names of several words, `10% off 250`, `5% on 200`, `15 as % of 60`, `5k`, `3 million`, rates such as `$25/h * 8 h`, and `255 in hex`. Copper suggests names with their values.
+- Turn on **Currency rates** in Settings → Editor to convert money, such as `€100 in USD`. Copper stores the rate in the line, so the answer never changes later.
+- Start a line of a calculation with `?` to write a question, and choose **Ask AI** to turn it into a formula. Copper works out the answer itself.
+- Make your own Focus plans, such as 50 minutes of focus, a 10 minute break and 50 more minutes. Reorder, duplicate and rename them in Focus → Settings. End a step early and go on with the next one. The timer shows every step of the plan or Pomodoro, and the notification names the next one.
+- Let breaks or focus start by themselves in Focus → Settings, and choose a sound for the end of a step and of a plan. These are off until you turn them on.
+- Copy, cut, paste and duplicate board cards with the arrows between them, also between boards. Text from another app becomes a card.
+- Board cards snap to the grid and line up with other cards, with guide lines while you move them. Turn this off with the magnet button.
+- Save a whole board as a PNG or SVG picture, or copy it as a picture.
+- Build a mind map with the keyboard. `Tab` adds a connected card and `Shift+Enter` adds one beside it with the same parent.
+- The PDF reader shows the contents of a document and the current chapter, fits a whole page and opens protected PDFs. Copper never saves the password.
+- Draw a box on a PDF page to keep a table or chart as a picture in the companion note, with a link to its page.
+- After an update, a small card shows what is new. The same text is in Settings → About & Diagnostics.
+- Choose an accent color for all themes in Settings → Appearance.
 - [Work across notes](docs/linked-reading.md) with pinned previews, contextual backlinks, Vault search previews, reading positions and colored tab groups.
 - Fold sections and follow numbered equation references in reading mode. Export selected notes in a folder to one HTML document or PDF with linked contents.
 - Save local passage annotations, turn them into tasks and review optional Assistant suggestions across selected notes.

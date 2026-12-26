@@ -476,3 +476,19 @@
     display: none;
   }
 }
+.copper-board:focus {
+  outline: none;
+}
+.copper-board-guides {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.copper-board-guides line {
+  stroke: var(--accent);
+  stroke-dasharray: 4 3;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}

@@ -4,14 +4,19 @@ import hl from "highlight.js/lib/common";
 import MarkdownIt from "markdown-it";
 import { full } from "markdown-it-emoji";
 import footnote from "markdown-it-footnote";
+import {
+  type CalcBlock,
+  calculateBlocks,
+  withAnswers,
+} from "../../shared/calculate";
 import { calloutHead } from "../../shared/callout";
 import { wantsDropCap } from "../../shared/drop-cap";
-import {
-  BOARD_COLUMN,
-  headingBlocks,
-  parseNote,
-} from "../../shared/heading-blocks";
+import { BOARD_COLUMN, parseNote } from "../../shared/heading-blocks";
 import { imageAlt } from "../../shared/image-size";
+import { noteSyntax } from "../../shared/note-syntax";
+import { readsRightToLeft } from "../../shared/text-direction";
+import { currentExchange } from "../features/calculations/rates";
+import "../features/calculations/calc-block.css";
 import {
   headingId,
   renderedLabels,
@@ -30,7 +35,8 @@ const parser = new MarkdownIt({
 })
   .use(footnote)
   .use(full)
-  .use(katex, { trust: false, maxSize: 20, throwOnError: false });
+  .use(katex, { trust: false, maxSize: 20, throwOnError: false })
+  .use(noteSyntax);
 parser.renderer.rules.image = (tokens, i) => {
   const token = tokens[i];
   const { alt, width } = imageAlt(token.content);
@@ -44,15 +50,37 @@ parser.renderer.rules.image = (tokens, i) => {
     '">'
   );
 };
+const plainFence = parser.renderer.rules.fence;
+parser.renderer.rules.fence = (tokens, at, options, env, self) => {
+  const token = tokens[at];
+  const block = (env?.calc as CalcBlock[] | undefined)?.find(
+    ({ start }) => start === (token.map?.[0] ?? -2) + 1,
+  );
+  if (!block) return plainFence?.(tokens, at, options, env, self) ?? "";
+  const { escapeHtml } = parser.utils;
+  const row = (kind: string, text: string, answer?: string, total = false) =>
+    `<div class="calc-line" data-kind="${kind}"${total ? " data-total" : ""}><span>${escapeHtml(text)}</span>${
+      answer === undefined
+        ? ""
+        : `<span class="calc-answer">${escapeHtml(answer)}</span>`
+    }</div>`;
+  token.attrs = (token.attrs ?? []).filter(([name]) => name !== "class");
+  return `<div class="calc-block"${self.renderAttrs(token)} data-copy="${escapeHtml(withAnswers(block))}">${[
+    ...block.lines.map((line) =>
+      row(line.kind, line.text, line.answer, line.total),
+    ),
+    ...(block.total ? [row("amount", "Total", block.total, true)] : []),
+  ].join("")}</div>\n`;
+};
+
 export function renderDocument(
   source: string,
   {
     dropCap = wantsDropCap(source),
     sourceLines = false,
-    headingSource = source,
-  }: { dropCap?: boolean; sourceLines?: boolean; headingSource?: string } = {},
+  }: { dropCap?: boolean; sourceLines?: boolean } = {},
 ) {
-  const env = {};
+  const env = { calc: calculateBlocks(source.split("\n"), currentExchange()) };
   const tokens = parseNote(parser, source, env);
   if (sourceLines) {
     for (const token of tokens) {
@@ -70,23 +98,8 @@ export function renderDocument(
   }
   // KaTeX renders the same formula as visual text, MathML and source.
   // Number headings from the same inline Markdown labels as the editor.
-  // Export shortens wiki links without changing line numbers. Resolve names
-  // and allocate IDs from the original headings before reserving other anchors.
-  const originalEnv = {};
-  const originals =
-    headingSource === source
-      ? undefined
-      : new Map(
-          headingBlocks(headingSource, originalEnv).map(({ line, text }) => [
-            line,
-            text,
-          ]),
-        );
   const headingLabels = tokens.flatMap((token, i) => {
     if (token.type !== "heading_open") return [];
-    const original = token.map && originals?.get(token.map[0]);
-    if (original != null)
-      return [{ text: original, label: visibleLabel(original, originalEnv) }];
     const text = tokens[i + 1].content;
     return [{ text, label: visibleLabel(text, env) }];
   });
@@ -111,6 +124,11 @@ export function renderDocument(
       return { label, id, level: Number(node.tagName[1]) };
     },
   );
+  for (const node of fragment.querySelectorAll<HTMLElement>(
+    "p,li,h1,h2,h3,h4,h5,h6,td,th,blockquote",
+  ))
+    if (readsRightToLeft(node.textContent ?? "")) node.dir = "rtl";
+  addContents(fragment, headings);
   // Keep board anchors available without shifting any real section's ID.
   for (const column of fragment.querySelectorAll(`[${BOARD_COLUMN}]`))
     column.id = headingId(column.textContent ?? "", ids);
@@ -191,16 +209,37 @@ export function renderDocument(
   numberEquations(fragment, equations, ids);
   return { fragment, headings };
 }
-export async function diagram(code: Element) {
-  const { render } = await import("mermaid");
-  const { svg } = await render(
-    `m${crypto.randomUUID().replaceAll("-", "")}`,
-    code.textContent ?? "",
+/** A line that says only `[toc]` becomes a list of the headings. */
+function addContents(
+  fragment: DocumentFragment,
+  headings: { id: string; level: number }[],
+) {
+  const lines = [...fragment.querySelectorAll<HTMLElement>("p")].filter(
+    (line) =>
+      !line.childElementCount &&
+      /^\s*\[toc\]\s*$/i.test(line.textContent ?? ""),
   );
-  const image = document.createElement("img");
-  image.alt = code.textContent ?? "Diagram";
-  image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-  code.parentElement?.replaceWith(image);
+  if (!lines.length) return;
+  const top = Math.min(...headings.map(({ level }) => level));
+  for (const line of lines) {
+    const contents = document.createElement("nav");
+    contents.className = "contents";
+    contents.setAttribute("aria-label", "Contents");
+    Object.assign(contents.dataset, line.dataset);
+    for (const { id, level } of headings) {
+      const link = document.createElement("a");
+      link.setAttribute("href", `#${id}`);
+      // Rendered names leave out marks and links of the heading.
+      link.textContent =
+        [...fragment.querySelectorAll("h1,h2,h3,h4,h5,h6")]
+          .find((node) => node.id === id)
+          ?.textContent?.trim() ?? id;
+      link.dataset.level = String(level - top);
+      contents.append(link);
+    }
+    if (!headings.length) contents.textContent = "No headings yet";
+    line.replaceWith(contents);
+  }
 }
 
 /** Two adjoining ranges of one-based lines, with an exclusive end. */

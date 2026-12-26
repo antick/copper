@@ -6,6 +6,7 @@ import {
   MAX_SAVED_SEARCHES,
   newSavedSearchId,
   renameSearchFolders,
+  renameSearchProperty,
   type SavedSearch,
 } from "@/lib/copper/saved-searches";
 
@@ -27,6 +28,11 @@ export function savedSearchIdOfNav(nav: string): string | undefined {
 }
 
 export type SavedSearchAction = "rename" | "delete";
+
+export interface ViewsRenamed {
+  count: number;
+  undo: () => void;
+}
 
 /**
  * Saved searches and their pins for the open Vault. The lists live in the
@@ -111,6 +117,23 @@ export function useSavedSearches({
     setSearches((current) => renameSearchFolders(current, from, to));
   }
 
+  /** Returns how many views follow the new name, and how to take it back. */
+  function renameProperty(from: string, to: string): ViewsRenamed {
+    const changed = searches.flatMap((before) => {
+      const after = renameSearchProperty(before, from, to);
+      return after === before ? [] : [{ before, after }];
+    });
+    // A view that was changed in between keeps that change.
+    const swap = (was: "before" | "after", now: "before" | "after") =>
+      setSearches((current) =>
+        current.map(
+          (item) => changed.find((pair) => pair[was] === item)?.[now] ?? item,
+        ),
+      );
+    swap("before", "after");
+    return { count: changed.length, undo: () => swap("after", "before") };
+  }
+
   function act(
     action: SavedSearchAction,
     search: SavedSearch,
@@ -175,6 +198,7 @@ export function useSavedSearches({
     createView,
     changeView,
     renameFolder,
+    renameProperty,
     act,
     setPinned: setPinnedState,
     reorder,

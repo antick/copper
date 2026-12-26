@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer, webUtils } from "electron";
+import { contextBridge, ipcRenderer, webFrame, webUtils } from "electron";
 import { ASSISTANT_EVENT_CHANNEL } from "../../shared/assistant";
 import { CAPTURE_SHOW_CHANNEL } from "../../shared/capture";
 import { validateInvocation } from "../../src/lib/copper/command-contract";
@@ -13,6 +13,8 @@ export type CopperDesktopApi = {
   capture: boolean;
   updatesSupported: boolean;
   pathForFile: (file: File) => string;
+  /** Corrections for a misspelled word, or null when it is fine. */
+  spelling: (word: string) => string[] | null;
   invoke: <T>(command: string, args?: Record<string, unknown>) => Promise<T>;
   on: (channel: string, handler: (payload: unknown) => void) => () => void;
   /** Opens an http(s) URL in the system browser; other URLs are ignored. */
@@ -31,6 +33,10 @@ const allowedSubscribe = new Set([
 const api: CopperDesktopApi = {
   setFocusSaving: (pending) => ipcRenderer.send("focus:saving", pending),
   pathForFile: (file) => webUtils.getPathForFile(file),
+  spelling: (word) =>
+    typeof word === "string" && webFrame.isWordMisspelled(word)
+      ? webFrame.getWordSuggestions(word)
+      : null,
   openExternal: async (url) => {
     const safe = safeExternalUrl(url);
     if (safe) await ipcRenderer.invoke("copper:open-external", safe);

@@ -18,6 +18,10 @@ import {
   dispatchPreviewTask,
   PREVIEW_TASK_UNHANDLED,
 } from "@/preview/preview-task-service";
+import {
+  dispatchPreviewTool,
+  PREVIEW_TOOL_UNHANDLED,
+} from "@/preview/preview-vault-tools";
 import { PREVIEW_VAULT_TREE } from "@/preview/preview-vault-tree";
 import { parseFocus } from "../../shared/focus";
 import { localDay } from "../../shared/local-day";
@@ -287,6 +291,9 @@ let previewSettings = {
   wrapping: true,
   formatBar: true,
   calculations: true,
+  spellCheck: true,
+  currencyRates: false,
+  accentColor: "",
   attachmentFolder: "attachments",
   libraryFolder: "Library/Inbox",
   templatesFolder: "Templates",
@@ -427,9 +434,23 @@ function dispatch(cmd: string, args?: Record<string, unknown>): unknown {
   if (taskResult !== PREVIEW_TASK_UNHANDLED) return taskResult;
   const journalResult = dispatchPreviewJournal(cmd, payload, previewFiles);
   if (journalResult !== PREVIEW_JOURNAL_UNHANDLED) return journalResult;
+  const toolResult = dispatchPreviewTool(
+    cmd,
+    payload,
+    previewFiles,
+    previewBinaryFiles,
+  );
+  if (toolResult !== PREVIEW_TOOL_UNHANDLED) return toolResult;
   switch (cmd) {
     case "app_info":
-      return { name: "Copper", version: "0.1.0", platform: "macos" };
+      return {
+        name: "Copper",
+        // `?whats-new` shows the card that comes after an update.
+        version: new URLSearchParams(window.location.search).has("whats-new")
+          ? "0.4.0"
+          : "0.1.0",
+        platform: "macos",
+      };
     case "pick_vault_folder":
       return DEMO_PATH;
     case "list_recent_vaults":
@@ -471,11 +492,16 @@ function dispatch(cmd: string, args?: Record<string, unknown>): unknown {
     case "index_open_vault":
     case "rebuild_vault_index":
       return NOTES.length;
-    case "index_file_path": {
-      const path = String(payload.path ?? "");
-      NOTES = NOTES.filter((item) => item.path !== path);
-      if (/\.(md|markdown)$/i.test(path) && previewFiles.has(path)) {
-        NOTES = [...NOTES, noteFromFile(path)];
+    case "index_file_path":
+    case "index_file_paths": {
+      const paths = (payload.paths as string[] | undefined) ?? [
+        String(payload.path ?? ""),
+      ];
+      for (const path of paths) {
+        NOTES = NOTES.filter((item) => item.path !== path);
+        if (/\.(md|markdown)$/i.test(path) && previewFiles.has(path)) {
+          NOTES = [...NOTES, noteFromFile(path)];
+        }
       }
       return null;
     }
@@ -652,6 +678,15 @@ function dispatch(cmd: string, args?: Record<string, unknown>): unknown {
       previewOnTop =
         payload.on === undefined ? previewOnTop : payload.on === true;
       return previewOnTop;
+    case "add_spelling_word":
+      return true;
+    case "currency_rates":
+      return previewSettings.currencyRates
+        ? {
+            date: "2026-12-24",
+            euro: { EUR: 1, USD: 1.0842, GBP: 0.83, INR: 91.4, JPY: 163.2 },
+          }
+        : null;
     case "edit_selection":
       document.execCommand(String(payload.action));
       return null;

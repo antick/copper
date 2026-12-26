@@ -1,4 +1,11 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { BacklinkButton } from "../features/backlinks/backlink-button";
 import {
@@ -6,8 +13,10 @@ import {
   requestNoteLine,
 } from "../features/editor/note-heading-requests";
 import { trackReader } from "../features/editor/reading-location";
+import { findMatches } from "./find";
 import { Reader } from "./reader";
 import { renderDocument } from "./render";
+import { share } from "./share";
 
 afterEach(cleanup);
 
@@ -87,7 +96,9 @@ it("leaves ambiguous, missing and code references alone and avoids heading colli
 it("opens the indexed occurrence of a labelled wiki link inside a folded section", () => {
   const excerpt = "See [[Guide#Ridge|walk]]";
   read(["# Earlier", excerpt, "# Later", "## Nested", excerpt].join("\n"));
-  const [first, last] = screen.getAllByText(excerpt);
+  const [first, last] = screen
+    .getAllByRole("link", { name: "walk" })
+    .map((link) => link.closest("p") as HTMLElement);
   first.scrollIntoView = vi.fn();
   last.scrollIntoView = vi.fn();
   fireEvent.click(screen.getByLabelText("Toggle section Later"));
@@ -295,32 +306,223 @@ it("Find reveals nested matches and restores unrelated folds even on a miss", ()
   fireEvent.click(screen.getByText("Fold all"));
   const target = screen.getByText("Needle");
   const other = screen.getByText("Unrelated");
-  const find = vi.fn((text: string) => {
-    if (text !== "Needle" || target.closest("[hidden]")) return false;
-    window.getSelection()?.selectAllChildren(target);
-    return true;
-  });
-  vi.stubGlobal("find", find);
+  fireEvent.click(screen.getByText("Find"));
+  const input = screen.getByLabelText("Find in document");
+  for (const value of ["Missing", "Needle"]) {
+    fireEvent.change(input, { target: { value } });
+    expect(target).not.toBeVisible();
+    fireEvent.submit(input);
+    expect(other).not.toBeVisible();
+    if (value === "Missing") expect(target).not.toBeVisible();
+  }
+  expect(target).toBeVisible();
+  expect(screen.getByLabelText("Toggle section Parent")).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  expect(screen.getByLabelText("Toggle section Child")).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+});
+
+const reader = (source: string, props = {}) => (
+  <Reader
+    source={source}
+    identity="live"
+    name="live.md"
+    image={async () => undefined}
+    edit={vi.fn()}
+    issue={vi.fn()}
+    link={vi.fn()}
+    reorder={vi.fn()}
+    {...props}
+  />
+);
+
+it("counts matches and goes both ways, ignoring case and accents", () => {
+  read("# Café\n\nA cafe by the CAFÉ.\n\n`caf` é");
+  fireEvent.click(screen.getByText("Find"));
+  const input = screen.getByLabelText("Find in document");
+  fireEvent.change(input, { target: { value: "cafe" } });
+  expect(screen.getByText("3 matches")).toBeVisible();
+  fireEvent.submit(input);
+  fireEvent.submit(input);
+  expect(screen.getByText("2 of 3")).toBeVisible();
+  fireEvent.keyDown(input, { key: "Enter", shiftKey: true });
+  fireEvent.keyDown(input, { key: "Enter", shiftKey: true });
+  expect(screen.getByText("3 of 3")).toBeVisible();
+  fireEvent.change(input, { target: { value: "tea" } });
+  expect(screen.getByText("No matches")).toBeVisible();
+});
+
+it("opens wiki links and follows links inside the note", () => {
+  const wiki = vi.fn();
+  render(
+    reader("[[Trips/Lisbon#Costs|the costs]] [[#End]]\n\n# End", { wiki }),
+  );
+  fireEvent.click(screen.getByRole("link", { name: "the costs" }));
+  expect(wiki).toHaveBeenCalledWith("Trips/Lisbon#Costs");
+  const end = document.querySelector<HTMLElement>("#end");
+  if (!end) throw Error("Missing heading");
+  end.scrollIntoView = vi.fn();
+  fireEvent.click(screen.getByRole("link", { name: "End" }));
+  expect(end.scrollIntoView).toHaveBeenCalled();
+  expect(wiki).toHaveBeenCalledOnce();
+});
+
+it("marks only what changed outside and keeps closed sections closed", () => {
+  vi.useFakeTimers();
   try {
-    fireEvent.click(screen.getByText("Find"));
-    const input = screen.getByLabelText("Find in document");
-    for (const value of ["Missing", "Needle"]) {
-      fireEvent.change(input, { target: { value } });
-      fireEvent.click(screen.getByText("Next"));
-      expect(other).not.toBeVisible();
-      if (value === "Missing") expect(target).not.toBeVisible();
-    }
-    expect(target).toBeVisible();
-    expect(screen.getByLabelText("Toggle section Parent")).toHaveAttribute(
-      "aria-expanded",
-      "true",
+    const { rerender, container } = render(
+      reader("# One\n\nFirst\n\n# Two\n\nSecond\n\nThird"),
     );
-    expect(screen.getByLabelText("Toggle section Child")).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
+    const changed = () =>
+      [...container.querySelectorAll(".reader-changed")].map(
+        (node) => node.textContent,
+      );
+    expect(changed()).toEqual([]);
+    fireEvent.click(screen.getByLabelText("Toggle section One"));
+    rerender(reader("Intro\n\n# One\n\nFirst\n\n# Two\n\nSecond!\n\nThird"));
+    expect(changed()).toEqual(["Intro", "Second!"]);
+    expect(screen.getByText("First")).not.toBeVisible();
+    act(() => vi.runAllTimers());
+    expect(changed()).toEqual([]);
   } finally {
-    window.getSelection()?.removeAllRanges();
+    vi.useRealTimers();
+  }
+});
+
+it("moves to one change off screen but not to several", () => {
+  const { rerender, container } = render(reader("One\n\nTwo\n\nThree\n\nFour"));
+  const scroll = container.querySelector<HTMLElement>(".read-scroll");
+  if (!scroll) throw Error("Missing scroller");
+  Object.defineProperty(scroll, "clientHeight", { value: 300 });
+  const rects = vi
+    .spyOn(Element.prototype, "getBoundingClientRect")
+    .mockImplementation(function (this: Element) {
+      if (this === scroll) return new DOMRect(0, 0, 100, 300);
+      const at = [...(this.parentElement?.children ?? [])].indexOf(this);
+      return new DOMRect(0, at * 400 - scroll.scrollTop, 100, 40);
+    });
+  try {
+    rerender(reader("One\n\nTwo\n\nThree\n\nFour!"));
+    expect(scroll.scrollTop).toBe(1100);
+    expect(screen.getByText("Updated. Moved to the change.")).toBeVisible();
+    scroll.scrollTop = 0;
+    rerender(reader("One\n\nTwo?\n\nThree\n\nFour?"));
+    expect(scroll.scrollTop).toBe(0);
+    rerender(reader("New\n\nOne\n\nTwo?\n\nThree\n\nFour?"));
+    // The paragraph being read stays where it was.
+    expect(scroll.scrollTop).toBe(400);
+    // An edit above it is shown.
+    rerender(reader("New!\n\nOne\n\nTwo?\n\nThree\n\nFour?"));
+    expect(scroll.scrollTop).toBe(-100);
+  } finally {
+    rects.mockRestore();
+  }
+});
+
+it("changes the text size with the keyboard and moves in the outline", () => {
+  localStorage.removeItem("reading");
+  const { container } = render(reader("# One\n\n# Two\n\n# Three"));
+  const article = container.querySelector("article");
+  fireEvent.keyDown(window, { key: "+", ctrlKey: true });
+  expect(article?.style.fontSize).toBe("18px");
+  expect(screen.getByRole("status")).toHaveTextContent("Text size 106%");
+  fireEvent.keyDown(window, { key: "0", ctrlKey: true });
+  expect(article?.style.fontSize).toBe("17px");
+  for (const node of container.querySelectorAll<HTMLElement>("article h1"))
+    node.scrollIntoView = vi.fn();
+  fireEvent.click(screen.getByText("Outline"));
+  const one = screen.getByRole("button", { name: "One" });
+  one.focus();
+  fireEvent.keyDown(one, { key: "ArrowDown" });
+  expect(screen.getByRole("button", { name: "Two" })).toHaveFocus();
+  expect(
+    container.querySelector<HTMLElement>("#two")?.scrollIntoView,
+  ).toHaveBeenCalled();
+});
+
+it("draws a diagram, shows its code and explains a mistake", async () => {
+  render(
+    reader(
+      "~~~mermaid\nflowchart LR\nA-->B\n~~~\n\n~~~mermaid\nflowchart LR\n  Draft -->\n~~~",
+    ),
+  );
+  const image = await screen.findByAltText(/^Diagram: flowchart LR\s+A-->B/);
+  await waitFor(() => expect(image).toBeVisible());
+  expect(image.getAttribute("src")).toMatch(/^data:image\/svg/);
+  fireEvent.click(screen.getByRole("button", { name: "Show code" }));
+  expect(image).not.toBeVisible();
+  expect(screen.getByText(/A-->B/)).toBeVisible();
+  expect(
+    await screen.findByText(/Can’t draw this diagram. Line 2:/),
+  ).toBeVisible();
+  expect(screen.getByText(/Draft -->/)).toBeVisible();
+});
+
+it("finds the code of a diagram only while it shows", async () => {
+  render(
+    reader("Harbor\n\n~~~mermaid\nflowchart LR\nHarbor-->Hotel\n~~~\n\nHarbor"),
+  );
+  const image = await screen.findByAltText(/^Diagram:/);
+  await waitFor(() => expect(image).toBeVisible());
+  fireEvent.keyDown(window, { key: "f", ctrlKey: true });
+  fireEvent.change(screen.getByLabelText("Find in document"), {
+    target: { value: "harbor" },
+  });
+  expect(await screen.findByText("2 matches")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Show code" }));
+  expect(await screen.findByText("3 matches")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Show diagram" }));
+  expect(await screen.findByText("2 matches")).toBeVisible();
+});
+
+it("numbers code lines without putting numbers in copies", async () => {
+  const { container } = render(reader("~~~js\nlet a\nlet b\n~~~"));
+  expect(container.querySelector(".reader-lines")?.textContent).toBe("1\n2");
+  const writeText = vi.fn(async (_text: string) => undefined);
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  try {
+    fireEvent.click(screen.getByLabelText("Copy code"));
+    expect(writeText).toHaveBeenLastCalledWith("let a\nlet b\n");
+    const article = container.querySelector("article");
+    if (!article) throw Error("Missing article");
+    await share("Plain text", article, "a.md", "");
+    expect(writeText.mock.lastCall?.join().trim()).toBe("let a\nlet b");
+  } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it("lists the properties of a single file and remembers when they are closed", () => {
+  const source = "---\ntitle: Trip\ntags: [a, b]\n---\nText";
+  const { unmount } = render(reader(source, { showProperties: true }));
+  expect(screen.getByText("Trip")).toBeVisible();
+  expect(screen.getByText("b")).toBeVisible();
+  const details = screen.getByText("Properties").closest("details");
+  if (!details) throw Error("Missing properties");
+  details.open = false;
+  fireEvent(details, new Event("toggle"));
+  unmount();
+  render(reader(source, { showProperties: true }));
+  expect(screen.getByText("Properties").closest("details")?.open).toBe(false);
+  localStorage.removeItem("reading-properties");
+});
+
+it("finds words across several spaces as the page shows them", () => {
+  const root = document.createElement("div");
+  root.append(
+    renderDocument("It ends.  Next one.\nLast\n\n~~~\na  b\n~~~").fragment,
+  );
+  const found = (query: string) =>
+    findMatches(root, query).map((range) => range.toString());
+  expect(found("ends. next")).toEqual(["ends.  Next"]);
+  expect(found("ends.  next")).toEqual(["ends.  Next"]);
+  expect(found("one. last")).toEqual(["one.\nLast"]);
+  expect(found("it")).toEqual(["It"]);
+  // Code shows every space.
+  expect(found("a b")).toEqual([]);
+  expect(found("a  b")).toEqual(["a  b"]);
 });

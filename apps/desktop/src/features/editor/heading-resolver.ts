@@ -8,9 +8,13 @@ const markdown = new MarkdownIt().use(full);
 export function markdownHeadings(source: string) {
   const env = {};
   const ids = new Set<string>();
-  return headingBlocks(source, env).map(({ column, ...heading }) => {
+  return headingBlocks(source, env).map((heading) => {
     const label = visibleLabel(heading.text, env);
-    return { ...heading, label, id: column ? null : headingId(label, ids) };
+    return {
+      ...heading,
+      label,
+      id: heading.column ? null : headingId(label, ids),
+    };
   });
 }
 

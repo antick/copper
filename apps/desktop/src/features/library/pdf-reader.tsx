@@ -4,10 +4,13 @@ import {
   ChevronUp,
   FileText,
   Highlighter,
+  ListTree,
+  Maximize,
   Minus,
   MoveHorizontal,
   Plus,
   Sparkles,
+  SquareDashedMousePointer,
 } from "lucide-react";
 import * as pdfjs from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
@@ -22,6 +25,7 @@ import {
   type FormEvent,
   useCallback,
   useEffect,
+  useEffectEvent,
   useId,
   useMemo,
   useRef,
@@ -33,6 +37,7 @@ import {
   useAssistantReady,
 } from "@/features/assistant/assistant-store";
 import { fileKeys } from "@/features/editor/file-keys";
+import { useVaultImage } from "@/features/editor/use-vault-image";
 import { changeNote } from "@/features/library/change-note";
 import { companionNote } from "@/features/library/companion-note";
 import {
@@ -40,9 +45,21 @@ import {
   setHighlightGroup,
 } from "@/features/library/highlight-registry";
 import {
+  areaBetween,
+  areaPicture,
+  areaStyle,
+  type PageArea,
+} from "@/features/library/pdf-area";
+import {
+  type Chapter,
+  currentChapter,
+  pdfContents,
+} from "@/features/library/pdf-contents";
+import {
   addHighlightToNote,
   findQuote,
   formatHighlight,
+  linkTarget,
   normalizeQuote,
   occurrenceAt,
   type PdfHighlight,
@@ -55,6 +72,7 @@ import {
   takePdfPage,
 } from "@/features/library/pdf-page-requests";
 import { indexTextLayer } from "@/features/library/text-layer-index";
+import { useSettings } from "@/features/settings/settings-provider";
 import { vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 import { subscribeToVaultFs } from "@/lib/copper/events";
@@ -76,6 +94,8 @@ interface PendingHighlight {
   occurrence: number;
   top: number;
   left: number;
+  /** A box on the page instead of text. */
+  area?: PageArea;
   error?: string;
 }
 
@@ -90,6 +110,116 @@ function errorMessage(error: unknown): string {
     return error.message;
   }
   return "The PDF could not be opened.";
+}
+
+/** Marks saved boxes on a page. */
+function drawAreas(
+  page: Element | null | undefined,
+  highlights: readonly PdfHighlight[],
+  pageNumber: number,
+) {
+  if (!page) return;
+  for (const old of page.querySelectorAll(":scope > .copper-pdf-area"))
+    old.remove();
+  for (const { area, page: own } of highlights) {
+    if (!area || own !== pageNumber) continue;
+    const mark = globalThis.document.createElement("div");
+    mark.className = "copper-pdf-area";
+    Object.assign(mark.style, areaStyle(area));
+    page.append(mark);
+  }
+}
+
+/** The box while it is drawn, cut to its page. */
+function BoxOutline({
+  from,
+  to,
+  page,
+  frame,
+}: {
+  from: { x: number; y: number };
+  to: { x: number; y: number };
+  page: HTMLElement;
+  frame: HTMLElement | null;
+}) {
+  const rect = page.getBoundingClientRect();
+  const area = areaBetween(from, to, rect);
+  const body = frame
+    ?.querySelector(".copper-pdf-body")
+    ?.getBoundingClientRect();
+  if (!area || !body) return null;
+  return (
+    <div
+      className="copper-pdf-area copper-pdf-area-new"
+      style={{
+        left: rect.left - body.left + (rect.width * area.x) / 1000,
+        top: rect.top - body.top + (rect.height * area.y) / 1000,
+        width: (rect.width * area.width) / 1000,
+        height: (rect.height * area.height) / 1000,
+      }}
+    />
+  );
+}
+
+function AreaPicture({ vaultId, quote }: { vaultId: string; quote: string }) {
+  const file = /\]\(<?([^)>]+)>?\)/.exec(quote)?.[1];
+  let path = file;
+  try {
+    path = file && decodeURIComponent(file);
+  } catch {
+    // A stray percent sign is part of the name.
+  }
+  const { url } = useVaultImage(vaultId, path);
+  return url ? (
+    <img className="copper-pdf-list-picture" src={url} alt="Saved area" />
+  ) : (
+    <span className="copper-pdf-list-quote">Saved area</span>
+  );
+}
+
+function PasswordForm({
+  filename,
+  wrong,
+  onSubmit,
+}: {
+  filename: string;
+  wrong: boolean;
+  onSubmit: (password: string) => void;
+}) {
+  const id = useId();
+  const [text, setText] = useState("");
+  return (
+    <div className="copper-image-state copper-pdf-locked">
+      <strong>{filename} is protected</strong>
+      <form
+        className="copper-pdf-password"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (text) onSubmit(text);
+        }}
+      >
+        <label htmlFor={id}>Password</label>
+        <input
+          id={id}
+          autoFocus
+          type="password"
+          autoComplete="off"
+          value={text}
+          aria-invalid={wrong || undefined}
+          aria-describedby={`${id}-about`}
+          onChange={(event) => setText(event.target.value)}
+        />
+        <button type="submit" className="copper-text-button" disabled={!text}>
+          Open
+        </button>
+      </form>
+      <span id={`${id}-about`} role={wrong ? "alert" : undefined}>
+        {wrong
+          ? "That password is wrong. Try again."
+          : "Copper does not save the password."}
+      </span>
+    </div>
+  );
 }
 
 export function PdfReader({
@@ -131,7 +261,23 @@ export function PdfReader({
   const [composing, setComposing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState("");
-  const [listOpen, setListOpen] = useState(false);
+  const [panel, setPanel] = useState<"highlights" | "contents" | null>(null);
+  const [chapters, setChapters] = useState<Chapter[]>([]);
+  /** Draws boxes instead of selecting text. */
+  const [boxing, setBoxing] = useState(false);
+  const [box, setBox] = useState<
+    ({ x: number; y: number } & Partial<Record<"toX" | "toY", number>>) | null
+  >(null);
+  const boxPage = useRef<HTMLElement | null>(null);
+  /** The PDF waits for its password. */
+  const [locked, setLocked] = useState<{
+    unlock: (password: string) => void;
+    wrong: boolean;
+  } | null>(null);
+  /** Only in memory, to read a changed file again. */
+  const password = useRef<string | undefined>(undefined);
+  const links = useRef<PDFLinkService | null>(null);
+  const { attachmentFolder } = useSettings();
   const [missing, setMissing] = useState<PdfHighlight[]>([]);
   const filename = path.split("/").at(-1) ?? path;
 
@@ -162,11 +308,18 @@ export function PdfReader({
         `.page[data-page-number="${pageNumber}"] .textLayer`,
       );
       const key = `${readerId}${pageNumber}`;
+      drawAreas(
+        containerRef.current?.querySelector(
+          `.page[data-page-number="${pageNumber}"]`,
+        ),
+        highlightsRef.current,
+        pageNumber,
+      );
       if (!layer) return setHighlightGroup(key, []);
       const index = indexTextLayer(layer);
       const ranges: Range[] = [];
       for (const highlight of highlightsRef.current) {
-        if (highlight.page !== pageNumber) continue;
+        if (highlight.page !== pageNumber || highlight.area) continue;
         const match = findQuote(
           index.text,
           highlight.quote,
@@ -206,10 +359,13 @@ export function PdfReader({
       ...{ abortSignal: listeners.signal },
     });
     linkService.setViewer(viewer);
+    links.current = linkService;
     pdfViewer.current = viewer;
     eventBus.current = bus;
     setDocument(null);
     setError(null);
+    setLocked(null);
+    setChapters([]);
 
     bus.on("pagesinit", () => {
       const before = kept.current;
@@ -236,11 +392,16 @@ export function PdfReader({
     bus.on("textlayerrendered", (event: { pageNumber: number }) =>
       drawPage(event.pageNumber),
     );
-    // Opening a panel or resizing the window keeps the page as wide as the
-    // reader, until the user picks another zoom.
+    // A new zoom draws the page again without the boxes on it.
+    bus.on("pagerendered", (event: { pageNumber: number }) =>
+      drawPage(event.pageNumber),
+    );
+    // Opening a panel or resizing the window keeps the page as wide or as
+    // high as the reader, until the user picks another zoom.
     const resized = new ResizeObserver(() => {
-      if (viewer.pagesCount && viewer.currentScaleValue === "page-width")
-        viewer.currentScaleValue = "page-width";
+      const fit = viewer.currentScaleValue;
+      if (viewer.pagesCount && (fit === "page-width" || fit === "page-fit"))
+        viewer.currentScaleValue = fit;
     });
     resized.observe(container);
     const onMatches = (event: {
@@ -262,7 +423,24 @@ export function PdfReader({
           useWorkerFetch: false,
           useSystemFonts: true,
           enableXfa: false,
+          ...(password.current === undefined
+            ? {}
+            : { password: password.current }),
         });
+        task.onPassword = (
+          update: (password: string) => void,
+          reason: number,
+        ) => {
+          if (disposed) return;
+          setLocked({
+            wrong: reason === pdfjs.PasswordResponses.INCORRECT_PASSWORD,
+            unlock: (text) => {
+              password.current = text;
+              setLocked(null);
+              update(text);
+            },
+          });
+        };
         return task.promise;
       })
       .then((pdf) => {
@@ -270,6 +448,12 @@ export function PdfReader({
         viewer.setDocument(pdf);
         linkService.setDocument(pdf, null);
         setDocument(pdf);
+        void pdfContents(pdf).then(
+          (found) => {
+            if (!disposed) setChapters(found);
+          },
+          () => undefined,
+        );
       })
       .catch((reason: unknown) => {
         if (!disposed) setError(errorMessage(reason));
@@ -280,6 +464,7 @@ export function PdfReader({
       resized.disconnect();
       clearHighlightGroups(readerId);
       pdfViewer.current = null;
+      links.current = null;
       eventBus.current = null;
       viewer.setDocument(null);
       linkService.setDocument(null);
@@ -346,6 +531,8 @@ export function PdfReader({
       const byPage = new Map(texts);
       setMissing(
         highlights.filter((item) => {
+          if (item.area)
+            return !byPage.get(item.page) && item.page > document.numPages;
           const text = byPage.get(item.page);
           return !text || !findQuote(text, item.quote, item.occurrence);
         }),
@@ -355,6 +542,16 @@ export function PdfReader({
       cancelled = true;
     };
   }, [document, highlights]);
+
+  const onEscape = useEffectEvent(() => stopBoxing());
+  useEffect(() => {
+    if (!boxing) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onEscape();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [boxing]);
 
   useEffect(() => {
     if (!status) return;
@@ -463,6 +660,61 @@ export function PdfReader({
     }, 0);
   }
 
+  const place = (rect: DOMRect | { left: number; bottom: number }) => {
+    const frame = frameRef.current?.getBoundingClientRect();
+    return frame
+      ? {
+          top: Math.min(rect.bottom - frame.top + 6, frame.height - 60),
+          left: Math.min(
+            Math.max(rect.left - frame.left, 8),
+            Math.max(frame.width - 280, 8),
+          ),
+        }
+      : { top: 8, left: 8 };
+  };
+
+  function onBoxDown(event: React.PointerEvent<HTMLDivElement>) {
+    if (event.button !== 0) return;
+    const page = globalThis.document
+      .elementsFromPoint(event.clientX, event.clientY)
+      .map((element) => element.closest<HTMLElement>(".page"))
+      .find((element) => element && containerRef.current?.contains(element));
+    setPending(null);
+    if (!page) return;
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    boxPage.current = page;
+    setBox({ x: event.clientX, y: event.clientY });
+  }
+
+  function onBoxUp(event: React.PointerEvent<HTMLDivElement>) {
+    const page = boxPage.current;
+    boxPage.current = null;
+    setBox(null);
+    if (!page || !box) return;
+    const rect = page.getBoundingClientRect();
+    const area = areaBetween(box, { x: event.clientX, y: event.clientY }, rect);
+    if (!area) return;
+    setComment("");
+    setComposing(false);
+    setPending({
+      page: Number(page.dataset.pageNumber),
+      quote: "",
+      occurrence: 1,
+      area,
+      ...place({
+        left: rect.left + (rect.width * area.x) / 1000,
+        bottom: rect.top + (rect.height * (area.y + area.height)) / 1000,
+      }),
+    });
+  }
+
+  function stopBoxing() {
+    setBoxing(false);
+    setBox(null);
+    boxPage.current = null;
+    if (pending?.area) cancelComment();
+  }
+
   function cancelComment() {
     setComposing(false);
     setComment("");
@@ -475,8 +727,21 @@ export function PdfReader({
     setSaving(true);
     try {
       const target = await companionNote(queryClient, vaultId, path);
+      let highlight: PdfHighlight = pending;
+      if (pending.area) {
+        if (!document) return;
+        const picture = await copper.files.savePastedImage(
+          vaultId,
+          attachmentFolder,
+          await areaPicture(document, pending.page, pending.area),
+        );
+        highlight = {
+          ...pending,
+          quote: `![Page ${pending.page} of ${filename.replace(/[[\]]/g, "")}](${linkTarget(picture)})`,
+        };
+      }
       const block = formatHighlight(
-        pending,
+        highlight,
         target,
         path,
         composing ? comment : undefined,
@@ -488,6 +753,7 @@ export function PdfReader({
       setPending(null);
       setComposing(false);
       setComment("");
+      setBoxing(false);
       setStatus(
         `Highlight saved to ${target.split("/").at(-1)}${archived ? ", which was restored from Archive" : ""}`,
       );
@@ -532,6 +798,11 @@ export function PdfReader({
     );
   }
 
+  const chapter = currentChapter(chapters, page);
+  const shownBox =
+    box && boxPage.current && box.toX !== undefined && box.toY !== undefined
+      ? { page: boxPage.current, to: { x: box.toX, y: box.toY } }
+      : null;
   const pageCount = document?.numPages ?? 0;
   return (
     <div className="copper-pdf-reader" ref={frameRef}>
@@ -584,6 +855,25 @@ export function PdfReader({
             }}
           >
             <MoveHorizontal size={15} />
+          </IconButton>
+          <IconButton
+            label="Fit page"
+            disabled={!document}
+            onClick={() => {
+              if (pdfViewer.current)
+                pdfViewer.current.currentScaleValue = "page-fit";
+            }}
+          >
+            <Maximize size={14} />
+          </IconButton>
+          <IconButton
+            label="Highlight an area"
+            aria-pressed={boxing}
+            className={boxing ? "copper-pdf-tool-active" : undefined}
+            disabled={!document}
+            onClick={() => (boxing ? stopBoxing() : setBoxing(true))}
+          >
+            <SquareDashedMousePointer size={15} />
           </IconButton>
         </div>
         <form
@@ -649,8 +939,25 @@ export function PdfReader({
           <button
             type="button"
             className="copper-text-button"
-            aria-expanded={listOpen}
-            onClick={() => setListOpen((open) => !open)}
+            aria-expanded={panel === "contents"}
+            disabled={!chapters.length}
+            title={
+              document && !chapters.length
+                ? "This PDF has no contents"
+                : undefined
+            }
+            onClick={() => setPanel(panel === "contents" ? null : "contents")}
+          >
+            <ListTree size={14} aria-hidden="true" />
+            Contents
+          </button>
+          <button
+            type="button"
+            className="copper-text-button"
+            aria-expanded={panel === "highlights"}
+            onClick={() =>
+              setPanel(panel === "highlights" ? null : "highlights")
+            }
           >
             <Highlighter size={14} aria-hidden="true" />
             Highlights{highlights.length ? ` (${highlights.length})` : ""}
@@ -688,11 +995,69 @@ export function PdfReader({
         >
           <div className="pdfViewer" ref={viewerRef} />
         </div>
-        {listOpen ? (
+        {boxing ? (
+          <div
+            className="copper-pdf-box-layer"
+            data-panel={panel ? true : undefined}
+            onPointerDown={onBoxDown}
+            onPointerMove={(event) => {
+              if (box)
+                setBox({ ...box, toX: event.clientX, toY: event.clientY });
+            }}
+            onPointerUp={onBoxUp}
+            onPointerCancel={() => setBox(null)}
+            // The pages still scroll while a box is drawn.
+            onWheel={(event) => {
+              containerRef.current?.scrollBy(event.deltaX, event.deltaY);
+            }}
+          >
+            {shownBox ? (
+              <BoxOutline
+                from={box as { x: number; y: number }}
+                to={shownBox.to}
+                page={shownBox.page}
+                frame={frameRef.current}
+              />
+            ) : null}
+            <p>Draw a box around what you want to keep. Esc stops.</p>
+          </div>
+        ) : null}
+        {panel === "contents" ? (
+          <nav className="copper-pdf-list" aria-label="Contents">
+            <ul>
+              {chapters.map((item, index) => (
+                <li
+                  // biome-ignore lint/suspicious/noArrayIndexKey: titles repeat and the order is fixed
+                  key={index}
+                >
+                  <button
+                    type="button"
+                    aria-current={index === chapter || undefined}
+                    disabled={item.page === null}
+                    style={{ paddingLeft: 8 + Math.min(item.level, 5) * 14 }}
+                    onClick={() => {
+                      // The viewer goes to the place on the page.
+                      if (item.target && links.current?.goToDestination)
+                        void links.current.goToDestination(item.target);
+                      else if (item.page) goTo(item.page);
+                    }}
+                  >
+                    <span className="copper-pdf-chapter">
+                      <span>{item.title}</span>
+                      <span className="copper-pdf-list-page">{item.page}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ) : null}
+        {panel === "highlights" ? (
           <aside className="copper-pdf-list" aria-label="Highlights">
             {highlights.length === 0 ? (
               <p className="copper-empty">
-                Select text in the PDF and choose Highlight.
+                Select text in the PDF and choose Highlight, or draw a box with
+                the area button.
               </p>
             ) : (
               <ul>
@@ -701,9 +1066,13 @@ export function PdfReader({
                   return (
                     <li key={`${item.page}:${item.occurrence}:${item.quote}`}>
                       <button type="button" onClick={() => goTo(item.page)}>
-                        <span className="copper-pdf-list-quote">
-                          {item.quote}
-                        </span>
+                        {item.area ? (
+                          <AreaPicture vaultId={vaultId} quote={item.quote} />
+                        ) : (
+                          <span className="copper-pdf-list-quote">
+                            {item.quote}
+                          </span>
+                        )}
                         <span className="copper-pdf-list-page">
                           p. {item.page}
                           {lost ? " · not found on page" : ""}
@@ -717,7 +1086,13 @@ export function PdfReader({
           </aside>
         ) : null}
       </div>
-      {!document ? (
+      {locked ? (
+        <PasswordForm
+          filename={filename}
+          wrong={locked.wrong}
+          onSubmit={locked.unlock}
+        />
+      ) : !document ? (
         <div className="copper-pdf-loading" role="status">
           Opening {filename}…
         </div>
@@ -777,7 +1152,7 @@ export function PdfReader({
                 onClick={() => void saveHighlight()}
               >
                 <Highlighter size={14} aria-hidden="true" />
-                Highlight
+                {pending.area ? "Save picture" : "Highlight"}
               </button>
               <button
                 type="button"
@@ -786,7 +1161,7 @@ export function PdfReader({
               >
                 Add comment…
               </button>
-              {assistantReady ? (
+              {assistantReady && !pending.area ? (
                 <button
                   type="button"
                   className="copper-text-button"

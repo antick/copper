@@ -16,6 +16,7 @@ import {
   setCopperEditorCalculations,
   setCopperEditorQuiet,
   setCopperEditorReadOnly,
+  setCopperEditorSpellCheck,
   syncCopperEditorDocument,
 } from "@/features/editor/create-editor";
 import {
@@ -43,6 +44,8 @@ import { ExternalChangeBanner } from "@/features/editor/external-change-banner";
 import { FormatBar } from "@/features/editor/format-bar";
 import { loadNotePreview } from "@/features/editor/load-note-preview";
 import { loadVaultImage } from "@/features/editor/load-vault-image";
+import { usePublishNoteCount } from "@/features/editor/note-count";
+import { noteFinder } from "@/features/editor/note-finder";
 import {
   NOTE_HEADING_EVENT,
   requestNoteHeading,
@@ -65,6 +68,7 @@ import {
   type DocumentSaveStatus,
   useEditorDocument,
 } from "@/features/editor/use-editor-document";
+import { noteEmbed } from "@/features/embeds/embed-view";
 import { exportNote } from "@/features/export/note-export";
 import { isMarkdownPath } from "@/features/file-tree/file-names";
 import {
@@ -72,10 +76,7 @@ import {
   type FileTreeNode,
   type SupportedFileKind,
 } from "@/features/file-tree/types";
-import {
-  journalLinkableNotes,
-  resolveNoteLink,
-} from "@/features/journal/journal-notes";
+import { changeNote } from "@/features/library/change-note";
 import {
   pdfPageLink,
   requestPdfPage,
@@ -90,11 +91,13 @@ import { vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 import type { FlushDocumentsDetail } from "@/lib/copper/events";
 import type { SearchHit } from "@/lib/copper/search";
+import { messageOf } from "@/lib/message-of";
 import { fileStem } from "@/lib/paths";
 import {
   DOCUMENT_WRITE_EVENT,
   MISSING_DOCUMENT_MESSAGE,
 } from "../../../shared/document-save";
+import { noteParagraphs, withBlockId } from "../../../shared/note-blocks";
 import { fitsWikiLink } from "../../../shared/note-links";
 import { findTodoLine } from "../../../shared/note-todos";
 import {
@@ -207,26 +210,60 @@ export function CopperEditor({
     };
   }, [scheduleSave, path, vaultId]);
 
+  function loadImage(ref: string, note = path) {
+    return loadNoteImage(vaultId, note, ref, () =>
+      collectSupportedFilePaths(
+        queryClient.getQueryData<FileTreeNode>(vaultKeys.tree(vaultId)),
+      ),
+    );
+  }
+
   /** The note a wiki link leads to. */
   async function wikiTarget(target: string) {
-    const notes =
-      queryClient.getQueryData<SearchHit[]>(vaultKeys.notes(vaultId, "all")) ??
-      [];
+    const find = noteFinder(
+      queryClient.getQueryData<FileTreeNode>(vaultKeys.tree(vaultId)),
+      queryClient.getQueryData<SearchHit[]>(vaultKeys.notes(vaultId, "all")),
+    );
     return (
-      resolveNoteLink(
-        journalLinkableNotes(
-          collectSupportedFilePaths(
-            queryClient.getQueryData<FileTreeNode>(vaultKeys.tree(vaultId)),
-          ),
-          notes,
-        ),
-        target,
-      ) ??
+      find(target) ??
       (await copper.search.notePathByTitle(
         vaultId,
         target.split("#")[0]?.trim() ?? target,
       ))
     );
+  }
+
+  /** Waits for note lists that are being read again, to know new notes. */
+  async function embeddedNote(target: string) {
+    await Promise.resolve();
+    await Promise.all(
+      [vaultKeys.tree(vaultId), vaultKeys.notes(vaultId, "all")].map(
+        (queryKey) => {
+          const query = queryClient.getQueryCache().find({ queryKey });
+          return query?.state.fetchStatus === "fetching"
+            ? query.promise?.catch(() => undefined)
+            : undefined;
+        },
+      ),
+    );
+    return wikiTarget(target);
+  }
+
+  function openAt(target: string, part: string) {
+    if (part) requestNoteHeading(vaultId, target, part);
+    if (target !== path) current.current.onLink?.(target);
+  }
+
+  function embed(target: string, resized?: () => void) {
+    return noteEmbed(target, {
+      vaultId,
+      path,
+      client: queryClient,
+      resolve: embeddedNote,
+      open: openAt,
+      image: (note, ref) => loadImage(ref, note),
+      resized,
+    });
   }
 
   /** Cmd/Ctrl+click in the editor, matching reading mode's link behavior. */
@@ -336,6 +373,10 @@ export function CopperEditor({
   }
 
   useReadingLocation(view, vaultId, path, !!reading);
+  usePublishNoteCount(
+    view,
+    focused && !reading && !quiet.on && fileKind === "markdown",
+  );
   useEffect(() => {
     if (!view || !focused || !takeReview(vaultId, path)) return;
     if (reading) onEdit?.();
@@ -365,6 +406,17 @@ export function CopperEditor({
           );
       };
       const name = takeNoteHeading(vaultId, path);
+      if (name?.startsWith("^")) {
+        const body = view.state.doc.toString();
+        const block = noteParagraphs(body).find(
+          ({ id }) => id === name.slice(1),
+        );
+        if (block) {
+          beforeJump();
+          goToHeading(view, view.state.doc.line(block.from + 1).from);
+        }
+        return;
+      }
       const heading = name && findHeading(view.state, name);
       if (heading) {
         beforeJump();
@@ -397,6 +449,10 @@ export function CopperEditor({
   // The editor is created once; the ref keeps the latest link handler.
   const openLinkRef = useRef(openEditorLink);
   openLinkRef.current = openEditorLink;
+  const loadImageRef = useRef(loadImage);
+  loadImageRef.current = loadImage;
+  const embedRef = useRef(embed);
+  embedRef.current = embed;
   const previewLinkRef = useRef(previewEditorLink);
   previewLinkRef.current = previewEditorLink;
 
@@ -431,7 +487,18 @@ export function CopperEditor({
       livePreviewEnabled: fileKind === "markdown" && livePreviewEnabled,
       wrapping: settings.wrapping,
       calculate: current.current.settings.calculations,
-      loadImage: (imagePath) => loadNoteImage(vaultId, path, imagePath),
+      spellCheck: current.current.settings.spellCheck,
+      loadImage: (imagePath) => loadImageRef.current(imagePath),
+      askFormula: async (question, above) =>
+        (
+          await copper.assistant.run({
+            requestId: crypto.randomUUID(),
+            task: "formula",
+            instruction: question,
+            sources: [{ title: "Calculation", path: "", text: above || "-" }],
+          })
+        ).text,
+      embed: (target, resized) => embedRef.current(target, resized),
       onDocChanged: (contents) => {
         current.current.onInteraction?.();
         current.current.document.changed(contents);
@@ -462,6 +529,24 @@ export function CopperEditor({
       completions: {
         path,
         suggestLinks: (text) => copper.search.suggestLinks(vaultId, text, path),
+        paragraphs: {
+          suggest: (text) =>
+            copper.search.suggestParagraphs(vaultId, text, path),
+          name: async (paragraph) => {
+            let id = "";
+            await changeNote(
+              queryClient,
+              vaultId,
+              paragraph.path,
+              (contents) => {
+                const named = withBlockId(contents, paragraph);
+                id = named.id;
+                return named.contents;
+              },
+            );
+            return id;
+          },
+        },
         templates: () => templatesRef.current(),
         onError: (cause) => showNotice({ text: messageOf(cause) }),
       },
@@ -521,6 +606,7 @@ export function CopperEditor({
     fileKind,
     livePreviewEnabled,
     path,
+    queryClient,
     scheduleSave,
     settings.wrapping,
     vaultId,
@@ -548,6 +634,10 @@ export function CopperEditor({
     if (viewRef.current)
       setCopperEditorCalculations(viewRef.current, settings.calculations);
   }, [settings.calculations]);
+  useEffect(() => {
+    if (viewRef.current)
+      setCopperEditorSpellCheck(viewRef.current, settings.spellCheck);
+  }, [settings.spellCheck]);
   useLayoutEffect(
     () => () => {
       viewRef.current?.destroy();
@@ -634,7 +724,13 @@ export function CopperEditor({
                 );
               reorderSections(view, text, swap);
             }}
-            image={(ref) => loadNoteImage(vaultId, path, ref)}
+            image={(ref) => loadImage(ref)}
+            embed={(target) => embed(target)}
+            wiki={(target) =>
+              void openEditorLink({ kind: "wiki", target }).catch((cause) =>
+                showNotice({ text: messageOf(cause) }),
+              )
+            }
             link={(ref) => {
               try {
                 const target = relativePath(path, ref);
@@ -736,9 +832,6 @@ function boardKey(container: HTMLElement) {
   return key;
 }
 
-const messageOf = (cause: unknown) =>
-  cause instanceof Error ? cause.message : String(cause);
-
 function decodeFragment(fragment: string) {
   try {
     return decodeURIComponent(fragment);
@@ -757,11 +850,27 @@ function relativePath(path: string, ref: string) {
   return parts.join("/");
 }
 
-/** Load an image a note refers to, from the note's folder or the Vault root. */
-async function loadNoteImage(vaultId: string, notePath: string, ref: string) {
-  const image = await loadFirstCandidate(
-    noteImageCandidates(notePath, ref),
-    (candidate) => loadVaultImage(vaultId, candidate),
+/**
+ * Load an image a note refers to, from the note's folder or the Vault root. A
+ * name without a folder can also be an image anywhere in the Vault.
+ */
+async function loadNoteImage(
+  vaultId: string,
+  notePath: string,
+  ref: string,
+  files: () => readonly string[],
+) {
+  const candidates = noteImageCandidates(notePath, ref);
+  const name = candidates.at(-1);
+  if (name && !name.includes("/") && !/^\.{0,2}\//.test(ref)) {
+    const wanted = name.toLowerCase();
+    const found = files()
+      .filter((path) => path.split("/").at(-1)?.toLowerCase() === wanted)
+      .sort((a, b) => a.length - b.length)[0];
+    if (found && !candidates.includes(found)) candidates.push(found);
+  }
+  const image = await loadFirstCandidate(candidates, (candidate) =>
+    loadVaultImage(vaultId, candidate),
   );
   return image.url;
 }

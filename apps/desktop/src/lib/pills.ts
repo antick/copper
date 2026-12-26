@@ -1,3 +1,5 @@
+import { IMAGE_FILE } from "../../shared/note-syntax";
+
 const PALETTE = [
   { bg: "var(--pill-blue-bg)", fg: "var(--pill-blue-fg)" },
   { bg: "var(--pill-green-bg)", fg: "var(--pill-green-fg)" },
@@ -35,7 +37,8 @@ export function extractWikiLinks(markdown: string) {
   const pattern = /\[\[([^\]|#]+)(?:#[^\]|]+)?(?:\|[^\]]+)?\]\]/g;
   for (const match of markdown.matchAll(pattern)) {
     const name = match[1]?.trim();
-    if (name && !links.includes(name)) {
+    // Pictures are part of the note, not links to another one.
+    if (name && !IMAGE_FILE.test(name) && !links.includes(name)) {
       links.push(name);
     }
   }

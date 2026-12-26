@@ -4,6 +4,7 @@ import type {
   CompletionResult,
 } from "@codemirror/autocomplete";
 import type { EditorView } from "@codemirror/view";
+import { insertFootnote } from "@/features/editor/extensions/footnotes";
 import { frontmatterEnd } from "@/features/editor/extensions/live-preview-decorations";
 
 import { NEW_BOARD } from "../../../../shared/task-board";
@@ -24,7 +25,66 @@ const SLASH_ITEMS = [
     type: "table",
   },
   { label: "Task board", apply: NEW_BOARD, type: "board" },
+  { label: "Callout", block: "> [!note]\n> ¦", type: "callout" },
+  { label: "Formula", block: "$$\n¦\n$$", type: "formula" },
+  {
+    label: "Diagram",
+    block: "```mermaid\nflowchart LR\n  ¦Start --> End\n```",
+    type: "diagram",
+  },
+  { label: "Calculation", block: "```calc\n¦\n```", type: "calculation" },
+  { label: "Contents", block: "[toc]\n¦", type: "contents" },
+  { label: "Footnote", run: insertFootnote, type: "footnote" },
+  { label: "Image", type: "image" },
+  { label: "Link", insert: "[¦](https://)", type: "link" },
 ] as const;
+
+/** Where the cursor goes in text that is inserted. */
+const CURSOR = "¦";
+
+function putText(view: EditorView, from: number, to: number, text: string) {
+  const at = text.indexOf(CURSOR);
+  const insert = text.replace(CURSOR, "");
+  view.dispatch({
+    changes: { from, to, insert },
+    selection: { anchor: from + (at < 0 ? insert.length : at) },
+    userEvent: "input.complete",
+    scrollIntoView: true,
+  });
+}
+
+/** Puts a block on lines of its own, apart from the text around it. */
+function putBlock(view: EditorView, from: number, to: number, block: string) {
+  const { doc } = view.state;
+  const line = doc.lineAt(from);
+  const above = line.number > 1 ? doc.line(line.number - 1).text.trim() : "";
+  const written = doc.sliceString(line.from, from).trim();
+  const rest = doc.sliceString(to, line.to).trim();
+  const below = line.number < doc.lines ? doc.line(line.number + 1).text : "";
+  const before = written ? "\n\n" : above ? "\n" : "";
+  const last = line.to === doc.length && !rest;
+  const after = rest ? "\n\n" : below.trim() || last ? "\n" : "";
+  putText(
+    view,
+    written ? from : line.from,
+    rest ? to : line.to,
+    before + block + after,
+  );
+}
+
+const slashApply =
+  (item: (typeof SLASH_ITEMS)[number], pickImage?: () => void) =>
+  (view: EditorView, _: Completion, from: number, to: number) => {
+    if ("block" in item) putBlock(view, from, to, item.block);
+    else if ("run" in item) {
+      view.dispatch({ changes: { from, to } });
+      item.run(view);
+    } else if ("insert" in item) putText(view, from, to, item.insert);
+    else if (pickImage) {
+      view.dispatch({ changes: { from, to } });
+      pickImage();
+    } else putText(view, from, to, "![¦]()");
+  };
 
 export interface EditorTemplate {
   name: string;
@@ -106,6 +166,7 @@ export function slashCompletions(
   context: CompletionContext,
   templates: readonly EditorTemplate[] = [],
   onError: (error: unknown) => void = () => undefined,
+  pickImage?: () => void,
 ): CompletionResult | null {
   const match = context.matchBefore(/(^|\s)\/[^\s]*/);
   if (!match) {
@@ -120,7 +181,9 @@ export function slashCompletions(
       .filter((template) => matches(template.name))
       .map((template) => templateCompletion(template, onError)),
     ...SLASH_ITEMS.filter((item) => matches(item.label)).map((item) => ({
-      ...item,
+      label: item.label,
+      type: item.type,
+      apply: "apply" in item ? item.apply : slashApply(item, pickImage),
       ...(templates.length ? { section: { name: "Blocks", rank: 1 } } : {}),
     })),
   ];

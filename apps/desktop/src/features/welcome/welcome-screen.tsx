@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { markNewInstallation } from "@/features/updates/whats-new";
 import { vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 import { WELCOME_COPY, welcomeOpenError } from "./copy";
@@ -16,6 +17,15 @@ export function WelcomeScreen() {
     queryFn: () => copper.vaults.list(),
   });
   const recents = recent.data ?? [];
+  const isNew = recent.data?.length === 0;
+  useEffect(() => {
+    // Without a Vault from before, there is no older version to compare.
+    if (isNew)
+      void copper.system
+        .appInfo()
+        .then(({ version }) => markNewInstallation(version))
+        .catch(() => undefined);
+  }, [isNew]);
   const layout = recents.length > 0 ? "recents" : "empty";
 
   async function openVault(path?: string) {

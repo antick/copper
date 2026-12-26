@@ -146,8 +146,12 @@ export function TextCard({ id, data, selected }: NodeProps<BoardNode>) {
   const { editing } = text;
   useEditRequest(actions, id, text.start);
   const field = useRef<HTMLTextAreaElement>(null);
+  const wasEmpty = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the text at the start counts
   useEffect(() => {
-    if (editing) field.current?.focus();
+    if (!editing) return;
+    wasEmpty.current = !card.text;
+    field.current?.focus();
   }, [editing]);
   return (
     <CardFrame
@@ -166,7 +170,9 @@ export function TextCard({ id, data, selected }: NodeProps<BoardNode>) {
           onBlur={text.commit}
           onKeyDown={(event) => {
             if (event.key === "Escape") {
-              text.cancel();
+              // A new card has nothing to go back to, so its text stays.
+              if (wasEmpty.current) text.commit();
+              else text.cancel();
               focusItem(id);
             } else if (
               event.key === "Enter" &&

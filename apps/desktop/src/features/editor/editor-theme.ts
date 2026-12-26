@@ -296,9 +296,35 @@ export const copperEditorTheme = EditorView.theme({
     ]),
   ),
   ".cm-copper-table-frame": {
+    display: "grid",
+    gridTemplateColumns: "auto 22px",
+    justifyContent: "start",
+    gap: "4px",
     padding: "8px 0",
     overflowX: "auto",
     cursor: "text",
+  },
+  ".cm-copper-table [contenteditable]": {
+    outline: "2px solid var(--accent)",
+    outlineOffset: "-2px",
+    borderRadius: "3px",
+    whiteSpace: "pre-wrap",
+  },
+  ".cm-copper-table-add": {
+    border: "1px dashed var(--border-strong)",
+    borderRadius: "6px",
+    color: "var(--text-tertiary)",
+    cursor: "pointer",
+    lineHeight: "18px",
+    opacity: "0",
+    transition: "opacity 0.12s",
+  },
+  ".cm-copper-table-add:hover": {
+    backgroundColor: "var(--hover-bg)",
+    color: "var(--text-primary)",
+  },
+  ".cm-copper-table-frame:is(:hover, :focus-within) .cm-copper-table-add": {
+    opacity: "1",
   },
   ".cm-copper-table": {
     minWidth: "min(100%, 320px)",

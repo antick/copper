@@ -13,17 +13,21 @@ import { useEffectiveColorTheme } from "@/features/settings/settings-provider";
 import { copperInvoke } from "@/lib/copper/invoke";
 import {
   begin,
+  beginNext,
+  complete as completeStep,
   elapsed,
+  endMessage,
   type FocusData,
   finish,
   free,
   initial,
+  nextStep,
   type Target,
   type Timer,
   toggle,
 } from "../../../shared/focus";
 import "./focus.css";
-import { useSound } from "./sound";
+import { playEnd, useSound } from "./sound";
 
 export function duration(seconds: number, precise = false) {
   const n = Math.floor(seconds);
@@ -78,7 +82,8 @@ type State = {
   saved: boolean;
   waitForSaves: () => Promise<boolean>;
   completed: Timer | null;
-  rest: () => void;
+  /** Starts the step after the one that ended, on the same work or another. */
+  next: (target?: Target) => void;
   mini: () => void;
 };
 const Context = createContext<State | null>(null);
@@ -172,7 +177,8 @@ export function FocusProvider({
   }, [vaultId]);
   function save(patch: Partial<FocusData>) {
     const next = { ...current.current, ...patch };
-    if (next.timer) complete(null);
+    // Another plan has nothing to do with the step that ended.
+    if (next.timer || next.preset !== current.current.preset) complete(null);
     current.current = next;
     set(next);
     dirty.current = true;
@@ -234,14 +240,27 @@ export function FocusProvider({
     save(toggle(current.current, Date.now()));
   }
   function stop() {
-    complete(null);
+    const { timer } = current.current;
     save(finish(current.current, Date.now()));
+    // A plan goes on after a step that was ended early.
+    complete(timer?.step ? timer : null);
   }
-  function desktop(event: string, palette = theme, enabled = shortcut) {
+  function next(target?: Target) {
+    if (!completed) return;
+    save(beginNext(current.current, completed, Date.now(), target));
+    complete(null);
+  }
+  function desktop(
+    event: string,
+    palette = theme,
+    enabled = shortcut,
+    body?: string,
+  ) {
     const t = current.current.timer;
     const n = t ? elapsed(t, Date.now()) : 0;
     return copperInvoke<boolean>("focus_desktop", {
       event,
+      ...(body ? { body } : {}),
       theme: palette,
       shortcut: event !== "clear" && enabled,
       active: !!t && event !== "clear",
@@ -265,9 +284,17 @@ export function FocusProvider({
     if (t.since && (!t.limit || elapsed(t, Date.now()) < t.limit))
       void desktop("tick");
     if (t.limit && elapsed(t, Date.now()) >= t.limit) {
+      const next = completeStep(state, Date.now());
       complete(t);
-      save(finish(state, Date.now()));
-      void desktop(state.notify ? (t.break ? "ready" : "done") : "sync");
+      save(next);
+      const last = t.mode === "Pomodoro" && !nextStep(next, t);
+      playEnd(state.endSounds?.[last ? "plan" : "step"] ?? "Off");
+      void desktop(
+        state.notify ? (t.break ? "ready" : "done") : "sync",
+        theme,
+        shortcut,
+        endMessage(next, t),
+      );
     }
   });
   const act = useEffectEvent((a: unknown) => {
@@ -278,6 +305,12 @@ export function FocusProvider({
     if (!data) return;
     if (a === "toggle") {
       if (current.current.timer) pause();
+      else if (
+        completed?.step &&
+        (d.preferredMode ?? "Pomodoro") === "Pomodoro" &&
+        nextStep(current.current, completed)
+      )
+        next();
       else start(free);
     }
     if (a === "stop") stop();
@@ -347,12 +380,7 @@ export function FocusProvider({
               completed,
               saved,
               waitForSaves,
-              rest: () => {
-                if (completed) {
-                  save(begin(d, completed, "Pomodoro", Date.now(), true));
-                  complete(null);
-                }
-              },
+              next,
               mini: () => void desktop("mini"),
             }
           : null

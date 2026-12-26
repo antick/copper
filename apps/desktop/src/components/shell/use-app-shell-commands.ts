@@ -6,6 +6,11 @@ import {
 } from "@/app/commands/registry";
 import { focusEditorPane } from "@/components/shell/editor-pane-focus";
 import {
+  MAP_NAV,
+  type NotePage,
+  PROPERTIES_NAV,
+} from "@/components/shell/note-pages";
+import {
   openAssistant,
   selectedText,
 } from "@/features/assistant/assistant-store";
@@ -13,6 +18,9 @@ import { REWRITE_SELECTION_EVENT } from "@/features/editor/copper-editor";
 import { toggleQuietMode } from "@/features/editor/quiet-mode";
 import { requestNoteExport } from "@/features/export/use-note-export";
 import { showNoteHistory } from "@/features/git/note-history-dialog";
+import { toggleNoteMap } from "@/features/link-map/note-map";
+import { TODOS_NAV } from "@/features/note-todos/queries";
+import { switchToLastTab } from "@/features/tabs/recent-tabs";
 import {
   cycleTab,
   type SessionAction,
@@ -23,6 +31,7 @@ import {
   type TaskTabsAction,
   type TaskTabsState,
 } from "@/features/tasks/task-tabs";
+import { showUnusedImages } from "@/features/unused-images/unused-images-dialog";
 import { copper } from "@/lib/copper";
 import type { WorkspaceMode } from "@/lib/copper/settings";
 
@@ -43,6 +52,7 @@ export function useAppShellCommands({
   setVaultSearchOpen,
   setLivePreviewEnabled,
   onActivateTab,
+  onReopenTab,
   onCreateNote,
   onAddPdfToLibrary,
   onNewDrawing,
@@ -50,7 +60,7 @@ export function useAppShellCommands({
   onNewFromTemplate,
   onClipPage,
   onNewView,
-  onOpenTodos,
+  onOpenPage,
   onStayOnTop,
   onRenameFile,
   onOpenVault,
@@ -68,6 +78,7 @@ export function useAppShellCommands({
   setVaultSearchOpen: Dispatch<SetStateAction<boolean>>;
   setLivePreviewEnabled: Dispatch<SetStateAction<boolean>>;
   onActivateTab: (path: string) => void;
+  onReopenTab: () => void;
   onCreateNote: () => void;
   onAddPdfToLibrary: () => void;
   onNewDrawing: (kind: "canvas" | "sketch") => void;
@@ -75,7 +86,7 @@ export function useAppShellCommands({
   onNewFromTemplate: () => void;
   onClipPage: () => void;
   onNewView: () => void;
-  onOpenTodos: () => void;
+  onOpenPage: (page: NotePage) => void;
   onStayOnTop: () => void;
   onRenameFile?: () => void;
   onOpenVault: () => void;
@@ -121,6 +132,21 @@ export function useAppShellCommands({
         else if (workspaceMode === "notes" && session.activePath)
           updateSession({ type: "close", path: session.activePath });
       }),
+      registerCommand("reopen-tab", onReopenTab),
+      ...(["others", "right"] as const).map((which) =>
+        registerCommand(
+          which === "others" ? "close-other-tabs" : "close-tabs-right",
+          () => {
+            if (session.activePath)
+              updateSession({
+                type: "close-many",
+                path: session.activePath,
+                which,
+              });
+          },
+        ),
+      ),
+      registerCommand("recent-tab", switchToLastTab),
       registerCommand("next-tab", () => {
         if (workspaceMode === "tasks") {
           const id = cycleTaskTab(taskTabs, 1);
@@ -181,7 +207,11 @@ export function useAppShellCommands({
       registerCommand("toggle-tasks-view", () =>
         dispatchTaskEvent("copper:toggle-tasks-view"),
       ),
-      registerCommand("open-todos", onOpenTodos),
+      registerCommand("open-todos", () => onOpenPage(TODOS_NAV)),
+      registerCommand("open-link-map", () => onOpenPage(MAP_NAV)),
+      registerCommand("open-properties", () => onOpenPage(PROPERTIES_NAV)),
+      registerCommand("note-map", toggleNoteMap),
+      registerCommand("unused-images", showUnusedImages),
       registerCommand("note-history", () => {
         if (workspaceMode === "notes" && session.activePath)
           showNoteHistory(session.activePath);

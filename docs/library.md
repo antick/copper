@@ -32,9 +32,13 @@ menus and ads. The note keeps the address and the date in its properties.
 
 ## Read
 
-The reader has page navigation, zoom, **Fit width** and find. It opens each PDF at the page where you
+The reader has page navigation, zoom, **Fit width**, **Fit page** and find. **Contents** lists the chapters of
+a PDF that has them and marks the current one. It opens each PDF at the page where you
 stopped. When another app replaces an open PDF, the reader shows the new version at the same page.
-If a PDF is damaged or needs a password, the reader says so and can open it in your system viewer.
+If a PDF is damaged, the reader says so and can open it in your system viewer.
+
+A protected PDF asks for its password. Copper keeps the password only in memory while the reader is
+open and never saves it.
 
 **Open note** opens the companion note beside the PDF.
 
@@ -42,6 +46,9 @@ If a PDF is damaged or needs a password, the reader says so and can open it in y
 
 Select text on one page, then choose **Highlight** or **Add comment…**. **Highlights** lists them all.
 Select one to go to its page. Scanned pages without a text layer have no text to select.
+
+To keep a table or a chart, choose **Highlight an area** and draw a box on the page. **Save picture** puts a
+picture of that area in your attachment folder and in the companion note. The PDF stays unchanged.
 
 Each highlight is a quote in the companion note, with a link to its page:
 
@@ -62,6 +69,9 @@ added: 2026-12-25
 > [p. 1](paper.pdf#page=1)
 
 Compare with last year's results.
+
+> ![Page 4 of paper.pdf](attachments/pasted-20261225-101500.png)
+> [p. 4](paper.pdf#page=4&area=120,300,640,280)
 ```
 
 To remove a highlight, delete its quote and link from the note. You can write anything else in the

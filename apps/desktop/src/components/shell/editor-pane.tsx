@@ -46,6 +46,7 @@ import { FocusLink } from "@/features/focus/links";
 import { showNoteHistory } from "@/features/git/note-history-dialog";
 import { EditorTypographyControls } from "@/features/settings/editor-typography-controls";
 import { SettingsDialog } from "@/features/settings/settings-dialog";
+import { tabFolders } from "@/features/tabs/tab-folders";
 import type { EditorTab } from "@/features/tabs/types";
 import type { FolderStyles } from "@/lib/copper/folder-styles";
 import { isTaskSourcePath } from "../../../shared/task-paths";
@@ -96,6 +97,7 @@ export function EditorPane({
   onActivateTab,
   onPinTab,
   onCloseTab,
+  onCloseTabs,
   onReorderTab,
   onDocumentInteraction,
   leftRestoreControl = false,
@@ -167,6 +169,7 @@ export function EditorPane({
   onActivateTab?: (path: string) => void;
   onPinTab?: (path: string) => void;
   onCloseTab?: (path: string) => void;
+  onCloseTabs?: (path: string, which: "others" | "right") => void;
   onReorderTab?: (from: number, to: number) => void;
   onDocumentInteraction?: () => void;
   onToggleFavorite?: () => void;
@@ -193,6 +196,7 @@ export function EditorPane({
   onDismissExportMessage?: () => void;
 }) {
   const markdown = fileKind === "markdown";
+  const folders = tabFolders(tabs.map((tab) => tab.path));
   const assistantReady = useAssistantReady();
   const [typographyOpen, setTypographyOpen] = useState(false);
   const titleInNote = useTitleInNote(vaultId, markdown ? path : undefined);
@@ -234,6 +238,7 @@ export function EditorPane({
         tabs={tabs.map((tab) => ({
           id: tab.path,
           label: tab.path.split("/").at(-1) ?? tab.path,
+          detail: folders.get(tab.path),
           preview: tab.preview,
           group: tab.group,
           onGroup: onGroupTab,
@@ -244,6 +249,7 @@ export function EditorPane({
         onPinTab={onPinTab ?? (() => undefined)}
         onCloseTab={onCloseTab ?? (() => undefined)}
         onReorderTab={onReorderTab}
+        onCloseMany={onCloseTabs}
         tabDragType={onDropTab ? NOTE_TAB_DRAG_TYPE : undefined}
         onDropTab={onDropTab}
         firstVisible={leftRestoreControl}

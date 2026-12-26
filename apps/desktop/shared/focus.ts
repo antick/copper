@@ -5,12 +5,21 @@ export type Target = {
   project: string;
   projectId?: string;
 };
+export type Step = { kind: "focus" | "break"; minutes: number };
+/** A named row of focus and break steps. */
+export type Preset = { id: string; name: string; steps: Step[] };
+export const MAX_STEPS = 24;
+export const MAX_PRESETS = 30;
+export const endSounds = ["Off", "Bell", "Chime", "Wood"] as const;
+export type EndSound = (typeof endSounds)[number];
 export type Entry = Target & { id: string; at: number; seconds: number };
 export type Timer = Entry & {
   since: number | null;
   limit: number;
   mode: (typeof modes)[number];
   break: boolean;
+  /** Step of a plan. A Pomodoro has none. */
+  step?: { preset: string; index: number };
 };
 export type FocusData = {
   preferredMode?: Timer["mode"];
@@ -26,6 +35,14 @@ export type FocusData = {
   estimates: Record<string, number>;
   journal: boolean;
   notify: boolean;
+  /** Plans of the user. Files from before them have none. */
+  presets?: Preset[];
+  /** Id of the plan to run. Without one it is the Pomodoro. */
+  preset?: string;
+  /** Steps that start without a click. */
+  automatic?: { breaks: boolean; focus: boolean };
+  /** Sounds after a step and after the last one of a plan. */
+  endSounds?: { step: EndSound; plan: EndSound };
 };
 export const initial: FocusData = {
   sessions: [],
@@ -60,6 +77,46 @@ function entry(e: Entry) {
     e.at < 8640000000000000 &&
     Number.isFinite(e.seconds) &&
     e.seconds >= 0
+  );
+}
+const step = (s: Step) =>
+  s && (s.kind === "focus" || s.kind === "break") && positive(s.minutes);
+function preset(p: Preset) {
+  return (
+    p &&
+    typeof p.id === "string" &&
+    p.id.length > 0 &&
+    typeof p.name === "string" &&
+    Array.isArray(p.steps) &&
+    p.steps.length > 0 &&
+    p.steps.length <= MAX_STEPS &&
+    p.steps.every(step)
+  );
+}
+/** Settings that older versions of the file don't have. */
+function added(d: FocusData) {
+  const { presets, preset: chosen, automatic, endSounds: sounds } = d;
+  const at = d.timer?.step;
+  return (
+    (presets === undefined ||
+      (Array.isArray(presets) &&
+        presets.length <= MAX_PRESETS &&
+        presets.every(preset) &&
+        new Set(presets.map(({ id }) => id)).size === presets.length)) &&
+    (chosen === undefined || typeof chosen === "string") &&
+    (automatic === undefined ||
+      (automatic !== null &&
+        typeof automatic.breaks === "boolean" &&
+        typeof automatic.focus === "boolean")) &&
+    (sounds === undefined ||
+      (sounds !== null &&
+        endSounds.includes(sounds.step) &&
+        endSounds.includes(sounds.plan))) &&
+    (at === undefined ||
+      (at !== null &&
+        typeof at.preset === "string" &&
+        Number.isSafeInteger(at.index) &&
+        at.index >= 0))
   );
 }
 export function parseFocus(raw: string): FocusData {
@@ -97,7 +154,8 @@ export function parseFocus(raw: string): FocusData {
         t.limit >= 0 &&
         t.limit <= 86400 &&
         (t.since === null || Number.isSafeInteger(t.since)))
-    )
+    ) ||
+    !added(d)
   )
     throw Error("Invalid Focus data");
   // Older Vaults have no IDs. Preserve each row even when start times match.
@@ -112,7 +170,147 @@ export function parseFocus(raw: string): FocusData {
 export function breakMinutes(d: FocusData, round = d.round) {
   return round > 0 && round % 4 === 0 ? d.long : d.short;
 }
+/** The plan that a new timer runs, or undefined for the Pomodoro. */
+export const chosenPreset = (d: FocusData) =>
+  d.presets?.find(({ id }) => id === d.preset);
+
+/** Four Pomodoros as steps, so that they can be drawn like a plan. */
+export function pomodoroSteps(d: FocusData): Step[] {
+  return [0, 1, 2, 3].flatMap((round): Step[] => [
+    { kind: "focus", minutes: d.minutes },
+    { kind: "break", minutes: round === 3 ? d.long : d.short },
+  ]);
+}
+
+export interface Progress {
+  steps: Step[];
+  /** The running step, or the one that starts next. */
+  index: number;
+  name: string;
+}
+
+/** Where a timer, or the step that just ended, is in its plan. */
+export function progress(d: FocusData, ended?: Timer | null): Progress | null {
+  const t = d.timer ?? ended;
+  if (t && t.mode !== "Pomodoro") return null;
+  const after = d.timer ? 0 : 1;
+  if (t?.step) {
+    const plan = d.presets?.find(({ id }) => id === t.step?.preset);
+    return (
+      (plan && {
+        steps: plan.steps,
+        index: t.step.index + after,
+        name: plan.name,
+      }) ??
+      null
+    );
+  }
+  const plan = t ? undefined : chosenPreset(d);
+  if (plan) return { steps: plan.steps, index: 0, name: plan.name };
+  const steps = pomodoroSteps(d);
+  // A finished focus step has already counted its round.
+  const index =
+    d.timer?.break || (ended && !ended.break && !d.timer && d.round > 0)
+      ? ((d.round - 1 + 4) % 4) * 2 + 1
+      : (d.round % 4) * 2;
+  return { steps, index, name: "Pomodoro" };
+}
+
+/** Starts a step of a plan. */
+export function beginStep(
+  d: FocusData,
+  target: Target,
+  plan: Preset,
+  index: number,
+  now: number,
+): FocusData {
+  const { kind, minutes } = plan.steps[index];
+  const next = interval(d, target, "Pomodoro", now, kind === "break");
+  return {
+    ...next,
+    timer: next.timer && {
+      ...next.timer,
+      limit: minutes * 60,
+      step: { preset: plan.id, index },
+    },
+  };
+}
+
+/** The step after one that ended. Null at the end of a plan. */
+export function nextStep(d: FocusData, ended: Timer): Step | null {
+  if (ended.mode !== "Pomodoro") return null;
+  const at = progress({ ...d, timer: null }, ended);
+  return at?.steps[at.index] ?? null;
+}
+
+export function beginNext(
+  d: FocusData,
+  ended: Timer,
+  now: number,
+  target: Target = ended,
+): FocusData {
+  const step = nextStep(d, ended);
+  if (!step) return d;
+  const plan = d.presets?.find(({ id }) => id === ended.step?.preset);
+  return ended.step && plan
+    ? beginStep(d, target, plan, ended.step.index + 1, now)
+    : interval(d, target, "Pomodoro", now, step.kind === "break");
+}
+
+/** Longer than this after its end, the computer was asleep. */
+const SLEPT_MS = 60_000;
+
+/** Ends a step whose time is over and starts the next one if that is wanted. */
+export function complete(d: FocusData, now: number): FocusData {
+  const t = d.timer;
+  if (!t) return d;
+  const over =
+    t.since === null ? 0 : now - t.since - (t.limit - t.seconds) * 1000;
+  const done = finish(d, now);
+  const step = nextStep(done, t);
+  const wanted =
+    step && (step.kind === "break" ? d.automatic?.breaks : d.automatic?.focus);
+  if (!wanted || over > SLEPT_MS) return done;
+  return beginNext(done, t, now);
+}
+
+const span = (minutes: number) =>
+  minutes % 60
+    ? `${minutes} ${minutes === 1 ? "minute" : "minutes"}`
+    : `${minutes / 60} ${minutes === 60 ? "hour" : "hours"}`;
+
+/** What the notification says when a step ends. */
+export function endMessage(d: FocusData, ended: Timer): string {
+  if (ended.mode !== "Pomodoro")
+    return ended.break ? "Break complete" : "Focus session complete";
+  const done = ended.break ? "Break over." : "Focus done.";
+  const step = nextStep(d, ended);
+  if (!step) {
+    const name = d.presets?.find(({ id }) => id === ended.step?.preset)?.name;
+    return `${done} ${name ? `“${name}”` : "Your plan"} is complete.`;
+  }
+  const next =
+    step.kind === "break"
+      ? `a break of ${span(step.minutes)}`
+      : `${span(step.minutes)} of focus`;
+  return `${done} ${d.timer ? "Now" : "Next"}: ${next}.`;
+}
+
+/** Starts a timer. A chosen plan starts at its first step. */
 export function begin(
+  d: FocusData,
+  target: Target,
+  mode: Timer["mode"],
+  now: number,
+  rest = false,
+  countdownSeconds?: number,
+): FocusData {
+  const plan = chosenPreset(d);
+  return plan && mode === "Pomodoro" && !rest
+    ? beginStep(d, target, plan, 0, now)
+    : interval(d, target, mode, now, rest, countdownSeconds);
+}
+function interval(
   d: FocusData,
   target: Target,
   mode: Timer["mode"],
@@ -174,7 +372,9 @@ export function finish(d: FocusData, now: number): FocusData {
   return {
     ...d,
     timer: null,
-    round: d.round + Number(t.mode === "Pomodoro" && seconds === t.limit),
+    // A plan has its own steps and does not count Pomodoros.
+    round:
+      d.round + Number(t.mode === "Pomodoro" && !t.step && seconds === t.limit),
     sessions: seconds
       ? [{ id, at, label, key, project, projectId, seconds }, ...d.sessions]
       : d.sessions,

@@ -2,6 +2,7 @@ declare global {
   interface Window {
     copperDesktop?: {
       pathForFile?: (file: File) => string;
+      spelling?: (word: string) => string[] | null;
       setFocusSaving?: (pending: boolean) => void;
       packaged: boolean;
       capture?: boolean;

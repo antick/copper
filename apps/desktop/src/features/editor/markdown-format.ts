@@ -1,6 +1,7 @@
 import { syntaxTree } from "@codemirror/language";
 import type { EditorState } from "@codemirror/state";
 import type { EditorView, KeyBinding } from "@codemirror/view";
+import { focusTableCell } from "@/features/editor/extensions/tables";
 import { drawnBoards } from "@/features/editor/extensions/task-boards";
 
 export type MarkdownFormat =
@@ -323,17 +324,17 @@ export function insertTable(view: EditorView) {
   // Text right above or below would become part of the table.
   const before = blank ? (above.trim() ? "\n" : "") : "\n\n";
   const from = blank ? line.from : line.to;
-  const cell = from + before.length + 2;
+  const start = from + before.length;
+  // The cursor waits below the table while its cells are edited.
+  const last = line.to === state.doc.length;
+  const insert = `${before}${TABLE}${last || below.trim() ? "\n" : ""}`;
   view.dispatch({
-    changes: {
-      from,
-      to: line.to,
-      insert: `${before}${TABLE}${below.trim() ? "\n" : ""}`,
-    },
-    selection: { anchor: cell, head: cell + "Column".length },
+    changes: { from, to: line.to, insert },
+    selection: { anchor: start + TABLE.length + 1 },
     scrollIntoView: true,
     userEvent: "input.format",
   });
+  focusTableCell(view, start, 0, 0, true);
 }
 
 interface FormattingShortcut {

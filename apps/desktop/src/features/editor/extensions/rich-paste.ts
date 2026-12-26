@@ -5,6 +5,7 @@ import {
   fenceBlocksOf,
   isPosInFence,
 } from "@/features/editor/extensions/fence-blocks";
+import { MARKDOWN_COPY } from "@/features/editor/extensions/formatted-copy";
 import { htmlToMarkdown } from "@/features/editor/extensions/html-to-markdown";
 import { frontmatterEnd } from "@/features/editor/extensions/live-preview-decorations";
 import { PASTE_PLAIN_KEY } from "@/features/editor/markdown-format";
@@ -55,6 +56,8 @@ export function richPaste(onImages?: (images: File[]) => void) {
         const html = data.getData("text/html");
         if (
           !html ||
+          // Copper put the Markdown itself beside the formatted text.
+          data.types.includes(MARKDOWN_COPY) ||
           data.types.includes("vscode-editor-data") ||
           wantsPlainText(view.state)
         )

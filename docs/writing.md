@@ -1,0 +1,87 @@
+# Writing in notes
+
+Everything on this page is saved as Markdown in your note. Other Markdown apps can read all of it.
+
+## Show and link other notes
+
+| Write | Result |
+| --- | --- |
+| `![[Plan]]` | The whole note, inside this one |
+| `![[Plan#Budget]]` | One section of it |
+| `![[Plan#^k3x9qa]]` | One paragraph of it |
+| `![[map.png\|300]]` | A picture, 300 pixels wide |
+
+Put it on a line of its own. The text follows its note, and exports include it. Notes that show each
+other stop after the first level and show a link.
+
+Type `((` and some words to find a paragraph in any note. Choose one to link to it. Copper adds a
+short id such as `^k3x9qa` to the end of that paragraph, so the link still works when the text around
+it changes. If the paragraph changed in the meantime, Copper writes nothing and tells you.
+
+## See links on a map
+
+**Map** in the sidebar shows all notes, boards and links. Drag to move, scroll to zoom and click to
+open. The list beside it has the same notes for the keyboard. Hidden folders, templates and archived
+notes are left out.
+
+The map button in the Properties pane shows the open note with the notes around it. Choose one to put
+it in the middle, and choose the middle to open it.
+
+## Calculate
+
+Choose **Calculation** in the `/` menu, or write a code block named `calc`. Every line shows its answer
+while you type. Only what you type is saved.
+
+````markdown
+```calc
+# Trip
+Hotel: $140 * 3
+Flight = $420
+Food = $45 * 4   // four days
+total
+
+hourly rate = $25/h
+hourly rate * 6 h
+10% off 250
+15 as % of 60
+255 in hex
+```
+````
+
+- `name = …` gives an amount a name, which can have several words. Text before a colon is a label.
+- `total`, `sum` and `average` read the lines above, up to an empty line or a heading. They never count
+  other totals, and they stay empty when the amounts don't fit together.
+- Rates work with their unit: `60 km/h * 45 min` is 45 km.
+- `5k`, `2M` and `3 million` are numbers.
+- Click an answer to copy it. **Copy with answers** copies the whole block.
+- A line with a word that Copper does not know has no answer.
+
+Sums in normal text still work. End one with `=` and press `Tab`.
+
+### Currencies
+
+Turn on **Currency rates** in **Settings → Editor**, then write `€100 in USD`. Copper downloads the daily
+reference rates of the European Central Bank, at most twice a day, and sends nothing from your notes.
+When you leave the line, Copper adds the rate it used, such as `@ 1.0842`. The answer then never
+changes. Remove the rate to use a new one. When a download fails, Copper tries again a few minutes later.
+
+### Questions
+
+Start a line with `?` and write a question, such as `? how much per person`. **Ask AI** sends the question,
+the lines above it in the same block, and the names set anywhere in the note with their values to your
+[assistant](assistant.md). The reply has to be a
+formula. Copper saves it after the question and works out the answer itself, so it changes with your
+numbers and nothing is sent again.
+
+## Properties in all notes
+
+**Open all properties** in the command palette lists every property name with its values and notes.
+**Rename in all notes…** says how many notes change first. Notes that already have the new name stay as
+they are and are named in the message. Saved views that use the property follow the new name. **Undo** is in the same message. Names that Copper uses itself,
+such as `tags`, can't be renamed.
+
+## Unused images
+
+**Find unused images…** in the command palette lists pictures that no note, board, sketch, Journal entry
+or issue names. A picture that shares its file name with one in use is not listed. Copper checks again
+before it moves the chosen ones to your system Trash.

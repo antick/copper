@@ -20,6 +20,8 @@ in this adoption. See the PR validation report for commands actually run.
 | Markdown editor and saves | markdown-editor | Every extension, performance mode and conflict branch; clipboard formats from other apps on macOS and Windows |
 | Tasks issues, projects, board | tasks | Full recurrence, comments, attachments and signed macOS board acceptance |
 | Journal entries, tags, views | journal | Interactive desktop acceptance on each platform and very large journals |
+| Link map | link-map | Very large Vaults on a slow computer; screen reader acceptance |
+| Calculation blocks | calculation-blocks | Questions with real assistant accounts, checked only with a stand-in reply |
 | Search and SQLite index | search-index | Reindex failure recovery and large vault performance gates |
 | Properties and backlinks | properties-backlinks | Every property type and link variant in live preview |
 | Shared shell and routing | application-shell | Full keyboard map, transparency and responsive overflow |
@@ -27,8 +29,8 @@ in this adoption. See the PR validation report for commands actually run.
 | Commands and palette | commands | Complete shortcut matrix across Notes and Tasks |
 | Git publish in vault | git-integration | Live remote credentials, trust prompts and case renames |
 | Electron IPC, watcher, updates | desktop-platform | Packaged update acceptance on every release platform; Stay on top and the capture shortcut on each window manager |
-| PDF Library, reader, highlights | library | Very large, scanned and password-protected PDFs in the packaged app |
-| Boards and sketches | boards | Native image export dialog, touch and pen input, very large drawings |
+| PDF Library, reader, highlights | library | Very large and scanned PDFs in the packaged app; rotated pages with saved areas |
+| Boards and sketches | boards | Save dialog of board pictures on macOS and Windows, touch and pen input, very large drawings |
 | Assistant | assistant | Real ChatGPT, Claude and API key accounts: checked only with stand-in servers |
 | Marketing site | landing-site | Accessibility, responsive layout and download link policy |
 

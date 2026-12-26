@@ -19,6 +19,10 @@ export type CommandId =
   | "close-tab"
   | "next-tab"
   | "previous-tab"
+  | "recent-tab"
+  | "reopen-tab"
+  | "close-other-tabs"
+  | "close-tabs-right"
   | "toggle-left-sidebar"
   | "toggle-right-sidebar"
   | "toggle-live-preview"
@@ -40,6 +44,10 @@ export type CommandId =
   | "toggle-tasks-view"
   | "note-history"
   | "open-todos"
+  | "open-link-map"
+  | "note-map"
+  | "open-properties"
+  | "unused-images"
   | "export-note-pdf"
   | "export-note-html"
   | "open-to-side"
@@ -94,12 +102,32 @@ export const commandDefinitions: CommandDefinition[] = [
   {
     id: "next-tab",
     label: "Next tab",
-    shortcut: { mac: "⇧⌘]", default: "Ctrl+Tab" },
+    shortcut: { mac: "⇧⌘]", default: "Ctrl+PageDown" },
   },
   {
     id: "previous-tab",
     label: "Previous tab",
-    shortcut: { mac: "⇧⌘[", default: "Ctrl+Shift+Tab" },
+    shortcut: { mac: "⇧⌘[", default: "Ctrl+PageUp" },
+  },
+  {
+    id: "recent-tab",
+    label: "Switch to a recent tab",
+    shortcut: { mac: "⌃Tab", default: "Ctrl+Tab" },
+  },
+  {
+    id: "reopen-tab",
+    label: "Reopen closed tab",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "close-other-tabs",
+    label: "Close other tabs",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "close-tabs-right",
+    label: "Close tabs to the right",
+    shortcut: { mac: "", default: "" },
   },
   {
     id: "toggle-left-sidebar",
@@ -204,6 +232,26 @@ export const commandDefinitions: CommandDefinition[] = [
   {
     id: "open-todos",
     label: "Open To-dos",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "open-link-map",
+    label: "Open map of the Vault",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "note-map",
+    label: "Show or hide map of this note",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "open-properties",
+    label: "Open all properties",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "unused-images",
+    label: "Find unused images…",
     shortcut: { mac: "", default: "" },
   },
   {
@@ -371,6 +419,9 @@ export function commandFromKeyboard(
   if (key === "j" && event.shiftKey) return "toggle-journal";
   if (key === "]" && event.shiftKey) return "next-tab";
   if (key === "[" && event.shiftKey) return "previous-tab";
+  if (key === "pagedown") return "next-tab";
+  if (key === "pageup") return "previous-tab";
+  // Notes shows its recent tabs before this is reached.
   if (key === "tab" && event.shiftKey) return "previous-tab";
   if (key === "tab") return "next-tab";
   if (event.code === "Backslash")

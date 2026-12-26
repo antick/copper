@@ -15,6 +15,7 @@ import {
 import {
   normalizeSavedSearches,
   renameSearchFolders,
+  renameSearchProperty,
 } from "@/lib/copper/saved-searches";
 
 const note = (
@@ -177,4 +178,35 @@ it("gives a column's value the type its notes use", () => {
   expect(columnValue(notes, "done", "true")).toBe(true);
   expect(columnValue(notes, "people", "ann")).toBe("ann");
   expect(columnValue(notes, "priority", "")).toBe("");
+});
+
+it("follows a renamed property in saved views", () => {
+  const base = { id: "a", name: "A", query: "" };
+  const rename = (view: object) =>
+    renameSearchProperty({ ...base, ...view }, "status", "state");
+  expect(
+    rename({
+      view: "table",
+      groupBy: "status",
+      sortBy: "status",
+      columns: ["state", "status", "date"],
+      filters: [
+        { property: "status", test: "is", value: "status" },
+        { property: "folder", test: "is", value: "status" },
+      ],
+    }),
+  ).toMatchObject({
+    groupBy: "state",
+    sortBy: "state",
+    columns: ["state", "date"],
+    filters: [
+      { property: "state", value: "status" },
+      { property: "folder", value: "status" },
+    ],
+  });
+  // Views without a choice of their own show status.
+  expect(rename({ view: "board" })).toMatchObject({ groupBy: "state" });
+  expect(rename({ view: "table" }).columns?.[0]).toBe("state");
+  const other = { ...base, view: "table" as const, columns: ["date"] };
+  expect(renameSearchProperty(other, "status", "state")).toBe(other);
 });

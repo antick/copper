@@ -10,6 +10,13 @@ import { EditorPane } from "@/components/shell/editor-pane";
 import { focusEditorPane } from "@/components/shell/editor-pane-focus";
 import { LeftSidebar } from "@/components/shell/left-sidebar";
 import { NoteListPane } from "@/components/shell/note-list-pane";
+import {
+  isNotePage,
+  MAP_NAV,
+  NOTE_PAGES,
+  type NotePage,
+  PROPERTIES_NAV,
+} from "@/components/shell/note-pages";
 import { PropertiesPane } from "@/components/shell/properties-pane";
 import { SplitDivider } from "@/components/shell/split-divider";
 import type { NoteWorkspaceActions } from "@/components/shell/use-note-workspace-actions";
@@ -28,12 +35,19 @@ import {
 import type { NoteFileActions } from "@/features/file-tree/note-context-menu";
 import type { SupportedFileKind } from "@/features/file-tree/types";
 import { PdfReaderPane } from "@/features/library/pdf-reader-pane";
+import { LinkMapPane } from "@/features/link-map/link-map-pane";
+import {
+  NoteMap,
+  setNoteMap,
+  useNoteMapOpen,
+} from "@/features/link-map/note-map";
 import { TODOS_NAV } from "@/features/note-todos/queries";
 import { TodosPane } from "@/features/note-todos/todos-pane";
 import {
   NoteViewPane,
   NoteViewSwitch,
 } from "@/features/note-views/note-view-pane";
+import { PropertiesPage } from "@/features/properties/properties-page";
 import type { SavedSearchesModel } from "@/features/search/use-saved-searches";
 import { SketchPane } from "@/features/sketch/sketch-pane";
 import {
@@ -98,8 +112,8 @@ export function NotesWorkspace({
   onToggleNoteList,
   onOpenInTasks,
   view,
-  todosOpen = false,
-  onOpenTodos,
+  page,
+  onOpenPage,
   onOpenIssue,
   onChangeView,
   onMoveNote,
@@ -150,9 +164,9 @@ export function NotesWorkspace({
   onOpenInTasks?: () => void;
   /** The saved search that fills the workspace as a table or board. */
   view?: { search: SavedSearch; notes?: NoteRecord[] };
-  /** The to-dos of all notes fill the workspace. */
-  todosOpen?: boolean;
-  onOpenTodos?: () => void;
+  /** Fills the workspace, such as the to-dos of all notes. */
+  page?: NotePage;
+  onOpenPage?: (page: NotePage) => void;
   onOpenIssue?: (id: string) => void;
   onChangeView?: (search: SavedSearch, view: NoteView) => void;
   onMoveNote?: (path: string, name: string, value: PropertyScalar) => void;
@@ -175,8 +189,9 @@ export function NotesWorkspace({
   const [saveStatus, setSaveStatus] = useState<Record<number, SaveStatus>>({});
   const activeSavedSearch = savedSearches?.find(activeSavedSearchId);
   const panesRef = useRef<HTMLDivElement>(null);
+  const noteMapOpen = useNoteMapOpen();
   // A view takes the place of the note list and the editor.
-  const filled = Boolean(view) || todosOpen;
+  const filled = Boolean(view) || page !== undefined;
   const panes = editorPanes(session);
   const split = panes.length > 1;
   const sizes =
@@ -295,6 +310,9 @@ export function NotesWorkspace({
         onActivateTab={actions.activateTab}
         onPinTab={(tab) => updateSession({ type: "pin", path: tab })}
         onCloseTab={(tab) => updateSession({ type: "close", path: tab })}
+        onCloseTabs={(tab, which) =>
+          updateSession({ type: "close-many", path: tab, which })
+        }
         onReorderTab={(from, to) => {
           if (!focused) focusPane();
           updateSession({ type: "reorder", from, to });
@@ -394,8 +412,8 @@ export function NotesWorkspace({
           <LeftSidebar
             selectedNav={nav}
             onSelectNav={(id) => {
-              if (id === TODOS_NAV) {
-                onOpenTodos?.();
+              if (isNotePage(id)) {
+                onOpenPage?.(id);
                 return;
               }
               setNav(id);
@@ -477,10 +495,10 @@ export function NotesWorkspace({
           />
         </div>
       ) : null}
-      {todosOpen && vaultId ? (
+      {page && vaultId ? (
         <div className="copper-note-view-pane">
           <WorkspaceTopBar
-            title="To-dos"
+            title={NOTE_PAGES[page]}
             canGoBack={false}
             canGoForward={false}
             firstVisible={session.leftCollapsed}
@@ -491,11 +509,25 @@ export function NotesWorkspace({
             }
             onSearch={onSearch}
           />
-          <TodosPane
-            vaultId={vaultId}
-            onOpen={(path) => actions.openPinned(path)}
-            onOpenIssue={onOpenIssue}
-          />
+          {page === TODOS_NAV ? (
+            <TodosPane
+              vaultId={vaultId}
+              onOpen={(path) => actions.openPinned(path)}
+              onOpenIssue={onOpenIssue}
+            />
+          ) : page === MAP_NAV ? (
+            <LinkMapPane
+              vaultId={vaultId}
+              selectedPath={selectedPath}
+              onOpen={(path) => actions.openPinned(path)}
+            />
+          ) : (
+            <PropertiesPage
+              vaultId={vaultId}
+              onRenameInViews={savedSearches?.renameProperty}
+              onOpen={(path) => actions.openPinned(path)}
+            />
+          )}
         </div>
       ) : null}
       {!filled && settings.navigationLayout === "note-list" ? (
@@ -575,6 +607,17 @@ export function NotesWorkspace({
             </div>
           ))}
         </div>
+        {noteMapOpen &&
+        vaultId &&
+        selectedPath &&
+        (activeIsMarkdown || activeFileKind === "canvas") ? (
+          <NoteMap
+            vaultId={vaultId}
+            path={selectedPath}
+            onOpen={actions.openPinned}
+            onClose={() => setNoteMap(false)}
+          />
+        ) : null}
       </div>
       {vaultId && (
         <PinnedPreviews
@@ -598,6 +641,7 @@ export function NotesWorkspace({
             path={selectedPath}
             onOpen={actions.openPinned}
             onDocumentInteraction={actions.pinActive}
+            onAllProperties={onOpenPage && (() => onOpenPage(PROPERTIES_NAV))}
           />
         </>
       ) : null}

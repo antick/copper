@@ -6,6 +6,11 @@ import {
   loadFirstCandidate,
   noteImageCandidates,
 } from "@/features/editor/note-image-path";
+import { collectSupportedFilePaths } from "@/features/file-tree/types";
+import {
+  journalLinkableNotes,
+  resolveNoteLink,
+} from "@/features/journal/journal-notes";
 import { copper } from "@/lib/copper";
 import { flushOpenDocuments } from "@/lib/copper/events";
 import {
@@ -16,11 +21,7 @@ import {
   noteTitle,
 } from "@/reader/export-document";
 
-export {
-  noteTitle,
-  stripFrontmatter,
-  wikiLinksToText,
-} from "@/reader/export-document";
+export { noteTitle, stripFrontmatter } from "@/reader/export-document";
 
 export type NoteExportFormat = ExportFormat;
 
@@ -38,10 +39,38 @@ export function buildNoteExport(vaultId: string, path: string, source: string) {
   return buildExportDocument(exportSource(vaultId, path, source));
 }
 
-function exportSource(vaultId: string, path: string, source: string) {
+/** Finds notes by name. The list of notes is read only when one is needed. */
+function noteFinder(vaultId: string) {
+  let notes: ReturnType<typeof journalLinkableNotes> | undefined;
+  return async (name: string) => {
+    notes ??= journalLinkableNotes(
+      ...(await Promise.all([
+        copper.files.tree(vaultId).then(collectSupportedFilePaths),
+        copper.search.notes(vaultId, "all"),
+      ])),
+    );
+    return resolveNoteLink(notes, name);
+  };
+}
+
+function exportSource(
+  vaultId: string,
+  path: string,
+  source: string,
+  find = noteFinder(vaultId),
+): Parameters<typeof buildExportDocument>[0] {
   return {
     title: noteTitle(path),
+    path,
     source,
+    note: async (name) => {
+      const target = await find(name).catch(() => undefined);
+      if (!target) return undefined;
+      const text = await readSource(vaultId, target).catch(() => undefined);
+      return text === undefined
+        ? undefined
+        : exportSource(vaultId, target, text, find);
+    },
     image: (ref: string) =>
       loadFirstCandidate(noteImageCandidates(path, ref), (target) =>
         vaultImageDataUrl(vaultId, target),

@@ -69,8 +69,11 @@ describe("format bar", () => {
     expect(text()).toBe(
       "Above\n\n| Column | Column |\n| --- | --- |\n|  |  |\n\nBelow",
     );
-    const { from, to } = view.state.selection.main;
-    expect(view.state.sliceDoc(from, to)).toBe("Column");
+    // The first title is selected, ready to be typed over.
+    expect(document.activeElement?.tagName).toBe("TH");
+    expect(window.getSelection()?.toString()).toBe("Column");
+    await userEvent.click(button("Bold"));
+    expect(text()).toContain("| **Column** | Column |");
   });
 
   it("is one stop for Tab, with arrow keys inside and Escape back", async () => {

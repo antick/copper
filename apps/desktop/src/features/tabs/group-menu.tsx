@@ -8,11 +8,13 @@ export function GroupMenu({
   group,
   groups,
   change,
+  close,
   children,
 }: {
   group?: TabGroup;
   groups: TabGroup[];
   change: (next?: TabGroup) => void;
+  close?: { tab: () => void; others?: () => void; right?: () => void };
   children: ReactElement;
 }) {
   const [open, setOpen] = useState(false);
@@ -25,6 +27,31 @@ export function GroupMenu({
         <ContextMenu.Trigger asChild>{children}</ContextMenu.Trigger>
         <ContextMenu.Portal>
           <ContextMenu.Content className="copper-menu">
+            {close ? (
+              <>
+                <ContextMenu.Item
+                  className="copper-menu-item"
+                  onSelect={close.tab}
+                >
+                  Close
+                </ContextMenu.Item>
+                <ContextMenu.Item
+                  className="copper-menu-item"
+                  disabled={!close.others}
+                  onSelect={close.others}
+                >
+                  Close others
+                </ContextMenu.Item>
+                <ContextMenu.Item
+                  className="copper-menu-item"
+                  disabled={!close.right}
+                  onSelect={close.right}
+                >
+                  Close tabs to the right
+                </ContextMenu.Item>
+                <ContextMenu.Separator className="copper-menu-separator" />
+              </>
+            ) : null}
             <ContextMenu.Item
               className="copper-menu-item"
               onSelect={() => {

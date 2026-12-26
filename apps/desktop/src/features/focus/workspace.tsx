@@ -6,6 +6,7 @@ import {
   Headphones,
   History,
   Link2,
+  ListOrdered,
   Maximize2,
   Minimize2,
   PanelLeft,
@@ -29,10 +30,17 @@ import {
 import { useTaskIssues, useTaskProjects } from "@/features/tasks/queries";
 import {
   breakMinutes,
+  chosenPreset,
+  type EndSound,
+  endSounds,
   free,
   type Timer as Interval,
   modes,
+  nextStep,
+  type Progress,
+  progress,
 } from "../../../shared/focus";
+import { FocusPlans } from "./plans";
 import {
   clock,
   day,
@@ -43,6 +51,8 @@ import {
   views,
 } from "./provider";
 import { Insights, Log } from "./reports";
+import { playEnd } from "./sound";
+import { Timeline } from "./timeline";
 
 const icons = [Timer, CalendarDays, ChartNoAxesColumn, History, Settings];
 export function FocusWorkspace({
@@ -184,10 +194,21 @@ function TimerView({
   if (!f) return null;
   const { d, completed } = f,
     mode = t?.mode ?? d.preferredMode ?? "Pomodoro";
+  const at =
+    mode === "Pomodoro"
+      ? progress(d, completed?.mode === "Pomodoro" ? completed : null)
+      : null;
+  const plan = t
+    ? Boolean(t.step)
+    : Boolean(completed?.step ?? chosenPreset(d));
+  const following = completed && !t ? nextStep(d, completed) : null;
   const limit =
     t?.limit ??
-    (mode === "Pomodoro" ? d.minutes : mode === "Countdown" ? d.countdown : 0) *
-      60;
+    (mode === "Pomodoro"
+      ? ((plan ? (following ?? at?.steps[0])?.minutes : undefined) ?? d.minutes)
+      : mode === "Countdown"
+        ? d.countdown
+        : 0) * 60;
   const target =
     targets.find((x) => x.key === key) ??
     (label.trim()
@@ -212,7 +233,18 @@ function TimerView({
           ))}
         </div>
       )}
-      <Dial t={t} limit={limit} mode={mode} round={d.round} />
+      <Dial
+        t={t}
+        limit={limit}
+        mode={mode}
+        round={d.round}
+        plan={
+          plan && at
+            ? { ...at, index: Math.min(at.index, at.steps.length - 1) }
+            : null
+        }
+      />
+      {at ? <Timeline t={t} {...at} /> : null}
       {t ? (
         <strong className="focus-current">{t.label}</strong>
       ) : (
@@ -257,7 +289,28 @@ function TimerView({
               />
             )}
           </div>
-          {mode !== "Stopwatch" && (
+          {mode === "Pomodoro" && d.presets?.length ? (
+            <label className="focus-picker focus-plan-picker">
+              <ListOrdered size={15} />
+              <span>{chosenPreset(d)?.name || "Pomodoro"}</span>
+              <ChevronDown size={12} />
+              <select
+                aria-label="Plan"
+                value={chosenPreset(d)?.id ?? ""}
+                onChange={(e) =>
+                  f.save({ preset: e.target.value || undefined })
+                }
+              >
+                <option value="">Pomodoro</option>
+                {d.presets.map(({ id, name }) => (
+                  <option key={id} value={id}>
+                    {name || "Plan without a name"}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          {mode !== "Stopwatch" && !(mode === "Pomodoro" && plan) && (
             <Minutes field={mode === "Countdown" ? "countdown" : "minutes"} />
           )}
         </div>
@@ -275,7 +328,18 @@ function TimerView({
         <button
           type="button"
           className="focus-primary"
-          onClick={() => (t ? f.pause() : f.start(target, mode))}
+          onClick={() => {
+            if (t) f.pause();
+            // The dial shows the next step of the plan, so that one starts.
+            else if (
+              plan &&
+              mode === "Pomodoro" &&
+              completed?.step &&
+              following
+            )
+              f.next(target.key === free.key ? undefined : target);
+            else f.start(target, mode);
+          }}
         >
           {t?.since ? <Pause size={16} /> : <Play size={16} />}
           {t ? (t.since ? "Pause" : "Resume") : "Start"}
@@ -292,21 +356,25 @@ function TimerView({
       </div>
       {completed && !t && (
         <div className="focus-row focus-complete" role="status">
-          {completed.break
-            ? "Break complete"
-            : f.saved
-              ? "Session saved"
-              : "Session complete"}
-          {!completed.break && completed.mode === "Pomodoro" && (
-            <button type="button" onClick={f.rest}>
-              Take {breakMinutes(d)} min break
+          {completed.step && !following
+            ? "Plan complete"
+            : completed.break
+              ? "Break complete"
+              : f.saved
+                ? "Session saved"
+                : "Session complete"}
+          {following && (completed.step || following.kind === "break") && (
+            <button type="button" onClick={() => f.next()}>
+              {following.kind === "break"
+                ? `Take ${following.minutes} min break`
+                : `Start ${following.minutes} min of focus`}
             </button>
           )}
           <button
             type="button"
             onClick={() => f.start(completed, completed.mode, completed.limit)}
           >
-            Start next
+            {completed.step ? "Start plan again" : "Start next"}
           </button>
         </div>
       )}
@@ -326,7 +394,13 @@ function TimerView({
               ))}
             </select>
           </label>
-          {mode === "Pomodoro" && (
+          {mode === "Pomodoro" && plan ? (
+            <button type="button" onClick={() => f.open("Settings")}>
+              <ListOrdered size={15} />
+              Edit plans
+            </button>
+          ) : null}
+          {mode === "Pomodoro" && !plan && (
             <button type="button" onClick={() => f.open("Settings")}>
               <Coffee size={15} />
               {breakMinutes(
@@ -397,6 +471,76 @@ function Preferences() {
           ),
         )}
       </SettingsSection>
+      <FocusPlans />
+      <SettingsSection title="Steps">
+        {(["breaks", "focus"] as const).map((field) => {
+          const label =
+            field === "breaks"
+              ? "Start breaks automatically"
+              : "Start focus automatically";
+          const automatic = f.d.automatic ?? { breaks: false, focus: false };
+          return (
+            <SettingsRow
+              key={field}
+              label={label}
+              description={
+                field === "breaks"
+                  ? "A break starts when a focus step ends"
+                  : "Focus starts when a break ends. Its time counts in your totals"
+              }
+              control={
+                <SettingsSwitch
+                  label={label}
+                  checked={automatic[field]}
+                  onCheckedChange={(checked) =>
+                    f.save({ automatic: { ...automatic, [field]: checked } })
+                  }
+                />
+              }
+            />
+          );
+        })}
+        {(["step", "plan"] as const).map((field) => {
+          const label =
+            field === "step" ? "Sound after a step" : "Sound after a plan";
+          const sounds = f.d.endSounds ?? { step: "Off", plan: "Off" };
+          return (
+            <SettingsRow
+              key={field}
+              label={label}
+              control={
+                <span className="focus-sound">
+                  <select
+                    aria-label={label}
+                    value={sounds[field]}
+                    onChange={(e) =>
+                      f.save({
+                        endSounds: {
+                          ...sounds,
+                          [field]: e.target.value as EndSound,
+                        },
+                      })
+                    }
+                  >
+                    {endSounds.map((name) => (
+                      <option key={name}>{name}</option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="copper-text-button"
+                    aria-label={`Listen to ${label.toLowerCase()}`}
+                    disabled={sounds[field] === "Off"}
+                    onClick={() => playEnd(sounds[field])}
+                  >
+                    Listen
+                  </button>
+                </span>
+              }
+            />
+          );
+        })}
+      </SettingsSection>
       <SettingsSection title="Integrations">
         {(["notify", "journal"] as const).map((field, i) => {
           const label = [
@@ -444,11 +588,13 @@ function Dial({
   limit,
   mode,
   round,
+  plan,
 }: {
   t: Interval | null;
   limit: number;
   mode: Interval["mode"];
   round: number;
+  plan: Progress | null;
 }) {
   const n = useTime(t);
   return (
@@ -460,16 +606,18 @@ function Dial({
     >
       <div>
         <span className="focus-phase">
-          {t?.break
-            ? "Break"
-            : mode === "Pomodoro"
-              ? `Focus · ${(round % 4) + 1} of 4`
-              : mode}
+          {plan
+            ? `${plan.steps[plan.index].kind === "break" ? "Break" : "Focus"} · ${plan.index + 1} of ${plan.steps.length}`
+            : t?.break
+              ? "Break"
+              : mode === "Pomodoro"
+                ? `Focus · ${(round % 4) + 1} of 4`
+                : mode}
         </span>
         <strong role="timer">{clock(limit, n)}</strong>
         {t && !t.since ? (
           <span>Paused</span>
-        ) : mode === "Pomodoro" && !t?.break ? (
+        ) : mode === "Pomodoro" && !t?.break && !plan ? (
           <div className="focus-rounds" aria-hidden="true">
             {[0, 1, 2, 3].map((i) => (
               <i key={i} data-filled={i <= round % 4} />

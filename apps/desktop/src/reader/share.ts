@@ -1,12 +1,7 @@
+import { downloadBlob } from "../lib/download";
+import { pictureData, withPictureData } from "../lib/picture-data";
 import type { ExportFormat } from "./export-document";
 
-function download(name: string, blob: Blob) {
-  const link = document.createElement("a");
-  link.download = name;
-  link.href = URL.createObjectURL(blob);
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-}
 export async function share(
   action: string,
   article: HTMLElement,
@@ -21,20 +16,26 @@ export async function share(
   if (action === "Save PDF") return window.print();
   const base = name.replace(/\.(md|markdown)$/i, "");
   const copy = article.cloneNode(true) as HTMLElement;
-  for (const button of copy.querySelectorAll("button")) button.remove();
+  // A copy is not loaded, so its pictures come from the ones on screen.
+  const shown = article.querySelectorAll("img");
+  copy.querySelectorAll("img").forEach((picture, index) => {
+    if (!picture.src.startsWith("blob:")) return;
+    const data = pictureData(shown[index]);
+    if (data) picture.src = data;
+    else picture.removeAttribute("src");
+  });
+  for (const answer of copy.querySelectorAll(".calc-answer"))
+    answer.replaceWith(` = ${answer.textContent}`);
+  for (const extra of copy.querySelectorAll(
+    "button,.reader-lines,.diagram-problem[hidden],.diagram-source[hidden]",
+  ))
+    extra.remove();
+  for (const picture of copy.querySelectorAll(".reader-picture"))
+    picture.replaceWith(...picture.childNodes);
   for (const section of copy.querySelectorAll(".reader-section"))
     section.replaceWith(...section.childNodes);
   for (const img of copy.querySelectorAll("img")) {
     img.removeAttribute("data-local");
-    if (img.src.startsWith("blob:")) {
-      const bytes = await (await fetch(img.src)).blob();
-      img.src = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.onerror = reject;
-        reader.readAsDataURL(bytes);
-      });
-    }
   }
   const html = copy.innerHTML;
   const plain = copy.textContent ?? "";
@@ -53,9 +54,9 @@ export async function share(
         }),
       ]);
     case "Save Markdown":
-      return download(name, new Blob([source], { type: "text/markdown" }));
+      return downloadBlob(name, new Blob([source], { type: "text/markdown" }));
     case "Save HTML":
-      return download(
+      return downloadBlob(
         `${base}.html`,
         new Blob(
           [
@@ -69,19 +70,24 @@ export async function share(
       return window.print();
     default: {
       const { toBlob } = await import("html-to-image");
+      const { missing, restore } = withPictureData(article);
       const blob = await toBlob(article, {
         backgroundColor:
           getComputedStyle(article).getPropertyValue("--editor-bg"),
-        filter: (n) => n.nodeName !== "BUTTON",
+        filter: (n) =>
+          !missing.has(n) &&
+          (n.nodeName !== "BUTTON" ||
+            (n as Element).classList.contains("calc-answer")) &&
+          !(n instanceof HTMLElement && n.classList.contains("diagram-tools")),
         pixelRatio: 1,
         skipFonts: true,
-      });
+      }).finally(restore);
       if (!blob) throw Error("Image export failed");
       if (action === "Image")
         return navigator.clipboard.write([
           new ClipboardItem({ "image/png": blob }),
         ]);
-      download(`${base}.png`, blob);
+      downloadBlob(`${base}.png`, blob);
     }
   }
 }

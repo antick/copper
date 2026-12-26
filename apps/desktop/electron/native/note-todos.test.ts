@@ -7,6 +7,7 @@ import {
   findTodos,
   isDay,
   parseTodo,
+  replaceTodo,
 } from "../../shared/note-todos";
 import { indexFilePath, indexVault } from "./index/indexer";
 import { changeNoteTodo, listNoteTodos, todoToIssue } from "./note-todos";
@@ -53,6 +54,24 @@ describe("reading to-dos", () => {
     expect(parseTodo("- [ ]  ", 1)).toBeNull();
     expect(parseTodo("- [link](x)", 1)).toBeNull();
     expect(isDay("2028-02-29")).toBe(true);
+  });
+
+  it("keeps a block id at the end of its line", () => {
+    const raw = "- [ ] Call Ann ^abc123\r";
+    expect(parseTodo(raw, 1)?.text).toBe("Call Ann");
+    const planned = changeTodoLine(raw, { due: "2027-01-02", priority: "low" });
+    expect(planned).toBe(
+      "- [ ] Call Ann [due:: 2027-01-02] [priority:: low] ^abc123\r",
+    );
+    expect(parseTodo(planned, 1)).toMatchObject({
+      text: "Call Ann",
+      due: "2027-01-02",
+      priority: "low",
+    });
+    expect(changeTodoLine(planned, { due: null, priority: null })).toBe(raw);
+    expect(replaceTodo(raw, "Call Ann (X-1)")).toBe(
+      "- Call Ann (X-1) ^abc123\r",
+    );
   });
 
   it("skips properties, code and task boards", () => {

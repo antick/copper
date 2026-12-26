@@ -1,3 +1,4 @@
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
   Background,
   type Connection,
@@ -15,11 +16,14 @@ import {
 import "@xyflow/react/dist/style.css";
 import {
   Circle,
+  CopyPlus,
   Diamond,
   Eraser,
   FilePlus,
   Frame,
+  ImageDown,
   Link as LinkIcon,
+  Magnet,
   MousePointer2,
   Pencil,
   Redo2,
@@ -33,12 +37,22 @@ import {
   memo,
   type PointerEvent as ReactPointerEvent,
   useCallback,
+  useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
 } from "react";
+import { showNotice } from "@/components/shell/notice";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
+import { childPlace, siblingPlace } from "@/features/boards/board-branch";
+import {
+  boundsOf,
+  cloneCards,
+  copyCards,
+  readCards,
+} from "@/features/boards/board-clipboard";
 import { boardEdgeTypes } from "@/features/boards/board-edge";
 import {
   type BoardEdge,
@@ -49,11 +63,17 @@ import {
   toFlowEdges,
   toFlowNodes,
 } from "@/features/boards/board-flow";
+import { alignBox, type Box, type Guide } from "@/features/boards/board-guides";
+import {
+  BOARD_ITEM_EVENT,
+  takeBoardItem,
+} from "@/features/boards/board-item-requests";
 import {
   type BoardActions,
   BoardActionsContext,
   boardNodeTypes,
 } from "@/features/boards/board-nodes";
+import { boardPicture, pictureArea } from "@/features/boards/board-picture";
 import { FilePickerDialog } from "@/features/boards/file-picker-dialog";
 import {
   type CanvasDocument,
@@ -83,11 +103,27 @@ import {
   withoutHiddenFolders,
 } from "@/features/file-tree/types";
 import { useSettings } from "@/features/settings/settings-provider";
+import { downloadBlob } from "@/lib/download";
+import { fileStem } from "@/lib/paths";
 import { safeExternalUrl } from "@/lib/safe-url";
 
 import "./board.css";
 
 type Tool = "select" | "pen" | "eraser";
+
+const SNAP_KEY = "copper:board-snap";
+const SNAP_GRID: [number, number] = [12, 12];
+/** Distance on screen at which a card jumps into line with another one. */
+const SNAP_WITHIN = 7;
+
+const boxOf = (node: BoardNode): Box => ({
+  ...node.position,
+  width: node.measured?.width ?? node.width ?? 0,
+  height: node.measured?.height ?? node.height ?? 0,
+});
+const isWriting = (target: EventTarget) =>
+  target instanceof Element &&
+  target.closest("input, textarea, [contenteditable]") !== null;
 
 const CARD_SIZES: Record<string, { width: number; height: number }> = {
   text: { width: 240, height: 120 },
@@ -259,6 +295,14 @@ function BoardCanvas({
     [tree.data, hiddenFolders],
   );
   const readOnly = saveState === "conflict";
+  const [snap, setSnap] = useState(
+    () => localStorage.getItem(SNAP_KEY) !== "off",
+  );
+  const [guides, setGuides] = useState<Guide[]>([]);
+  /** A pointer moves cards. The arrow keys must not stick to other cards. */
+  const dragging = useRef(false);
+  const pointer = useRef<{ x: number; y: number } | null>(null);
+  const [drawingPicture, setDrawingPicture] = useState(false);
 
   const setNodes = useCallback((next: BoardNode[]) => {
     nodesRef.current = next;
@@ -341,6 +385,37 @@ function BoardCanvas({
       ) as Extract<(typeof list)[number], { type: "position" }>[];
       const moving = new Set(moves.map((change) => change.id));
       let next = changes.applyTo(before);
+      if (dragging.current && moves.length) {
+        const carried = new Set(
+          next
+            .filter(({ id, type }) => type === "group" && moving.has(id))
+            .flatMap((group) =>
+              groupMoves.current.has(group.id)
+                ? [...(groupMoves.current.get(group.id)?.members.keys() ?? [])]
+                : cardsInside(group, before),
+            ),
+        );
+        const found = alignBox(
+          boundsOf(next.filter(({ id }) => moving.has(id)).map(boxOf)),
+          next
+            .filter(({ id }) => !moving.has(id) && !carried.has(id))
+            .map(boxOf),
+          snap ? SNAP_WITHIN / flow.getZoom() : 0.5,
+        );
+        if (snap && (found.x || found.y))
+          next = next.map((node) =>
+            moving.has(node.id)
+              ? {
+                  ...node,
+                  position: {
+                    x: node.position.x + found.x,
+                    y: node.position.y + found.y,
+                  },
+                }
+              : node,
+          );
+        setGuides(moves.some((move) => move.dragging) ? found.guides : []);
+      }
       for (const { id, dragging } of moves) {
         const group = before.find((node) => node.id === id);
         if (group?.type !== "group") continue;
@@ -382,7 +457,7 @@ function BoardCanvas({
       );
       if (finished) commit();
     },
-    [commit, setNodes],
+    [commit, flow, setNodes, snap],
   );
 
   const onEdgesChange = useCallback(
@@ -439,6 +514,22 @@ function BoardCanvas({
       commit();
     },
     [commit, setEdges],
+  );
+
+  /** Adds cards and arrows as one undo step and selects the cards. */
+  const insert = useCallback(
+    (cards: Pick<CanvasDocument, "nodes" | "edges">) => {
+      setNodes([
+        ...nodesRef.current.map((node) => ({ ...node, selected: false })),
+        ...toFlowNodes(cards).map((node) => ({ ...node, selected: true })),
+      ]);
+      setEdges([
+        ...edgesRef.current.map((edge) => ({ ...edge, selected: false })),
+        ...toFlowEdges(cards),
+      ]);
+      commit();
+    },
+    [commit, setEdges, setNodes],
   );
 
   const viewportCenter = useCallback(() => {
@@ -601,6 +692,185 @@ function BoardCanvas({
     removeItems(selected(nodesRef.current), selected(edgesRef.current));
   };
 
+  /** Selected cards, with the ones in selected groups. */
+  const chosenCards = () => {
+    const selected = nodesRef.current.filter((node) => node.selected);
+    return new Set([
+      ...selected.map(({ id }) => id),
+      ...selected
+        .filter(({ type }) => type === "group")
+        .flatMap((group) => cardsInside(group, nodesRef.current)),
+    ]);
+  };
+  const copied = () =>
+    copyCards(
+      toCanvasDocument(base.current, nodesRef.current, edgesRef.current),
+      chosenCards(),
+    );
+
+  const duplicate = () => {
+    const cards = readCards(copied() ?? "");
+    if (cards) insert(cloneCards(cards, { x: 24, y: 24 }));
+  };
+
+  /** Menus and dialogs of the board send their events here too. */
+  const isElsewhere = (target: EventTarget) =>
+    !frame.current?.contains(target as Node);
+
+  function onCopy(event: React.ClipboardEvent, cut = false) {
+    if (isElsewhere(event.target)) return;
+    if (isWriting(event.target) || (cut && readOnly)) return;
+    // Marked words in a card are what the user wants.
+    if (window.getSelection()?.toString()) return;
+    const text = copied();
+    if (!text) return;
+    event.preventDefault();
+    event.clipboardData.setData("text/plain", text);
+    if (cut) removeItems(chosenCards(), new Set());
+  }
+
+  function onPaste(event: React.ClipboardEvent) {
+    if (isElsewhere(event.target)) return;
+    if (isWriting(event.target) || readOnly) return;
+    const text = event.clipboardData.getData("text/plain");
+    if (!text.trim()) return;
+    event.preventDefault();
+    const at = pointer.current
+      ? flow.screenToFlowPosition(pointer.current)
+      : viewportCenter();
+    const cards = readCards(text);
+    if (!cards) {
+      addCard(
+        { type: "text", text: text.trim(), ...CARD_SIZES.text } as Omit<
+          CanvasNode,
+          "id" | "x" | "y"
+        >,
+        at,
+      );
+      return;
+    }
+    const { x, y, width, height } = boundsOf(cards.nodes);
+    insert(
+      cloneCards(cards, {
+        x: at.x - x - width / 2,
+        y: at.y - y - height / 2,
+      }),
+    );
+  }
+
+  /** Adds a card to write on: below another one's parent, or as its child. */
+  const addBranch = (from: BoardNode, kind: "child" | "sibling") => {
+    const parent =
+      kind === "child"
+        ? from.id
+        : edgesRef.current.find((edge) => edge.target === from.id)?.source;
+    const others = nodesRef.current
+      .filter(({ type }) => type !== "group")
+      .map(boxOf);
+    const id = newId();
+    const place = (kind === "child" ? childPlace : siblingPlace)(
+      boxOf(from),
+      others,
+    );
+    insert({
+      nodes: [
+        {
+          ...place,
+          id,
+          type: "text",
+          text: "",
+          x: Math.round(place.x),
+          y: Math.round(place.y),
+        },
+      ],
+      edges: parent
+        ? [
+            {
+              id: newId(),
+              fromNode: parent,
+              toNode: id,
+              fromSide: "right",
+              toSide: "left",
+              toEnd: "none",
+            },
+          ]
+        : [],
+    });
+    setEditing(id);
+  };
+
+  const takePicture = async (how: "copy" | "png" | "svg") => {
+    const area = pictureArea(nodesRef.current.map(boxOf), strokesRef.current);
+    if (!area || !frame.current) {
+      showNotice({ text: "There is nothing on this board yet." });
+      return;
+    }
+    // Frames around selected cards are not part of the picture.
+    const before = nodesRef.current;
+    setDrawingPicture(true);
+    setNodes(before.map((node) => ({ ...node, selected: false })));
+    try {
+      await new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      );
+      const blob = await boardPicture(
+        frame.current,
+        area,
+        how === "svg" ? "svg" : "png",
+      );
+      if (how === "copy") {
+        await navigator.clipboard.write([
+          new ClipboardItem({ "image/png": blob }),
+        ]);
+        showNotice({ text: "Board copied as a picture." });
+      } else downloadBlob(`${fileStem(path)}.${how}`, blob);
+    } catch (cause) {
+      showNotice({
+        text: `Couldn’t make the picture: ${cause instanceof Error ? cause.message : String(cause)}`,
+      });
+    } finally {
+      const selected = new Set(
+        before.filter((node) => node.selected).map(({ id }) => id),
+      );
+      setNodes(
+        nodesRef.current.map((node) =>
+          selected.has(node.id) ? { ...node, selected: true } : node,
+        ),
+      );
+      setDrawingPicture(false);
+    }
+  };
+
+  // Vault search and links can ask for a card.
+  const showItem = useEffectEvent(() => {
+    const id = takeBoardItem(vaultId, path);
+    if (!id) return;
+    const edge = edgesRef.current.find((item) => item.id === id);
+    const ids = edge ? [edge.source, edge.target] : [id];
+    if (!nodesRef.current.some((node) => ids.includes(node.id))) return;
+    setNodes(
+      nodesRef.current.map((node) => ({
+        ...node,
+        selected: ids.includes(node.id),
+      })),
+    );
+    void flow.fitView({
+      nodes: ids.map((node) => ({ id: node })),
+      maxZoom: 1,
+      padding: 0.6,
+    });
+  });
+  useEffect(() => {
+    // The first view of the whole board comes before this.
+    const timer = window.setTimeout(() => showItem(), 80);
+    const show = () => showItem();
+    window.addEventListener(BOARD_ITEM_EVENT, show);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener(BOARD_ITEM_EVENT, show);
+    };
+  }, []);
+
   const actions = useMemo<
     BoardActions & {
       updateEdgeLabel: (id: string, label: string, live?: boolean) => void;
@@ -728,19 +998,43 @@ function BoardCanvas({
 
   const onKeyDown = (event: React.KeyboardEvent) => {
     const target = event.target as HTMLElement;
+    if (isElsewhere(target)) return;
     if (target.closest("input, textarea")) return;
     // Enter on a link in a card follows that link.
     if (event.key === "Enter" && target.closest("a[href]")) return;
     const item = target.closest<HTMLElement>(
       ".react-flow__node, .react-flow__edge",
     );
+    const mod = event.metaKey || event.ctrlKey;
+    const branch =
+      event.key === "Tab" && !event.shiftKey
+        ? "child"
+        : event.key === "Enter" && event.shiftKey
+          ? "sibling"
+          : null;
+    if (branch && !mod && !event.altKey && !readOnly) {
+      const selected = nodesRef.current.filter((node) => node.selected);
+      const [card] = selected;
+      // Without a card the Tab key goes to the next control as usual.
+      if (
+        selected.length === 1 &&
+        card.type !== "group" &&
+        !target.closest(".copper-board-toolbar, .react-flow__controls")
+      ) {
+        event.preventDefault();
+        addBranch(card, branch);
+        return;
+      }
+    }
     if (event.key === "Enter" && item?.dataset.id) {
       event.preventDefault();
       activate(item.dataset.id);
       return;
     }
-    const mod = event.metaKey || event.ctrlKey;
-    if (mod && event.key.toLowerCase() === "z") {
+    if (mod && event.key.toLowerCase() === "d" && !event.shiftKey) {
+      event.preventDefault();
+      if (!readOnly) duplicate();
+    } else if (mod && event.key.toLowerCase() === "z") {
       event.preventDefault();
       if (readOnly) return;
       if (event.shiftKey) redo();
@@ -783,7 +1077,22 @@ function BoardCanvas({
   return (
     <BoardActionsContext.Provider value={actions}>
       {/* Keyboard shortcuts for the whole board. */}
-      <div className="copper-board" ref={frame} onKeyDown={onKeyDown}>
+      <div
+        className="copper-board"
+        ref={frame}
+        // Clicking between cards keeps the keys on the board.
+        tabIndex={-1}
+        onKeyDown={onKeyDown}
+        onCopy={onCopy}
+        onCut={(event) => onCopy(event, true)}
+        onPaste={onPaste}
+        onPointerMove={(event) => {
+          pointer.current = { x: event.clientX, y: event.clientY };
+        }}
+        onPointerLeave={() => {
+          pointer.current = null;
+        }}
+      >
         <ReactFlow<BoardNode, BoardEdge>
           nodes={nodes}
           edges={edges}
@@ -792,6 +1101,27 @@ function BoardCanvas({
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
           onConnect={onConnect}
+          snapToGrid={snap}
+          snapGrid={SNAP_GRID}
+          onNodeDragStart={() => {
+            dragging.current = true;
+          }}
+          onNodeDragStop={() => {
+            // The last move can come right after this.
+            window.setTimeout(() => {
+              dragging.current = false;
+              setGuides([]);
+            });
+          }}
+          onSelectionDragStart={() => {
+            dragging.current = true;
+          }}
+          onSelectionDragStop={() => {
+            window.setTimeout(() => {
+              dragging.current = false;
+              setGuides([]);
+            });
+          }}
           // Handled here, so cards and their arrows are one undo step.
           onBeforeDelete={async ({ nodes: cards, edges: arrows }) => {
             removeItems(
@@ -807,7 +1137,7 @@ function BoardCanvas({
           proOptions={{ hideAttribution: true }}
           ariaLabelConfig={{
             "node.a11yDescription.default":
-              "Press Enter to write on the card or open its file, Space to select it, arrow keys to move it, and Delete to remove it.",
+              "Press Enter to write on the card or open its file, Space to select it, arrow keys to move it, Tab to add a connected card, Shift and Enter to add one beside it, and Delete to remove it.",
             "edge.a11yDescription.default":
               "Press Enter to label the arrow, Space to select it, and Delete to remove it.",
           }}
@@ -834,6 +1164,18 @@ function BoardCanvas({
                 <StrokeShape key={stroke.id} stroke={stroke} />
               ))}
             </svg>
+            {guides.length ? (
+              <svg className="copper-board-guides" aria-hidden="true">
+                {guides.map(({ axis, at, from, to }) => (
+                  <line
+                    key={`${axis}${at}`}
+                    {...(axis === "x"
+                      ? { x1: at, x2: at, y1: from, y2: to }
+                      : { x1: from, x2: to, y1: at, y2: at })}
+                  />
+                ))}
+              </svg>
+            ) : null}
           </ViewportPortal>
           <Panel
             position="top-left"
@@ -892,6 +1234,56 @@ function BoardCanvas({
               ))}
             </div>
             <span className="copper-board-divider" />
+            <Tooltip content="Snap to the grid and other cards" side="bottom">
+              <IconButton
+                label="Snap to the grid and other cards"
+                aria-pressed={snap}
+                className={snap ? "copper-board-tool-active" : undefined}
+                onClick={() => {
+                  setSnap(!snap);
+                  localStorage.setItem(SNAP_KEY, snap ? "off" : "on");
+                }}
+              >
+                <Magnet size={15} />
+              </IconButton>
+            </Tooltip>
+            {action(
+              "Duplicate selected",
+              <CopyPlus size={15} />,
+              duplicate,
+              !nodes.some((node) => node.selected),
+            )}
+            <DropdownMenu.Root>
+              <Tooltip content="Board as a picture" side="bottom">
+                <DropdownMenu.Trigger asChild>
+                  <IconButton
+                    label="Board as a picture"
+                    disabled={drawingPicture}
+                  >
+                    <ImageDown size={15} />
+                  </IconButton>
+                </DropdownMenu.Trigger>
+              </Tooltip>
+              <DropdownMenu.Portal>
+                <DropdownMenu.Content className="copper-menu" align="end">
+                  {(
+                    [
+                      ["copy", "Copy as picture"],
+                      ["png", "Save as PNG…"],
+                      ["svg", "Save as SVG…"],
+                    ] as const
+                  ).map(([how, label]) => (
+                    <DropdownMenu.Item
+                      key={how}
+                      className="copper-menu-item"
+                      onSelect={() => void takePicture(how)}
+                    >
+                      {label}
+                    </DropdownMenu.Item>
+                  ))}
+                </DropdownMenu.Content>
+              </DropdownMenu.Portal>
+            </DropdownMenu.Root>
             {action(
               "Delete selected",
               <Trash2 size={15} />,

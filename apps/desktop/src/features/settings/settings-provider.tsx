@@ -14,9 +14,11 @@ import {
   normalizeSettings,
 } from "@/lib/copper/settings";
 import { type ColorThemeId, DEFAULT_LIGHT_THEME } from "@/lib/copper/themes";
+import { accentVariables } from "../../../shared/accent-color";
 
 export type EffectiveTheme = "light" | "dark";
 
+const ACCENT_VARIABLES = Object.keys(accentVariables("#000000", "#ffffff"));
 const SYSTEM_DARK_QUERY = "(prefers-color-scheme: dark)";
 const SettingsContext = createContext<CopperSettings>(defaultSettings);
 const EffectiveThemeContext = createContext<EffectiveTheme>("light");
@@ -48,6 +50,21 @@ export function resolveEffectiveColorTheme(
   return effectiveTheme === "dark" ? settings.darkTheme : settings.lightTheme;
 }
 
+/** Puts the chosen accent over the colors of the theme that is on. */
+function applyAccent(root: HTMLElement, accent: string) {
+  for (const name of ACCENT_VARIABLES) root.style.removeProperty(name);
+  const background = getComputedStyle(root)
+    .getPropertyValue("--editor-bg")
+    .trim();
+  if (accent && /^#[0-9a-f]{6}$/i.test(background))
+    for (const [name, value] of Object.entries(
+      accentVariables(accent, background),
+    ))
+      root.style.setProperty(name, value);
+  // Drawings that hold colors follow this attribute.
+  root.setAttribute("data-accent", accent);
+}
+
 export function applySettings(
   settings: CopperSettings,
   systemDark = systemPrefersDark(),
@@ -60,6 +77,7 @@ export function applySettings(
   );
   root.setAttribute("data-theme", effectiveTheme);
   root.setAttribute("data-color-theme", effectiveColorTheme);
+  applyAccent(root, settings.accentColor);
   root.style.setProperty("--editor-font-size", `${settings.fontSize}px`);
   root.style.setProperty(
     "--editor-font-family",

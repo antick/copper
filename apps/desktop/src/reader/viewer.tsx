@@ -29,6 +29,12 @@ type Tab = ViewerDocument & {
   conflict?: boolean;
   anchor?: string;
 };
+/** The file beside this one that a wiki link names. */
+function wikiFile(target: string) {
+  const [name, ...heading] = target.split("#");
+  const file = /\.[a-z\d]{1,8}$/i.test(name) ? name : `${name}.md`;
+  return [encodeURI(file), ...heading.map(encodeURIComponent)].join("#");
+}
 function Viewer() {
   const [tabs, set] = useState<Tab[]>([]);
   const [id, activate] = useState("");
@@ -312,6 +318,10 @@ function Viewer() {
             }}
             image={(path) => request("image", tab.id, path)}
             link={(path) => void request("link", tab.id, path).catch(fail)}
+            wiki={(target) =>
+              void request("link", tab.id, wikiFile(target)).catch(fail)
+            }
+            showProperties
             issue={(text) => void request("issue", tab.id, text).catch(fail)}
           />
         )

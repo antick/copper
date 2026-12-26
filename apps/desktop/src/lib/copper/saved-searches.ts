@@ -1,4 +1,6 @@
 import {
+  DEFAULT_COLUMNS,
+  DEFAULT_GROUP,
   type NoteFilter,
   type NoteView,
   normalizeNoteView,
@@ -87,4 +89,37 @@ export function renameSearchFolders(
       ? { ...search, filters: search.filters.map(rename) }
       : search,
   );
+}
+
+/** Fields that Copper works out itself, whatever a property is called. */
+const OWN_FIELDS = new Set(["folder", "updated"]);
+
+/** Makes a view use the new name of a property. Others stay the same object. */
+export function renameSearchProperty(
+  search: SavedSearch,
+  from: string,
+  to: string,
+): SavedSearch {
+  if (OWN_FIELDS.has(from)) return search;
+  const { view, groupBy, sortBy, columns, filters } = search;
+  const next: SavedSearch = { ...search };
+  // A view without its own choice shows the default properties.
+  if ((groupBy ?? (view === "board" ? DEFAULT_GROUP : undefined)) === from)
+    next.groupBy = to;
+  if (sortBy === from) next.sortBy = to;
+  const shown = columns ?? (view === "table" ? DEFAULT_COLUMNS : []);
+  if (shown.includes(from))
+    next.columns = [
+      ...new Set(shown.map((name) => (name === from ? to : name))),
+    ];
+  if (filters?.some(({ property }) => property === from))
+    next.filters = filters.map((filter) =>
+      filter.property === from ? { ...filter, property: to } : filter,
+    );
+  return next.groupBy === groupBy &&
+    next.sortBy === sortBy &&
+    next.columns === columns &&
+    next.filters === filters
+    ? search
+    : next;
 }

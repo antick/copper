@@ -1,3 +1,5 @@
+import { BLOCK_ID, wikiLinkLabel } from "../../../shared/note-syntax";
+
 const plain = (text: string) =>
   text
     .toLowerCase()
@@ -19,12 +21,14 @@ export function plainSnippet(snippet: string, title: string): string {
         .replace(/^\[[ xX]\]\s+/, "")
         .replace(/^\[![a-z-]+\][+-]?\s*/i, "")
         .replace(/^\s*(?:`{3,}|~{3,}).*$/, "")
-        .replace(/^[\s|:-]+$/, ""),
+        .replace(/^[\s|:-]+$/, "")
+        // Names of paragraphs are only for links.
+        .replace(BLOCK_ID, ""),
     )
     .filter((line) => line.trim())
     .join(" ")
     .replace(/!\[[^\]]*\]\([^)]*\)|!\[\[[^\]]*\]\]/g, "")
-    .replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, "$1")
+    .replace(/\[\[([^\]]+)\]\]/g, (_, inner: string) => wikiLinkLabel(inner))
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/\s*\[(?:due|priority)::[^\]]*\]/gi, "")
     .replace(/(\*\*|__|~~|`)/g, "")

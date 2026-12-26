@@ -1,0 +1,97 @@
+.copper-passages {
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+}
+.copper-passages > li {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 32px;
+}
+.copper-passages button {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  border-radius: 7px;
+  text-align: left;
+}
+.copper-passages button:hover {
+  background: var(--pane-bg);
+}
+.copper-passages button[data-selected="true"] {
+  background: var(--selected-bg);
+}
+.copper-passage-note {
+  padding: 7px 10px;
+  color: var(--text-primary);
+  font-size: 13.5px;
+}
+.copper-passage-note > svg {
+  flex: none;
+  color: var(--text-tertiary);
+}
+.copper-passage-title {
+  overflow: hidden;
+  font-weight: 620;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.copper-passage-count {
+  margin-left: auto;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--pane-bg);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+}
+.copper-passage {
+  padding: 5px 10px 5px 32px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.copper-passage-text {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.copper-passage-text mark {
+  border-radius: 3px;
+  background: var(--accent-muted);
+  color: var(--accent);
+}
+.copper-passage-place {
+  overflow: hidden;
+  max-width: 38%;
+  flex: none;
+  color: var(--text-tertiary);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.copper-passage-more {
+  color: var(--accent);
+  font-size: 12.5px;
+}
+.copper-search-options {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+.copper-search-options button {
+  min-width: 28px;
+  height: 24px;
+  padding: 0 5px;
+  border-radius: 5px;
+  color: var(--text-tertiary);
+  font: 600 11.5px var(--font-mono, monospace);
+}
+.copper-search-options button:hover {
+  background: var(--pane-bg);
+  color: var(--text-primary);
+}
+.copper-search-options button[aria-pressed="true"] {
+  background: var(--accent-muted);
+  color: var(--accent);
+}

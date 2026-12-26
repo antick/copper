@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import { ActivityRail } from "@/components/shell/activity-rail";
+import { isNotePage, type NotePage } from "@/components/shell/note-pages";
 import { NotesWorkspace } from "@/components/shell/notes-workspace";
 import { NoticeBar, showNotice } from "@/components/shell/notice";
 import { StatusBar } from "@/components/shell/status-bar";
@@ -24,6 +25,7 @@ import {
   useAssistant,
 } from "@/features/assistant/assistant-store";
 import { ASSISTANT_KEY, useAssistantSetup } from "@/features/assistant/queries";
+import { loadRates } from "@/features/calculations/rates";
 import { setQuietMode, useQuietMode } from "@/features/editor/quiet-mode";
 import { useVaultTree } from "@/features/file-tree/queries";
 import {
@@ -45,7 +47,6 @@ import {
 } from "@/features/journal/journal-notes";
 import { JournalWorkspace } from "@/features/journal/journal-workspace";
 import { ClipPageDialog } from "@/features/library/clip-page-dialog";
-import { TODOS_NAV } from "@/features/note-todos/queries";
 import {
   useMoveNote,
   useSavedSearchNotes,
@@ -66,7 +67,12 @@ import {
   useSaveSettings,
   useSettings,
 } from "@/features/settings/settings-provider";
-import { emptySession, sessionReducer } from "@/features/tabs/session-reducer";
+import { RecentTabs } from "@/features/tabs/recent-tabs";
+import {
+  editorPanes,
+  emptySession,
+  sessionReducer,
+} from "@/features/tabs/session-reducer";
 import { TaskSourceProvider } from "@/features/tasks/task-source";
 import {
   initialTaskTabsState,
@@ -81,6 +87,8 @@ import {
   SAMPLE_TEMPLATE,
 } from "@/features/templates/new-from-template-dialog";
 import { templatePaths } from "@/features/templates/template";
+import { UnusedImagesDialog } from "@/features/unused-images/unused-images-dialog";
+import { WhatsNewCard } from "@/features/updates/whats-new";
 import { invalidateIndexedViews } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 import {
@@ -234,10 +242,10 @@ export function AppShell({
       ? { search: activeSavedSearch, notes: savedSearchResults.records }
       : undefined;
   const moveNote = useMoveNote(vaultId);
-  const todosOpen = nav === TODOS_NAV && viewOpen;
-  function openTodos() {
+  const page = viewOpen && isNotePage(nav) ? nav : undefined;
+  function openPage(id: NotePage) {
     showNotes();
-    setNav(TODOS_NAV);
+    setNav(id);
     setFolder("");
     setSearchInput("");
     setViewOpen(true);
@@ -323,7 +331,7 @@ export function AppShell({
     workspaceMode === "notes" &&
     !settingsOpen &&
     !shownView &&
-    !todosOpen &&
+    !page &&
     activeIsMarkdown;
   useEffect(() => {
     if (quiet.on && !canWriteQuietly) setQuietMode(false);
@@ -338,6 +346,16 @@ export function AppShell({
       queryKey: ["vault", vaultId, "notes"],
     });
   }, [hiddenKey, queryClient, vaultId]);
+  useEffect(() => {
+    // The main process decides when to download. Asking often only matters
+    // after a try without a connection.
+    const load = () =>
+      void loadRates(settings.currencyRates).catch(() => undefined);
+    load();
+    if (!settings.currencyRates) return;
+    const timer = window.setInterval(load, 15 * 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, [settings.currencyRates]);
   const templates = templatePaths(
     collectSupportedFilePaths(vaultTree.data),
     settings.templatesFolder,
@@ -536,6 +554,21 @@ export function AppShell({
     setQuickOpen,
     setVaultSearchOpen,
     setLivePreviewEnabled,
+    onReopenTab: () => {
+      const existing = new Set([
+        ...collectSupportedFilePaths(vaultTree.data),
+        ...(archiveNotes.data ?? []).map((note) => note.path),
+      ]);
+      const last = [...(session.closed ?? [])]
+        .reverse()
+        .find(({ path }) => existing.has(path) || isTaskSourcePath(path));
+      if (!last) {
+        showNotice({ text: "There is no closed tab to open." });
+        return;
+      }
+      activateNotes();
+      updateSession({ type: "reopen", path: last.path });
+    },
     onCreateNote: () => void noteActions.createNote(),
     onAddPdfToLibrary: () => void noteActions.addPdfToLibrary(),
     onNewDrawing: (kind) => void noteActions.createDrawing(kind),
@@ -543,7 +576,7 @@ export function AppShell({
     onNewFromTemplate: () => setTemplateOpen(true),
     onClipPage: () => setClipOpen(true),
     onNewView: () => savedSearches.createView(),
-    onOpenTodos: openTodos,
+    onOpenPage: openPage,
     onStayOnTop: () => void stayOnTop.toggle(),
     onRenameFile: canRenameFile ? noteActions.renameActiveFile : undefined,
     onOpenVault: () => void navigate({ to: "/welcome" }),
@@ -754,8 +787,8 @@ export function AppShell({
             }
             onOpenSavedSearch={openSavedSearch}
             view={shownView}
-            todosOpen={todosOpen}
-            onOpenTodos={openTodos}
+            page={page}
+            onOpenPage={openPage}
             onOpenIssue={openIssue}
             onChangeView={changeView}
             onMoveNote={(path, name, value) =>
@@ -907,6 +940,10 @@ export function AppShell({
                 "export-note-html",
               ] as const)),
           ...(workspaceMode === "notes" &&
+          (activeIsMarkdown || activeFileKind === "canvas")
+            ? []
+            : (["note-map"] as const)),
+          ...(workspaceMode === "notes" &&
           session.activePath &&
           (session.split || session.tabs.length > 1)
             ? []
@@ -938,6 +975,16 @@ export function AppShell({
                 "assistant-links",
                 "assistant-diagram",
               ] as const)),
+          ...(workspaceMode === "notes" && session.closed?.length
+            ? []
+            : (["reopen-tab"] as const)),
+          ...(workspaceMode === "notes" && session.tabs.length > 1
+            ? []
+            : (["close-other-tabs", "close-tabs-right"] as const)),
+          ...(workspaceMode === "notes" &&
+          editorPanes(session).length + session.tabs.length > 2
+            ? []
+            : (["recent-tab"] as const)),
           ...(workspaceMode === "notes" && session.split
             ? []
             : ([
@@ -955,7 +1002,13 @@ export function AppShell({
         first={quickOpen ? "notes" : "commands"}
         notes={allNotes.data}
         searchText={searchPalette}
-        onOpenNote={noteActions.openPinned}
+        onOpenNote={(path, place) => {
+          if (place === "side") {
+            activateNotes();
+            updateSession({ type: "open-to-side", path });
+          } else if (place === "tab") noteActions.openPinned(path);
+          else noteActions.openPreview(path);
+        }}
         onCreateNote={vaultId ? createNamedNote : undefined}
       />
       <VaultSearchDialog
@@ -1001,6 +1054,23 @@ export function AppShell({
         />
       ) : null}
       {vaultId ? <NoteHistoryDialog vaultId={vaultId} /> : null}
+      {vaultId ? <UnusedImagesDialog vaultId={vaultId} /> : null}
+      <RecentTabs
+        key={vaultId}
+        session={session}
+        enabled={workspaceMode === "notes" && !settingsOpen}
+        titles={allNotes.data}
+        onChoose={(path) => {
+          activateNotes();
+          noteActions.activateTab(path);
+        }}
+      />
+      <WhatsNewCard
+        onShowAll={() => {
+          setSettingsPage("/settings/advanced");
+          setSettingsOpen(true);
+        }}
+      />
       <NoticeBar />
     </div>
   );

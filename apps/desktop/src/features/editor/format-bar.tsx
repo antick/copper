@@ -23,6 +23,7 @@ import {
   activeFormats,
   type TextFormat,
 } from "@/features/editor/active-formats";
+import { editedCell, markCell } from "@/features/editor/extensions/tables";
 import {
   applyMarkdownFormat,
   insertTable,
@@ -50,6 +51,8 @@ interface Action {
   /** Undefined for actions that add something instead of formatting. */
   on?: (active: ActiveFormats) => boolean;
   run: (view: EditorView) => void;
+  /** What it puts around text in a table cell. */
+  mark?: string;
 }
 
 const lines = (
@@ -75,6 +78,9 @@ const text = (
   keys,
   on: (active) => active.text.has(format),
   run: (view) => applyMarkdownFormat(view, format),
+  mark: { bold: "**", italic: "*", strike: "~~", code: "`", link: undefined }[
+    format
+  ],
 });
 
 const GROUPS: Action[][] = [
@@ -120,10 +126,16 @@ export function FormatBar({ view }: { view: EditorView }) {
     return () => view.dom.removeEventListener(SELECTION_EVENT, update);
   }, [view]);
 
-  function run(action: (view: EditorView) => void) {
+  function run(action: (view: EditorView) => void, mark?: string) {
+    const cell = editedCell(view);
+    // A cell holds one line of text, so only marks around words fit in it.
+    if (cell) {
+      if (mark) markCell(view, cell, mark);
+      return;
+    }
     // A note is locked for a moment while Copper changes its file.
     if (!view.state.readOnly) action(view);
-    view.focus();
+    if (!editedCell(view)) view.focus();
   }
 
   function onKeyDown(event: KeyboardEvent) {
@@ -215,7 +227,7 @@ export function FormatBar({ view }: { view: EditorView }) {
       </DropdownMenu.Root>
       {GROUPS.map((group) => (
         <div key={group[0].label} className="copper-format-group">
-          {group.map(({ label, icon: Icon, keys, on, run: action }) => {
+          {group.map(({ label, icon: Icon, keys, on, run: action, mark }) => {
             index += 1;
             const at = index;
             return (
@@ -230,7 +242,7 @@ export function FormatBar({ view }: { view: EditorView }) {
                   aria-label={label}
                   aria-pressed={on?.(active)}
                   onFocus={() => setStop(at)}
-                  onClick={() => run(action)}
+                  onClick={() => run(action, mark)}
                 >
                   <Icon size={15} strokeWidth={1.75} aria-hidden />
                 </button>

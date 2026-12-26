@@ -1,26 +1,23 @@
 import { wantsDropCap } from "../../shared/drop-cap";
+import { drawDiagram } from "../features/diagrams/diagram";
 import { renderedHeadingResolver } from "../features/editor/heading-resolver";
-import { diagram, renderDocument } from "./render";
+import { detachContent, embedLinks } from "../features/embeds/embed-content";
+import {
+  EMBED_DEPTH,
+  embedTarget,
+  notePart,
+} from "../features/embeds/note-part";
+import { pictureData } from "../lib/picture-data";
+import { renderDocument } from "./render";
 
 export type ExportFormat = "pdf" | "html";
 
 const FRONTMATTER_RE = /^---\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/;
-const WIKI_RE = /(!?)\[\[([^\]\n]+)\]\]/g;
 const REMOTE_RE = /^https:\/\//i;
 
 /** Remove YAML front matter (note properties) from the start of a note. */
 export function stripFrontmatter(source: string) {
   return source.replace(FRONTMATTER_RE, "");
-}
-
-/** Replace wiki links with the text the editor shows for them. */
-export function wikiLinksToText(source: string) {
-  return source.replace(WIKI_RE, (_match, _embed: string, inner: string) => {
-    const [target, alias] = inner.split("|");
-    if (alias?.trim()) return alias.trim();
-    const name = (target.split("#")[0] || target).split("/").at(-1) ?? target;
-    return name.replace(/\.(md|markdown)$/i, "").trim();
-  });
 }
 
 export function noteTitle(path: string) {
@@ -40,9 +37,10 @@ async function embeddableImage(url: string | undefined) {
   if (!url) return undefined;
   if (url.startsWith("data:image/")) return url;
   if (!url.startsWith("blob:")) return undefined;
-  const blob = await (await fetch(url)).blob();
-  if (!blob.type.startsWith("image/")) return undefined;
-  return `data:${blob.type};base64,${bytesToBase64(new Uint8Array(await blob.arrayBuffer()))}`;
+  const picture = new Image();
+  picture.src = url;
+  await picture.decode();
+  return pictureData(picture) ?? undefined;
 }
 
 function escapeHtml(text: string) {
@@ -70,10 +68,26 @@ code { background: #f2efea; border-radius: 4px; padding: 0.1em 0.3em; }
 pre { background: #f6f4f0; border: 1px solid #e4dfd6; border-radius: 6px; padding: 0.8em 1em; white-space: pre-wrap; overflow-wrap: anywhere; }
 pre code { background: none; padding: 0; }
 blockquote { margin: 1em 0; padding: 0.2em 1em; border-left: 3px solid #d8d1c4; color: #4a463f; }
+blockquote.embed { color: inherit; }
+.note-embed-heading { font-weight: 600; }
 blockquote.callout { background: #f6f4f0; border-left-color: #773e25; }
 .callout-title { color: #773e25; font-weight: 600; }
 table { border-collapse: collapse; margin: 1em 0; }
 td, th { border: 1px solid #d8d1c4; padding: 0.35em 0.7em; text-align: left; }
+nav.contents a { display: block; }
+nav.contents a[data-level="1"] { margin-left: 1.2em; }
+nav.contents a[data-level="2"] { margin-left: 2.4em; }
+nav.contents a[data-level="3"] { margin-left: 3.6em; }
+nav.contents a[data-level="4"] { margin-left: 4.8em; }
+nav.contents a[data-level="5"] { margin-left: 6.0em; }
+mark { background: #dfefe4; }
+kbd { border: 1px solid #d8d1c4; border-radius: 4px; padding: 0 0.35em; font-size: 0.85em; }
+.calc-block { margin: 1em 0; padding: 0.6em 0; border: 1px solid #e4dfd6; border-radius: 6px; background: #f6f4f0;
+  font: 0.86em/1.6 "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.calc-line { display: flex; justify-content: space-between; gap: 1.5em; min-height: 1.6em; padding: 0 1em; white-space: pre-wrap; }
+.calc-line[data-kind="heading"], .calc-line[data-total] .calc-answer { font-weight: 700; }
+.calc-line[data-kind="comment"] { color: #6f6a61; }
+.calc-answer { color: #773e25; }
 hr { border: 0; border-top: 1px solid #e4dfd6; margin: 2em 0; }
 li > input[type="checkbox"] { margin-right: 0.4em; }
 .hljs-comment, .hljs-quote { color: #6f6a61; font-style: italic; }
@@ -84,10 +98,16 @@ li > input[type="checkbox"] { margin-right: 0.4em; }
 .hljs-deletion { color: #a0302a; }
 `;
 
-interface ExportSource {
-  title: string;
+interface ExportNote {
+  /** Vault path, to notice notes that show each other. */
+  path?: string;
   source: string;
   image: (ref: string) => Promise<string | undefined>;
+  /** Reads a note that this one shows with `![[Note]]`. */
+  note?: (name: string) => Promise<ExportNote | undefined>;
+}
+interface ExportSource extends ExportNote {
+  title: string;
 }
 
 export async function buildExportDocument(note: ExportSource) {
@@ -127,12 +147,40 @@ export async function buildCollectionDocument(
   );
 }
 
-async function renderArticle({ title, source, image }: ExportSource) {
-  const original = stripFrontmatter(source);
-  const body = wikiLinksToText(original);
-  const { fragment } = renderDocument(body, {
+/** Puts the text of other notes in the place of `![[Note]]`. */
+async function fillEmbeds(
+  root: ParentNode,
+  from: ExportNote,
+  trail: readonly ExportNote[],
+) {
+  for (const link of embedLinks(root)) {
+    const { note: name, part } = embedTarget(link.dataset.wiki ?? "");
+    const note = name ? await from.note?.(name) : from;
+    if (!note || trail.length > EMBED_DEPTH) continue;
+    const again = trail.filter(({ path }) => path === note.path).length;
+    if (again > (part && trail.length === 1 ? 1 : 0)) continue;
+    const text = notePart(stripFrontmatter(note.source), part);
+    if (text === null) continue;
+    const { fragment } = renderDocument(text, { dropCap: false });
+    detachContent(fragment);
+    const quote = document.createElement("blockquote");
+    quote.className = "embed";
+    quote.append(fragment);
+    await fillEmbeds(quote, note, [...trail, note]);
+    await finish(quote, note.image);
+    const line = link.parentElement;
+    if (line?.tagName === "P") line.replaceWith(quote);
+    else link.replaceWith(quote);
+  }
+  // Other notes are not part of the file, so links to them become text.
+  for (const link of root.querySelectorAll("a[data-wiki]"))
+    link.replaceWith(...link.childNodes);
+}
+
+async function renderArticle(note: ExportSource) {
+  const { title, source, image } = note;
+  const { fragment } = renderDocument(stripFrontmatter(source), {
     dropCap: wantsDropCap(source),
-    headingSource: original,
   });
   // Static documents have no reader click handler. Resolve visible names
   // before collection export prefixes each article's IDs and fragments.
@@ -165,11 +213,21 @@ async function renderArticle({ title, source, image }: ExportSource) {
     container.prepend(heading);
   }
 
+  await finish(container, image);
+  await fillEmbeds(container, note, [note]);
+  return container;
+}
+
+/** Draws diagrams and puts pictures in, so nothing else has to be loaded. */
+async function finish(container: HTMLElement, image: ExportNote["image"]) {
   for (const code of container.querySelectorAll(
     "pre > code.language-mermaid",
   )) {
     try {
-      await diagram(code);
+      const image = document.createElement("img");
+      image.alt = code.textContent ?? "Diagram";
+      image.src = await drawDiagram(code.textContent ?? "");
+      code.parentElement?.replaceWith(image);
     } catch {
       // Keep the diagram source when Mermaid cannot render it.
     }
@@ -181,6 +239,8 @@ async function renderArticle({ title, source, image }: ExportSource) {
     box.toggleAttribute("checked", box.checked);
     box.setAttribute("disabled", "");
   }
+  for (const block of container.querySelectorAll("[data-copy]"))
+    block.removeAttribute("data-copy");
   // Browsers render MathML natively, so the exported file needs no KaTeX fonts.
   for (const visual of container.querySelectorAll(".katex-html"))
     visual.remove();
@@ -199,8 +259,6 @@ async function renderArticle({ title, source, image }: ExportSource) {
     if (url) element.setAttribute("src", url);
     else element.replaceWith(document.createTextNode(element.alt || ref));
   }
-
-  return container;
 }
 
 function wrapDocument(title: string, html: string) {

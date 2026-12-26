@@ -1,11 +1,13 @@
 import { tex } from "@mdit/plugin-tex";
 import MarkdownIt from "markdown-it";
+import { commentBlocks } from "./note-syntax";
 import { findBoards, withoutBoardMarks } from "./task-board";
 
 // Use the same dollar-delimited blocks as the reader's KaTeX plugin.
 // This parser only scans tokens and never typesets the equations.
 const blocks = new MarkdownIt()
   .use(tex, { render: (source: string) => source })
+  .use(commentBlocks)
   .disable("inline");
 
 export const BOARD_COLUMN = "data-board-column";

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { findCalculations } from "../../../shared/calculate";
+import {
+  calculateBlocks,
+  findCalcBlocks,
+  findCalculations,
+  isFormula,
+  withAnswers,
+} from "../../../shared/calculate";
 
 /** The answer of the last line. */
 const answer = (...lines: string[]) =>
@@ -111,5 +117,190 @@ describe("places", () => {
     expect(
       findCalculations(["---", "a = 1 + 1 =", "---", "```", "1 + 1 =", "```"]),
     ).toEqual([]);
+  });
+});
+
+describe("natural amounts", () => {
+  it.each([
+    ["10% off 250 =", "225"],
+    ["5% on $200 =", "$210"],
+    ["15 as % of 60 =", "25%"],
+    ["250 g as a % of 1 kg =", "25%"],
+    ["5k + 1 =", "5001"],
+    ["2M / 4 =", "500000"],
+    ["$3 million / 2 =", "$1500000"],
+    ["$25/h * 8 h =", "$200"],
+    ["8 h * $25 per h =", "$200"],
+    ["60 km/h * 45 min =", "45 km"],
+    ["100 km / 2 h =", "50 km/h"],
+    ["100 km / (50 km/h) =", "2 h"],
+    ["3/day * 2 weeks =", "42"],
+    ["$20/h + $5/h =", "$25/h"],
+    ["36 km/h in m/s =", "10 m/s"],
+    ["$25/h in $/day =", "$600/day"],
+    ["255 in hex =", "0xFF"],
+    ["10 in binary =", "0b1010"],
+    ["0xff + 1 =", "256"],
+    ["8 in octal =", "0o10"],
+    ["0b101 in decimal =", "5"],
+    ["$100 in EUR @ 0.9 =", "90 EUR"],
+    ["100 USD + $5 =", "105 USD"],
+  ])("%s %s", (line, expected) => expect(answer(line)).toBe(expected));
+
+  it.each([
+    "2.5 in hex =",
+    "$100 in EUR =",
+    "$25/h * 2 kg =",
+    "$25/h + $5 =",
+    "20 C / h =",
+    "0xzz + 1 =",
+    "5 kilo =",
+    "10% off 5% =",
+  ])("leaves %s alone", (line) => expect(answer(line)).toBeUndefined());
+
+  it("reads names of several words", () => {
+    expect(
+      answer("Hourly rate = $25", "Hourly rate late = 3", "Hourly rate * 2 ="),
+    ).toBe("$50");
+    expect(answer("distance = 5 km", "distance in mi = 3.1 mi")).toBe(
+      "3.10685596119 mi",
+    );
+    // A name wins over the unit of a rate.
+    expect(answer("h = 4", "$100 / h =")).toBe("$25");
+  });
+});
+
+describe("calculation blocks", () => {
+  const block = (...lines: string[]) =>
+    calculateBlocks(["```calc", ...lines, "```"])[0];
+  const answers = (...lines: string[]) =>
+    block(...lines).lines.map((line) => line.answer);
+
+  it("answers each line and leaves words out", () => {
+    expect(
+      answers(
+        "# Trip",
+        "Hotel: $140 * 3",
+        "Food = $80 // each day",
+        "// Food * 2",
+        "call the hotel",
+        "Food * 3 =",
+      ),
+    ).toEqual([undefined, "$420", "$80", undefined, undefined, "$240"]);
+  });
+
+  it("adds the lines above up to a blank line and never adds totals", () => {
+    expect(
+      answers(
+        "$10",
+        "$20",
+        "$30",
+        "Tax = 8%",
+        "total",
+        "average",
+        "total + 10%",
+        "",
+        "2 km",
+        "500 m",
+        "Way = sum",
+        "Way * 2",
+        "",
+        "$5",
+        "3 km",
+        "total",
+      ),
+    ).toEqual([
+      "$10",
+      "$20",
+      "$30",
+      "8%",
+      "$60",
+      "$20",
+      "$66",
+      undefined,
+      "2 km",
+      "500 m",
+      "2.5 km",
+      "5 km",
+      undefined,
+      "$5",
+      "3 km",
+      undefined,
+    ]);
+  });
+
+  it("offers a total, and none after one or for mixed units", () => {
+    expect(block("$10", "$20").total).toBe("$30");
+    expect(block("$10", "$20", "total").total).toBeUndefined();
+    expect(block("Rate = $95", "Hours = 6", "Rate * Hours").total).toBe(
+      undefined,
+    );
+  });
+
+  it("uses names of the note and of other blocks", () => {
+    const [first, second] = calculateBlocks([
+      "Day rate = $95",
+      "```calc",
+      "days = 2",
+      "Day rate * days",
+      "```",
+      "```calc",
+      "days + 1",
+      "```",
+    ]);
+    expect(first.lines[1].answer).toBe("$190");
+    expect(second.lines[0].answer).toBe("3");
+    expect(second.names).toEqual([
+      { name: "Day rate", value: "$95" },
+      { name: "days", value: "2" },
+    ]);
+  });
+
+  it("keeps the rate that a line stores", () => {
+    const lines = ["```calc", "€100 in USD", "€100 in USD @ 1.05", "```"];
+    const [{ lines: found }] = calculateBlocks(lines, () => 1.2);
+    expect(found[0]).toMatchObject({
+      answer: "120 USD",
+      rate: { from: "EUR", to: "USD", value: 1.2, stored: false },
+    });
+    expect(found[1]).toMatchObject({
+      answer: "105 USD",
+      rate: { stored: true },
+    });
+    expect(calculateBlocks(lines)[0].lines[0].answer).toBeUndefined();
+  });
+
+  it("answers questions from their formula", () => {
+    const lines = ["```calc", "Rent = $900", "? each = Rent / 3", "```"];
+    expect(calculateBlocks(lines)[0].lines[1]).toMatchObject({
+      kind: "question",
+      question: "each",
+      answer: "$300",
+    });
+    expect(
+      calculateBlocks(["```calc", "? how much", "```"])[0].lines[0],
+    ).toEqual(expect.not.objectContaining({ answer: expect.anything() }));
+    expect(isFormula(lines, 2, "Rent / 2")).toBe(true);
+    expect(isFormula(lines, 2, "Rent divided by 2")).toBe(false);
+    expect(isFormula(lines, 2, "Rent / 2\n1")).toBe(false);
+  });
+
+  it("copies lines with their answers", () => {
+    expect(
+      withAnswers(
+        block("# Trip", "Hotel: $140 * 3 // three", "Food = $80", ""),
+      ),
+    ).toBe(
+      "# Trip\nHotel: $140 * 3 = $420 // three\nFood = $80\n\nTotal = $500",
+    );
+  });
+
+  it("finds blocks next to other code", () => {
+    expect(
+      findCalcBlocks(["```", "a", "```", "```calc", "1", "```", "```calc"]),
+    ).toEqual([
+      { start: 4, end: 5 },
+      { start: 7, end: 7 },
+    ]);
   });
 });

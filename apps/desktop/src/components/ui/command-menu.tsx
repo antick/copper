@@ -22,13 +22,16 @@ export interface PaletteNote {
   snippet?: string;
 }
 
+/** Where a note opens: in the usual tab, in one that stays, or beside. */
+export type OpenPlace = "here" | "tab" | "side";
+
 interface PaletteItem {
   id: string;
   label: string;
   detail?: string;
   hint?: string;
   icon: ReactNode;
-  run: () => void;
+  run: (place: OpenPlace) => void;
 }
 interface PaletteGroup {
   title: string;
@@ -40,6 +43,13 @@ const TEXT_LIMIT = 6;
 const COMMAND_LIMIT = 8;
 const SEARCH_PAUSE_MS = 150;
 const icon = { size: 14, strokeWidth: 1.75, "aria-hidden": true } as const;
+
+const placeOf = (event: {
+  altKey: boolean;
+  ctrlKey: boolean;
+  metaKey: boolean;
+}): OpenPlace =>
+  event.altKey ? "side" : event.ctrlKey || event.metaKey ? "tab" : "here";
 
 /** Every typed word has to appear. Lower is a better match. */
 function score(text: string, query: string): number | undefined {
@@ -94,7 +104,7 @@ export function CommandMenu({
   notes?: readonly PaletteNote[];
   /** Finds notes by their text. */
   searchText?: (query: string) => Promise<PaletteNote[]>;
-  onOpenNote?: (path: string) => void;
+  onOpenNote?: (path: string, place: OpenPlace) => void;
   onCreateNote?: (title: string) => void;
 }) {
   const listId = useId();
@@ -142,7 +152,7 @@ export function CommandMenu({
       label: note.title || fileStem(note.path),
       detail,
       icon: <FileText {...icon} />,
-      run: () => onOpenNote?.(note.path),
+      run: (place) => onOpenNote?.(note.path, place),
     });
     const folderOf = (path: string) =>
       path.slice(0, Math.max(0, path.length - fileName(path).length - 1));
@@ -237,11 +247,11 @@ export function CommandMenu({
         ?.scrollIntoView?.({ block: "nearest" });
   }, [listId, open, selected]);
 
-  function choose(item: PaletteItem | undefined) {
+  function choose(item: PaletteItem | undefined, place: OpenPlace = "here") {
     if (!item) return;
     chosen.current = true;
     onClose();
-    item.run();
+    item.run(place);
   }
 
   let index = -1;
@@ -302,7 +312,7 @@ export function CommandMenu({
                   setActive(Math.max(0, move[event.key] ?? 0));
                 } else if (event.key === "Enter") {
                   event.preventDefault();
-                  choose(items[selected]);
+                  choose(items[selected], placeOf(event));
                 }
               }}
             />
@@ -326,7 +336,7 @@ export function CommandMenu({
                       className="copper-command-item"
                       onPointerMove={() => setActive(at)}
                       onPointerDown={(event) => event.preventDefault()}
-                      onClick={() => choose(item)}
+                      onClick={(event) => choose(item, placeOf(event))}
                     >
                       {item.icon}
                       <span className="copper-command-label">{item.label}</span>
@@ -353,6 +363,16 @@ export function CommandMenu({
             <span>
               <kbd>↵</kbd> Open
             </span>
+            {items[selected]?.id.startsWith("note:") ? (
+              <>
+                <span>
+                  <kbd>{platform === "macos" ? "⌘↵" : "Ctrl+↵"}</kbd> New tab
+                </span>
+                <span>
+                  <kbd>{platform === "macos" ? "⌥↵" : "Alt+↵"}</kbd> To the side
+                </span>
+              </>
+            ) : null}
             <span>
               <kbd>&gt;</kbd> Commands only
             </span>

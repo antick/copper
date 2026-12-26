@@ -1,6 +1,7 @@
 import type { DiskRevision } from "@/lib/copper/files";
 import { copperInvoke } from "@/lib/copper/invoke";
 import type { PropertyScalar } from "../../../shared/moved-value";
+import type { PropertyRename } from "../../../shared/property-names";
 
 export interface Frontmatter {
   raw: string;
@@ -39,5 +40,17 @@ export function move(
     path,
     name,
     value,
+  });
+}
+
+/** Gives a property another name in every note that has it. */
+export function rename(vaultId: string, from: string, to: string) {
+  return copperInvoke<PropertyRename>("rename_property", { vaultId, from, to });
+}
+
+export function undoRename(vaultId: string, token: string) {
+  return copperInvoke<PropertyRename>("undo_property_rename", {
+    vaultId,
+    token,
   });
 }

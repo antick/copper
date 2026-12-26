@@ -94,6 +94,70 @@ export async function invalidateVaultNoteQueries(vaultId: string) {
   ]);
 }
 
+const ignore = () => undefined;
+
+/** Brings the index up to date. Many files go in one step. */
+async function indexEvents(vaultId: string, events: FileSystemEvent[]) {
+  const { search } = copper;
+  const [event] = events;
+  if (events.length > 1) {
+    const paths = events.flatMap((item) =>
+      item.type === "renamed" ? [item.from, item.to] : [item.path],
+    );
+    await search.indexFiles(vaultId, [...new Set(paths)]).catch(ignore);
+  } else if (event.type === "renamed") {
+    await Promise.resolve(search.removeIndexed(vaultId, event.from)).catch(
+      ignore,
+    );
+    await Promise.resolve(search.indexFile(vaultId, event.to)).catch(ignore);
+  } else if (event.type === "removed")
+    await Promise.resolve(search.removeIndexed(vaultId, event.path)).catch(
+      ignore,
+    );
+  else
+    await Promise.resolve(search.indexFile(vaultId, event.path)).catch(ignore);
+}
+
+/** Makes an open document read its file again after a change from outside. */
+function reloadDocument(vaultId: string, event: FileSystemEvent) {
+  if (event.type === "renamed") return;
+  const { path } = event;
+  if (event.type === "removed") {
+    queryClient.removeQueries({ queryKey: fileKeys.detail(vaultId, path) });
+    return;
+  }
+  if (
+    dirtyDocuments.has(documentKey(vaultId, path)) ||
+    isRecentCopperSave(vaultId, path) ||
+    isRecentVaultGitOperation(vaultId)
+  )
+    return;
+  void queryClient.invalidateQueries({
+    queryKey: fileKeys.detail(vaultId, path),
+  });
+  void queryClient.invalidateQueries({
+    queryKey: fileKeys.properties(vaultId, path),
+  });
+}
+
+/** Refreshes every list that the events can change, once for all of them. */
+async function refreshLists(vaultId: string, events: FileSystemEvent[]) {
+  await invalidateVaultNoteQueries(vaultId);
+  const journal = async () => {
+    for (const event of events)
+      if (await affectsJournal(vaultId, event)) return true;
+    return false;
+  };
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: ["vault", vaultId, "tasks"] }),
+    (await journal())
+      ? queryClient.invalidateQueries({
+          queryKey: ["vault", vaultId, "journal"],
+        })
+      : undefined,
+  ]);
+}
+
 /**
  * Apply one filesystem event and invalidate after the index operation settles.
  * Invalidating only before indexing lets a refetch win the race and cache the
@@ -103,48 +167,9 @@ export async function handleVaultFileSystemEvent(
   vaultId: string,
   payload: FileSystemEvent,
 ) {
-  if (payload.type === "created" || payload.type === "modified") {
-    await Promise.resolve(copper.search.indexFile(vaultId, payload.path)).catch(
-      () => undefined,
-    );
-    const key = documentKey(vaultId, payload.path);
-    const shouldReload =
-      !dirtyDocuments.has(key) &&
-      !isRecentCopperSave(vaultId, payload.path) &&
-      !isRecentVaultGitOperation(vaultId);
-    if (shouldReload) {
-      void queryClient.invalidateQueries({
-        queryKey: fileKeys.detail(vaultId, payload.path),
-      });
-      void queryClient.invalidateQueries({
-        queryKey: fileKeys.properties(vaultId, payload.path),
-      });
-    }
-  } else if (payload.type === "removed") {
-    await Promise.resolve(
-      copper.search.removeIndexed(vaultId, payload.path),
-    ).catch(() => undefined);
-    queryClient.removeQueries({
-      queryKey: fileKeys.detail(vaultId, payload.path),
-    });
-  } else if (payload.type === "renamed") {
-    await Promise.resolve(
-      copper.search.removeIndexed(vaultId, payload.from),
-    ).catch(() => undefined);
-    await Promise.resolve(copper.search.indexFile(vaultId, payload.to)).catch(
-      () => undefined,
-    );
-  }
-
-  await invalidateVaultNoteQueries(vaultId);
-  await Promise.all([
-    queryClient.invalidateQueries({ queryKey: ["vault", vaultId, "tasks"] }),
-    (await affectsJournal(vaultId, payload))
-      ? queryClient.invalidateQueries({
-          queryKey: ["vault", vaultId, "journal"],
-        })
-      : undefined,
-  ]);
+  await indexEvents(vaultId, [payload]);
+  reloadDocument(vaultId, payload);
+  await refreshLists(vaultId, [payload]);
 }
 
 /**
@@ -187,8 +212,31 @@ export function subscribeToVaultFs(
   );
 }
 
+/**
+ * Follows changes of files. Events that arrive while others are indexed are
+ * handled together, so a change of many notes refreshes the lists only once.
+ */
 export async function listenToVaultEvents(vaultId: string) {
-  return subscribeToVaultFs((payload) => {
-    void handleVaultFileSystemEvent(vaultId, payload);
+  let waiting: FileSystemEvent[] = [];
+  let busy = false;
+  const unsubscribe = subscribeToVaultFs((payload) => {
+    waiting.push(payload);
+    if (!busy) void drain();
   });
+  async function drain() {
+    busy = true;
+    while (waiting.length) {
+      const events = waiting;
+      waiting = [];
+      await indexEvents(vaultId, events);
+      for (const event of events) reloadDocument(vaultId, event);
+      // A slow list must not hold up the next events.
+      void refreshLists(vaultId, events);
+    }
+    busy = false;
+  }
+  return () => {
+    waiting = [];
+    unsubscribe();
+  };
 }

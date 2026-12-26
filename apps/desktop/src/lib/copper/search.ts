@@ -1,5 +1,7 @@
 import { copperInvoke } from "@/lib/copper/invoke";
 import type { NoteRecord } from "@/lib/copper/note-views";
+import type { ParagraphSuggestion } from "../../../shared/paragraph-suggestion";
+import type { Passage, PassageOptions } from "../../../shared/passage-search";
 
 export interface SearchHit {
   path: string;
@@ -9,6 +11,29 @@ export interface SearchHit {
   mtimeNs: number;
   /** Vault path of the first image in the note. */
   image?: string;
+}
+
+export interface PassageHit extends SearchHit {
+  /** Absent in lists that come from elsewhere. */
+  kind?: "note" | "board";
+  passages?: Passage[];
+  total?: number;
+}
+
+/** Notes and boards with the lines that match. */
+export function passages(
+  vaultId: string,
+  text: string,
+  { matchCase, wholeWord, pattern, path }: PassageOptions = {},
+): Promise<PassageHit[]> {
+  return copperInvoke<PassageHit[]>("search_passages", {
+    vaultId,
+    query: text,
+    matchCase,
+    wholeWord,
+    pattern,
+    path,
+  });
 }
 
 export function query(
@@ -43,6 +68,11 @@ export function indexFile(vaultId: string, path: string): Promise<void> {
   return copperInvoke<void>("index_file_path", { vaultId, path });
 }
 
+/** Brings the index up to date for many files, also ones that are gone. */
+export function indexFiles(vaultId: string, paths: string[]): Promise<void> {
+  return copperInvoke<void>("index_file_paths", { vaultId, paths });
+}
+
 export function removeIndexed(vaultId: string, path: string): Promise<void> {
   return copperInvoke<void>("remove_indexed_file", { vaultId, path });
 }
@@ -60,6 +90,15 @@ export interface LinkSuggestion {
 /** Notes and headings for a link that is being written in the note at `path`. */
 export function suggestLinks(vaultId: string, text: string, path: string) {
   return copperInvoke<LinkSuggestion[]>("suggest_links", {
+    vaultId,
+    query: text,
+    path,
+  });
+}
+
+/** Paragraphs for a link that is being written in the note at `path`. */
+export function suggestParagraphs(vaultId: string, text: string, path: string) {
+  return copperInvoke<ParagraphSuggestion[]>("suggest_paragraphs", {
     vaultId,
     query: text,
     path,

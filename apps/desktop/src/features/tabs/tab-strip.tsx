@@ -14,6 +14,8 @@ export function tabDropEdge(
 export interface WorkspaceTab {
   id: string;
   label: string;
+  /** Folder that tells tabs with the same name apart. */
+  detail?: string;
   preview?: boolean;
   group?: TabGroup;
   onGroup?: (path: string, group?: TabGroup, toggle?: boolean) => void;
@@ -29,6 +31,7 @@ export function TabStrip({
   onReorder,
   dragType,
   onDropTab,
+  onCloseMany,
 }: {
   tabs: WorkspaceTab[];
   activeId?: string;
@@ -41,6 +44,8 @@ export function TabStrip({
   dragType?: string;
   /** A tab from another strip with the same `dragType` was dropped before `index`. */
   onDropTab?: (id: string, index: number) => void;
+  /** Closes the other tabs, or the ones after a tab. */
+  onCloseMany?: (id: string, which: "others" | "right") => void;
 }) {
   const activeRef = useRef<HTMLButtonElement>(null);
   const draggedIndex = useRef<number | null>(null);
@@ -133,7 +138,7 @@ export function TabStrip({
             type="button"
             role="tab"
             aria-selected={active}
-            aria-label={`${tab.label}, press Delete to close`}
+            aria-label={`${tab.label}${tab.detail ? ` in ${tab.detail}` : ""}, press Delete to close`}
             className="copper-tab"
             style={
               group
@@ -194,6 +199,15 @@ export function TabStrip({
                 onActivate(tab.id);
               }
             }}
+            onMouseDown={(event) => {
+              // The middle button would start to scroll the page.
+              if (event.button === 1) event.preventDefault();
+            }}
+            onAuxClick={(event) => {
+              if (event.button !== 1) return;
+              event.preventDefault();
+              onClose(tab.id);
+            }}
             onDoubleClick={(event) => {
               const target = event.target as HTMLElement;
               if (!target.closest("[data-tab-close]")) {
@@ -217,7 +231,10 @@ export function TabStrip({
               }
             }}
           >
-            <span className="copper-tab-label">{tab.label}</span>
+            <span className="copper-tab-label">
+              {tab.label}
+              {tab.detail ? <small>{tab.detail}</small> : null}
+            </span>
             <span
               className="copper-tab-close"
               data-tab-close
@@ -255,6 +272,19 @@ export function TabStrip({
                 group={group}
                 groups={groups}
                 change={(g) => tab.onGroup?.(tab.id, g)}
+                close={
+                  onCloseMany && {
+                    tab: () => onClose(tab.id),
+                    others:
+                      tabs.length > 1
+                        ? () => onCloseMany(tab.id, "others")
+                        : undefined,
+                    right:
+                      index < tabs.length - 1
+                        ? () => onCloseMany(tab.id, "right")
+                        : undefined,
+                  }
+                }
               >
                 {button}
               </GroupMenu>

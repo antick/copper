@@ -17,6 +17,15 @@ export interface EditorGroup {
   activePath?: string;
 }
 
+/** A closed tab with the place it had. */
+export interface ClosedTab {
+  path: string;
+  index: number;
+  pane: number;
+  group?: EditorTab["group"];
+}
+const MAX_CLOSED = 30;
+
 /** The unfocused panes of a split editor and where the focused pane sits. */
 export interface SplitLayout {
   /** Unfocused panes in screen order. */
@@ -40,6 +49,8 @@ export interface SessionState {
   rightCollapsed: boolean;
   favorites: string[];
   split?: SplitLayout;
+  /** Tabs that were closed, the last one at the end. */
+  closed?: ClosedTab[];
   /** Id of the only pane when the editor is not split; 0 when absent. */
   paneId?: number;
 }
@@ -77,6 +88,10 @@ export type SessionAction =
   | { type: "pin"; path: string }
   | { type: "activate"; path: string }
   | { type: "close"; path: string }
+  /** Closes tabs of the same pane, all others or those to the right. */
+  | { type: "close-many"; path: string; which: "others" | "right" }
+  /** Opens a closed tab again and forgets the ones closed after it. */
+  | { type: "reopen"; path: string }
   | { type: "reorder"; from: number; to: number }
   | {
       type: "restore";
@@ -435,6 +450,64 @@ function removePaths(
   });
 }
 
+/** Closes tabs and keeps their places, so they can be opened again. */
+function closeTabs(
+  state: SessionState,
+  closing: (path: string) => boolean,
+): SessionState {
+  const layout = layoutOf(state);
+  const closed = layout.panes.flatMap((pane, at) =>
+    pane.tabs.flatMap(({ path, group }, index): ClosedTab[] =>
+      closing(path)
+        ? [
+            {
+              path,
+              index,
+              pane: layout.ids[at],
+              ...(group ? { group } : {}),
+            },
+          ]
+        : [],
+    ),
+  );
+  if (!closed.length) return state;
+  // Opened again one by one from the end, each finds its place.
+  return {
+    ...removePaths(state, closing),
+    closed: [...(state.closed ?? []), ...closed.reverse()].slice(-MAX_CLOSED),
+  };
+}
+
+function reopenTab(state: SessionState, path: string): SessionState {
+  const closed = state.closed ?? [];
+  const at = closed.map((tab) => tab.path).lastIndexOf(path);
+  if (at < 0) return state;
+  const tab = closed[at];
+  const kept = { ...state, closed: closed.slice(0, at) };
+  const open = focusPaneWith(kept, path);
+  if (pathIsOpen(open.tabs, path)) return { ...open, activePath: path };
+  const layout = layoutOf(kept);
+  const pane = Math.max(0, layout.ids.indexOf(tab.pane));
+  const target = layout.ids.includes(tab.pane) ? pane : layout.focus;
+  return withLayout(kept, {
+    ...layout,
+    panes: layout.panes.map((group, index) =>
+      index === target
+        ? insertTab(
+            group,
+            {
+              path,
+              preview: false,
+              ...(tab.group ? { group: tab.group } : {}),
+            },
+            tab.index,
+          )
+        : group,
+    ),
+    focus: target,
+  });
+}
+
 function insertTab(
   pane: EditorGroup,
   tab: EditorTab,
@@ -682,7 +755,24 @@ export function sessionReducer(
         ? { ...current, activePath: action.path }
         : current;
     case "close":
-      return removePaths(current, (path) => path === action.path);
+      return closeTabs(current, (path) => path === action.path);
+    case "close-many": {
+      const pane = layoutOf(current).panes.find(({ tabs }) =>
+        pathIsOpen(tabs, action.path),
+      );
+      if (!pane) return current;
+      const at = pane.tabs.findIndex((tab) => tab.path === action.path);
+      const closing = new Set(
+        pane.tabs
+          .filter((_, index) =>
+            action.which === "right" ? index > at : index !== at,
+          )
+          .map((tab) => tab.path),
+      );
+      return closeTabs(current, (path) => closing.has(path));
+    }
+    case "reopen":
+      return reopenTab(current, action.path);
     case "group-tab": {
       const tab = current.tabs.find((t) => t.path === action.path);
       if (!tab) return current;
@@ -723,7 +813,18 @@ export function sessionReducer(
           : path;
       const layout = layoutOf(current);
       return withLayout(
-        { ...current, favorites: current.favorites.map(renamePath) },
+        {
+          ...current,
+          favorites: current.favorites.map(renamePath),
+          ...(current.closed
+            ? {
+                closed: current.closed.map((tab) => ({
+                  ...tab,
+                  path: renamePath(tab.path),
+                })),
+              }
+            : {}),
+        },
         {
           ...layout,
           panes: layout.panes.map((pane) => ({
@@ -745,6 +846,9 @@ export function sessionReducer(
         {
           ...current,
           favorites: current.favorites.filter((path) => !removed(path)),
+          ...(current.closed
+            ? { closed: current.closed.filter(({ path }) => !removed(path)) }
+            : {}),
         },
         removed,
       );

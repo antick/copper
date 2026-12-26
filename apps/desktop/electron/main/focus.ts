@@ -69,7 +69,12 @@ export function focusDesktop(
   ) {
     const n = new Notification({
       title: "Copper",
-      body: args.event === "done" ? "Focus session complete" : "Break complete",
+      body:
+        typeof args.body === "string" && args.body
+          ? args.body.slice(0, 200)
+          : args.event === "done"
+            ? "Focus session complete"
+            : "Break complete",
     });
     n.on("click", () => send("show"));
     n.show();

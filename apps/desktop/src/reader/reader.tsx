@@ -1,3 +1,4 @@
+import { ChevronDown, ChevronUp, X } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -6,19 +7,37 @@ import {
   useState,
 } from "react";
 import { renderedHeading } from "../features/editor/heading-resolver";
+import { embedLinks } from "../features/embeds/embed-content";
+import type { EmbedView } from "../features/embeds/embed-view";
+import {
+  calcControls,
+  codeControls,
+  DIAGRAM_SWITCHED,
+  diagramBlock,
+  fadeWideBlocks,
+  pictureControls,
+} from "./blocks";
+import { blockKey, compareBlocks } from "./changes";
 import { equationPeeks } from "./equations";
 import type { ExportFormat } from "./export-document";
-import {
-  diagram,
-  moveSection,
-  renderDocument,
-  type SectionSwap,
-} from "./render";
+import { FileProperties } from "./file-properties";
+import { findMatches, markMatches } from "./find";
+import { moveSection, renderDocument, type SectionSwap } from "./render";
 import { sectionFolds } from "./sections";
 import { share } from "./share";
 import "./reader.css";
 
-const defaults = { font: "Inter Variable", size: 17, line: 1.7, width: 780 };
+const MIN_SIZE = 13;
+const MAX_SIZE = 28;
+/** How long changed blocks stay marked. */
+const CHANGED_MS = 2200;
+const defaults = {
+  font: "Inter Variable",
+  size: 17,
+  line: 1.7,
+  width: 780,
+  numbers: false,
+};
 function preferences() {
   try {
     return {
@@ -42,6 +61,9 @@ export function Reader({
   exportDocument,
   track,
   beforeJump,
+  wiki,
+  embed,
+  showProperties = false,
 }: {
   track?: (
     scroll: HTMLElement,
@@ -49,6 +71,12 @@ export function Reader({
     source: string,
   ) => () => void;
   beforeJump?: () => void;
+  /** Opens a wiki link, such as `Note#Heading`. */
+  wiki?: (target: string) => void;
+  /** Shows the note that `![[Note]]` names. Without it a link stays. */
+  embed?: (target: string) => EmbedView;
+  /** Lists the properties of a file that has no panel for them. */
+  showProperties?: boolean;
   source: string;
   name: string;
   identity: string;
@@ -66,9 +94,18 @@ export function Reader({
   const scroller = useRef<HTMLDivElement>(null);
   const [prefs, set] = useState(preferences);
   const drag = useRef<number | null>(null);
+  /** The blocks on screen, to compare with the next version of the file. */
+  const shown = useRef<{ identity: string; keys: string[] } | null>(null);
+  const held = useRef<{ index: number; offset: number; closed: string[] }>(
+    null,
+  );
+  const jumped = useRef<string>(undefined);
+  /** Set when the next version comes from this reader. */
+  const own = useRef(false);
   const [organize, organizing] = useState(false);
   function move(from: number, to: number) {
     const updated = moveSection(source, from, to, reorder);
+    if (updated !== source) own.current = true;
     if (updated === source)
       return report("Choose headings at the same level within one section.");
   }
@@ -84,18 +121,31 @@ export function Reader({
   const [selection, select] = useState("");
   const [message, report] = useState("");
   const [query, find] = useState<string>();
+  const matches = useRef<{ ranges: Range[]; first: number }>({
+    ranges: [],
+    first: 0,
+  });
+  const [match, setMatch] = useState({ at: -1, count: 0 });
+  /** Counts how often a diagram and its code changed places. */
+  const [switched, setSwitched] = useState(0);
+  /** A short note over the text that goes away by itself. */
+  const [note, setNote] = useState("");
   const [zoom, enlarge] = useState("");
-  const callbacks = useRef({ image, link, track, beforeJump });
-  callbacks.current = { image, link, track, beforeJump };
+  const callbacks = useRef({ image, link, track, beforeJump, wiki, embed });
+  callbacks.current = { image, link, track, beforeJump, wiki, embed };
   const jump = useCallback((id: string, initial = false) => {
     const root = article.current;
     if (!root || !id) return;
     const node =
-      [...root.querySelectorAll("[id]")].find((node) => node.id === id) ??
-      renderedHeading(
-        root.querySelectorAll<HTMLElement>("h1,h2,h3,h4,h5,h6"),
-        id,
-      );
+      (id.startsWith("^") &&
+        [...root.querySelectorAll<HTMLElement>("[data-block]")].find(
+          (block) => block.dataset.block === id.slice(1),
+        )) ||
+      ([...root.querySelectorAll("[id]")].find((node) => node.id === id) ??
+        renderedHeading(
+          root.querySelectorAll<HTMLElement>("h1,h2,h3,h4,h5,h6"),
+          id,
+        ));
     if (!node) return;
     if (!initial) callbacks.current.beforeJump?.();
     folds.current?.reveal(node);
@@ -114,6 +164,18 @@ export function Reader({
         e.preventDefault();
         e.stopPropagation();
         find("");
+      }
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && /^[-+=_0]$/.test(e.key)) {
+        e.preventDefault();
+        e.stopPropagation();
+        const step = e.key === "0" ? 0 : /[-_]/.test(e.key) ? -1 : 1;
+        set((old) => {
+          const size = step
+            ? Math.min(MAX_SIZE, Math.max(MIN_SIZE, old.size + step))
+            : defaults.size;
+          setNote(`Text size ${Math.round((size / defaults.size) * 100)}%`);
+          return { ...old, size };
+        });
       }
       if (e.key === "Escape") {
         find(undefined);
@@ -137,6 +199,11 @@ export function Reader({
       document.removeEventListener("selectionchange", selected);
     };
   }, []);
+  useEffect(() => {
+    if (!note) return;
+    const timer = setTimeout(() => setNote(""), 1800);
+    return () => clearTimeout(timer);
+  }, [note]);
   useLayoutEffect(() => {
     const root = article.current,
       scroll = scroller.current;
@@ -145,10 +212,33 @@ export function Reader({
     let live = true;
     const urls: string[] = [];
     let hidePeek: (() => void) | undefined;
+    const stops: (() => void)[] = [];
+    let blocks: HTMLElement[] = [];
+    let keys: string[] = [];
     try {
       const { fragment, headings } = renderDocument(source, {
         sourceLines: !!callbacks.current.track,
       });
+      blocks = [...fragment.children].filter(
+        (node): node is HTMLElement => node instanceof HTMLElement,
+      );
+      keys = blocks.map(blockKey);
+      const show = callbacks.current.embed;
+      for (const link of show ? embedLinks(fragment) : []) {
+        const view = show?.(link.dataset.wiki ?? "");
+        const line = link.parentElement;
+        if (!view || !line) continue;
+        stops.push(view.destroy);
+        if (line.tagName !== "P") {
+          link.replaceWith(view.dom);
+          continue;
+        }
+        // The place in the note is looked up by these lines.
+        Object.assign(view.dom.dataset, line.dataset);
+        const at = blocks.indexOf(line);
+        if (at >= 0) blocks[at] = view.dom;
+        line.replaceWith(view.dom);
+      }
       root.replaceChildren(fragment);
       index(headings);
       count({
@@ -172,6 +262,7 @@ export function Reader({
             }
             img.src = url;
             img.onclick = () => enlarge(url);
+            pictureControls(img, report);
           })
           .catch(() => {
             img.title = "Image unavailable";
@@ -179,22 +270,17 @@ export function Reader({
       }
       for (const code of root.querySelectorAll("pre > code")) {
         if (code.classList.contains("language-mermaid"))
-          void diagram(code).catch(() => {
-            code.setAttribute("title", "Unable to render diagram");
-          });
-        const button = document.createElement("button");
-        button.type = "button";
-        button.textContent = "Copy";
-        button.onclick = () =>
-          void navigator.clipboard
-            .writeText(code.textContent ?? "")
-            .then(() => report("Code copied"))
-            .catch((e) => report(String(e)));
-        code.before(button);
+          stops.push(diagramBlock(code, report));
+        else codeControls(code, report);
       }
+      calcControls(root, report);
+      stops.push(fadeWideBlocks(root));
       for (const a of root.querySelectorAll("a")) {
         a.onclick = (e) => {
           e.preventDefault();
+          const target = a.dataset.wiki;
+          if (target?.startsWith("#")) return jump(target.slice(1));
+          if (target) return callbacks.current.wiki?.(target);
           const href = a.getAttribute("href");
           if (!href) return;
           if (href.startsWith("#")) jump(decodeURIComponent(href.slice(1)));
@@ -207,8 +293,62 @@ export function Reader({
       root.textContent = source;
       report(String(error));
     }
-    scroll.scrollTop = Number(localStorage.getItem(key) ?? 0);
-    if (anchor) jump(anchor, true);
+    const before = shown.current?.identity === identity ? shown.current : null;
+    const place = held.current;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    if (before && place) {
+      folds.current?.close(place.closed);
+      const changes = compareBlocks(before.keys, keys);
+      const top = () => scroll.getBoundingClientRect().top;
+      // The block at the top of the view, or the nearest one above it.
+      let from = place.index;
+      while (from >= 0 && changes.moved(from) < 0) from--;
+      const block = blocks[changes.moved(from)];
+      if (block) {
+        const rect = block.getBoundingClientRect();
+        scroll.scrollTop +=
+          from === place.index
+            ? rect.top - top() - place.offset
+            : rect.bottom - top();
+      }
+      if (!own.current && changes.groups.length) {
+        const changed = changes.groups.flat().map((at) => blocks[at]);
+        const frame = scroll.getBoundingClientRect();
+        const places = changed.map((node) => node.getBoundingClientRect());
+        const seen = places.some(
+          (rect) => rect.bottom > frame.top && rect.top < frame.bottom,
+        );
+        // Text added above only pushes the page down, so the reader stays.
+        const above =
+          changes.added && places.every((rect) => rect.bottom <= frame.top);
+        const [first] = changed;
+        const move =
+          changes.groups.length === 1 &&
+          !seen &&
+          !above &&
+          !first.closest("[hidden]");
+        if (move) {
+          callbacks.current.beforeJump?.();
+          scroll.scrollTop +=
+            first.getBoundingClientRect().top - top() - scroll.clientHeight / 3;
+        }
+        setNote(
+          move
+            ? "Updated. Moved to the change."
+            : above
+              ? "Text was added above."
+              : "Updated",
+        );
+        for (const node of changed) node.classList.add("reader-changed");
+        timer = setTimeout(() => {
+          for (const node of changed) node.classList.remove("reader-changed");
+        }, CHANGED_MS);
+      }
+    } else scroll.scrollTop = Number(localStorage.getItem(key) ?? 0);
+    own.current = false;
+    shown.current = { identity, keys };
+    if (anchor && jumped.current !== anchor) jump(anchor, true);
+    jumped.current = anchor;
     const stop = callbacks.current.track?.(
       scroll,
       (node) => folds.current?.reveal(node),
@@ -231,6 +371,19 @@ export function Reader({
     return () => {
       hidePeek?.();
       stop?.();
+      clearTimeout(timer);
+      for (const end of stops) end();
+      const { top } = scroll.getBoundingClientRect();
+      const at = blocks.findIndex(
+        (node) =>
+          !node.closest("[hidden]") &&
+          node.getBoundingClientRect().bottom > top,
+      );
+      held.current = {
+        index: Math.max(0, at),
+        offset: (blocks[at]?.getBoundingClientRect().top ?? top) - top,
+        closed: folds.current?.closed() ?? [],
+      };
       folds.current = null;
       live = false;
       scroll.removeEventListener("scroll", update);
@@ -238,6 +391,70 @@ export function Reader({
       for (const url of urls) URL.revokeObjectURL(url);
     };
   }, [source, identity, anchor, jump]);
+  useEffect(() => {
+    const root = article.current,
+      scroll = scroller.current;
+    // New headings mean that the text was rendered again.
+    void headings;
+    // Hidden code of a diagram is not searched.
+    void switched;
+    const ranges = root && query ? findMatches(root, query) : [];
+    const top = scroll?.getBoundingClientRect().top ?? 0;
+    const first = ranges.findIndex(
+      (range) =>
+        !range.startContainer.parentElement?.closest("[hidden]") &&
+        range.getBoundingClientRect().bottom >= top,
+    );
+    matches.current = { ranges, first: Math.max(0, first) };
+    setMatch({ at: -1, count: ranges.length });
+    markMatches(ranges, -1);
+    return () => markMatches([], -1);
+  }, [query, headings, switched]);
+  useEffect(() => {
+    const root = article.current;
+    if (!root || query === undefined) return;
+    const search = () => setSwitched((count) => count + 1);
+    root.addEventListener(DIAGRAM_SWITCHED, search);
+    return () => root.removeEventListener(DIAGRAM_SWITCHED, search);
+  }, [query]);
+
+  function goToMatch(step: 1 | -1) {
+    const { ranges, first } = matches.current;
+    const scroll = scroller.current;
+    if (!ranges.length || !scroll) return;
+    const from = match.at < 0 ? first - (step > 0 ? 1 : 0) : match.at;
+    const at = (from + step + ranges.length) % ranges.length;
+    const range = ranges[at];
+    const node = range.startContainer.parentElement;
+    if (node) folds.current?.reveal(node);
+    const rect = range.getBoundingClientRect();
+    const frame = scroll.getBoundingClientRect();
+    if (rect.top < frame.top || rect.bottom > frame.bottom)
+      scroll.scrollTop += rect.top - frame.top - scroll.clientHeight / 3;
+    const wide = node?.closest("pre,table");
+    if (wide) {
+      const side = wide.getBoundingClientRect();
+      if (rect.left < side.left || rect.right > side.right)
+        wide.scrollLeft += rect.left - side.left - wide.clientWidth / 3;
+    }
+    markMatches(ranges, at);
+    setMatch({ at, count: ranges.length });
+  }
+
+  function moveInOutline(event: React.KeyboardEvent<HTMLElement>) {
+    const step =
+      event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+    const target = event.target as HTMLElement;
+    if (!step || event.altKey || !target.hasAttribute("data-heading")) return;
+    event.preventDefault();
+    const list = [
+      ...event.currentTarget.querySelectorAll<HTMLElement>("[data-heading]"),
+    ];
+    const next = list[list.indexOf(target) + step];
+    next?.focus();
+    next?.click();
+  }
+
   const hidden = new Set<string>();
   let parent = Infinity;
   for (const heading of headings) {
@@ -342,8 +559,8 @@ export function Reader({
               {["Size", "Spacing", "Width"][i]}{" "}
               <input
                 type="range"
-                min={[13, 1.2, 500][i]}
-                max={[28, 2.2, 1200][i]}
+                min={[MIN_SIZE, 1.2, 500][i]}
+                max={[MAX_SIZE, 2.2, 1200][i]}
                 step={[1, 0.1, 20][i]}
                 value={prefs[key]}
                 onChange={(e) =>
@@ -352,6 +569,14 @@ export function Reader({
               />
             </label>
           ))}
+          <label>
+            <input
+              type="checkbox"
+              checked={prefs.numbers}
+              onChange={(e) => set({ ...prefs, numbers: e.target.checked })}
+            />{" "}
+            Line numbers in code
+          </label>
           <button type="button" onClick={() => set(defaults)}>
             Reset
           </button>
@@ -371,7 +596,7 @@ export function Reader({
           className="read-tools"
           onSubmit={(e) => {
             e.preventDefault();
-            folds.current?.find(query);
+            goToMatch(1);
           }}
         >
           <input
@@ -380,16 +605,44 @@ export function Reader({
             type="search"
             value={query}
             onChange={(e) => find(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" || !e.shiftKey) return;
+              e.preventDefault();
+              goToMatch(-1);
+            }}
           />
-          <button type="submit">Next</button>
-          <button type="button" onClick={() => find(undefined)}>
-            Close
+          <output aria-live="polite">
+            {!query
+              ? ""
+              : !match.count
+                ? "No matches"
+                : match.at < 0
+                  ? `${match.count} ${match.count === 1 ? "match" : "matches"}`
+                  : `${match.at + 1} of ${match.count}`}
+          </output>
+          <button
+            type="button"
+            aria-label="Previous match"
+            disabled={!match.count}
+            onClick={() => goToMatch(-1)}
+          >
+            <ChevronUp size={15} />
+          </button>
+          <button type="submit" aria-label="Next match" disabled={!match.count}>
+            <ChevronDown size={15} />
+          </button>
+          <button
+            type="button"
+            aria-label="Close find"
+            onClick={() => find(undefined)}
+          >
+            <X size={15} />
           </button>
         </form>
       )}
       <div className="read-body">
         {outline && (
-          <nav aria-label="Document outline">
+          <nav aria-label="Document outline" onKeyDown={moveInOutline}>
             <p>{stats.paragraphs} paragraphs</p>
             {headings.length > 0 && (
               <>
@@ -439,6 +692,7 @@ export function Reader({
                   )}
                   <button
                     type="button"
+                    data-heading=""
                     aria-current={active === h.id}
                     draggable={organize}
                     onDragStart={() => {
@@ -492,8 +746,10 @@ export function Reader({
           </nav>
         )}
         <div className="read-scroll" ref={scroller}>
+          {showProperties && <FileProperties source={source} />}
           <article
             ref={article}
+            data-numbers={prefs.numbers}
             style={{
               fontFamily: prefs.font,
               fontSize: prefs.size,
@@ -503,6 +759,11 @@ export function Reader({
           />
         </div>
       </div>
+      {note && (
+        <div className="reader-note" role="status">
+          {note}
+        </div>
+      )}
       {zoom && (
         <button
           type="button"

@@ -20,6 +20,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 import {
   createCopperEditor,
   setCopperEditorCalculations,
+  setCopperEditorSpellCheck,
 } from "@/features/editor/create-editor";
 import {
   applyMarkdownFormat,
@@ -67,7 +68,7 @@ export const TaskDescriptionEditor = forwardRef<
   { vaultId, documentId, body, ariaLabel, compact = false, onSave },
   ref,
 ) {
-  const { calculations } = useSettings();
+  const { calculations, spellCheck } = useSettings();
   const calculate = useRef(calculations);
   calculate.current = calculations;
   const hostRef = useRef<HTMLDivElement>(null);
@@ -152,6 +153,9 @@ export const TaskDescriptionEditor = forwardRef<
     if (viewRef.current)
       setCopperEditorCalculations(viewRef.current, calculations);
   }, [calculations]);
+  useEffect(() => {
+    if (viewRef.current) setCopperEditorSpellCheck(viewRef.current, spellCheck);
+  }, [spellCheck]);
 
   return (
     <section

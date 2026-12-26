@@ -1,3 +1,4 @@
+import { closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import {
   bracketMatching,
@@ -9,6 +10,7 @@ import {
   Annotation,
   Compartment,
   EditorState,
+  Prec,
   Transaction,
 } from "@codemirror/state";
 import {
@@ -26,6 +28,7 @@ import { copperEditorTheme } from "@/features/editor/editor-theme";
 import { editorTypography } from "@/features/editor/editor-typography";
 import { blockDragHandle } from "@/features/editor/extensions/block-drag-handle";
 import { blockMoveKeymap } from "@/features/editor/extensions/block-move";
+import { formulaAsker } from "@/features/editor/extensions/calc-blocks";
 import { calculations } from "@/features/editor/extensions/calculations";
 import { codeLanguage } from "@/features/editor/extensions/code-language";
 import {
@@ -36,6 +39,7 @@ import { dropCap } from "@/features/editor/extensions/drop-cap";
 import { dropFiles } from "@/features/editor/extensions/drop-files";
 import { fenceBlocksField } from "@/features/editor/extensions/fence-blocks";
 import { folding } from "@/features/editor/extensions/folding";
+import { formattedCopy } from "@/features/editor/extensions/formatted-copy";
 import { frontmatterErrors } from "@/features/editor/extensions/frontmatter-errors";
 import { images } from "@/features/editor/extensions/images";
 import {
@@ -47,6 +51,7 @@ import {
   linkPreviews,
 } from "@/features/editor/extensions/link-previews";
 import { links } from "@/features/editor/extensions/links";
+import { embedLoader } from "@/features/editor/extensions/live-blocks";
 import { livePreview } from "@/features/editor/extensions/live-preview";
 import { markdownLanguageSupport } from "@/features/editor/extensions/markdown";
 import { performanceMode } from "@/features/editor/extensions/performance-mode";
@@ -62,6 +67,7 @@ import {
   type EditorBoard,
   taskBoards,
 } from "@/features/editor/extensions/task-boards";
+import { textDirection } from "@/features/editor/extensions/text-direction";
 import { wikiLinks } from "@/features/editor/extensions/wiki-links";
 import { localImageLoader } from "@/features/editor/image-widget";
 import { markdownFormattingKeymap } from "@/features/editor/markdown-format";
@@ -69,12 +75,27 @@ import {
   OUTLINE_EVENT,
   SELECTION_EVENT,
 } from "@/features/editor/outline-event";
+import type { EmbedView } from "@/features/embeds/embed-view";
 
 /** Keys of the editor library that Copper uses for its own commands. */
 const APP_KEYS = new Set(["Mod-/", "Shift-Mod-\\"]);
 const editorKeymap = defaultKeymap.filter(
   ({ key }) => !key || !APP_KEYS.has(key),
 );
+
+/**
+ * Closes pairs as they are typed. An apostrophe is left out, because prose has
+ * more of them than quotes.
+ */
+const closingPairs = [
+  Prec.highest(
+    EditorState.languageData.of(() => [
+      { closeBrackets: { brackets: ["(", "[", "{", '"', "`", "```"] } },
+    ]),
+  ),
+  closeBrackets(),
+  keymap.of(closeBracketsKeymap),
+];
 
 const documentSync = Annotation.define<boolean>();
 
@@ -85,6 +106,10 @@ export interface CreateCopperEditorOptions {
   mode?: "markdown" | "source";
   onDocChanged?: (contents: string) => void;
   loadImage?: (path: string) => Promise<string>;
+  /** Turns a question in a calculation into a formula. */
+  askFormula?: (question: string, above: string) => Promise<string>;
+  /** Shows the note that a line such as `![[Note]]` names. */
+  embed?: (target: string, resized: () => void) => EmbedView;
   onDropPaths?: (paths: string[]) => void;
   /** Images pasted from the clipboard. */
   onPasteImages?: (images: File[]) => void;
@@ -102,6 +127,8 @@ export interface CreateCopperEditorOptions {
   wrapping?: boolean;
   /** Offers answers to sums and keeps them right. On unless it is false. */
   calculate?: boolean;
+  /** Marks misspelled words. On unless it is false. */
+  spellCheck?: boolean;
   /** A small field: no line handles, folding or `/` menu. */
   compact?: boolean;
   ariaLabel?: string;
@@ -118,23 +145,28 @@ export function createCopperEditor({
   onPasteImages,
   onOpenLink,
   onPreviewLink,
-  completions = {},
+  completions: extraCompletions = {},
   onRewrite,
   onBoards,
   loadImage,
+  embed,
+  askFormula,
   livePreviewEnabled = true,
   wrapping = true,
   calculate = true,
+  spellCheck = true,
   compact = false,
   ariaLabel,
   placeholder,
 }: CreateCopperEditorOptions): EditorView {
   const markdown = mode === "markdown";
+  const completions = { addImages: onPasteImages, ...extraCompletions };
   const language = new Compartment();
   const presentation = new Compartment();
   const editable = new Compartment();
   const quiet = new Compartment();
   const sums = new Compartment();
+  const spelling = new Compartment();
   const state = EditorState.create({
     doc,
     extensions: [
@@ -151,6 +183,8 @@ export function createCopperEditor({
       editable.of([]),
       quiet.of([]),
       sums.of(markdown && calculate ? calculations : []),
+      spelling.of(spellChecking(markdown && spellCheck)),
+      markdown ? [textDirection, formattedCopy] : [],
       EditorState.transactionFilter.of((transaction) =>
         transaction.docChanged &&
         transaction.startState.readOnly &&
@@ -164,6 +198,7 @@ export function createCopperEditor({
       rectangularSelection(),
       indentOnInput(),
       bracketMatching(),
+      markdown ? closingPairs : [],
       syntaxHighlighting(copperHighlightStyle),
       language.of(markdown ? markdownLanguageSupport() : []),
       copperEditorTheme,
@@ -178,6 +213,8 @@ export function createCopperEditor({
       markdown ? codeLanguage : [],
       markdown ? images : [],
       loadImage ? localImageLoader.of(loadImage) : [],
+      markdown && askFormula ? formulaAsker.of(askFormula) : [],
+      markdown && embed ? embedLoader.of(embed) : [],
       markdown ? wikiLinks : [],
       markdown ? tags : [],
       markdown ? links : [],
@@ -225,6 +262,7 @@ export function createCopperEditor({
     editable,
     quiet,
     sums,
+    spelling,
     markdown,
     completions,
     compact,
@@ -262,6 +300,7 @@ const presentations = new WeakMap<
     editable: Compartment;
     quiet: Compartment;
     sums: Compartment;
+    spelling: Compartment;
     markdown: boolean;
     completions: EditorCompletions;
     compact: boolean;
@@ -314,6 +353,18 @@ export function setCopperEditorCalculations(view: EditorView, on: boolean) {
   if (presentation?.markdown)
     view.dispatch({
       effects: presentation.sums.reconfigure(on ? calculations : []),
+    });
+}
+
+const spellChecking = (on: boolean) =>
+  EditorView.contentAttributes.of({ spellcheck: String(on) });
+
+/** Turns the marks under misspelled words on or off. */
+export function setCopperEditorSpellCheck(view: EditorView, on: boolean) {
+  const presentation = presentations.get(view);
+  if (presentation?.markdown)
+    view.dispatch({
+      effects: presentation.spelling.reconfigure(spellChecking(on)),
     });
 }
 

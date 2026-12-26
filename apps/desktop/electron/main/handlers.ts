@@ -10,6 +10,7 @@ import type { WebClip } from "../../shared/web-clip";
 import { followRecapFolders } from "../native/assistant/config";
 import { backlinksFor } from "../native/backlinks";
 import { captureNote } from "../native/capture-note";
+import { currencyRates } from "../native/currency-rates";
 import { CopperError } from "../native/errors";
 import { importAttachment, savePastedImage } from "../native/files/attachments";
 import { moveProperty, updateProperties } from "../native/files/properties";
@@ -38,6 +39,7 @@ import { indexPathFor } from "../native/index/db";
 import {
   indexFilePath,
   indexSavedFile,
+  indexSavedFiles,
   indexVault,
   rebuildIndex,
   removeIndexedPath,
@@ -57,6 +59,7 @@ import {
   openLibraryNote,
 } from "../native/library/library";
 import { saveWebClip } from "../native/library/web-clip";
+import { linkMap } from "../native/link-map";
 import { suggestLinks } from "../native/link-suggestions";
 import { parseFrontmatter } from "../native/markdown/frontmatter";
 import { linkMentions, unlinkedMentions } from "../native/mentions";
@@ -67,8 +70,11 @@ import {
   type TodoPlace,
   todoToIssue,
 } from "../native/note-todos";
+import { suggestParagraphs } from "../native/paragraphs";
+import { searchPassages } from "../native/passage-search";
 import { resolveInVault } from "../native/path";
 import { previewRename, renameWithLinks, undoRename } from "../native/rename";
+import { renameProperty, undoPropertyRename } from "../native/rename-property";
 import { notePathByTitle, notesInFolder, searchNotes } from "../native/search";
 import {
   type CopperSettings,
@@ -108,9 +114,11 @@ import type {
   UpdateProjectInput,
   UpdateProjectWorkflowInput,
 } from "../native/tasks/types";
+import { trashUnusedImages, unusedImages } from "../native/unused-images";
 import { downloadPage } from "../native/web-fetch";
 import { APP_IDENTITY } from "./identity";
 import { mainWindow } from "./security";
+import { addSpellingWord, syncSpellChecker } from "./spelling";
 import { appState } from "./state";
 import { stopVaultWatcher, watchVault } from "./watch";
 
@@ -131,6 +139,17 @@ function hiddenFolders(): string[] {
 
 function templatesFolder(): string {
   return loadSettings(appState.configDir).templatesFolder;
+}
+
+async function moveToTrash(absolute: string) {
+  const { default: trash } = await import("trash");
+  try {
+    await trash([absolute]);
+  } catch (error) {
+    throw CopperError.io(
+      `Could not move item to system Trash: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
 }
 
 const todoPlace = (args: Record<string, unknown>): TodoPlace => ({
@@ -184,6 +203,10 @@ export async function handleCommand(
       else if (args.action === "paste-plain") contents?.pasteAndMatchStyle();
       else contents?.paste();
       return null;
+    }
+    case "add_spelling_word": {
+      const contents = mainWindow()?.webContents;
+      return contents ? addSpellingWord(contents.session, str("word")) : false;
     }
     case "list_recent_vaults":
       return appState.vaults?.listRecent() ?? [];
@@ -280,20 +303,7 @@ export async function handleCommand(
     case "restore_file":
       return restoreFile(vaultRoot(str("vaultId")), str("path"));
     case "trash_path": {
-      const { default: trash } = await import("trash");
-      await trashPath(
-        vaultRoot(str("vaultId")),
-        str("path"),
-        async (absolute) => {
-          try {
-            await trash([absolute]);
-          } catch (error) {
-            throw CopperError.io(
-              `Could not move item to system Trash: ${error instanceof Error ? error.message : String(error)}`,
-            );
-          }
-        },
-      );
+      await trashPath(vaultRoot(str("vaultId")), str("path"), moveToTrash);
       return null;
     }
     case "import_attachment": {
@@ -388,6 +398,13 @@ export async function handleCommand(
         str("path"),
       );
       return null;
+    case "index_file_paths":
+      indexSavedFiles(
+        dbPath(str("vaultId")),
+        vaultRoot(str("vaultId")),
+        args.paths as string[],
+      );
+      return null;
     case "remove_indexed_file":
       removeIndexedPath(dbPath(str("vaultId")), str("path"));
       return null;
@@ -398,12 +415,61 @@ export async function handleCommand(
         str("folder") === "Archive",
         hiddenFolders(),
       );
+    case "search_passages":
+      return searchPassages(
+        dbPath(str("vaultId")),
+        str("query"),
+        {
+          matchCase: args.matchCase === true,
+          wholeWord: args.wholeWord === true,
+          pattern: args.pattern === true,
+          path: str("path"),
+        },
+        hiddenFolders(),
+      );
     case "suggest_links":
       return suggestLinks(
         dbPath(str("vaultId")),
         str("query"),
         str("path"),
         hiddenFolders(),
+      );
+    case "suggest_paragraphs":
+      return suggestParagraphs(
+        dbPath(str("vaultId")),
+        str("query"),
+        str("path"),
+        hiddenFolders(),
+      );
+    case "link_map":
+      return linkMap(
+        dbPath(str("vaultId")),
+        hiddenFolders(),
+        templatesFolder(),
+      );
+    case "rename_property":
+    case "undo_property_rename": {
+      const root = vaultRoot(str("vaultId"));
+      const index = dbPath(str("vaultId"));
+      const result =
+        command === "rename_property"
+          ? renameProperty(root, index, str("from"), str("to"), hiddenFolders())
+          : undoPropertyRename(root, str("token"));
+      indexSavedFiles(index, root, result.changed);
+      return result;
+    }
+    case "currency_rates":
+      // The page can't turn the download on, only the setting can.
+      return loadSettings(appState.configDir).currencyRates
+        ? currencyRates(appState.dataDir)
+        : null;
+    case "unused_images":
+      return unusedImages(vaultRoot(str("vaultId")));
+    case "trash_unused_images":
+      return trashUnusedImages(
+        vaultRoot(str("vaultId")),
+        args.paths as string[],
+        moveToTrash,
       );
     case "list_note_records":
       return noteRecords(dbPath(str("vaultId")), str("query"), hiddenFolders());
@@ -453,7 +519,7 @@ export async function handleCommand(
         str("path"),
         args.sources as string[],
       );
-      for (const path of result.linked) indexSavedFile(db, root, path);
+      indexSavedFiles(db, root, result.linked);
       return result;
     }
     case "list_note_todos":
@@ -488,6 +554,7 @@ export async function handleCommand(
       return loadSettings(appState.configDir);
     case "save_settings":
       saveSettings(appState.configDir, args.settings as CopperSettings);
+      syncSpellChecker();
       return null;
     case "load_sketch_library":
       return loadSketchLibrary(appState.configDir);
