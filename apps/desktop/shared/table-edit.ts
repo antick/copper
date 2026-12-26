@@ -124,10 +124,13 @@ export function changeCell(
     const to = cell.at + cell.raw.length;
     // A backslash right before the bar would make the bar part of the text.
     const open = line[to] === "|" && /(?:^|[^\\])(?:\\\\)*\\$/.test(insert);
+    // Without an outer bar, an empty cell at the edge would not count as one.
+    const first = !insert && !line.slice(0, cell.at).trim() ? "| " : "";
+    const last = !insert && !line.slice(to).trim() ? " |" : "";
     return {
       from: start + cell.at,
       to: start + to,
-      insert: open ? `${insert} ` : insert,
+      insert: `${first}${insert}${open ? " " : ""}${last}`,
     };
   }
   if (cell && line.includes("|")) {

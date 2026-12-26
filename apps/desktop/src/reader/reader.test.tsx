@@ -13,6 +13,7 @@ import {
   requestNoteLine,
 } from "../features/editor/note-heading-requests";
 import { trackReader } from "../features/editor/reading-location";
+import { findMatches } from "./find";
 import { Reader } from "./reader";
 import { renderDocument } from "./render";
 import { share } from "./share";
@@ -508,4 +509,20 @@ it("lists the properties of a single file and remembers when they are closed", (
   render(reader(source, { showProperties: true }));
   expect(screen.getByText("Properties").closest("details")?.open).toBe(false);
   localStorage.removeItem("reading-properties");
+});
+
+it("finds words across several spaces as the page shows them", () => {
+  const root = document.createElement("div");
+  root.append(
+    renderDocument("It ends.  Next one.\nLast\n\n~~~\na  b\n~~~").fragment,
+  );
+  const found = (query: string) =>
+    findMatches(root, query).map((range) => range.toString());
+  expect(found("ends. next")).toEqual(["ends.  Next"]);
+  expect(found("ends.  next")).toEqual(["ends.  Next"]);
+  expect(found("one. last")).toEqual(["one.\nLast"]);
+  expect(found("it")).toEqual(["It"]);
+  // Code shows every space.
+  expect(found("a b")).toEqual([]);
+  expect(found("a  b")).toEqual(["a  b"]);
 });

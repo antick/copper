@@ -3,6 +3,7 @@ import {
   cellSource,
   changeCell,
   changeTable,
+  tableCells,
 } from "../../../shared/table-edit";
 
 const TABLE = "| A | B |\n| --- | ---: |\n| 1 | x \\| y |\n| 2 |";
@@ -42,6 +43,30 @@ describe("table edits", () => {
     expect(edited(1, 0, "C:\\\\", tight)).toBe(
       tight.replace("|1|", "|C:\\\\|"),
     );
+  });
+
+  it("keeps the columns when a cell at the edge is cleared", () => {
+    for (const table of [
+      "Name | Price\n--- | ---\nTea | 3",
+      "Name|Price\n---|---\nTea|3",
+      "  | Name | Price\n  | --- | ---\n  | Tea | 3",
+      "Name | Price |\n--- | --- |\nTea | 3 |",
+    ])
+      for (const row of [0, 1])
+        for (const column of [0, 1]) {
+          const cells = (text: string | null) =>
+            tableCells(text?.split("\n")[row ? 2 : 0] ?? "").map(
+              (cell) => cell.text,
+            );
+          const wanted = cells(table).map((text, at) =>
+            at === column ? "" : text,
+          );
+          const cleared = edited(row, column, "", table) ?? "";
+          expect(cells(cleared)).toEqual(wanted);
+          // What is typed next goes into the same cell.
+          wanted[column] = "New";
+          expect(cells(edited(row, column, "New", cleared))).toEqual(wanted);
+        }
   });
 
   it("keeps cells beyond the last column", () => {

@@ -5,15 +5,23 @@ const BLOCKS =
 const SKIP =
   "button,.diagram-source[hidden],.katex-mathml,.reader-lines,.equation-peek,[data-copy-skip],[aria-hidden='true']:not(.katex-html)";
 
+/** Text whose spaces all show. Elsewhere a page shows several as one. */
+const KEEPS_SPACES = "pre,.calc-line";
+
 /** Lower case without accents, with the place of each letter in the text. */
-function fold(text: string) {
+function fold(text: string, keepSpaces: boolean) {
   let folded = "";
   const at: number[] = [];
   let index = 0;
   for (const letter of text) {
     const plain = letter.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
     // Line breaks in the source read as one space.
-    for (const part of /\s/.test(plain) ? " " : plain) {
+    const space = /\s/.test(plain);
+    if (space && !keepSpaces && folded.endsWith(" ")) {
+      index += letter.length;
+      continue;
+    }
+    for (const part of space ? " " : plain) {
       folded += part;
       for (let unit = 0; unit < part.length; unit++) at.push(index);
     }
@@ -24,8 +32,7 @@ function fold(text: string) {
 }
 
 export function findMatches(root: HTMLElement, query: string): Range[] {
-  const term = fold(query).folded;
-  if (!term.trim()) return [];
+  if (!query.trim()) return [];
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   let block: Element | null = null;
   let nodes: { node: Text; from: number }[] = [];
@@ -34,7 +41,9 @@ export function findMatches(root: HTMLElement, query: string): Range[] {
 
   const flush = () => {
     if (text.length) {
-      const { folded, at } = fold(text);
+      const keepSpaces = Boolean(block?.closest(KEEPS_SPACES));
+      const term = fold(query, keepSpaces).folded;
+      const { folded, at } = fold(text, keepSpaces);
       const place = (offset: number, end: boolean) => {
         let entry = nodes[0];
         for (const next of nodes)
