@@ -10,6 +10,10 @@ import {
   type AssistantState,
   type ClaudeCodeStatus,
 } from "../../../shared/assistant";
+import type {
+  RequestPreview,
+  VaultAssistant,
+} from "../../../shared/vault-assistant";
 
 export const state = () => copperInvoke<AssistantState>("assistant_state");
 
@@ -42,13 +46,46 @@ export const chatGpt = (
     { action, ...(clientId ? { clientId } : {}) },
   );
 
-export const run = (request: AssistantRequest) =>
-  copperInvoke<AssistantResult>("assistant_run", { ...request });
+type Gate = (preview: RequestPreview) => Promise<boolean>;
+let gate: Gate | undefined;
 
-export const summarizeLink = (requestId: string, url: string) =>
+/** Asks the user before each request while the setting for it is on. */
+export function askBeforeRequests(next: Gate | undefined) {
+  gate = next;
+}
+
+export async function run(request: AssistantRequest): Promise<AssistantResult> {
+  if (gate) {
+    const preview = await copperInvoke<RequestPreview>("assistant_preview", {
+      ...request,
+    });
+    if (!(await gate(preview)))
+      throw Object.assign(new Error("Nothing was sent."), {
+        code: "assistant_canceled",
+      });
+  }
+  return copperInvoke<AssistantResult>("assistant_run", { ...request });
+}
+
+export const vaultRules = (vaultId: string) =>
+  copperInvoke<VaultAssistant>("load_vault_assistant", { vaultId });
+
+export const saveVaultRules = (vaultId: string, rules: VaultAssistant) =>
+  copperInvoke<VaultAssistant>("save_vault_assistant", { vaultId, rules });
+
+/** Settings text that lets another AI app start Copper. */
+export const mcpSetup = (vaultId?: string) =>
+  copperInvoke<string>("mcp_setup", vaultId ? { vaultId } : {});
+
+export const summarizeLink = (
+  vaultId: string,
+  path: string,
+  requestId: string,
+  url: string,
+) =>
   copperInvoke<AssistantResult & { title: string }>(
     "assistant_summarize_link",
-    { requestId, url },
+    { vaultId, path, requestId, url },
   );
 
 export const cancel = (requestId: string) =>

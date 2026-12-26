@@ -119,6 +119,8 @@ vi.mock("@/lib/copper", () => ({
       list: async () => [{ id: "demo", name: "Demo", path: "/tmp/demo" }],
     },
     files: {
+      loadMarks: async () => [],
+      saveMarks: async () => undefined,
       tree: async () => ({
         name: "Demo Vault",
         path: "",

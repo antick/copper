@@ -64,6 +64,10 @@ export type CommandId =
   | "assistant-explain"
   | "assistant-organize"
   | "assistant-links"
+  | "assistant-ask"
+  | "assistant-ideas"
+  | "assistant-draft"
+  | "assistant-edit"
   | "assistant-diagram"
   | "assistant-settings";
 
@@ -378,6 +382,26 @@ export const commandDefinitions: CommandDefinition[] = [
   {
     id: "assistant-links",
     label: "Summarize web links with AI",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "assistant-ask",
+    label: "Ask your notes",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "assistant-ideas",
+    label: "Think further with AI",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "assistant-draft",
+    label: "Write a draft with AI",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "assistant-edit",
+    label: "Edit this note with AI",
     shortcut: { mac: "", default: "" },
   },
   {

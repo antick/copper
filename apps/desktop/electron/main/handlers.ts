@@ -9,6 +9,10 @@ import {
 import { isTextEncoding } from "../../shared/text-encoding";
 import type { WebClip } from "../../shared/web-clip";
 import { followRecapFolders } from "../native/assistant/config";
+import {
+  readVaultAssistant,
+  writeVaultAssistant,
+} from "../native/assistant/exclusions";
 import { backlinksFor } from "../native/backlinks";
 import { captureNote } from "../native/capture-note";
 import { currencyRates } from "../native/currency-rates";
@@ -68,6 +72,7 @@ import { linkMap } from "../native/link-map";
 import { suggestLinks } from "../native/link-suggestions";
 import { parseFrontmatter } from "../native/markdown/frontmatter";
 import { linkMentions, unlinkedMentions } from "../native/mentions";
+import { loadNoteMarks, saveNoteMarks } from "../native/note-marks";
 import { noteRecords } from "../native/note-records";
 import type { NoteSearchOptions } from "../native/note-search";
 import {
@@ -129,6 +134,7 @@ import { APP_IDENTITY } from "./identity";
 import { mainWindow } from "./security";
 import { addSpellingWord, syncSpellChecker } from "./spelling";
 import { appState } from "./state";
+import { mcpSetup } from "./terminal-command";
 import { moveToTrash } from "./vault-trash";
 import { followVersions, listNoteVersions, noteVersionText } from "./versions";
 import { stopVaultWatcher, watchVault } from "./watch";
@@ -484,6 +490,21 @@ export async function handleCommand(
           any: args.any === true,
         },
         searchOptions(args),
+      );
+    case "load_vault_assistant":
+      return readVaultAssistant(vaultRoot(str("vaultId")));
+    case "save_vault_assistant":
+      return writeVaultAssistant(vaultRoot(str("vaultId")), args.rules);
+    case "load_note_marks":
+      return loadNoteMarks(vaultRoot(str("vaultId")));
+    case "save_note_marks":
+      saveNoteMarks(vaultRoot(str("vaultId")), str("path"), str("marks"));
+      return null;
+    case "mcp_setup":
+      return mcpSetup(
+        typeof args.vaultId === "string"
+          ? appState.vaults?.get(args.vaultId).path
+          : undefined,
       );
     case "load_synonyms":
       return readSynonyms(vaultRoot(str("vaultId")));

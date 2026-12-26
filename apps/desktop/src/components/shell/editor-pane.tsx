@@ -418,6 +418,23 @@ export function EditorPane({
                       </DropdownMenu.Item>
                       {markdown ? (
                         <>
+                          {(
+                            [
+                              ["ask", "Ask your notes…"],
+                              ["ideas", "Think further…"],
+                              ["draft", "Write a draft…"],
+                              ["edit", "Edit this note…"],
+                            ] as const
+                          ).map(([kind, label]) => (
+                            <DropdownMenu.Item
+                              key={kind}
+                              className="copper-menu-item copper-menu-item-with-icon"
+                              onSelect={() => openAssistant({ kind, path })}
+                            >
+                              <Sparkles size={14} strokeWidth={1.75} />
+                              {label}
+                            </DropdownMenu.Item>
+                          ))}
                           <DropdownMenu.Item
                             className="copper-menu-item copper-menu-item-with-icon"
                             onSelect={() =>

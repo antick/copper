@@ -4,6 +4,7 @@ import { foldAll, unfoldAll, unfoldCode } from "@codemirror/language";
 import { Compartment, type Extension, Prec } from "@codemirror/state";
 import { type EditorView, keymap, ViewPlugin } from "@codemirror/view";
 import { copyAs } from "@/features/editor/copy-as";
+import { requestCutAside, requestCuts } from "@/features/editor/cuts-panel";
 import {
   narrowToSelection,
   showWholeNote,
@@ -16,6 +17,7 @@ import {
 import { editLinkHere } from "@/features/editor/extensions/link-popup";
 import { FORMATTING_SHORTCUTS } from "@/features/editor/markdown-format";
 import { requestNoteCheck } from "@/features/editor/note-check";
+import { addVersion } from "@/features/editor/phrase-versions";
 import { toggleSidePreview } from "@/features/editor/side-preview";
 import {
   changeCase,
@@ -193,7 +195,31 @@ export const EDITOR_COMMANDS: readonly EditorCommand[] = [
     id: "edit-check-note",
     label: "Check note for mistakes",
     keys: [],
-    run: done(requestNoteCheck),
+    run: done(() => requestNoteCheck()),
+  },
+  {
+    id: "edit-check-writing",
+    label: "Check writing: long sentences, repeats and fillers",
+    keys: [],
+    run: done(() => requestNoteCheck("writing")),
+  },
+  {
+    id: "edit-version",
+    label: "Write another version of this phrase",
+    keys: ["Mod-Alt-v"],
+    run: addVersion,
+  },
+  {
+    id: "edit-cut-aside",
+    label: "Move to cuts",
+    keys: ["Mod-Alt-x"],
+    run: done(requestCutAside),
+  },
+  {
+    id: "edit-cuts",
+    label: "Show the cuts of this note",
+    keys: [],
+    run: done(requestCuts),
   },
   {
     id: "edit-formula",

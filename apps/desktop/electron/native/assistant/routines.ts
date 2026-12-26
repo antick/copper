@@ -5,6 +5,7 @@ import type {
 import { CopperError } from "../errors";
 import { indexFilePath, indexVault } from "../index/indexer";
 import { listJournalEntries } from "../journal/service";
+import { excludedBy, readVaultAssistant } from "./exclusions";
 import { buildPrompt, type Prompt } from "./prompts";
 import {
   duePeriod,
@@ -131,7 +132,10 @@ export class RoutineRunner {
         settle("done", `Already written: ${existing}`);
         return existing;
       }
-      const sources = entrySources(entriesIn(listJournalEntries(db), period));
+      const rules = readVaultAssistant(root);
+      const sources = entrySources(
+        entriesIn(listJournalEntries(db), period),
+      ).filter(({ path: entry }) => !excludedBy(root, entry, rules));
       if (!sources.length) {
         settle("empty", `No Journal entries for ${period.label}`);
         return null;

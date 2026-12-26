@@ -76,6 +76,16 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     label: "Assistant",
     words: "ai chatgpt claude ollama api key model provider recap",
   },
+  {
+    page: "/settings/assistant",
+    label: "Show each request first",
+    words: "preview ai privacy",
+  },
+  {
+    page: "/settings/assistant",
+    label: "Let other apps use your notes",
+    words: "mcp server agents",
+  },
   { page: "/settings/hotkeys", label: "Hotkeys", words: "keyboard shortcuts" },
   {
     page: "/settings/advanced",

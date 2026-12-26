@@ -221,6 +221,9 @@ export type AssistantTask =
   | "diagram"
   | "rewrite"
   | "formula"
+  | "ask"
+  | "ideas"
+  | "draft"
   | "link"
   | "recap";
 
@@ -234,7 +237,13 @@ export const SUMMARY_TEMPLATES = [
 export type SummaryTemplate = (typeof SUMMARY_TEMPLATES)[number]["id"];
 
 export interface AssistantRequest {
+  vaultId: string;
   requestId: string;
+  /**
+   * Vault files that the text comes from. The main process sends nothing when
+   * AI must not read one of them.
+   */
+  origin: string[];
   task: Exclude<AssistantTask, "link" | "recap">;
   template?: SummaryTemplate;
   /** What the rewrite task should change. */

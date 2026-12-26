@@ -42,6 +42,7 @@ function setup(mode: "add" | "list", vaultId = "a", path = "docs/Test.md") {
       path={path}
       openNote={openNote}
       mode={mode}
+      list={vi.fn()}
       close={() => {}}
       conflict={false}
       makeIssue={makeIssue}
@@ -138,6 +139,8 @@ it("sends only marked passages and accepts or rejects individually as undoable e
   await screen.findByText("Second");
   expect(run).toHaveBeenCalledTimes(2);
   expect(run.mock.calls[0][0]).toEqual({
+    vaultId: "a",
+    origin: ["docs/Test.md"],
     requestId: expect.any(String),
     task: "rewrite",
     instruction: "Expand",

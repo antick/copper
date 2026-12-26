@@ -167,6 +167,21 @@ export function trash(vaultId: string, path: string): Promise<void> {
   return copperInvoke<void>("trash_path", { vaultId, path });
 }
 
+/** Comments, phrase versions and cuts of all notes of the Vault. */
+export function loadMarks(
+  vaultId: string,
+): Promise<{ path: string; marks: unknown }[]> {
+  return copperInvoke("load_note_marks", { vaultId });
+}
+
+export function saveMarks(
+  vaultId: string,
+  path: string,
+  marks: string,
+): Promise<void> {
+  return copperInvoke<void>("save_note_marks", { vaultId, path, marks });
+}
+
 /** Copies a file beside itself and returns the new Vault path. */
 export function duplicate(vaultId: string, path: string): Promise<string> {
   return copperInvoke<string>("duplicate_file", { vaultId, path });

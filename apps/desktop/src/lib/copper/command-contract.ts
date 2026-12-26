@@ -145,6 +145,37 @@ const session = object({
   pinnedSearches: optional(strings),
 });
 
+const assistantRequest: Record<string, Rule> = {
+  ...vault,
+  requestId: text,
+  /** Files that the text comes from, which main checks. */
+  origin: strings,
+  task: (value) =>
+    [
+      "summary",
+      "explain",
+      "organize",
+      "diagram",
+      "rewrite",
+      "formula",
+      "ask",
+      "ideas",
+      "draft",
+    ].includes(value as string),
+  template: optional(text),
+  instruction: optional(text),
+  sources: list(
+    object({
+      title: text,
+      path: text,
+      page: optional(number),
+      text,
+    }),
+  ),
+  folders: optional(strings),
+  tags: optional(strings),
+};
+
 const commands: Record<string, Record<string, Rule>> = {
   export_note: {
     format: (value) => value === "pdf" || value === "html",
@@ -359,31 +390,17 @@ const commands: Record<string, Record<string, Rule>> = {
   assistant_test: { provider: text },
   assistant_claude_status: {},
   assistant_chatgpt: { action: text, clientId: optional(text) },
-  assistant_run: {
-    requestId: text,
-    task: (value) =>
-      [
-        "summary",
-        "explain",
-        "organize",
-        "diagram",
-        "rewrite",
-        "formula",
-      ].includes(value as string),
-    template: optional(text),
-    instruction: optional(text),
-    sources: list(
-      object({
-        title: text,
-        path: text,
-        page: optional(number),
-        text,
-      }),
-    ),
-    folders: optional(strings),
-    tags: optional(strings),
+  load_vault_assistant: vault,
+  save_vault_assistant: {
+    ...vault,
+    rules: object({ folders: strings, tags: strings, styleNote: text }),
   },
-  assistant_summarize_link: { requestId: text, url: text },
+  load_note_marks: vault,
+  save_note_marks: { ...file, marks: text },
+  mcp_setup: { vaultId: optional(text) },
+  assistant_preview: assistantRequest,
+  assistant_run: assistantRequest,
+  assistant_summarize_link: { ...file, requestId: text, url: text },
   assistant_cancel: { requestId: text },
   assistant_run_routine: { id: text },
   check_for_update: {},

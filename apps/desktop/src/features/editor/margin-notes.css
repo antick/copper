@@ -1,0 +1,101 @@
+.copper-margin-notes {
+  position: absolute;
+  z-index: 8;
+  top: 0;
+  right: 28px;
+}
+.copper-margin-notes > div {
+  position: absolute;
+  right: 0;
+}
+.copper-margin-notes > div[data-open] {
+  z-index: 1;
+}
+.copper-margin-notes > div > button {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 7px;
+  color: var(--accent);
+}
+.copper-margin-notes > div > button:hover,
+.copper-margin-notes > div > button[aria-expanded="true"] {
+  background: var(--accent-muted);
+}
+.copper-margin-notes section,
+.copper-phrase-versions {
+  width: 250px;
+  box-sizing: border-box;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--elevated-bg);
+  box-shadow: 0 10px 30px rgba(28, 27, 25, 0.16);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.copper-margin-notes section {
+  position: absolute;
+  top: 26px;
+  right: 0;
+}
+.copper-margin-notes q {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text-tertiary);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.copper-margin-notes p {
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.copper-margin-notes footer {
+  display: flex;
+  justify-content: space-between;
+}
+.copper-margin-notes .copper-text-button {
+  padding: 2px 0;
+  font-size: 12px;
+}
+.cm-copper-phrase {
+  text-decoration: underline dotted var(--accent);
+  text-underline-offset: 4px;
+}
+.copper-phrase-versions {
+  position: fixed;
+  z-index: 40;
+  display: grid;
+  width: 300px;
+  gap: 2px;
+  padding: 6px;
+}
+.copper-phrase-versions > div {
+  display: flex;
+  align-items: start;
+}
+.copper-phrase-versions > div > button:first-child {
+  min-width: 0;
+  flex: 1;
+  border-radius: 7px;
+  padding: 6px 8px;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.copper-phrase-versions > div > button:first-child:hover {
+  background: var(--hover-bg);
+}
+.copper-phrase-versions strong {
+  padding: 4px 8px;
+  color: var(--text-tertiary);
+  font-size: 11px;
+  font-weight: 500;
+}
+.copper-phrase-versions .copper-text-button {
+  justify-self: start;
+  padding: 5px 8px;
+  font-size: 12px;
+}

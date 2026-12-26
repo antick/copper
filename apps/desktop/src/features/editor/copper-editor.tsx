@@ -25,6 +25,7 @@ import {
   setCopperEditorVim,
   syncCopperEditorDocument,
 } from "@/features/editor/create-editor";
+import { CutsPanel } from "@/features/editor/cuts-panel";
 import {
   type DocumentWriteDetail,
   isDocumentWriteLocked,
@@ -591,6 +592,8 @@ export function CopperEditor({
       askFormula: async (question, above) =>
         (
           await copper.assistant.run({
+            vaultId,
+            origin: [path],
             requestId: crypto.randomUUID(),
             task: "formula",
             instruction: question,
@@ -930,6 +933,9 @@ export function CopperEditor({
               findNote={wikiTarget}
             />
           ) : null}
+          {focused ? (
+            <CutsPanel view={view} vaultId={vaultId} path={path} />
+          ) : null}
         </>
       ) : null}
       {view &&
@@ -998,6 +1004,7 @@ export function CopperEditor({
           mode={annotations}
           openNote={onLink}
           close={() => setAnnotations(null)}
+          list={() => setAnnotations("list")}
           conflict={document.conflict}
           makeIssue={makeIssue}
         />
@@ -1008,6 +1015,8 @@ export function CopperEditor({
           view={view}
           rewrite={rewrite}
           title={fileStem(path)}
+          vaultId={vaultId}
+          path={path}
         />
       ) : null}
     </div>

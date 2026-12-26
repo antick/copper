@@ -256,6 +256,15 @@ export function useAppShellCommands({
         if (session.activePath)
           openAssistant({ kind: "diagram", path: session.activePath });
       }),
+      registerCommand("assistant-ask", () =>
+        openAssistant({ kind: "ask", path: session.activePath }),
+      ),
+      ...(["ideas", "draft", "edit"] as const).map((kind) =>
+        registerCommand(`assistant-${kind}`, () => {
+          if (session.activePath)
+            openAssistant({ kind, path: session.activePath });
+        }),
+      ),
       registerCommand("assistant-links", () => {
         if (session.activePath)
           openAssistant({ kind: "links", path: session.activePath });

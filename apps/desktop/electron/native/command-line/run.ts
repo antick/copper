@@ -35,6 +35,8 @@ const HELP = `Copper command line
 
 Text can also come from another program: git log -5 | copper note --title Log
 
+  copper mcp                        Let another AI app read notes (see Settings, Assistant)
+
 For every command
   --vault <name, path or id>        Default: the Vault you used last
   --json                            Print one JSON object

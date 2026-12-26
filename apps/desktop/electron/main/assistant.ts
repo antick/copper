@@ -12,6 +12,7 @@ import {
   assistantProvider,
   usesSecureStorage,
 } from "../../shared/assistant";
+import type { RequestPreview } from "../../shared/vault-assistant";
 import { ChatGptSession } from "../native/assistant/chatgpt";
 import { claudeChat, claudeStatus } from "../native/assistant/claude-code";
 import {
@@ -19,6 +20,11 @@ import {
   normalizeAssistantConfig,
   saveAssistantConfig,
 } from "../native/assistant/config";
+import {
+  assertAllowed,
+  readVaultAssistant,
+  styleGuide,
+} from "../native/assistant/exclusions";
 import { fetchPageText } from "../native/assistant/page-text";
 import { buildPrompt, type Prompt } from "../native/assistant/prompts";
 import {
@@ -206,6 +212,21 @@ function updateRoutine(id: string, change: Partial<AssistantRoutine>): void {
   });
 }
 
+/** The prompt of a request, once the Vault allows all files in it. */
+function allowedPrompt(request: AssistantRequest): Prompt {
+  const root = vaultRoot(request.vaultId);
+  const rules = readVaultAssistant(root);
+  assertAllowed(
+    root,
+    [...request.origin, ...request.sources.map(({ path }) => path)],
+    rules,
+  );
+  return buildPrompt(request.task, request.sources, {
+    ...request,
+    style: styleGuide(root, rules),
+  });
+}
+
 const routines = new RoutineRunner({
   now: () => new Date(),
   routines: () => config().routines,
@@ -251,6 +272,7 @@ export const ASSISTANT_COMMANDS = new Set([
   "assistant_test",
   "assistant_claude_status",
   "assistant_chatgpt",
+  "assistant_preview",
   "assistant_run",
   "assistant_summarize_link",
   "assistant_cancel",
@@ -332,16 +354,26 @@ export async function handleAssistant(
       else throw CopperError.invalid("Unknown ChatGPT action");
       return { ...result, state: state() };
     }
+    case "assistant_preview": {
+      const request = args as unknown as AssistantRequest;
+      const id = selected();
+      return {
+        provider: assistantProvider(id)?.label ?? id,
+        model: modelFor(config(), id),
+        ...allowedPrompt(request),
+      } satisfies RequestPreview;
+    }
     case "assistant_run": {
       const request = args as unknown as AssistantRequest;
       const id = selected();
-      const prompt = buildPrompt(request.task, request.sources, request);
+      const prompt = allowedPrompt(request);
       return withRequest(request.requestId, (signal, onText) =>
         generate(id, prompt, signal, onText),
       );
     }
     case "assistant_summarize_link": {
       const id = selected();
+      assertAllowed(vaultRoot(str("vaultId")), [str("path")]);
       return withRequest(str("requestId"), async (signal, onText) => {
         const page = await fetchPageText(str("url"), { signal });
         const prompt = buildPrompt("link", [

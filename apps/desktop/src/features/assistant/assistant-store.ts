@@ -4,9 +4,18 @@ import type { JournalEntry } from "@/lib/copper/journal";
 /** What the assistant panel works on. */
 export type AssistantTarget =
   | {
-      kind: "summary" | "organize" | "links" | "diagram";
+      kind:
+        | "summary"
+        | "organize"
+        | "links"
+        | "diagram"
+        | "ideas"
+        | "draft"
+        | "edit";
       path: string;
     }
+  /** Questions about notes. The open note is where an answer can go. */
+  | { kind: "ask"; path?: string }
   | { kind: "explain"; path: string; quote: string; page?: number }
   | { kind: "entry"; entry: JournalEntry }
   | { kind: "entries"; title: string; entries: JournalEntry[] };
@@ -62,7 +71,12 @@ export function renameAssistantPath(from: string, to: string) {
       : path;
   if (selection) selection = { ...selection, path: moved(selection.path) };
   const { target } = snapshot;
-  if (target && "path" in target && moved(target.path) !== target.path)
+  if (
+    target &&
+    "path" in target &&
+    target.path !== undefined &&
+    moved(target.path) !== target.path
+  )
     publish({ target: { ...target, path: moved(target.path) } });
 }
 

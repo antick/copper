@@ -20,10 +20,12 @@ import {
   Focus,
   FolderInput,
   Heading,
+  Layers,
   Link,
   ListPlus,
   type LucideIcon,
   MessageSquarePlus,
+  PackageOpen,
   Scaling,
   Scissors,
   Sigma,
@@ -40,6 +42,7 @@ import {
   useAssistantReady,
 } from "@/features/assistant/assistant-store";
 import { copyAs } from "@/features/editor/copy-as";
+import { requestCutAside } from "@/features/editor/cuts-panel";
 import {
   narrowToSelection,
   showWholeNote,
@@ -73,6 +76,7 @@ import {
   PASTE_PLAIN_KEY,
   turnLinesInto,
 } from "@/features/editor/markdown-format";
+import { addVersion } from "@/features/editor/phrase-versions";
 import { changeCase, clearFormatting } from "@/features/editor/text-commands";
 import { requestSectionMove } from "@/features/editor/use-section-moves";
 import { requestFormulaEditor } from "@/features/formulas/formula-editor";
@@ -711,6 +715,18 @@ export function EditorContextMenu({
                 />
               ) : null}
               <ContextMenu.Separator className="copper-menu-separator" />
+              <Item
+                icon={Layers}
+                label="Another version of this phrase"
+                disabled={!writable || !target?.selected.trim()}
+                onSelect={act((editor) => addVersion(editor))}
+              />
+              <Item
+                icon={PackageOpen}
+                label="Move to cuts"
+                disabled={!writable}
+                onSelect={() => window.setTimeout(requestCutAside)}
+              />
               {target?.selected.trim() ? (
                 <Item
                   icon={MessageSquarePlus}

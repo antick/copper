@@ -13,6 +13,7 @@ import { SettingsButton } from "@/features/settings/settings-controls";
 import { SettingsDialog } from "@/features/settings/settings-dialog";
 import { copper } from "@/lib/copper";
 import { fileStem } from "@/lib/paths";
+import { MarginNotes } from "./margin-notes";
 import {
   installPassages,
   matches,
@@ -30,6 +31,7 @@ import {
   requestReview,
   stillAnnotated,
 } from "./passage-review";
+import { PhraseVersions } from "./phrase-versions";
 import "./passage-notes.css";
 
 interface Props {
@@ -39,6 +41,8 @@ interface Props {
   conflict: boolean;
   mode: "list" | "add" | null;
   close: () => void;
+  /** Opens the list of all comments. */
+  list: () => void;
   openNote?: (path: string) => void;
   makeIssue: (text: string) => Promise<boolean>;
 }
@@ -51,7 +55,14 @@ export function PassageNotes(props: Props) {
     () => installPassages(props.view, key, setRows, setError),
     [props.view, key],
   );
-  return props.mode ? <Review {...props} rows={rows} error={error} /> : null;
+  const comments = rows.filter((row) => !row.versions);
+  return (
+    <>
+      <MarginNotes view={props.view} rows={comments} onList={props.list} />
+      <PhraseVersions view={props.view} />
+      {props.mode ? <Review {...props} rows={comments} error={error} /> : null}
+    </>
+  );
 }
 
 function Review({
@@ -105,13 +116,14 @@ function Review({
   }, [draft?.id]);
 
   function save(next: Passage[]) {
-    view.dispatch({ effects: replacePassages.of(next) });
+    const phrases = view.state.field(passages).filter((row) => row.versions);
+    view.dispatch({ effects: replacePassages.of([...next, ...phrases]) });
   }
   function remove(id: string) {
     const current = view.state.field(passages);
     const removed = current.find((row) => row.id === id);
     if (removed) answer(key, removed, "");
-    save(current.filter((row) => row.id !== id));
+    save(current.filter((row) => row.id !== id && !row.versions));
   }
   const queued = notes
     .filter((note) => selected.includes(note.path))
@@ -146,6 +158,8 @@ function Review({
             continue;
           }
           const result = await copper.assistant.run({
+            vaultId,
+            origin: [note.path],
             requestId: id,
             task: "rewrite",
             instruction: row.instruction,
@@ -214,7 +228,7 @@ function Review({
   return (
     <SettingsDialog
       title="Annotations"
-      description={`Saved on this device for ${fileStem(path)}. Only accepted suggestions change the note.`}
+      description={`Kept in this Vault for ${fileStem(path)}. Only accepted suggestions change the note.`}
       open
       onOpenChange={(open) => {
         if (!open) close();

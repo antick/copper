@@ -1,0 +1,195 @@
+import { undo } from "@codemirror/commands";
+import type { EditorView } from "@codemirror/view";
+import { act, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { createCopperEditor } from "@/features/editor/create-editor";
+import { CutsPanel, requestCutAside } from "@/features/editor/cuts-panel";
+import { cutsOf, followMarks, moveMarks } from "@/features/editor/note-marks";
+import {
+  installPassages,
+  passages,
+  replacePassages,
+} from "@/features/editor/passage-notes";
+import { passageKey } from "@/features/editor/passage-review";
+import { addVersion, putVersion } from "@/features/editor/phrase-versions";
+import { applyEdits, textEdits } from "../../../shared/text-edits";
+import { checkWriting } from "../../../shared/writing-checks";
+
+const vault = vi.hoisted(() => ({
+  marks: new Map<string, string>(),
+}));
+vi.mock("@/lib/copper", () => ({
+  copper: {
+    files: {
+      loadMarks: async () =>
+        [...vault.marks].map(([path, marks]) => ({
+          path,
+          marks: JSON.parse(marks),
+        })),
+      saveMarks: async (_vault: string, path: string, marks: string) => {
+        if (marks) vault.marks.set(path, marks);
+        else vault.marks.delete(path);
+      },
+    },
+  },
+}));
+
+let view: EditorView;
+let stops: (() => void)[] = [];
+const text = () => view.state.doc.toString();
+const rows = () => view.state.field(passages);
+function edit(doc: string, path = "a.md") {
+  view = createCopperEditor({ parent: document.body, doc });
+  const stop = installPassages(
+    view,
+    passageKey("v", path),
+    () => undefined,
+    () => undefined,
+  );
+  if (stop) stops.push(stop);
+  return view;
+}
+beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
+afterEach(() => {
+  for (const stop of stops) stop();
+  stops = [];
+  view?.destroy();
+  localStorage.clear();
+  vault.marks.clear();
+  vi.useRealTimers();
+});
+const settle = () => act(() => vi.advanceTimersByTimeAsync(1000));
+
+describe("versions of a phrase", () => {
+  it("keeps the old text while a new one is written, and swaps them", () => {
+    edit("The quick fox runs.");
+    view.dispatch({ selection: { anchor: 4, head: 9 } });
+    addVersion(view);
+    view.dispatch(view.state.replaceSelection("sl"));
+    view.dispatch(view.state.replaceSelection("ow"));
+    expect(text()).toBe("The slow fox runs.");
+    expect(rows()[0]).toMatchObject({ quote: "slow", versions: ["quick"] });
+    // Away from the phrase, text after it is only text.
+    view.dispatch({ selection: { anchor: 0 } });
+    view.dispatch({ selection: { anchor: 8 } });
+    view.dispatch(view.state.replaceSelection("!"));
+    expect(rows()[0].quote).toBe("slow");
+    putVersion(view, rows()[0], "quick");
+    expect(text()).toBe("The quick! fox runs.");
+    expect(rows()[0]).toMatchObject({ quote: "quick", versions: ["slow"] });
+    undo(view);
+    expect(text()).toBe("The slow! fox runs.");
+  });
+});
+
+describe("marks in the Vault", () => {
+  it("moves old comments into the Vault and follows changes from outside", async () => {
+    const row = { id: "1", from: 0, quote: "Hello", instruction: "why" };
+    localStorage.setItem(passageKey("v", "a.md"), JSON.stringify([row]));
+    stops.push(followMarks("v"));
+    await settle();
+    expect(JSON.parse(vault.marks.get("a.md") ?? "").passages).toEqual([row]);
+
+    edit("Hello there");
+    view.dispatch({
+      effects: replacePassages.of([{ ...row, instruction: "because" }]),
+    });
+    await settle();
+    expect(vault.marks.get("a.md")).toContain("because");
+
+    vault.marks.set(
+      "a.md",
+      JSON.stringify({ passages: [{ ...row, instruction: "synced" }] }),
+    );
+    window.dispatchEvent(new Event("focus"));
+    await settle();
+    expect(rows()[0].instruction).toBe("synced");
+
+    vault.marks.delete("a.md");
+    window.dispatchEvent(new Event("focus"));
+    await settle();
+    expect(rows()).toEqual([]);
+  });
+  it("keeps cuts beside the note and gives them back", async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    stops.push(followMarks("v"));
+    edit("One.\n\nTwo.\n\nThree.");
+    render(
+      <TooltipProvider>
+        <CutsPanel view={view} vaultId="v" path="a.md" />
+      </TooltipProvider>,
+    );
+    view.dispatch({ selection: { anchor: 6, head: 10 } });
+    act(() => requestCutAside());
+    expect(text()).toBe("One.\n\n\n\nThree.");
+    await settle();
+    expect(vault.marks.get("a.md")).toContain("Two.");
+    act(() => {
+      window.dispatchEvent(new Event("copper:cuts"));
+    });
+    await user.click(screen.getByRole("button", { name: "Put at the cursor" }));
+    expect(text()).toBe("One.\n\nTwo.\n\nThree.");
+    expect(cutsOf("v", "a.md")).toEqual([]);
+    await settle();
+    expect(vault.marks.has("a.md")).toBe(false);
+  });
+  it("follows a renamed note", async () => {
+    vault.marks.set(
+      "a.md",
+      JSON.stringify({ cuts: [{ id: "1", text: "x", when: 1 }] }),
+    );
+    stops.push(followMarks("v"));
+    await settle();
+    moveMarks("v", "a.md", "b/c.md");
+    await settle();
+    expect([...vault.marks.keys()]).toEqual(["b/c.md"]);
+    expect(cutsOf("v", "b/c.md")).toHaveLength(1);
+  });
+});
+
+describe("edits of a whole text", () => {
+  it.each([
+    ["a\nb\nc", "a\nB\nc"],
+    ["a\nb", "a"],
+    ["a", "a\nb\nc"],
+    ["a\nb\nc\n", "x\na\nc\nd\n"],
+    ["", "new"],
+    ["a\n\nb", "a\n\nb changed\n"],
+    ["one\ntwo\nthree\nfour", "zero\ntwo\nfour\nfive"],
+  ])("leads from %j to %j", (before, after) => {
+    const edits = textEdits(before, after);
+    expect(applyEdits(before, edits)).toBe(after);
+    for (const { from, to, before: old } of edits)
+      expect(before.slice(from, to)).toContain(old);
+  });
+});
+
+describe("writing checks", () => {
+  const find = (source: string) =>
+    checkWriting(source).hints.map(({ kind, from, to }) => [
+      kind,
+      source.slice(from, to),
+    ]);
+  it("finds repeats, passive voice, fillers and hard words in English", () => {
+    expect(
+      find(
+        "---\nx: very very\n---\nThe the plan was written by us, and it is really good. We utilize `very very` it for the team.\n\n- That is done quickly with the help of it.",
+      ),
+    ).toEqual([
+      ["repeat", "The the"],
+      ["passive", "was written"],
+      ["filler", "really"],
+      ["simple", "utilize"],
+      ["passive", "is done"],
+      ["adverb", "quickly"],
+    ]);
+  });
+  it("finds long sentences in every language and leaves code alone", () => {
+    const long = `${"wort ".repeat(40).replace(/wort /g, (_, at) => `w${at} `)}ende.`;
+    expect(find(`# ${long}\n\n${long} Kurz.`)).toEqual([["long", long]]);
+    expect(find(`\`\`\`\n${long}\n\`\`\``)).toEqual([]);
+    expect(checkWriting("").average).toBe(0);
+  });
+});

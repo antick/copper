@@ -122,3 +122,31 @@ The editor SHALL offer emoji after a colon and two letters, SHALL show a footnot
 
 - **WHEN** the user types `10:30`
 - **THEN** no emoji are offered
+
+### Requirement: Comments, versions and cuts in the Vault
+
+Comments on passages, other versions of a phrase, and text that the user moved to the cuts SHALL be saved in the Vault beside the notes, SHALL follow renamed notes, and SHALL NOT change the Markdown of the note. Comments SHALL show in the margin. Comments from earlier Copper versions SHALL move into the Vault.
+
+#### Scenario: Other computer
+
+- **WHEN** a synced Vault brings a new comment and the user returns to Copper
+- **THEN** the comment shows in the open note
+
+#### Scenario: Another version of a phrase
+
+- **WHEN** the user writes another version of a phrase and then picks the first one
+- **THEN** the first text is in the note again and the second one is kept
+
+#### Scenario: Cuts
+
+- **WHEN** the user moves a paragraph to the cuts
+- **THEN** it leaves the note, and one click puts it at the cursor
+
+### Requirement: Writing checks without AI
+
+The user SHALL be able to check a note for long sentences, repeated words and, in English, passive voice, fillers, adverbs and hard words, without sending text anywhere.
+
+#### Scenario: Code
+
+- **WHEN** a note holds a long code block
+- **THEN** the check says nothing about it

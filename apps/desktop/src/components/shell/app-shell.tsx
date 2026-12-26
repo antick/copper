@@ -30,7 +30,9 @@ import {
   useAssistant,
 } from "@/features/assistant/assistant-store";
 import { ASSISTANT_KEY, useAssistantSetup } from "@/features/assistant/queries";
+import { RequestGate } from "@/features/assistant/request-gate";
 import { loadRates } from "@/features/calculations/rates";
+import { followMarks } from "@/features/editor/note-marks";
 import { setQuietMode, useQuietMode } from "@/features/editor/quiet-mode";
 import { useVaultTree } from "@/features/file-tree/queries";
 import {
@@ -486,6 +488,7 @@ export function AppShell({
       void unlisten.then((stop) => stop());
     };
   }, [noteActions.restoreHistory, savedSearches.restore, vaultId, queryClient]);
+  useEffect(() => (vaultId ? followMarks(vaultId) : undefined), [vaultId]);
   useEffect(() => {
     if (!vaultId || restoredVaultId !== vaultId) return;
     const key = `viewer-note:${vaultId}`;
@@ -1016,6 +1019,9 @@ export function AppShell({
           selectedText(selectedPath)
             ? []
             : (["assistant-rewrite"] as const)),
+          ...(assistant.ready && workspaceMode === "notes"
+            ? []
+            : (["assistant-ask"] as const)),
           ...(canWriteQuietly ? [] : (["quiet-writing"] as const)),
           ...(assistant.ready && workspaceMode === "notes" && activeIsMarkdown
             ? []
@@ -1023,6 +1029,9 @@ export function AppShell({
                 "assistant-organize",
                 "assistant-links",
                 "assistant-diagram",
+                "assistant-ideas",
+                "assistant-draft",
+                "assistant-edit",
               ] as const)),
           ...(workspaceMode === "notes" && session.closed?.length
             ? []
@@ -1107,6 +1116,7 @@ export function AppShell({
       {vaultId ? <UnusedImagesDialog vaultId={vaultId} /> : null}
       <ShortcutSheet />
       <TemplateQuestions />
+      <RequestGate />
       <RecentTabs
         key={vaultId}
         session={session}

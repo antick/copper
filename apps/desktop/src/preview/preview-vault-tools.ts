@@ -91,6 +91,33 @@ export function dispatchPreviewTool(
           counts.set(tag, (counts.get(tag) ?? 0) + 1);
       return [...counts].map(([tag, count]) => ({ tag, count }));
     }
+    case "load_vault_assistant":
+      return { folders: ["Private"], tags: ["health"], styleNote: "" };
+    case "save_vault_assistant":
+      return args.rules;
+    case "load_note_marks":
+      return [
+        {
+          path: "Data/writing.md",
+          marks: {
+            passages: [
+              {
+                id: "demo",
+                from: 17,
+                quote: "Select some",
+                instruction: "Say why this helps.",
+              },
+            ],
+            cuts: [
+              { id: "cut", text: "A sentence that may come back.", when: 0 },
+            ],
+          },
+        },
+      ];
+    case "save_note_marks":
+      return null;
+    case "mcp_setup":
+      return '{\n  "mcpServers": {\n    "copper": {\n      "command": "/usr/bin/copper",\n      "args": ["mcp"]\n    }\n  }\n}';
     case "load_synonyms":
     case "save_synonyms":
       return args.groups ?? [];

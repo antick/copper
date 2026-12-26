@@ -15,7 +15,16 @@ export interface Preferences {
   vimKeys: boolean;
   /** Shows formatting controls over selected text. */
   selectionBar: boolean;
+  /** Shows each AI request before it goes out. */
+  previewRequests: boolean;
+  /** What other AI apps may do: `off`, `read` or `write`. */
+  mcpAccess: string;
 }
+
+/** Settings that take one of a few values. */
+const CHOICES: Partial<Record<keyof Preferences, readonly string[]>> = {
+  mcpAccess: ["off", "read", "write"],
+};
 
 export const defaultPreferences: Preferences = {
   showEveryFile: true,
@@ -25,6 +34,8 @@ export const defaultPreferences: Preferences = {
   shortcuts: "",
   vimKeys: false,
   selectionBar: true,
+  previewRequests: false,
+  mcpAccess: "off",
 };
 
 /** Keeps known settings of the right type and fills in the rest. */
@@ -33,7 +44,11 @@ export function normalizePreferences(input: object): Preferences {
   return Object.fromEntries(
     Object.entries(defaultPreferences).map(([name, value]) => [
       name,
-      typeof given[name] === typeof value ? given[name] : value,
+      typeof given[name] === typeof value &&
+      (CHOICES[name as keyof Preferences]?.includes(String(given[name])) ??
+        true)
+        ? given[name]
+        : value,
     ]),
   ) as unknown as Preferences;
 }

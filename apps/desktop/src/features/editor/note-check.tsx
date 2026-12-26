@@ -19,10 +19,15 @@ import {
   type NoteProblem,
 } from "../../../shared/check-note";
 import { kindOfName } from "../../../shared/file-kinds";
+import {
+  checkWriting,
+  type WritingReport,
+} from "../../../shared/writing-checks";
 import "./note-check.css";
 
 const EVENT = "copper:check-note";
-export const requestNoteCheck = () => window.dispatchEvent(new Event(EVENT));
+export const requestNoteCheck = (what: "markdown" | "writing" = "markdown") =>
+  window.dispatchEvent(new CustomEvent(EVENT, { detail: what }));
 
 /** Lists mistakes in the open note, and corrects them on request. */
 export function NoteCheck({
@@ -40,6 +45,8 @@ export function NoteCheck({
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [problems, setProblems] = useState<NoteProblem[]>();
+  const [writing, setWriting] = useState(false);
+  const [report, setReport] = useState<WritingReport>();
 
   const missing = useCallback(
     async (problem: NoteProblem): Promise<boolean> => {
@@ -72,7 +79,10 @@ export function NoteCheck({
   );
 
   useEffect(() => {
-    const show = () => setOpen(true);
+    const show = (event: Event) => {
+      setWriting((event as CustomEvent<string>).detail === "writing");
+      setOpen(true);
+    };
     window.addEventListener(EVENT, show);
     return () => window.removeEventListener(EVENT, show);
   }, []);
@@ -81,6 +91,12 @@ export function NoteCheck({
     let live = true;
     let timer = 0;
     const read = async () => {
+      if (writing) {
+        const next = checkWriting(view.state.doc.toString());
+        setReport(next);
+        setProblems(next.hints);
+        return;
+      }
       const found = checkNote(view.state.doc.toString());
       const kept = await Promise.all(
         found.map((problem) => missing(problem).catch(() => false)),
@@ -98,7 +114,7 @@ export function NoteCheck({
       window.clearTimeout(timer);
       view.dom.removeEventListener(OUTLINE_EVENT, later);
     };
-  }, [open, view, missing]);
+  }, [open, view, missing, writing]);
 
   if (!open) return null;
   const change = (chosen: readonly NoteProblem[]) => {
@@ -125,7 +141,7 @@ export function NoteCheck({
               ? `${problems.length} ${problems.length === 1 ? "thing" : "things"} to look at`
               : "No mistakes found"}
         </strong>
-        {fixable.length > 1 ? (
+        {!writing && fixable.length > 1 ? (
           <button
             type="button"
             className="copper-text-button"
@@ -144,6 +160,27 @@ export function NoteCheck({
           <X size={14} />
         </IconButton>
       </header>
+      <div className="copper-check-tabs">
+        {[false, true].map((tab) => (
+          <button
+            key={String(tab)}
+            type="button"
+            aria-pressed={writing === tab}
+            onClick={() => {
+              setProblems(undefined);
+              setWriting(tab);
+            }}
+          >
+            {tab ? "Writing" : "Markdown"}
+          </button>
+        ))}
+      </div>
+      {writing && report?.sentences ? (
+        <p className="copper-check-facts">
+          {Math.round(report.average)} words in a sentence on average
+          {report.grade ? ` · reading level: school year ${report.grade}` : ""}
+        </p>
+      ) : null}
       <ul>
         {problems?.map((problem) => {
           const { from, to, message, fix } = problem;

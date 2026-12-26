@@ -61,16 +61,16 @@
 - [x] 54 Template questions and conditions
 
 ## E. Revising and AI
-- [ ] 55 Versions of a phrase
-- [ ] 56 Cuts panel
-- [ ] 57 Margin comments kept in the Vault
-- [ ] 58 Writing checks without AI
-- [ ] 59 AI exclusions and a preview of each request
-- [ ] 60 Questions about approved notes with sources
-- [ ] 61 Whole-note edits reviewed one by one
-- [ ] 62 MCP server
-- [ ] 63 Writing style note
-- [ ] 64 Refine, translate, shorten, draft and ideas
+- [x] 55 Versions of a phrase
+- [x] 56 Cuts panel
+- [x] 57 Margin comments kept in the Vault
+- [x] 58 Writing checks without AI
+- [x] 59 AI exclusions and a preview of each request
+- [x] 60 Questions about approved notes with sources
+- [x] 61 Whole-note edits reviewed one by one
+- [x] 62 MCP server
+- [x] 63 Writing style note
+- [x] 64 Refine, translate, shorten, draft and ideas
 
 ## F. Floating note and focus
 - [ ] 65 Floating note

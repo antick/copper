@@ -11,9 +11,36 @@ import {
 import { copper } from "@/lib/copper";
 import type { AssistantResult } from "../../../shared/assistant";
 
+const LANGUAGES = [
+  "English",
+  "German",
+  "French",
+  "Spanish",
+  "Italian",
+  "Portuguese",
+  "Dutch",
+  "Polish",
+  "Hindi",
+  "Japanese",
+  "Korean",
+  "Chinese",
+];
+
 const PRESETS = [
   { label: "Shorter", instruction: "Make it shorter and keep the meaning." },
   { label: "Clearer", instruction: "Make it clearer and easier to read." },
+  {
+    label: "Friendlier",
+    instruction: "Make the tone warmer and friendlier. Keep the content.",
+  },
+  {
+    label: "More formal",
+    instruction: "Make the tone more formal and precise. Keep the content.",
+  },
+  {
+    label: "As a list",
+    instruction: "Turn it into a clear bullet list. Keep every point.",
+  },
   {
     label: "Fix spelling and grammar",
     instruction: "Fix spelling, grammar and punctuation. Change nothing else.",
@@ -25,10 +52,14 @@ export function RewriteCard({
   view,
   rewrite,
   title,
+  vaultId,
+  path,
 }: {
   view: EditorView;
   rewrite: Rewrite;
   title: string;
+  vaultId: string;
+  path: string;
 }) {
   const [instruction, setInstruction] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -51,6 +82,8 @@ export function RewriteCard({
     setInstruction(text);
     void run.start((requestId) =>
       copper.assistant.run({
+        vaultId,
+        origin: [path],
         requestId,
         task: "rewrite",
         instruction: text.trim(),
@@ -158,6 +191,23 @@ export function RewriteCard({
                   {preset.label}
                 </button>
               ))}
+              <select
+                className="copper-settings-action"
+                aria-label="Translate to"
+                value=""
+                onChange={(event) =>
+                  ask(
+                    `Translate it to ${event.target.value}. Keep the Markdown and the names.`,
+                  )
+                }
+              >
+                <option value="" disabled>
+                  Translate to…
+                </option>
+                {LANGUAGES.map((language) => (
+                  <option key={language}>{language}</option>
+                ))}
+              </select>
               <button
                 type="button"
                 className="copper-text-button"
