@@ -4,12 +4,19 @@ import hl from "highlight.js/lib/common";
 import MarkdownIt from "markdown-it";
 import { full } from "markdown-it-emoji";
 import footnote from "markdown-it-footnote";
+import {
+  type CalcBlock,
+  calculateBlocks,
+  withAnswers,
+} from "../../shared/calculate";
 import { calloutHead } from "../../shared/callout";
 import { wantsDropCap } from "../../shared/drop-cap";
 import { BOARD_COLUMN, parseNote } from "../../shared/heading-blocks";
 import { imageAlt } from "../../shared/image-size";
 import { noteSyntax } from "../../shared/note-syntax";
 import { readsRightToLeft } from "../../shared/text-direction";
+import { currentExchange } from "../features/calculations/rates";
+import "../features/calculations/calc-block.css";
 import {
   headingId,
   renderedLabels,
@@ -43,6 +50,29 @@ parser.renderer.rules.image = (tokens, i) => {
     '">'
   );
 };
+const plainFence = parser.renderer.rules.fence;
+parser.renderer.rules.fence = (tokens, at, options, env, self) => {
+  const token = tokens[at];
+  const block = (env?.calc as CalcBlock[] | undefined)?.find(
+    ({ start }) => start === (token.map?.[0] ?? -2) + 1,
+  );
+  if (!block) return plainFence?.(tokens, at, options, env, self) ?? "";
+  const { escapeHtml } = parser.utils;
+  const row = (kind: string, text: string, answer?: string, total = false) =>
+    `<div class="calc-line" data-kind="${kind}"${total ? " data-total" : ""}><span>${escapeHtml(text)}</span>${
+      answer === undefined
+        ? ""
+        : `<span class="calc-answer">${escapeHtml(answer)}</span>`
+    }</div>`;
+  token.attrs = (token.attrs ?? []).filter(([name]) => name !== "class");
+  return `<div class="calc-block"${self.renderAttrs(token)} data-copy="${escapeHtml(withAnswers(block))}">${[
+    ...block.lines.map((line) =>
+      row(line.kind, line.text, line.answer, line.total),
+    ),
+    ...(block.total ? [row("amount", "Total", block.total, true)] : []),
+  ].join("")}</div>\n`;
+};
+
 export function renderDocument(
   source: string,
   {
@@ -50,7 +80,7 @@ export function renderDocument(
     sourceLines = false,
   }: { dropCap?: boolean; sourceLines?: boolean } = {},
 ) {
-  const env = {};
+  const env = { calc: calculateBlocks(source.split("\n"), currentExchange()) };
   const tokens = parseNote(parser, source, env);
   if (sourceLines) {
     for (const token of tokens) {

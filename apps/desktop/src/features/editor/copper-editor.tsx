@@ -482,6 +482,15 @@ export function CopperEditor({
       calculate: current.current.settings.calculations,
       spellCheck: current.current.settings.spellCheck,
       loadImage: (imagePath) => loadImageRef.current(imagePath),
+      askFormula: async (question, above) =>
+        (
+          await copper.assistant.run({
+            requestId: crypto.randomUUID(),
+            task: "formula",
+            instruction: question,
+            sources: [{ title: "Calculation", path: "", text: above || "-" }],
+          })
+        ).text,
       embed: (target, resized) => embedRef.current(target, resized),
       onDocChanged: (contents) => {
         current.current.onInteraction?.();

@@ -5,6 +5,7 @@ import {
   type Text,
   Transaction,
 } from "@codemirror/state";
+import { calcBlocks } from "@/features/editor/extensions/calc-blocks";
 import { type Offer, showOffers } from "@/features/editor/extensions/offers";
 import { shouldLimitDecorations } from "@/features/editor/extensions/performance-mode";
 import { findCalculations } from "../../../../shared/calculate";
@@ -125,4 +126,5 @@ export const calculations: Extension = [
   follow,
   offered,
   showOffers(offered),
+  calcBlocks,
 ];

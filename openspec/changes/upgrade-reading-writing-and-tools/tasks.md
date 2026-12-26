@@ -36,9 +36,9 @@ Numbers in brackets refer to the agreed list. Each task includes its tests, prev
 
 ## 5. Calculations
 
-- [ ] 5.1 Extend the grammar with names, percentages, short numbers, rates and bases [51, 52, 53, 54, 55], verified by `calculate.test.ts`
-- [ ] 5.2 Calculation block with answers, marked line, copy, total and lines above [46, 47, 48, 49, 50], verified by extension and render tests
-- [ ] 5.3 Name suggestions, currency rates and questions [56, 57, 58], verified by extension and native tests
+- [x] 5.1 Extend the grammar with names, percentages, short numbers, rates and bases [51, 52, 53, 54, 55], verified by `calculate.test.ts`
+- [x] 5.2 Calculation block with answers, marked line, copy, total and lines above [46, 47, 48, 49, 50], verified by extension and render tests
+- [x] 5.3 Name suggestions, currency rates and questions [56, 57, 58], verified by extension and native tests
 
 ## 6. Focus
 

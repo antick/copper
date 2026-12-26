@@ -10,6 +10,7 @@ import type { WebClip } from "../../shared/web-clip";
 import { followRecapFolders } from "../native/assistant/config";
 import { backlinksFor } from "../native/backlinks";
 import { captureNote } from "../native/capture-note";
+import { currencyRates } from "../native/currency-rates";
 import { CopperError } from "../native/errors";
 import { importAttachment, savePastedImage } from "../native/files/attachments";
 import { moveProperty, updateProperties } from "../native/files/properties";
@@ -448,6 +449,11 @@ export async function handleCommand(
       for (const path of result.changed) indexSavedFile(index, root, path);
       return result;
     }
+    case "currency_rates":
+      // The page can't turn the download on, only the setting can.
+      return loadSettings(appState.configDir).currencyRates
+        ? currencyRates(appState.dataDir)
+        : null;
     case "unused_images":
       return unusedImages(vaultRoot(str("vaultId")));
     case "trash_unused_images":

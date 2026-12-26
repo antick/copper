@@ -25,6 +25,7 @@ import {
   useAssistant,
 } from "@/features/assistant/assistant-store";
 import { ASSISTANT_KEY, useAssistantSetup } from "@/features/assistant/queries";
+import { loadRates } from "@/features/calculations/rates";
 import { setQuietMode, useQuietMode } from "@/features/editor/quiet-mode";
 import { useVaultTree } from "@/features/file-tree/queries";
 import {
@@ -344,6 +345,15 @@ export function AppShell({
       queryKey: ["vault", vaultId, "notes"],
     });
   }, [hiddenKey, queryClient, vaultId]);
+  useEffect(() => {
+    // The main process downloads at most twice a day, however often it is asked.
+    const load = () =>
+      void loadRates(settings.currencyRates).catch(() => undefined);
+    load();
+    if (!settings.currencyRates) return;
+    const timer = window.setInterval(load, 60 * 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, [settings.currencyRates]);
   const templates = templatePaths(
     collectSupportedFilePaths(vaultTree.data),
     settings.templatesFolder,

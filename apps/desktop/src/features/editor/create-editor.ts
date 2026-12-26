@@ -28,6 +28,7 @@ import { copperEditorTheme } from "@/features/editor/editor-theme";
 import { editorTypography } from "@/features/editor/editor-typography";
 import { blockDragHandle } from "@/features/editor/extensions/block-drag-handle";
 import { blockMoveKeymap } from "@/features/editor/extensions/block-move";
+import { formulaAsker } from "@/features/editor/extensions/calc-blocks";
 import { calculations } from "@/features/editor/extensions/calculations";
 import { codeLanguage } from "@/features/editor/extensions/code-language";
 import {
@@ -105,6 +106,8 @@ export interface CreateCopperEditorOptions {
   mode?: "markdown" | "source";
   onDocChanged?: (contents: string) => void;
   loadImage?: (path: string) => Promise<string>;
+  /** Turns a question in a calculation into a formula. */
+  askFormula?: (question: string, above: string) => Promise<string>;
   /** Shows the note that a line such as `![[Note]]` names. */
   embed?: (target: string, resized: () => void) => EmbedView;
   onDropPaths?: (paths: string[]) => void;
@@ -147,6 +150,7 @@ export function createCopperEditor({
   onBoards,
   loadImage,
   embed,
+  askFormula,
   livePreviewEnabled = true,
   wrapping = true,
   calculate = true,
@@ -209,6 +213,7 @@ export function createCopperEditor({
       markdown ? codeLanguage : [],
       markdown ? images : [],
       loadImage ? localImageLoader.of(loadImage) : [],
+      markdown && askFormula ? formulaAsker.of(askFormula) : [],
       markdown && embed ? embedLoader.of(embed) : [],
       markdown ? wikiLinks : [],
       markdown ? tags : [],

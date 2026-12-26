@@ -101,3 +101,18 @@ it("keeps note syntax in code and unsafe tags as text", () => {
   expect(fragment.textContent).toContain("<kbd onclick=x>");
   expect(fragment.textContent).toContain("a == b == c");
 });
+
+it("shows calculations with their answers", () => {
+  const { fragment } = renderDocument(
+    "Rate = $25\n\n```calc\n# Work\nRate * 4\n<b>\n```\n\n```js\n1\n```",
+    { sourceLines: true },
+  );
+  const block = fragment.querySelector<HTMLElement>(".calc-block");
+  expect(
+    [...(block?.children ?? [])].map((line) =>
+      [...line.children].map((part) => part.textContent),
+    ),
+  ).toEqual([["# Work"], ["Rate * 4", "$100"], ["<b>"]]);
+  expect(block?.dataset.sourceStart).toBe("3");
+  expect(fragment.querySelectorAll("pre")).toHaveLength(1);
+});

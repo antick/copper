@@ -72,6 +72,40 @@ export function codeControls(code: Element, report: (message: string) => void) {
   code.before(lines);
 }
 
+/** Lets people copy the answers of a calculation. */
+export function calcControls(
+  root: ParentNode,
+  report: (message: string) => void,
+) {
+  const copy = (text: string, said: string) => () => {
+    navigator.clipboard
+      .writeText(text)
+      .then(() => report(said))
+      .catch((cause: unknown) => report(String(cause)));
+  };
+  for (const block of root.querySelectorAll<HTMLElement>(".calc-block")) {
+    const answers = [...block.querySelectorAll(".calc-answer")];
+    for (const answer of answers) {
+      const text = answer.textContent ?? "";
+      const button = control(
+        text,
+        `Copy answer ${text}`,
+        copy(text, `Copied ${text}`),
+      );
+      button.className = "calc-answer";
+      answer.replaceWith(button);
+    }
+    if (!answers.length) continue;
+    const all = control(
+      "Copy with answers",
+      "Copy with answers",
+      copy(block.dataset.copy ?? "", "Copied with answers"),
+    );
+    all.className = "calc-copy";
+    block.append(all);
+  }
+}
+
 /** Replaces Mermaid code with its drawing. Returns how to stop following the theme. */
 export function diagramBlock(
   code: Element,

@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { loadRates } from "@/features/calculations/rates";
 import { EditorTypographyControls } from "@/features/settings/editor-typography-controls";
 import {
   SettingsNumberField,
@@ -92,6 +93,23 @@ export function EditorSettings() {
               checked={settings.calculations}
               onCheckedChange={(calculations) =>
                 save.mutate({ ...settings, calculations })
+              }
+            />
+          }
+        />
+        <SettingsRow
+          label="Currency rates"
+          description="Convert money in calculations, such as €100 in USD. Copper downloads the daily rates of the European Central Bank. It sends nothing from your notes."
+          control={
+            <SettingsSwitch
+              label="Currency rates"
+              checked={settings.currencyRates}
+              onCheckedChange={(currencyRates) =>
+                save.mutate(
+                  { ...settings, currencyRates },
+                  // The download starts once the setting is saved.
+                  { onSuccess: () => void loadRates(currencyRates) },
+                )
               }
             />
           }

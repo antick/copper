@@ -1,4 +1,5 @@
 import { copperInvoke } from "@/lib/copper/invoke";
+import type { CurrencyRates } from "../../../shared/currency-rates";
 import type { TerminalCommand } from "../../../shared/terminal-command";
 
 export interface AppInfo {
@@ -37,3 +38,7 @@ export function terminalCommand(
     action ? { action } : {},
   );
 }
+
+/** Daily exchange rates, or null while they are off or not there yet. */
+export const currencyRates = () =>
+  copperInvoke<CurrencyRates | null>("currency_rates");

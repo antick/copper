@@ -10,6 +10,7 @@ import { renderedHeading } from "../features/editor/heading-resolver";
 import { embedLinks } from "../features/embeds/embed-content";
 import type { EmbedView } from "../features/embeds/embed-view";
 import {
+  calcControls,
   codeControls,
   diagramBlock,
   fadeWideBlocks,
@@ -269,6 +270,7 @@ export function Reader({
           stops.push(diagramBlock(code, report));
         else codeControls(code, report);
       }
+      calcControls(root, report);
       stops.push(fadeWideBlocks(root));
       for (const a of root.querySelectorAll("a")) {
         a.onclick = (e) => {

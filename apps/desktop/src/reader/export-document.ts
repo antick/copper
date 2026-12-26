@@ -80,6 +80,12 @@ nav.contents a[data-level="4"] { margin-left: 4.8em; }
 nav.contents a[data-level="5"] { margin-left: 6.0em; }
 mark { background: #dfefe4; }
 kbd { border: 1px solid #d8d1c4; border-radius: 4px; padding: 0 0.35em; font-size: 0.85em; }
+.calc-block { margin: 1em 0; padding: 0.6em 0; border: 1px solid #e4dfd6; border-radius: 6px; background: #f6f4f0;
+  font: 0.86em/1.6 "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.calc-line { display: flex; justify-content: space-between; gap: 1.5em; min-height: 1.6em; padding: 0 1em; white-space: pre-wrap; }
+.calc-line[data-kind="heading"], .calc-line[data-total] .calc-answer { font-weight: 700; }
+.calc-line[data-kind="comment"] { color: #6f6a61; }
+.calc-answer { color: #773e25; }
 hr { border: 0; border-top: 1px solid #e4dfd6; margin: 2em 0; }
 li > input[type="checkbox"] { margin-right: 0.4em; }
 .hljs-comment, .hljs-quote { color: #6f6a61; font-style: italic; }
@@ -231,6 +237,8 @@ async function finish(container: HTMLElement, image: ExportNote["image"]) {
     box.toggleAttribute("checked", box.checked);
     box.setAttribute("disabled", "");
   }
+  for (const block of container.querySelectorAll("[data-copy]"))
+    block.removeAttribute("data-copy");
   // Browsers render MathML natively, so the exported file needs no KaTeX fonts.
   for (const visual of container.querySelectorAll(".katex-html"))
     visual.remove();

@@ -1,0 +1,54 @@
+.calc-block {
+  margin: 1em 0;
+  padding: 8px 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--code-block-bg, var(--pane-bg));
+  font: 0.86em / 1.6 var(--font-mono, ui-monospace, monospace);
+}
+.calc-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 1.6em;
+  padding: 1px 14px;
+}
+.calc-line > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.calc-line[data-kind="heading"] {
+  font-weight: 650;
+}
+.calc-line[data-kind="comment"] {
+  color: var(--text-tertiary);
+}
+.calc-block .calc-answer {
+  flex: none;
+  max-width: 60%;
+  padding: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.calc-line[data-total] .calc-answer {
+  border-top: 1px solid var(--border-strong);
+  font-weight: 700;
+}
+.calc-block button.calc-answer:hover {
+  text-decoration: underline;
+}
+.reader .calc-block > .calc-copy {
+  display: block;
+  margin: 4px 8px 0;
+  padding: 2px 6px;
+  background: none;
+  color: var(--text-tertiary);
+  font: 12px var(--font-ui);
+}
+.reader .calc-block > .calc-copy:hover {
+  color: var(--accent);
+}

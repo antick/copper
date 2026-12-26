@@ -53,6 +53,7 @@ const ANSWERS: Record<AssistantRequest["task"], string> = {
     "In plain words, this passage says that **notes stay on your computer**.",
   diagram:
     '{"nodes":[{"id":"a","text":"Idea","shape":"ellipse"},{"id":"b","text":"Ready?","shape":"diamond"},{"id":"c","text":"Release"}],"edges":[{"from":"a","to":"b"},{"from":"b","to":"c","label":"yes"}]}',
+  formula: "total / 4",
   rewrite: "Morning: Alfama. Afternoon: free time. Evening: the river.",
   organize:
     '{"tags":["planning","copper"],"folder":"Projects","steps":["Write the release notes"]}',

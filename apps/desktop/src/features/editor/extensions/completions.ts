@@ -4,6 +4,7 @@ import {
   type CompletionSource,
 } from "@codemirror/autocomplete";
 import { EditorView } from "@codemirror/view";
+import { calcCompletions } from "@/features/editor/extensions/calc-blocks";
 import { formulaCompletions } from "@/features/editor/extensions/formula-completions";
 import {
   linkCompletions,
@@ -109,7 +110,7 @@ export function editorCompletions(
   }: EditorCompletions,
   slash: boolean,
 ) {
-  const sources: CompletionSource[] = [formulaCompletions];
+  const sources: CompletionSource[] = [formulaCompletions, calcCompletions];
   if (slash)
     sources.push((context) =>
       slashCompletions(

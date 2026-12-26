@@ -668,6 +668,13 @@ function dispatch(cmd: string, args?: Record<string, unknown>): unknown {
       return previewOnTop;
     case "add_spelling_word":
       return true;
+    case "currency_rates":
+      return previewSettings.currencyRates
+        ? {
+            date: "2026-12-24",
+            euro: { EUR: 1, USD: 1.0842, GBP: 0.83, INR: 91.4, JPY: 163.2 },
+          }
+        : null;
     case "edit_selection":
       document.execCommand(String(payload.action));
       return null;

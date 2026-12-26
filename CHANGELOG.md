@@ -23,6 +23,10 @@
 - Tabs with the same file name show their folder. Close a tab with the middle mouse button, close the other tabs or the ones to the right from a tab's menu, and bring tabs back with **Reopen closed tab**.
 - Quick open puts a note in the usual tab with `Enter`, in a new tab with `Ctrl` or `⌘` and `Enter`, or to the side with `Alt+Enter`.
 - Vault search lists every matching line below its note, with its heading and line number. It also finds words on boards, and can match case, whole words or a regular expression.
+- Add a **Calculation** from the `/` menu to write several sums. Each line shows its answer while you type, `total` and `average` read the lines above, and a click copies an answer. Only what you type is saved, and reading mode and exports show the answers.
+- Calculations read names of several words, `10% off 250`, `5% on 200`, `15 as % of 60`, `5k`, `3 million`, rates such as `$25/h * 8 h`, and `255 in hex`. Copper suggests names with their values.
+- Turn on **Currency rates** in Settings → Editor to convert money, such as `€100 in USD`. Copper stores the rate in the line, so the answer never changes later.
+- Start a line of a calculation with `?` to write a question, and choose **Ask AI** to turn it into a formula. Copper works out the answer itself.
 - Choose an accent color for all themes in Settings → Appearance.
 - [Work across notes](docs/linked-reading.md) with pinned previews, contextual backlinks, Vault search previews, reading positions and colored tab groups.
 - Fold sections and follow numbered equation references in reading mode. Export selected notes in a folder to one HTML document or PDF with linked contents.

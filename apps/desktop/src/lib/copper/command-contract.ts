@@ -155,6 +155,7 @@ const commands: Record<string, Record<string, Rule>> = {
       ["cut", "copy", "paste", "paste-plain"].includes(value as string),
   },
   add_spelling_word: { word: text },
+  currency_rates: {},
   list_recent_vaults: {},
   pick_vault_folder: {},
   open_vault: { path: text },
@@ -336,9 +337,14 @@ const commands: Record<string, Record<string, Rule>> = {
   assistant_run: {
     requestId: text,
     task: (value) =>
-      ["summary", "explain", "organize", "diagram", "rewrite"].includes(
-        value as string,
-      ),
+      [
+        "summary",
+        "explain",
+        "organize",
+        "diagram",
+        "rewrite",
+        "formula",
+      ].includes(value as string),
     template: optional(text),
     instruction: optional(text),
     sources: list(
