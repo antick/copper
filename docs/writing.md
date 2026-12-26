@@ -67,8 +67,9 @@ changes. Remove the rate to use a new one. When a download fails, Copper tries a
 
 ### Questions
 
-Start a line with `?` and write a question, such as `? how much per person`. **Ask AI** sends the question
-and the lines above it in the same block to your [assistant](assistant.md). The reply has to be a
+Start a line with `?` and write a question, such as `? how much per person`. **Ask AI** sends the question,
+the lines above it in the same block, and the names set anywhere in the note with their values to your
+[assistant](assistant.md). The reply has to be a
 formula. Copper saves it after the question and works out the answer itself, so it changes with your
 numbers and nothing is sent again.
 

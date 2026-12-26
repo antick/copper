@@ -88,6 +88,11 @@ Find in reading mode SHALL mark all matches, show the current match and the coun
 - **WHEN** nothing matches
 - **THEN** the count says so and the view stays
 
+#### Scenario: Hidden diagram code
+
+- **WHEN** a word is also in the code of a drawn diagram
+- **THEN** that match counts only while the code is shown
+
 ### Requirement: Diagrams and code
 
 Diagrams SHALL use the colors of the theme, explain a mistake above their source, and offer copying the source and switching to it. Code blocks SHALL offer line numbers as a preference that copying leaves out.
