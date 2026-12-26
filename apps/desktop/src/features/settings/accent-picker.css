@@ -1,0 +1,43 @@
+.copper-accent-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
+}
+.copper-accent-color {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  cursor: pointer;
+}
+.copper-accent-color[aria-pressed="true"] {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+.copper-accent-default,
+.copper-accent-custom {
+  display: inline-flex;
+  height: 28px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  cursor: pointer;
+  font-size: 12.5px;
+}
+.copper-accent-default[aria-pressed="true"],
+.copper-accent-custom[data-on] {
+  border-color: var(--accent);
+  background: var(--selected-bg);
+}
+.copper-accent-custom input {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  cursor: pointer;
+}

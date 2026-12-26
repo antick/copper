@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { AccentPicker } from "@/features/settings/accent-picker";
 import {
   SettingsPage,
   SettingsSection,
@@ -43,6 +44,15 @@ export function AppearanceSettings() {
             onChange={(theme) => save.mutate({ ...settings, theme })}
           />
         </div>
+      </SettingsSection>
+      <SettingsSection
+        title="Accent color"
+        description="Used for links, buttons and selections in every theme. Copper adjusts it so text stays easy to read."
+      >
+        <AccentPicker
+          value={settings.accentColor}
+          onChange={(accentColor) => save.mutate({ ...settings, accentColor })}
+        />
       </SettingsSection>
       <SettingsSection
         title="Light themes"
