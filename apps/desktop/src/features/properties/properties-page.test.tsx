@@ -25,6 +25,8 @@ const note = (title: string, properties: Record<string, unknown>) => ({
   properties,
 });
 const onOpen = vi.fn();
+const undoViews = vi.fn();
+const onRenameInViews = vi.fn(() => ({ count: 1, undo: undoViews }));
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.flush.mockResolvedValue(undefined);
@@ -35,7 +37,11 @@ beforeEach(() => {
   ]);
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <PropertiesPage vaultId="v" onOpen={onOpen} />
+      <PropertiesPage
+        vaultId="v"
+        onOpen={onOpen}
+        onRenameInViews={onRenameInViews}
+      />
       <NoticeBar />
     </QueryClientProvider>,
   );
@@ -88,8 +94,11 @@ describe("properties page", () => {
     );
     expect(mocks.rename).toHaveBeenCalledWith("v", "status", "stage");
     expect(
-      await screen.findByText(/is now “stage” in 2 notes.*Old\.md/),
+      await screen.findByText(
+        /is now “stage” in 2 notes and 1 saved view\..*Old\.md/,
+      ),
     ).toBeVisible();
+    expect(onRenameInViews).toHaveBeenCalledWith("status", "stage");
     await user.click(screen.getByRole("button", { name: "Undo" }));
     await waitFor(() =>
       expect(mocks.undoRename).toHaveBeenCalledWith("v", "token"),
@@ -97,5 +106,6 @@ describe("properties page", () => {
     expect(
       await screen.findByText(/back in 1 note\. 1 note changed since/),
     ).toBeVisible();
+    expect(undoViews).toHaveBeenCalledTimes(1);
   });
 });

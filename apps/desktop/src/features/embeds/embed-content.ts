@@ -19,6 +19,11 @@ export function detachContent(fragment: DocumentFragment | HTMLElement) {
     line.append(...heading.childNodes);
     heading.replaceWith(line);
   }
+  // Footnotes are at the end of the embed, but their anchors go below.
+  for (const back of fragment.querySelectorAll(".footnote-backref"))
+    back.remove();
+  for (const link of fragment.querySelectorAll(".footnote-ref a"))
+    link.replaceWith(...link.childNodes);
   for (const node of fragment.querySelectorAll("*"))
     for (const name of ["id", "data-block"]) node.removeAttribute(name);
 }

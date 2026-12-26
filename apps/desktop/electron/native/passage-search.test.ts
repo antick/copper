@@ -85,8 +85,15 @@ describe("passages", () => {
       "harbor café",
     ]);
     expect(await paths("z*", { pattern: true })).toEqual([]);
+    // Other tools allow a backslash before any sign.
+    expect(await paths("harbor\\ caf\\w*|x\\-\\_y", { pattern: true })).toEqual(
+      ["Trip.md"],
+    );
+    expect(
+      await paths("[\\-h]arbor\\ café", { pattern: true, matchCase: true }),
+    ).toEqual(["Trip.md"]);
     await expect(searchPassages(db, "har(", { pattern: true })).rejects.toThrow(
-      "not complete: Unterminated group",
+      "not valid: Unterminated group",
     );
   });
   it("stops an expression that never ends", async () => {

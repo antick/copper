@@ -106,6 +106,37 @@ describe("embed", () => {
     );
   });
 
+  it("follows a note that goes away and comes back", async () => {
+    const change = () =>
+      client.invalidateQueries({ queryKey: ["vault", "v", "notes"] });
+    const dom = embed("Harbor#Tickets");
+    await vi.waitFor(() => expect(dom.textContent).toContain("Ten euro."));
+    delete files["Harbor.md"];
+    await change();
+    await vi.waitFor(() =>
+      expect(dom.textContent).toBe("There is no note named “Harbor”."),
+    );
+    files["Harbor.md"] = NOTE;
+    await change();
+    await vi.waitFor(() => expect(dom.textContent).toContain("Ten euro."));
+    expect(dom.querySelector(".note-embed-source")?.textContent).toBe(
+      "Harbor › Tickets",
+    );
+    mocks.read.mockRejectedValueOnce(new Error("locked"));
+    await change();
+    await vi.waitFor(() =>
+      expect(dom.textContent).toContain("This note can’t be read."),
+    );
+  });
+
+  it("keeps footnotes inside the embed", async () => {
+    files["Harbor.md"] = "Open[^1]\n\n[^1]: From May";
+    const dom = embed("Harbor");
+    await vi.waitFor(() => expect(dom.textContent).toContain("From May"));
+    expect(dom.querySelector(".footnote-ref")?.textContent).toBe("[1]");
+    expect(dom.querySelector("a")).toBeNull();
+  });
+
   it("does not repeat notes that show each other", async () => {
     files["A.md"] = "Text of A\n\n![[B]]";
     files["B.md"] = "Text of B\n\n![[A]]";

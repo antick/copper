@@ -107,6 +107,9 @@ const CODES =
 for (const code of CODES) UNITS[code] = [`currency:${code}`, 1];
 
 /** Code of a currency, or undefined for any other unit. */
+/** Whether a word is a unit, such as `h` or `USD`. */
+export const isUnit = (word: string) => Object.hasOwn(UNITS, word);
+
 export const currencyCode = (unit: string): string | undefined =>
   SIGNS[unit] ?? (CODES.includes(unit) ? unit : undefined);
 const isMoney = (unit: string | undefined): boolean =>

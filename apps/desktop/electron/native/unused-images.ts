@@ -1,7 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
+import { StringDecoder } from "node:string_decoder";
+import MarkdownIt from "markdown-it";
 import type { UnusedImage } from "../../shared/unused-image";
-import { MAX_SUPPORTED_FILE_SIZE, SKIP_DIR_NAMES } from "./constants";
+import { SKIP_DIR_NAMES } from "./constants";
 import { trashPath } from "./files/service";
 import { toPosix } from "./path";
 
@@ -10,6 +12,19 @@ const TEXT =
   /\.(?:md|markdown|mdx|txt|text|canvas|excalidraw|html?|css|json|ya?ml|csv|tsv|xml)$/i;
 const IMAGE_END = /\.(?:png|jpe?g|gif|webp|avif|bmp|svg)(?![a-z\d])/gi;
 const LONGEST_NAME = 255;
+/** Characters that a name can take when some are written as `%20`. */
+const LONGEST_WRITTEN = LONGEST_NAME * 3;
+const READ_BYTES = 4 * 1024 * 1024;
+
+/** One form for each name: letters with accents can be stored in two ways. */
+const comparable = (name: string) => name.normalize("NFC").toLowerCase();
+/** Reads `\_` and `&amp;` as Markdown does. */
+const { unescapeAll } = new MarkdownIt().utils;
+/** Boards are JSON, which can write a letter as `\u00e9`. */
+const readJsonLetters = (text: string) =>
+  text.replace(/\\u([\da-f]{4})/gi, (_, code: string) =>
+    String.fromCharCode(Number.parseInt(code, 16)),
+  );
 
 function* walk(directory: string, managed = false): Generator<string> {
   for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
@@ -28,17 +43,22 @@ function dropMentioned(text: string, names: Set<string>) {
   for (const match of text.matchAll(IMAGE_END)) {
     const end = match.index + match[0].length;
     const line = text.lastIndexOf("\n", match.index) + 1;
-    const written = text.slice(Math.max(line, end - LONGEST_NAME * 3), end);
-    const forms = [written];
+    const written = text.slice(Math.max(line, end - LONGEST_WRITTEN), end);
+    const plain = readJsonLetters(written);
+    const once = unescapeAll(plain);
+    // Text on a board is Markdown in JSON, so its marks are escaped twice.
+    const forms = [...new Set([written, plain, once, unescapeAll(once)])];
     // Addresses write spaces and other letters as `%20`.
-    for (const part of [written, written.slice(written.indexOf("%"))])
+    for (const part of forms.flatMap((form) =>
+      form.includes("%") ? [form, form.slice(form.indexOf("%"))] : [],
+    ))
       try {
         forms.push(decodeURIComponent(part));
       } catch {
         // A stray percent sign is part of a name.
       }
     for (const form of forms) {
-      const lower = form.toLowerCase();
+      const lower = comparable(form);
       for (
         let start = lower.length - 1;
         start >= Math.max(0, lower.length - LONGEST_NAME);
@@ -46,6 +66,27 @@ function dropMentioned(text: string, names: Set<string>) {
       )
         names.delete(lower.slice(start));
     }
+  }
+}
+
+/** Reads a file in parts, so that its size does not matter. */
+function dropMentionedIn(file: string, names: Set<string>) {
+  const handle = fs.openSync(file, "r");
+  try {
+    const bytes = Buffer.allocUnsafe(READ_BYTES);
+    const decoder = new StringDecoder("utf8");
+    let rest = "";
+    for (;;) {
+      const read = fs.readSync(handle, bytes, 0, READ_BYTES, null);
+      const text =
+        rest + (read ? decoder.write(bytes.subarray(0, read)) : decoder.end());
+      dropMentioned(text, names);
+      if (!read || !names.size) return;
+      // A name can start in one part and end in the next.
+      rest = text.slice(-LONGEST_WRITTEN * 2);
+    }
+  } finally {
+    fs.closeSync(handle);
   }
 }
 
@@ -61,18 +102,14 @@ export function unusedImages(root: string): UnusedImage[] {
     if (IMAGE.test(absolute))
       images.push({
         absolute,
-        name: path.basename(absolute).toLowerCase(),
+        name: comparable(path.basename(absolute)),
       });
     else if (TEXT.test(absolute)) texts.push(absolute);
   }
   const names = new Set(images.map(({ name }) => name));
   for (const file of texts) {
     if (!names.size) break;
-    if (fs.statSync(file).size > MAX_SUPPORTED_FILE_SIZE)
-      throw new Error(
-        `${path.basename(file)} is too large to check, so no image is listed.`,
-      );
-    dropMentioned(fs.readFileSync(file, "utf8"), names);
+    dropMentionedIn(file, names);
   }
   return images
     .filter(({ name }) => names.has(name))

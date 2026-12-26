@@ -1,7 +1,15 @@
 import { EditorView } from "@codemirror/view";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient } from "@tanstack/react-query";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it } from "vitest";
+import { runCommand } from "@/app/commands/registry";
 import { queryClient } from "@/app/query-client";
 import {
   getAppShellMocks,
@@ -11,6 +19,7 @@ import {
 import { previewDom } from "@/features/editor/extensions/link-previews";
 import { fileKeys } from "@/features/editor/file-keys";
 import { passageKey, recordAnswer } from "@/features/editor/passage-review";
+import { vaultKeys } from "@/features/vault/queries";
 import { handleVaultFileSystemEvent } from "@/lib/copper/events";
 
 const mocks = getAppShellMocks();
@@ -523,4 +532,35 @@ it("reuses a visible pinned destination without merging the panes", async () => 
   expect(editorView(right).state.selection.main.head).toBe(
     mocks.noteText.length,
   );
+});
+
+it("reopens closed tabs only while their notes exist", async () => {
+  restore({
+    tabs: [tab("root-note.md"), tab("Inbox/quick-thought.md")],
+    activePath: "root-note.md",
+  });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  renderShell({ client });
+  const count = (expected: number) =>
+    waitFor(() => expect(screen.getAllByRole("tab")).toHaveLength(expected));
+  await count(2);
+  act(() => runCommand("close-other-tabs"));
+  await count(1);
+  act(() => runCommand("reopen-tab"));
+  await count(2);
+  act(() => runCommand("close-tab"));
+  await count(1);
+  mocks.emptyTree = true;
+  await act(async () => {
+    await client.invalidateQueries({ queryKey: vaultKeys.tree("demo") });
+    // Queries tell the components in a task of their own.
+    await new Promise((resolve) => setTimeout(resolve));
+  });
+  act(() => runCommand("reopen-tab"));
+  expect(
+    await screen.findByText("There is no closed tab to open."),
+  ).toBeVisible();
+  expect(screen.queryByRole("tab", { name: /quick-thought/ })).toBeNull();
 });

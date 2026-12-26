@@ -88,6 +88,25 @@ describe("calculation blocks", () => {
     expect(text()).toBe("```calc\nhourly rate = $25\nhourly rate\n```");
   });
 
+  it.each(["hourly rate * 6 h", "day rate = $25/h", "6 km in m", "10 t"])(
+    "keeps the unit of %s when Enter is pressed",
+    async (line) => {
+      open(`\`\`\`calc\nhourly rate = $25/h\nmaterial = 4\n${line}¦\n\`\`\``);
+      view.focus();
+      startCompletion(view);
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      expect(completionStatus(view.state)).toBeNull();
+      view.contentDOM.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "Enter",
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      expect(text()).toContain(`${line}\n\n`);
+    },
+  );
+
   it("shows live rates and stores one when the cursor leaves", async () => {
     open("```calc\n€100 in US¦\n1 + 1\n```");
     expect(answers()).toEqual(["2"]);

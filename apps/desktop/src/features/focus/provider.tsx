@@ -82,8 +82,8 @@ type State = {
   saved: boolean;
   waitForSaves: () => Promise<boolean>;
   completed: Timer | null;
-  /** Starts the step after the one that ended. */
-  next: () => void;
+  /** Starts the step after the one that ended, on the same work or another. */
+  next: (target?: Target) => void;
   mini: () => void;
 };
 const Context = createContext<State | null>(null);
@@ -240,8 +240,15 @@ export function FocusProvider({
     save(toggle(current.current, Date.now()));
   }
   function stop() {
-    complete(null);
+    const { timer } = current.current;
     save(finish(current.current, Date.now()));
+    // A plan goes on after a step that was ended early.
+    complete(timer?.step ? timer : null);
+  }
+  function next(target?: Target) {
+    if (!completed) return;
+    save(beginNext(current.current, completed, Date.now(), target));
+    complete(null);
   }
   function desktop(
     event: string,
@@ -298,6 +305,12 @@ export function FocusProvider({
     if (!data) return;
     if (a === "toggle") {
       if (current.current.timer) pause();
+      else if (
+        completed?.step &&
+        (d.preferredMode ?? "Pomodoro") === "Pomodoro" &&
+        nextStep(current.current, completed)
+      )
+        next();
       else start(free);
     }
     if (a === "stop") stop();
@@ -367,11 +380,7 @@ export function FocusProvider({
               completed,
               saved,
               waitForSaves,
-              next: () => {
-                if (!completed) return;
-                save(beginNext(d, completed, Date.now()));
-                complete(null);
-              },
+              next,
               mini: () => void desktop("mini"),
             }
           : null

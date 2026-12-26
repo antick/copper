@@ -35,6 +35,25 @@ describe("table edits", () => {
     expect(cellSource("a \\| b | c")).toBe("a \\| b \\| c");
   });
 
+  it("keeps a backslash at the end of a cell away from the bar", () => {
+    const tight = "|a|b|\n|---|---|\n|1|2|";
+    expect(edited(1, 0, "C:\\", tight)).toBe(tight.replace("|1|", "|C:\\ |"));
+    expect(edited(1, 1, "C:\\", tight)).toBe(tight.replace("|2|", "|C:\\ |"));
+    expect(edited(1, 0, "C:\\\\", tight)).toBe(
+      tight.replace("|1|", "|C:\\\\|"),
+    );
+  });
+
+  it("keeps cells beyond the last column", () => {
+    const wide = "| A | B |\n| --- | --- |\n| 1 | 2 | extra |";
+    expect(changeTable(wide, { kind: "insert-row", at: 2 })).toBe(
+      `${wide}\n|  |  |`,
+    );
+    expect(changeTable(wide, { kind: "delete-column", at: 0 })).toBe(
+      "| B |\n| --- |\n| 2 | extra |",
+    );
+  });
+
   it("adds and removes rows and columns and keeps the alignment", () => {
     expect(changeTable(TABLE, { kind: "insert-row", at: 1 })).toBe(
       "| A | B |\n| --- | ---: |\n|  |  |\n| 1 | x \\| y |\n| 2 |  |",

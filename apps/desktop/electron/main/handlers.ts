@@ -39,6 +39,7 @@ import { indexPathFor } from "../native/index/db";
 import {
   indexFilePath,
   indexSavedFile,
+  indexSavedFiles,
   indexVault,
   rebuildIndex,
   removeIndexedPath,
@@ -446,7 +447,7 @@ export async function handleCommand(
         command === "rename_property"
           ? renameProperty(root, index, str("from"), str("to"), hiddenFolders())
           : undoPropertyRename(root, str("token"));
-      for (const path of result.changed) indexSavedFile(index, root, path);
+      indexSavedFiles(index, root, result.changed);
       return result;
     }
     case "currency_rates":
@@ -510,7 +511,7 @@ export async function handleCommand(
         str("path"),
         args.sources as string[],
       );
-      for (const path of result.linked) indexSavedFile(db, root, path);
+      indexSavedFiles(db, root, result.linked);
       return result;
     }
     case "list_note_todos":

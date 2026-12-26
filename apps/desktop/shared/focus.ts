@@ -243,13 +243,18 @@ export function nextStep(d: FocusData, ended: Timer): Step | null {
   return at?.steps[at.index] ?? null;
 }
 
-export function beginNext(d: FocusData, ended: Timer, now: number): FocusData {
+export function beginNext(
+  d: FocusData,
+  ended: Timer,
+  now: number,
+  target: Target = ended,
+): FocusData {
   const step = nextStep(d, ended);
   if (!step) return d;
   const plan = d.presets?.find(({ id }) => id === ended.step?.preset);
   return ended.step && plan
-    ? beginStep(d, ended, plan, ended.step.index + 1, now)
-    : interval(d, ended, "Pomodoro", now, step.kind === "break");
+    ? beginStep(d, target, plan, ended.step.index + 1, now)
+    : interval(d, target, "Pomodoro", now, step.kind === "break");
 }
 
 /** Longer than this after its end, the computer was asleep. */

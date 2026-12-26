@@ -113,6 +113,41 @@ it("shows the steps, names the next one and starts it", async () => {
   expect(screen.getByRole("timer")).toHaveTextContent("10:00");
 });
 
+it("goes on with the plan after a step is ended early", async () => {
+  await mount({ presets: [PLAN], preset: "p" });
+  const press = (name: string) =>
+    fireEvent.click(screen.getByRole("button", { name }));
+  press("Start");
+  press("Stop session");
+  press("Take 10 min break");
+  press("Stop session");
+  expect(screen.getByRole("timer")).toHaveTextContent("25:00");
+  press("Start");
+  await vi.waitFor(() =>
+    expect(disk.timer?.step).toEqual({ preset: "p", index: 2 }),
+  );
+  press("Stop session");
+  press("Start plan again");
+  press("Stop session");
+  // Another mode has nothing to do with the plan.
+  press("Stopwatch");
+  press("Start");
+  await vi.waitFor(() => expect(disk.timer?.mode).toBe("Stopwatch"));
+  press("Stop session");
+  press("Pomodoro");
+  press("Start");
+  press("Stop session");
+  press("Take 10 min break");
+  press("Stop session");
+  press("Start");
+  press("Stop session");
+  expect(screen.getByText("Plan complete")).toBeVisible();
+  press("Start plan again");
+  await vi.waitFor(() =>
+    expect(disk.timer?.step).toEqual({ preset: "p", index: 0 }),
+  );
+});
+
 it("plays a sound from settings and at the end of a step", async () => {
   const start = vi.fn();
   const node = {

@@ -9,6 +9,7 @@ import { diffRows } from "@/features/git/version-diff";
 import { changeNote } from "@/features/note-views/queries";
 import { copper } from "@/lib/copper";
 import type { GitVersion } from "@/lib/copper/git";
+import { messageOf } from "@/lib/message-of";
 import { fileStem } from "@/lib/paths";
 import "./note-history.css";
 
@@ -18,8 +19,6 @@ export function showNoteHistory(path: string) {
   window.dispatchEvent(new CustomEvent<string>(SHOW_EVENT, { detail: path }));
 }
 
-const messageOf = (cause: unknown) =>
-  cause instanceof Error ? cause.message : String(cause);
 const DAY = new Intl.DateTimeFormat(undefined, {
   weekday: "short",
   month: "short",

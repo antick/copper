@@ -27,11 +27,13 @@ import {
   onRatesChange,
 } from "@/features/calculations/rates";
 import { shouldLimitDecorations } from "@/features/editor/extensions/performance-mode";
+import { messageOf } from "@/lib/message-of";
 import {
   type CalcBlock,
   type CalcLine,
   calculateBlocks,
   isFormula,
+  isUnit,
   withAnswers,
 } from "../../../../shared/calculate";
 
@@ -49,9 +51,6 @@ function copy(text: string, said: string) {
     () => showNotice({ text: "Couldn’t copy. Try again." }),
   );
 }
-
-const messageOf = (cause: unknown) =>
-  cause instanceof Error ? cause.message : String(cause);
 
 function button(label: string, run: (button: HTMLButtonElement) => void) {
   const node = document.createElement("button");
@@ -347,7 +346,8 @@ export function calcCompletions(
   if (!block) return null;
   const before = line.text.slice(0, pos - line.from);
   const typed = /[\p{L}_][\p{L}\p{M}\p{N}_ ]*$/u.exec(before)?.[0];
-  if (!typed) return null;
+  // What follows a number is its unit.
+  if (!typed || /[\d.]\s*$/.test(before.slice(0, -typed.length))) return null;
   const own = block.lines.find((item) => item.line === line.number - 1);
   const names = [
     ...block.names
@@ -361,7 +361,8 @@ export function calcCompletions(
   const words = typed.split(" ");
   for (let at = 0; at < words.length; at++) {
     const start = words.slice(at).join(" ");
-    if (!start.trim()) break;
+    // Enter must not turn a finished unit, as in `$25/h`, into a name.
+    if (!start.trim() || isUnit(start)) break;
     const needle = start.toLowerCase();
     const options = names.filter(
       ({ label }) =>

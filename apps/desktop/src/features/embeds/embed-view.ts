@@ -7,6 +7,7 @@ import {
   notePart,
 } from "@/features/embeds/note-part";
 import { copper } from "@/lib/copper";
+import { messageOf } from "@/lib/message-of";
 import { fileStem } from "@/lib/paths";
 import "./embed.css";
 
@@ -28,6 +29,12 @@ export interface EmbedContext {
 export interface EmbedView {
   dom: HTMLElement;
   destroy: () => void;
+}
+
+/** A note, and its part that is shown. Null when there is none. */
+interface Found {
+  path: string | null;
+  text: string | null;
 }
 
 const say = (host: HTMLElement, text: string) => {
@@ -60,17 +67,20 @@ export function noteEmbed(
   const from = trail.at(-1) ?? context.path;
   let live = true;
   let stopContent: () => void = () => undefined;
-  let unsubscribe: () => void = () => undefined;
 
-  void (async () => {
-    const path = note ? await context.resolve(note) : from;
-    if (!live) return;
-    if (!path) {
-      source.remove();
-      say(body, `There is no note named “${note}”.`);
-      context.resized?.();
-      return;
-    }
+  let turn = 0;
+  let shown: string | undefined;
+  /** The note that the button leads to, and whether its text is left out. */
+  let led: { path: string; ends: boolean } | undefined;
+  const message = (text: string) => {
+    stopContent();
+    stopContent = () => undefined;
+    say(body, text);
+  };
+
+  /** Shows which note it is. False when it would repeat a note without end. */
+  function lead(path: string) {
+    if (led?.path === path) return !led.ends;
     source.textContent = [fileStem(path), part.replace(/^\^.*/, "")]
       .filter(Boolean)
       .join(" › ");
@@ -78,56 +88,82 @@ export function noteEmbed(
     source.onclick = () => context.open(path, part);
     // A section of the note itself is fine once. More of it would never end.
     const again = trail.filter((item) => item === path).length;
-    if (
+    const ends =
       trail.length > EMBED_DEPTH ||
-      again > (part && trail.length === 1 ? 1 : 0)
-    ) {
-      body.remove();
-      dom.classList.add("note-embed-link");
-      context.resized?.();
-      return;
+      again > (part && trail.length === 1 ? 1 : 0);
+    led = { path, ends };
+    dom.classList.toggle("note-embed-link", ends);
+    dom.replaceChildren(...(ends ? [source] : [body, source]));
+    return !ends;
+  }
+
+  async function show(found: Found | undefined, failed: boolean) {
+    if (!live || (!found && !failed)) return;
+    // The last text stays in memory, also after its note is gone.
+    const now = failed ? undefined : found;
+    const state = JSON.stringify([now?.path, now?.text]);
+    if (state === shown) return;
+    shown = state;
+    const at = ++turn;
+    if (!now) {
+      led = undefined;
+      dom.classList.remove("note-embed-link");
+      dom.replaceChildren(body, source);
+      message("This note can’t be read.");
+    } else if (now.path === null) {
+      led = undefined;
+      dom.classList.remove("note-embed-link");
+      dom.replaceChildren(body);
+      message(`There is no note named “${note}”.`);
+    } else if (!lead(now.path)) {
+      stopContent();
+      stopContent = () => undefined;
+    } else if (now.text === null)
+      message(
+        part.startsWith("^")
+          ? "This paragraph is no longer in the note."
+          : `There is no heading “${part}” in this note.`,
+      );
+    else {
+      // The renderer brings the formula and code modules with it.
+      const { fillEmbed } = await import("@/features/embeds/embed-content");
+      if (!live || at !== turn) return;
+      stopContent();
+      stopContent = fillEmbed(body, now.text, now.path, context, trail);
     }
-    const observer = new QueryObserver(context.client, {
-      queryKey: ["vault", context.vaultId, "notes", "embed", path],
-      queryFn: () => copper.properties.read(context.vaultId, path),
-      select: ({ body }) => body,
-    });
-    let turn = 0;
-    let shown: string | null | undefined;
-    const show = async (written: string | undefined, failed: boolean) => {
-      if (written === undefined && !failed) return;
-      const text = written === undefined ? null : notePart(written, part);
-      if (text === shown) return;
-      shown = text;
-      const at = ++turn;
-      if (text === null) {
-        stopContent();
-        stopContent = () => undefined;
-        say(
-          body,
-          failed
-            ? "This note can’t be read."
-            : part.startsWith("^")
-              ? "This paragraph is no longer in the note."
-              : `There is no heading “${part}” in this note.`,
-        );
-      } else {
-        // The renderer brings the formula and code modules with it.
-        const { fillEmbed } = await import("@/features/embeds/embed-content");
-        if (!live || at !== turn) return;
-        stopContent();
-        stopContent = fillEmbed(body, text, path, context, trail);
-      }
-      context.resized?.();
-    };
-    unsubscribe = observer.subscribe((result) => {
-      void show(result.data, result.isError);
-    });
-    const now = observer.getCurrentResult();
-    void show(now.data, now.isError);
-  })().catch((cause: unknown) => {
-    if (live) say(body, cause instanceof Error ? cause.message : String(cause));
+    context.resized?.();
+  }
+
+  // Every change of the notes asks again, so a note that comes, moves or goes
+  // away is noticed too.
+  const observer = new QueryObserver(context.client, {
+    queryKey: [
+      "vault",
+      context.vaultId,
+      "notes",
+      "embed",
+      note ? "name" : "path",
+      note || from,
+    ],
+    queryFn: async () => {
+      const path = note ? await context.resolve(note) : from;
+      if (!path) return { path: null, body: "" };
+      return {
+        path,
+        body: (await copper.properties.read(context.vaultId, path)).body,
+      };
+    },
+    select: ({ path, body }): Found => ({
+      path,
+      text: path === null ? null : notePart(body, part),
+    }),
   });
+  const update = ({ data, isError }: { data?: Found; isError: boolean }) =>
+    void show(data, isError).catch((cause: unknown) => {
+      if (live) say(body, messageOf(cause));
+    });
+  const unsubscribe = observer.subscribe(update);
+  update(observer.getCurrentResult());
 
   return {
     dom,

@@ -3,7 +3,12 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { withBlockId } from "../../shared/note-blocks";
-import { indexFilePath, indexVault, removeIndexedPath } from "./index/indexer";
+import {
+  indexFilePath,
+  indexSavedFiles,
+  indexVault,
+  removeIndexedPath,
+} from "./index/indexer";
 import { linkMap } from "./link-map";
 import { suggestParagraphs } from "./paragraphs";
 import {
@@ -129,6 +134,21 @@ describe("link map", () => {
 });
 
 describe("property names", () => {
+  it("indexes many changed notes at one time", () => {
+    write({
+      "A.md": "---\nstage: a\n---\n[[B]] [[New]]",
+      "B.md": "---\nstage: b\n---\n",
+    });
+    const { changed } = renameProperty(root, db, "stage", "status");
+    fs.writeFileSync(path.join(root, "New.md"), "# New");
+    indexSavedFiles(db, root, [...changed, "../outside.md", "New.md"]);
+    expect(renameProperty(root, db, "status", "stage").changed).toEqual([
+      "A.md",
+      "B.md",
+    ]);
+    expect(linkMap(db).links).toHaveLength(2);
+  });
+
   it("changes only the name", () => {
     const source =
       "---\n# mine\nstage:   draft # why\nother: {stage: 1}\n---\nstage: text\n";
@@ -174,6 +194,31 @@ describe("property names", () => {
 
 describe("unused images", () => {
   const image = "png";
+  it("reads names as Markdown and boards write them", () => {
+    write({
+      "my_image.png": image,
+      "a&b.png": image,
+      "cafe\u0301.png": image,
+      "board_é.png": image,
+      "free.png": image,
+      "A.md": "![](my\\_image.png) ![](a&amp;b.png) ![](caf\u00e9.png)",
+      "P.canvas":
+        '{"nodes":[{"type":"text","text":"![](board\\\\_\\u00e9.png)"}]}',
+    });
+    expect(unusedImages(root).map(({ path }) => path)).toEqual(["free.png"]);
+  });
+
+  it("reads files of any size, also at the end of a part", () => {
+    const part = 4 * 1024 * 1024;
+    write({
+      "split.png": image,
+      "last.png": image,
+      "free.png": image,
+      "big.csv": `${"x".repeat(part - 5)} split.png ${"y".repeat(26 * 1024 * 1024)}\nlast.png`,
+    });
+    expect(unusedImages(root).map(({ path }) => path)).toEqual(["free.png"]);
+  });
+
   it("keeps every image that something names", async () => {
     write({
       "assets/note.png": image,

@@ -47,7 +47,12 @@ it("downloads at most twice a day and keeps rates without a connection", async (
   expect((await currencyRates(dir, start + 13 * hour, read))?.euro.USD).toBe(
     1.1,
   );
-  // A failed download is not repeated for every line.
-  await currencyRates(dir, start + 14 * hour, read);
+  // A failed download is not repeated for every line, but soon after.
+  await currencyRates(dir, start + 13 * hour + hour / 12, read);
   expect(read).toHaveBeenCalledTimes(2);
+  read.mockResolvedValue(feed(1.2));
+  const later = start + 13 * hour + hour / 4;
+  expect((await currencyRates(dir, later, read))?.euro.USD).toBe(1.2);
+  await currencyRates(dir, later + hour, read);
+  expect(read).toHaveBeenCalledTimes(3);
 });

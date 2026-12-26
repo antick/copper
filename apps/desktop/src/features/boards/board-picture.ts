@@ -115,11 +115,3 @@ export async function boardPicture(
     restorePictures();
   }
 }
-
-export function downloadPicture(name: string, blob: Blob) {
-  const link = document.createElement("a");
-  link.download = name;
-  link.href = URL.createObjectURL(blob);
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 30_000);
-}

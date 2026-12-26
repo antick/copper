@@ -97,7 +97,7 @@ describe("Vault search", () => {
     const user = userEvent.setup();
     await user.type(screen.getByRole("textbox"), "har(");
     mocks.passages.mockRejectedValue(
-      new Error("This expression is not complete: Unterminated group"),
+      new Error("This expression is not valid: Unterminated group"),
     );
     await user.click(
       screen.getByRole("button", { name: "Regular expression" }),

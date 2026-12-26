@@ -26,6 +26,7 @@ import { changeNote } from "@/features/note-views/queries";
 import { TaskPriorityIcon } from "@/features/tasks/task-ui";
 import { copper } from "@/lib/copper";
 import type { NoteTodoItem } from "@/lib/copper/note-todos";
+import { messageOf } from "@/lib/message-of";
 import { localDay } from "../../../shared/local-day";
 import {
   changeTodoLine,
@@ -51,8 +52,6 @@ const PAGE = 200;
 
 const countLabel = (count: number) =>
   `${count} ${count === 1 ? "to-do" : "to-dos"}`;
-const messageOf = (cause: unknown) =>
-  cause instanceof Error ? cause.message : String(cause);
 
 /** The checkboxes of every note, by due date or by note. */
 export function TodosPane({

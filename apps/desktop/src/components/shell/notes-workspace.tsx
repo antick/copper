@@ -524,6 +524,7 @@ export function NotesWorkspace({
           ) : (
             <PropertiesPage
               vaultId={vaultId}
+              onRenameInViews={savedSearches?.renameProperty}
               onOpen={(path) => actions.openPinned(path)}
             />
           )}

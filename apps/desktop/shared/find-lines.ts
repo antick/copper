@@ -39,12 +39,32 @@ export interface SearchOptions {
 export const isExact = ({ matchCase, wholeWord, pattern }: SearchOptions) =>
   Boolean(matchCase || wholeWord || pattern);
 
+/**
+ * Other tools allow a backslash before any sign, such as `\-`. The strict mode
+ * that reads whole letters does not, so those that change nothing are left out.
+ */
+function withoutIdleEscapes(pattern: string): string {
+  let inSet = false;
+  return pattern.replace(/\\([\s\S])|[[\]]/g, (part, letter?: string) => {
+    if (letter === undefined) {
+      inSet = part === "[";
+      return part;
+    }
+    const needed =
+      /[\p{L}\p{N}^$\\.*+?()[\]{}|/]/u.test(letter) ||
+      (inSet && letter === "-");
+    return needed ? part : letter;
+  });
+}
+
 /** The expression for an exact search. Throws when a pattern is not valid. */
 export function searchExpression(
   query: string,
   options: SearchOptions,
 ): RegExp {
-  const source = options.pattern ? query : escaped(query.trim());
+  const source = options.pattern
+    ? withoutIdleEscapes(query)
+    : escaped(query.trim());
   return new RegExp(
     options.wholeWord
       ? `${NO_WORD_BEFORE}(?:${source})${NO_WORD_AFTER}`

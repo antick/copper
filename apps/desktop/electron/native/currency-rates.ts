@@ -6,10 +6,13 @@ import { download } from "./web-fetch";
 
 const FEED = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml";
 const EVERY_MS = 12 * 60 * 60 * 1000;
+/** Without a connection it is worth asking again soon. */
+const RETRY_MS = 10 * 60 * 1000;
 
 interface Saved {
   /** When Copper last asked, also when that failed. */
   asked: number;
+  failed?: boolean;
   rates: CurrencyRates | null;
 }
 
@@ -17,7 +20,11 @@ function load(file: string): Saved {
   try {
     const saved = JSON.parse(fs.readFileSync(file, "utf8")) as Saved;
     return typeof saved.asked === "number"
-      ? { asked: saved.asked, rates: saved.rates ?? null }
+      ? {
+          asked: saved.asked,
+          failed: saved.failed === true,
+          rates: saved.rates ?? null,
+        }
       : { asked: 0, rates: null };
   } catch {
     return { asked: 0, rates: null };
@@ -39,7 +46,8 @@ let asking: Promise<CurrencyRates | null> | undefined;
 
 /**
  * Daily rates of the European Central Bank. They are downloaded at most twice
- * a day. Without a connection the last ones stay, with their date.
+ * a day. Without a connection the last ones stay, with their date, and the
+ * next try comes sooner.
  */
 export function currencyRates(
   dataDir: string,
@@ -48,7 +56,8 @@ export function currencyRates(
 ): Promise<CurrencyRates | null> {
   const file = path.join(dataDir, "currency-rates.json");
   const saved = load(file);
-  if (now - saved.asked < EVERY_MS && now >= saved.asked)
+  const wait = saved.failed ? RETRY_MS : EVERY_MS;
+  if (now - saved.asked < wait && now >= saved.asked)
     return Promise.resolve(saved.rates);
   asking ??= read()
     .then(parseRates, () => null)
@@ -56,7 +65,11 @@ export function currencyRates(
       const next = rates ?? saved.rates;
       atomicWrite(
         file,
-        JSON.stringify({ asked: now, rates: next } satisfies Saved),
+        JSON.stringify({
+          asked: now,
+          failed: !rates,
+          rates: next,
+        } satisfies Saved),
       );
       return next;
     })

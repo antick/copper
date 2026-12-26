@@ -4,6 +4,7 @@ import { useId, useMemo, useRef, useState } from "react";
 import { showNotice } from "@/components/shell/notice";
 import { fileKeys } from "@/features/editor/file-keys";
 import { useNoteRecords } from "@/features/note-views/queries";
+import type { ViewsRenamed } from "@/features/search/use-saved-searches";
 import { vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 import { flushOpenDocuments } from "@/lib/copper/events";
@@ -12,6 +13,7 @@ import {
   noteValues,
   propertyUses,
 } from "@/lib/copper/note-views";
+import { messageOf } from "@/lib/message-of";
 import {
   type PropertyRename,
   propertyNameProblem,
@@ -20,16 +22,18 @@ import "./properties-page.css";
 
 const countOf = (count: number, one = "note") =>
   `${count} ${one}${count === 1 ? "" : "s"}`;
-const messageOf = (cause: unknown) =>
-  cause instanceof Error ? cause.message : String(cause);
 const VALUE_PAGE = 100;
+type RenameInViews = (from: string, to: string) => ViewsRenamed;
 
 /** All property names of the Vault with their values and notes. */
 export function PropertiesPage({
   vaultId,
   onOpen,
+  onRenameInViews,
 }: {
   vaultId: string;
+  /** Makes saved views use the new name. */
+  onRenameInViews?: RenameInViews;
   onOpen: (path: string) => void;
 }) {
   const records = useNoteRecords(vaultId, "", true);
@@ -98,6 +102,7 @@ export function PropertiesPage({
               records={records.data ?? []}
               onOpen={onOpen}
               onRenamed={setPicked}
+              onRenameInViews={onRenameInViews}
             />
           ) : null}
         </>
@@ -113,7 +118,9 @@ function PropertyDetails({
   records,
   onOpen,
   onRenamed,
+  onRenameInViews,
 }: {
+  onRenameInViews?: RenameInViews;
   vaultId: string;
   use: ReturnType<typeof propertyUses>[number];
   names: readonly string[];
@@ -161,6 +168,7 @@ function PropertyDetails({
             name={use.name}
             count={use.count}
             names={names}
+            onRenameInViews={onRenameInViews}
             onDone={(next) => {
               setRenaming(false);
               if (next) onRenamed(next);
@@ -237,7 +245,9 @@ function RenameProperty({
   count,
   names,
   onDone,
+  onRenameInViews,
 }: {
+  onRenameInViews?: RenameInViews;
   vaultId: string;
   name: string;
   count: number;
@@ -268,10 +278,11 @@ function RenameProperty({
       }),
     ]);
 
-  async function undo(token: string) {
+  async function undo(token: string, views?: ViewsRenamed) {
     try {
       await flushOpenDocuments(vaultId);
       const result = await copper.properties.undoRename(vaultId, token);
+      if (result.changed.length) views?.undo();
       await refresh(result);
       showNotice({
         text: `“${name}” is back in ${countOf(result.changed.length)}.${
@@ -292,11 +303,16 @@ function RenameProperty({
       // Text that is not saved yet would be written over the new name.
       await flushOpenDocuments(vaultId);
       const result = await copper.properties.rename(vaultId, name, next);
+      const views = result.changed.length
+        ? onRenameInViews?.(name, next)
+        : undefined;
       await refresh(result);
       const { changed, taken, failed, undo: token } = result;
       showNotice({
         text: [
-          `“${name}” is now “${next}” in ${countOf(changed.length)}.`,
+          `“${name}” is now “${next}” in ${countOf(changed.length)}${
+            views?.count ? ` and ${countOf(views.count, "saved view")}` : ""
+          }.`,
           taken.length
             ? `${countOf(taken.length)} already had “${next}” and stayed: ${taken.slice(0, 3).join(", ")}${taken.length > 3 ? "…" : ""}`
             : "",
@@ -307,7 +323,7 @@ function RenameProperty({
           .filter(Boolean)
           .join(" "),
         ...(token
-          ? { action: { label: "Undo", run: () => void undo(token) } }
+          ? { action: { label: "Undo", run: () => void undo(token, views) } }
           : {}),
       });
       onDone(changed.length ? next : undefined);

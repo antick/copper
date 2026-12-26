@@ -531,36 +531,73 @@ export function indexFilePath(
   const db = openRecovering(dbPath);
   try {
     db.transaction(() => {
-      let actual: ReturnType<typeof actualVaultPath> | undefined;
-      try {
-        const absolute = resolveInVault(vaultRoot, relative);
-        if (fs.statSync(absolute, { throwIfNoEntry: false })?.isFile())
-          actual = actualVaultPath(vaultRoot, absolute);
-      } catch (error) {
-        handleFileError(db, relative, error);
-        resolveLinks(db);
-        return;
-      }
-      if (actual) {
-        const requested = toPosix(relative);
-        if (actual.relative !== requested) {
-          deletePath(db, requested);
-        }
-        const known = shouldIndexFile(actual.relative);
-        if (known && isBoardPath(actual.absolute)) {
-          writeBoardIndex(db, actual.absolute, actual.relative);
-        } else if (known && isMarkdownPath(actual.absolute)) {
-          writeFileIndex(db, vaultRoot, actual.absolute, actual.relative);
-        } else {
-          deletePath(db, actual.relative);
-        }
-      } else {
-        deletePath(db, relative);
-      }
+      indexPath(db, vaultRoot, relative);
       resolveLinks(db);
     }).immediate();
   } finally {
     db.close();
+  }
+}
+
+/** Links are resolved by the caller, once for all paths. */
+function indexPath(
+  db: Database.Database,
+  vaultRoot: string,
+  relative: string,
+): void {
+  let actual: ReturnType<typeof actualVaultPath> | undefined;
+  try {
+    const absolute = resolveInVault(vaultRoot, relative);
+    if (fs.statSync(absolute, { throwIfNoEntry: false })?.isFile())
+      actual = actualVaultPath(vaultRoot, absolute);
+  } catch (error) {
+    handleFileError(db, relative, error);
+    return;
+  }
+  if (actual) {
+    const requested = toPosix(relative);
+    if (actual.relative !== requested) {
+      deletePath(db, requested);
+    }
+    const known = shouldIndexFile(actual.relative);
+    if (known && isBoardPath(actual.absolute)) {
+      writeBoardIndex(db, actual.absolute, actual.relative);
+    } else if (known && isMarkdownPath(actual.absolute)) {
+      writeFileIndex(db, vaultRoot, actual.absolute, actual.relative);
+    } else {
+      deletePath(db, actual.relative);
+    }
+  } else {
+    deletePath(db, relative);
+  }
+}
+
+/** Like `indexSavedFile` for many files. Links are resolved once at the end. */
+export function indexSavedFiles(
+  dbPath: string,
+  vaultRoot: string,
+  paths: readonly string[],
+): void {
+  if (!paths.length) return;
+  try {
+    const db = openRecovering(dbPath);
+    try {
+      db.transaction(() => {
+        for (const relative of paths) {
+          try {
+            // A nested transaction, so one bad file does not undo the others.
+            db.transaction(() => indexPath(db, vaultRoot, relative))();
+          } catch {
+            // The file watcher or the next scan finds it.
+          }
+        }
+        resolveLinks(db);
+      }).immediate();
+    } finally {
+      db.close();
+    }
+  } catch {
+    // Usually another process, such as the command line, is writing.
   }
 }
 

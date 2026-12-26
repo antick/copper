@@ -73,11 +73,7 @@ import {
   BoardActionsContext,
   boardNodeTypes,
 } from "@/features/boards/board-nodes";
-import {
-  boardPicture,
-  downloadPicture,
-  pictureArea,
-} from "@/features/boards/board-picture";
+import { boardPicture, pictureArea } from "@/features/boards/board-picture";
 import { FilePickerDialog } from "@/features/boards/file-picker-dialog";
 import {
   type CanvasDocument,
@@ -107,6 +103,7 @@ import {
   withoutHiddenFolders,
 } from "@/features/file-tree/types";
 import { useSettings } from "@/features/settings/settings-provider";
+import { downloadBlob } from "@/lib/download";
 import { fileStem } from "@/lib/paths";
 import { safeExternalUrl } from "@/lib/safe-url";
 
@@ -820,7 +817,7 @@ function BoardCanvas({
           new ClipboardItem({ "image/png": blob }),
         ]);
         showNotice({ text: "Board copied as a picture." });
-      } else downloadPicture(`${fileStem(path)}.${how}`, blob);
+      } else downloadBlob(`${fileStem(path)}.${how}`, blob);
     } catch (cause) {
       showNotice({
         text: `Couldn’t make the picture: ${cause instanceof Error ? cause.message : String(cause)}`,

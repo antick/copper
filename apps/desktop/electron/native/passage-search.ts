@@ -183,7 +183,7 @@ async function searchExact(
     const reason = cause instanceof Error ? cause.message : String(cause);
     // The message starts with the whole expression.
     throw CopperError.invalid(
-      `This expression is not complete: ${reason.split(": ").at(-1)}`,
+      `This expression is not valid: ${reason.split(": ").at(-1)}`,
     );
   }
   const db = openIndex(dbPath);

@@ -94,6 +94,7 @@ import { vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 import type { FlushDocumentsDetail } from "@/lib/copper/events";
 import type { SearchHit } from "@/lib/copper/search";
+import { messageOf } from "@/lib/message-of";
 import { fileStem } from "@/lib/paths";
 import {
   DOCUMENT_WRITE_EVENT,
@@ -242,6 +243,22 @@ export function CopperEditor({
     );
   }
 
+  /** Waits for note lists that are being read again, to know new notes. */
+  async function embeddedNote(target: string) {
+    await Promise.resolve();
+    await Promise.all(
+      [vaultKeys.tree(vaultId), vaultKeys.notes(vaultId, "all")].map(
+        (queryKey) => {
+          const query = queryClient.getQueryCache().find({ queryKey });
+          return query?.state.fetchStatus === "fetching"
+            ? query.promise?.catch(() => undefined)
+            : undefined;
+        },
+      ),
+    );
+    return wikiTarget(target);
+  }
+
   function openAt(target: string, part: string) {
     if (part) requestNoteHeading(vaultId, target, part);
     if (target !== path) current.current.onLink?.(target);
@@ -252,7 +269,7 @@ export function CopperEditor({
       vaultId,
       path,
       client: queryClient,
-      resolve: wikiTarget,
+      resolve: embeddedNote,
       open: openAt,
       image: (note, ref) => loadImage(ref, note),
       resized,
@@ -824,9 +841,6 @@ function boardKey(container: HTMLElement) {
   boardKeys.set(container, key);
   return key;
 }
-
-const messageOf = (cause: unknown) =>
-  cause instanceof Error ? cause.message : String(cause);
 
 function decodeFragment(fragment: string) {
   try {

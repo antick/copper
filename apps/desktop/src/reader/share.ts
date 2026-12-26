@@ -1,13 +1,7 @@
+import { downloadBlob } from "../lib/download";
 import { pictureData, withPictureData } from "../lib/picture-data";
 import type { ExportFormat } from "./export-document";
 
-function download(name: string, blob: Blob) {
-  const link = document.createElement("a");
-  link.download = name;
-  link.href = URL.createObjectURL(blob);
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-}
 export async function share(
   action: string,
   article: HTMLElement,
@@ -60,9 +54,9 @@ export async function share(
         }),
       ]);
     case "Save Markdown":
-      return download(name, new Blob([source], { type: "text/markdown" }));
+      return downloadBlob(name, new Blob([source], { type: "text/markdown" }));
     case "Save HTML":
-      return download(
+      return downloadBlob(
         `${base}.html`,
         new Blob(
           [
@@ -93,7 +87,7 @@ export async function share(
         return navigator.clipboard.write([
           new ClipboardItem({ "image/png": blob }),
         ]);
-      download(`${base}.png`, blob);
+      downloadBlob(`${base}.png`, blob);
     }
   }
 }

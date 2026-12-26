@@ -328,7 +328,18 @@ function TimerView({
         <button
           type="button"
           className="focus-primary"
-          onClick={() => (t ? f.pause() : f.start(target, mode))}
+          onClick={() => {
+            if (t) f.pause();
+            // The dial shows the next step of the plan, so that one starts.
+            else if (
+              plan &&
+              mode === "Pomodoro" &&
+              completed?.step &&
+              following
+            )
+              f.next(target.key === free.key ? undefined : target);
+            else f.start(target, mode);
+          }}
         >
           {t?.since ? <Pause size={16} /> : <Play size={16} />}
           {t ? (t.since ? "Pause" : "Resume") : "Start"}
@@ -353,22 +364,18 @@ function TimerView({
                 ? "Session saved"
                 : "Session complete"}
           {following && (completed.step || following.kind === "break") && (
-            <button type="button" onClick={f.next}>
+            <button type="button" onClick={() => f.next()}>
               {following.kind === "break"
                 ? `Take ${following.minutes} min break`
                 : `Start ${following.minutes} min of focus`}
             </button>
           )}
-          {completed.step && following ? null : (
-            <button
-              type="button"
-              onClick={() =>
-                f.start(completed, completed.mode, completed.limit)
-              }
-            >
-              {completed.step ? "Start plan again" : "Start next"}
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => f.start(completed, completed.mode, completed.limit)}
+          >
+            {completed.step ? "Start plan again" : "Start next"}
+          </button>
         </div>
       )}
       {!quiet && (

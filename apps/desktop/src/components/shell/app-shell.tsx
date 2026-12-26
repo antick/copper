@@ -347,12 +347,13 @@ export function AppShell({
     });
   }, [hiddenKey, queryClient, vaultId]);
   useEffect(() => {
-    // The main process downloads at most twice a day, however often it is asked.
+    // The main process decides when to download. Asking often only matters
+    // after a try without a connection.
     const load = () =>
       void loadRates(settings.currencyRates).catch(() => undefined);
     load();
     if (!settings.currencyRates) return;
-    const timer = window.setInterval(load, 60 * 60 * 1000);
+    const timer = window.setInterval(load, 15 * 60 * 1000);
     return () => window.clearInterval(timer);
   }, [settings.currencyRates]);
   const templates = templatePaths(

@@ -6,6 +6,7 @@ import { SettingsButton } from "@/features/settings/settings-controls";
 import { SettingsDialog } from "@/features/settings/settings-dialog";
 import { copper } from "@/lib/copper";
 import { flushOpenDocuments } from "@/lib/copper/events";
+import { messageOf } from "@/lib/message-of";
 import { fileName } from "@/lib/paths";
 import type { UnusedImage } from "../../../shared/unused-image";
 import "./unused-images.css";
@@ -16,8 +17,6 @@ export const showUnusedImages = () =>
 
 const countOf = (count: number) =>
   `${count} ${count === 1 ? "image" : "images"}`;
-const messageOf = (cause: unknown) =>
-  cause instanceof Error ? cause.message : String(cause);
 
 export function fileSize(bytes: number) {
   if (bytes < 1000) return `${bytes} B`;

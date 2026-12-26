@@ -66,7 +66,11 @@ function readTable(text: string): Table {
       .filter((_, index) => index !== 1)
       .map((line) => {
         const cells = tableCells(line);
-        return align.map((_, column) => cells[column]?.raw ?? "");
+        // Cells after the last column are not drawn, but they stay in the note.
+        return Array.from(
+          { length: Math.max(align.length, cells.length) },
+          (_, column) => cells[column]?.raw ?? "",
+        );
       }),
   };
 }
@@ -116,12 +120,16 @@ export function changeCell(
   const cells = tableCells(line);
   const cell = cells[column];
   const insert = cellSource(text);
-  if (cell?.raw)
+  if (cell?.raw) {
+    const to = cell.at + cell.raw.length;
+    // A backslash right before the bar would make the bar part of the text.
+    const open = line[to] === "|" && /(?:^|[^\\])(?:\\\\)*\\$/.test(insert);
     return {
       from: start + cell.at,
-      to: start + cell.at + cell.raw.length,
-      insert,
+      to: start + to,
+      insert: open ? `${insert} ` : insert,
     };
+  }
   if (cell && line.includes("|")) {
     // Empty: everything between its pipes.
     const from = line.lastIndexOf("|", cell.at - 1) + 1;
