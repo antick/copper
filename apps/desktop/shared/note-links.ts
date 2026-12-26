@@ -1,5 +1,6 @@
 /** Changes the links in a note while leaving its code alone. */
 
+import MarkdownIt from "markdown-it";
 import { mapOutsideFences, mapOutsideInlineCode } from "./markdown-code";
 import { bareDestination, LINK_TARGET, linkTarget } from "./vault-links";
 
@@ -74,8 +75,35 @@ function changePaths(text: string, change: LinkChanges["path"]): string {
   });
 }
 
+const markdownBlocks = new MarkdownIt().disable("inline");
+
+/** Match backticks within one inline block, retaining the original source and line endings. */
+export function mapLinkBlocks(
+  source: string,
+  change: (text: string) => string,
+) {
+  return mapOutsideFences(source, (part) => {
+    if (!part.includes("`") || !part.includes("\n")) return change(part);
+    const lines = part.split("\n");
+    const pieces: string[] = [];
+    let start = 0;
+    function cut(end: number) {
+      if (end <= start) return;
+      pieces.push(change(lines.slice(start, end).join("\n")));
+      start = end;
+    }
+    for (const token of markdownBlocks.parse(part, {})) {
+      if (token.type !== "inline" || !token.map) continue;
+      cut(token.map[0]);
+      cut(token.map[1]);
+    }
+    cut(lines.length);
+    return pieces.join("\n");
+  });
+}
+
 export function changeLinks(markdown: string, changes: LinkChanges): string {
-  return mapOutsideFences(markdown, (part) =>
+  return mapLinkBlocks(markdown, (part) =>
     mapOutsideInlineCode(part, (text) =>
       changePaths(changeWiki(text, changes.wiki), changes.path),
     ),

@@ -12,11 +12,8 @@ import {
   JOURNAL_TYPE,
   journalIdDate,
 } from "../../../shared/journal";
-import {
-  fenceTracker,
-  mapOutsideFences,
-  maskInlineCode,
-} from "../../../shared/markdown-code";
+import { fenceTracker, maskInlineCode } from "../../../shared/markdown-code";
+import { mapLinkBlocks } from "../../../shared/note-links";
 import { findTodos } from "../../../shared/note-todos";
 import { findBoards } from "../../../shared/task-board";
 import { ARCHIVE_DIR, COPPER_DIR } from "../../../shared/task-paths";
@@ -228,10 +225,10 @@ function writeFileIndex(
   const bodyStart = source.length - parsed.body.length;
   let offset = 0;
   const lines = source.split("\n");
-  // A code span may cross lines, but never a fenced block.
+  // A code span may cross lines, but never Markdown blocks.
   const linkLines =
     source.includes("`") && source.includes("[[")
-      ? mapOutsideFences(source, maskInlineCode).split("\n")
+      ? mapLinkBlocks(source, maskInlineCode).split("\n")
       : lines;
   const boards = findBoards(lines);
   for (const [lineNo, line] of lines.entries()) {

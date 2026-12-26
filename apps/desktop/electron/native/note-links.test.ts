@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { backlinksFor } from "./backlinks";
 import { indexVault } from "./index/indexer";
 import { suggestLinks } from "./link-suggestions";
 import { noteRecords } from "./note-records";
@@ -38,6 +39,35 @@ function rename(from: string, to: string) {
 }
 
 describe("links after a rename", () => {
+  it("keeps code spans inside their Markdown blocks during indexing and rename", () => {
+    const source = [
+      "One literal `",
+      "",
+      "See [[Plan#Budget]].",
+      "",
+      "Another literal `",
+      "",
+      "- Lone `",
+      "- [[Plan#List]]",
+      "- Lone `",
+      "",
+      "Example `code",
+      "[[Plan#Example]]`",
+    ].join("\r\n");
+    write({ "Plan.md": "# Plan", "Guide.md": source });
+    expect(
+      backlinksFor(db, "Plan.md")
+        .map((link) => link.line)
+        .sort(),
+    ).toEqual([3, 8]);
+    expect(rename("Plan.md", "Roadmap.md").updated).toEqual(["Guide.md"]);
+    expect(read("Guide.md")).toBe(
+      source
+        .replace("Plan#Budget", "Roadmap#Budget")
+        .replace("Plan#List", "Roadmap#List"),
+    );
+  });
+
   it("updates wiki and Markdown links and keeps headings and link text", () => {
     write({
       "Trips/Food.md": "# Food\n",

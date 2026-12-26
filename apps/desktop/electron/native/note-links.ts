@@ -86,10 +86,10 @@ export function followLinkRename(
   fromInput: string,
   to: string,
   preview: (edit: LinkEdit) => void,
-): LinkRename {
+): number {
   const from = toPosix(fromInput);
-  const result: LinkRename = { updated: [], failed: 0 };
-  if (from === to) return result;
+  let failed = 0;
+  if (from === to) return failed;
   const moved = (value: string) =>
     value === from
       ? to
@@ -185,11 +185,10 @@ export function followLinkRename(
       });
       if (next === contents) continue;
       preview({ source, place, contents, next, hash: revision.hash });
-      result.updated.push(place);
     } catch {
       // Keep the other edits and report the failed inspection in the review.
-      result.failed += 1;
+      failed += 1;
     }
   }
-  return result;
+  return failed;
 }

@@ -68,7 +68,7 @@ function plan(
     if (refresh || !isIndexReady(dbPath)) refreshVaultIndex(dbPath, root);
     failed = followLinkRename(root, dbPath, from, to, (edit) =>
       preview.edits.push(edit),
-    ).failed;
+    );
   } catch {
     preview.unchecked = true;
   }
