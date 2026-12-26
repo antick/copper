@@ -12,7 +12,11 @@ import {
   JOURNAL_TYPE,
   journalIdDate,
 } from "../../../shared/journal";
-import { fenceTracker } from "../../../shared/markdown-code";
+import {
+  fenceTracker,
+  mapOutsideFences,
+  maskInlineCode,
+} from "../../../shared/markdown-code";
 import { findTodos } from "../../../shared/note-todos";
 import { findBoards } from "../../../shared/task-board";
 import { ARCHIVE_DIR, COPPER_DIR } from "../../../shared/task-paths";
@@ -224,6 +228,11 @@ function writeFileIndex(
   const bodyStart = source.length - parsed.body.length;
   let offset = 0;
   const lines = source.split("\n");
+  // A code span may cross lines, but never a fenced block.
+  const linkLines =
+    source.includes("`") && source.includes("[[")
+      ? mapOutsideFences(source, maskInlineCode).split("\n")
+      : lines;
   const boards = findBoards(lines);
   for (const [lineNo, line] of lines.entries()) {
     const code = inFence(line);
@@ -244,7 +253,7 @@ function writeFileIndex(
         ).run(relative, hashes, text, slug(text), lineNo + 1);
       }
     }
-    for (const match of extractWikiLinks(line)) {
+    for (const match of extractWikiLinks(code ? "" : linkLines[lineNo])) {
       const [note, targetHeading] = parseWikiLink(match.raw);
       const start = Math.max(0, match.index - 90);
       db.prepare(
@@ -451,8 +460,8 @@ function resolveLinks(db: Database.Database): void {
     "UPDATE links SET target_resolved_path = ? WHERE rowid = ?",
   );
   for (const link of links) {
-    const resolved = resolve(link.targetRaw);
-    if (resolved && resolved !== link.resolvedPath) {
+    const resolved = resolve(link.targetRaw) ?? null;
+    if (resolved !== link.resolvedPath) {
       update.run(resolved, link.id);
     }
   }
@@ -616,6 +625,7 @@ export function removeIndexedPath(dbPath: string, relative: string): void {
   try {
     db.transaction(() => {
       deletePath(db, relative);
+      resolveLinks(db);
     }).immediate();
   } finally {
     db.close();

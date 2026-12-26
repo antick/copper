@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { backlinksFor } from "./backlinks";
-import { indexVault } from "./index/indexer";
+import { indexVault, removeIndexedPath } from "./index/indexer";
 
 const temps: string[] = [];
 
@@ -90,4 +90,64 @@ it("centers the excerpt on the actual wiki link after a plain mention", () => {
   );
   indexVault(db, root);
   expect(backlinksFor(db, "Plan.md")[0].excerpt).toContain("see [[Plan]]");
+});
+
+it("excludes literal examples while preserving the real link and its original excerpt", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "copper-literals-"));
+  temps.push(root);
+  const db = path.join(root, "db");
+  fs.writeFileSync(path.join(root, "Plan.md"), "## Budget");
+  const real = "Example `[[Plan#Fake]]` then [[Plan#Budget|costs]]";
+  fs.writeFileSync(
+    path.join(root, "Source.md"),
+    [
+      "# Guide",
+      "~~~md",
+      "[[Plan#Fenced]]",
+      "~~~",
+      "> ```",
+      "> [[Plan#Quoted]]",
+      "> ```",
+      "Use ``a ` [[Plan#Inline]]``",
+      "Span `example",
+      "[[Plan#Multiline]]`",
+      real,
+    ].join("\n"),
+  );
+  indexVault(db, root);
+  expect(backlinksFor(db, "Plan.md")).toEqual([
+    {
+      sourcePath: "Source.md",
+      targetRaw: "Plan",
+      line: 11,
+      section: "Guide",
+      targetHeading: "Budget",
+      excerpt: real,
+    },
+  ]);
+});
+
+it("attributes a shared filename to one target and resolves it again after removal", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "copper-duplicate-"));
+  temps.push(root);
+  const db = path.join(root, "db");
+  for (const folder of ["Work", "Personal"]) {
+    fs.mkdirSync(path.join(root, folder));
+    fs.writeFileSync(path.join(root, folder, "Plan.md"), "## Budget");
+  }
+  fs.writeFileSync(
+    path.join(root, "Source.md"),
+    "[[Plan#Budget]]\n[[Work/Plan#Budget]]",
+  );
+  indexVault(db, root);
+  const targets = (file: string) =>
+    backlinksFor(db, file)
+      .map((link) => link.targetRaw)
+      .sort();
+  expect(targets("Personal/Plan.md")).toEqual(["Plan"]);
+  expect(targets("Work/Plan.md")).toEqual(["Work/Plan"]);
+  fs.unlinkSync(path.join(root, "Personal/Plan.md"));
+  removeIndexedPath(db, "Personal/Plan.md");
+  expect(targets("Work/Plan.md")).toEqual(["Plan", "Work/Plan"]);
+  expect(targets("Personal/Plan.md")).toEqual([]);
 });

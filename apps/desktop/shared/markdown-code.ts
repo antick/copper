@@ -55,15 +55,23 @@ export function mapOutsideFences(
   return parts.join("\n");
 }
 
+const inlineCode = /(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g;
+
+/** Preserve line and character offsets for callers that cite the original Markdown. */
+export function maskInlineCode(text: string) {
+  return text.replace(inlineCode, (span) =>
+    span.replace(/[^\r\n]+/g, (part) => " ".repeat(part.length)),
+  );
+}
+
 /** Applies `change` to the text around inline code spans. */
 export function mapOutsideInlineCode(
   text: string,
   change: (text: string) => string,
 ): string {
-  const code = /(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g;
   let result = "";
   let at = 0;
-  for (const match of text.matchAll(code)) {
+  for (const match of text.matchAll(inlineCode)) {
     result += change(text.slice(at, match.index)) + match[0];
     at = match.index + match[0].length;
   }
