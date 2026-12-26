@@ -107,7 +107,7 @@ export function Reader({
   }, [prefs]);
   useEffect(() => {
     function keys(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && e.key === "f") {
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key === "f") {
         e.preventDefault();
         e.stopPropagation();
         find("");

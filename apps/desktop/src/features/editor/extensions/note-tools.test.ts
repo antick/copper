@@ -114,6 +114,7 @@ describe("templates", () => {
 
 describe("headings", () => {
   it.each([
+    "## $Budget$",
     "## Budget:rocket:",
     "> ## Budget\n> Previous estimate",
     "Budget\n======",

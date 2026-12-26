@@ -15,7 +15,7 @@ export function markdownHeadings(source: string) {
 }
 
 /** Match the text a reader sees, excluding delimiters and link destinations. */
-function visibleLabel(source: string, env: Record<string, unknown>) {
+export function visibleLabel(source: string, env: Record<string, unknown>) {
   const tokens = markdown.parseInline(source, env)[0]?.children ?? [];
   return tokens
     .map(({ type, content }) => {

@@ -8,7 +8,7 @@ import { calloutHead } from "../../shared/callout";
 import { wantsDropCap } from "../../shared/drop-cap";
 import { BOARD_COLUMN, parseNote } from "../../shared/heading-blocks";
 import { imageAlt } from "../../shared/image-size";
-import { headingId } from "../features/editor/heading-resolver";
+import { headingId, visibleLabel } from "../features/editor/heading-resolver";
 import { equationLabels, numberEquations } from "./equations";
 import "katex/dist/katex.min.css";
 
@@ -47,12 +47,25 @@ export function renderDocument(
   const tokens = parseNote(parser, source, env);
   if (sourceLines) {
     for (const token of tokens) {
-      if (token.map && token.nesting === 1 && !token.hidden) {
+      if (
+        token.map &&
+        !token.hidden &&
+        (token.nesting === 1 ||
+          token.type === "fence" ||
+          token.type === "code_block")
+      ) {
         token.attrSet("data-source-start", String(token.map[0] + 1));
         token.attrSet("data-source-end", String(token.map[1]));
       }
     }
   }
+  // KaTeX renders the same formula as visual text, MathML and source.
+  // Number headings from the same inline Markdown labels as the editor.
+  const headingLabels = tokens.flatMap((token, i) =>
+    token.type === "heading_open"
+      ? [visibleLabel(tokens[i + 1].content, env)]
+      : [],
+  );
   const labels = equationLabels(tokens);
   const fragment = DOMPurify.sanitize(
     parser.renderer.render(tokens, parser.options, env),
@@ -64,10 +77,10 @@ export function renderDocument(
   if (!fragment) throw Error("Cannot render document");
   const ids = new Set<string>();
   const headings = [...fragment.querySelectorAll("h1,h2,h3,h4,h5,h6")].flatMap(
-    (node) => {
+    (node, index) => {
       // Board columns are not sections and must not consume section IDs.
       if (node.hasAttribute(BOARD_COLUMN)) return [];
-      const label = node.textContent ?? "";
+      const label = headingLabels[index];
       const id = headingId(label, ids);
       node.id = id;
       return { label, id, level: Number(node.tagName[1]) };

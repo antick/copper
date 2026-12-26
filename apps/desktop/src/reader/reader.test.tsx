@@ -1,7 +1,10 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { BacklinkButton } from "../features/backlinks/backlink-button";
-import { requestNoteHeading } from "../features/editor/note-heading-requests";
+import {
+  requestNoteHeading,
+  requestNoteLine,
+} from "../features/editor/note-heading-requests";
 import { trackReader } from "../features/editor/reading-location";
 import { Reader } from "./reader";
 import { renderDocument } from "./render";
@@ -157,4 +160,43 @@ it("keeps board columns out of section IDs and named jumps", () => {
     requestNoteHeading("v", "test.md", target);
   expect(first.scrollIntoView).toHaveBeenCalledTimes(2);
   expect(second.scrollIntoView).toHaveBeenCalledOnce();
+});
+
+it.each([
+  ["copy", "~~~\nconsole.log(42)\n~~~\n\nCopy this paragraph", "p"],
+  ["quantity", "| Quantity | Price |\n|---|---|\n| 1 | 2 |", "th"],
+  ["bananas apples", "Apples here.\n\nBananas here.", "p:last-child"],
+])(
+  "reveals the source match for %s inside a folded section",
+  (raw, body, selector) => {
+    const { container } = read(`# Fruit\n\n${body}`);
+    const target = container.querySelector<HTMLElement>(`article ${selector}`);
+    if (!target) throw Error("Missing search target");
+    target.scrollIntoView = vi.fn();
+    fireEvent.click(screen.getByLabelText("Toggle section Fruit"));
+    requestNoteLine("v", "test.md", { line: 0, raw, partial: true });
+    expect(target.closest("[hidden]")).toBeNull();
+    expect(target.scrollIntoView).toHaveBeenCalledOnce();
+  },
+);
+
+it("assigns IDs before rendering inline math", () => {
+  const { fragment, headings } = renderDocument("## Rate $x$\n\n## Rate x");
+  expect(fragment.querySelector(".katex")).toBeTruthy();
+  expect(headings.map((h) => h.id)).toEqual(["rate-x", "rate-x-1"]);
+});
+
+it("leaves the Vault search shortcut to the shell while keeping local Find", () => {
+  read("# Plan");
+  const search = new KeyboardEvent("keydown", {
+    key: "f",
+    ctrlKey: true,
+    shiftKey: true,
+    cancelable: true,
+  });
+  fireEvent(window, search);
+  expect(search.defaultPrevented).toBe(false);
+  expect(screen.queryByLabelText("Find in document")).toBeNull();
+  fireEvent.keyDown(window, { key: "f", ctrlKey: true });
+  expect(screen.getByLabelText("Find in document")).toBeVisible();
 });

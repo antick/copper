@@ -64,13 +64,7 @@ function normalized(text: string) {
 }
 
 /** Markdown block ranges are one-based here. Prefer the innermost matching block. */
-function indexedBlock(
-  scroll: HTMLElement,
-  source: string,
-  line: number,
-  excerpt: string,
-) {
-  if (!source.split(/\r?\n/, line)[line - 1]?.includes(excerpt)) return;
+function sourceBlock(scroll: HTMLElement, line: number) {
   return [...scroll.querySelectorAll<HTMLElement>("[data-source-start]")]
     .reverse()
     .find(
@@ -78,6 +72,49 @@ function indexedBlock(
         Number(node.dataset.sourceStart) <= line &&
         Number(node.dataset.sourceEnd) >= line,
     );
+}
+
+function passageTarget(
+  scroll: HTMLElement,
+  source: string,
+  line: number,
+  text: string,
+) {
+  if (line && source.split(/\r?\n/, line)[line - 1]?.includes(text)) {
+    const block = sourceBlock(scroll, line);
+    if (block) return block;
+  }
+  if (!line && source) {
+    const { at, length } = matchPosition(source, text);
+    if (at >= 0) {
+      const block = sourceBlock(scroll, source.slice(0, at).split("\n").length);
+      if (block) {
+        const term = source.slice(at, at + length).toLowerCase();
+        return (
+          [...block.querySelectorAll<HTMLElement>("th,td")].find((cell) =>
+            cell.textContent?.toLowerCase().includes(term),
+          ) ?? block
+        );
+      }
+    }
+  }
+  // Rendered-only matches (e.g. emphasis) must not include Copy or fold controls.
+  const needle = normalized(text);
+  let fallback: HTMLElement | undefined;
+  for (const node of scroll.querySelectorAll<HTMLElement>(
+    "p,li,pre,th,td,h1,h2,h3,h4,h5,h6",
+  )) {
+    let content = node.textContent ?? "";
+    if (node.querySelector("button")) {
+      const copy = node.cloneNode(true) as HTMLElement;
+      for (const button of copy.querySelectorAll("button")) button.remove();
+      content = copy.textContent ?? "";
+    }
+    if (needle && normalized(content).includes(needle)) return node;
+    if (!line && !fallback && matchPosition(content, text).at >= 0)
+      fallback = node;
+  }
+  return fallback;
 }
 
 export function trackReader(
@@ -94,26 +131,12 @@ export function trackReader(
     const line = takeNoteLine(vault, path);
     const text = heading ?? line?.raw;
     if (!text) return;
-    const needle = normalized(text);
-    const indexed =
-      !heading && line?.line
-        ? indexedBlock(scroll, source, line.line, line.raw)
-        : undefined;
-    const nodes = scroll.querySelectorAll<HTMLElement>(
-      heading ? "h1,h2,h3,h4,h5,h6" : "p,li,pre,td,h1,h2,h3,h4,h5,h6",
-    );
     const found = heading
-      ? renderedHeading(nodes, heading)
-      : (indexed ??
-        [...nodes].find(
-          (node) =>
-            needle && normalized(node.textContent ?? "").includes(needle),
-        ) ??
-        (line?.line === 0
-          ? [...nodes].find(
-              (node) => matchPosition(node.textContent ?? "", text).at >= 0,
-            )
-          : undefined));
+      ? renderedHeading(
+          scroll.querySelectorAll<HTMLElement>("h1,h2,h3,h4,h5,h6"),
+          heading,
+        )
+      : passageTarget(scroll, source, line?.line ?? 0, text);
     if (found) {
       if (mounted)
         window.dispatchEvent(

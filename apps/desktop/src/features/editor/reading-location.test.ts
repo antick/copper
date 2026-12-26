@@ -69,3 +69,17 @@ it("uses original Unicode offsets for phrase and fallback matches", () => {
     view.destroy();
   }
 });
+
+it("excludes Copy buttons and includes table headers when source positions are unavailable", () => {
+  const root = document.createElement("article");
+  root.innerHTML =
+    "<pre><button>Copy</button><code>42</code></pre><table><thead><tr><th>Copy</th></tr></thead></table>";
+  const target = root.querySelector("th");
+  if (!target) throw Error("Missing header");
+  target.scrollIntoView = vi.fn();
+  const reveal = vi.fn();
+  requestNoteLine("v", "a", { raw: "copy", line: 0, partial: true });
+  const stop = trackReader("v", "a", root, reveal);
+  expect(reveal).toHaveBeenCalledWith(target);
+  stop();
+});

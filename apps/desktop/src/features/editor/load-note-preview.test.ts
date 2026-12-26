@@ -59,3 +59,16 @@ it.each(["Budget", "Budget:rocket:"])(
     expect(preview.body.textContent).not.toContain("First amount");
   },
 );
+
+it.each([0, 10000])(
+  "uses the same copied math heading IDs with %i padding",
+  async (size) => {
+    read.mockResolvedValue({
+      values: {},
+      body: `## Rate $x$\nFirst\n\n${"a".repeat(size)}\n\n## Rate x\nSecond`,
+    });
+    const preview = await loadNotePreview("v", "Rates.md", "rate-x-1");
+    expect(preview.body.textContent).toContain("Second");
+    expect(preview.body.textContent).not.toContain("First");
+  },
+);
