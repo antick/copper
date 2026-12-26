@@ -2,11 +2,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { renamePath } from "./files/service";
 import { indexVault } from "./index/indexer";
 import { suggestLinks } from "./link-suggestions";
-import { followLinkRename } from "./note-links";
 import { noteRecords } from "./note-records";
+import { previewRename, renameWithLinks } from "./rename";
 import { notesInFolder, searchNotes } from "./search";
 
 let root: string;
@@ -32,8 +31,8 @@ function write(files: Record<string, string>) {
 }
 const read = (name: string) => fs.readFileSync(path.join(root, name), "utf8");
 function rename(from: string, to: string) {
-  renamePath(root, from, to);
-  const result = followLinkRename(root, db, from, to);
+  const { review } = previewRename(root, db, from, to);
+  const result = renameWithLinks(root, db, from, to, review);
   indexVault(db, root);
   return result;
 }
