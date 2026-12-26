@@ -75,6 +75,7 @@
 
 ### Fixed
 
+- Wiki links with escaped aliases in Markdown tables open and preview the intended note or section.
 - Wiki links to notes that differ only by case keep separate backlinks. Renaming one leaves references to the other intact.
 - Wiki links, backlinks and rename previews prefer an exact Vault path over a nested match. Find in reading mode reveals matching text inside folded sections.
 - HTML and PDF exports preserve heading links when wiki aliases or folder paths display the same name as another section.

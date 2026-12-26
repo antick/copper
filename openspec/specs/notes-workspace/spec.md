@@ -574,3 +574,10 @@ Copper SHALL preserve the reader's local heading targets when exporting wiki lin
 #### Scenario: Aliases and folder paths share display names with other headings
 - **WHEN** a note containing wiki headings followed by plain headings with the same displayed names is exported
 - **THEN** HTML and PDF links target the original occurrences within their own article and headings show short names
+
+### Requirement: Labelled wiki links in table source
+Copper SHALL exclude the escaped alias separator from wiki destinations in Markdown table source.
+
+#### Scenario: Preview a note or repeated heading
+- **WHEN** a table contains `[[Plan\|costs]]` or `[[Plan#budget-1\|costs]]`
+- **THEN** clicking, pinning and opening to the side target Plan or its second Budget heading respectively

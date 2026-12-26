@@ -2,7 +2,7 @@
 
 ## Look up a passage
 
-Hover over a link in the editor. Choose **Pin preview** to keep an excerpt on screen. Move it by its handle, resize from the corner, or choose **Open to the side** to work in the linked note. A pin keeps its excerpt and position when you move or rename the note or its folder in Copper. Opening it follows the current path, including after Undo. Moving the destination to Trash closes the pin.
+Hover over a link in the editor. Choose **Pin preview** to keep an excerpt on screen. In Markdown table source, escape the alias separator as in `[[Plan#budget-1\|costs]]`. This link previews the second Budget heading. Move the pin by its handle, resize from the corner, or choose **Open to the side** to work in the linked note. A pin keeps its excerpt and position when you move or rename the note or its folder in Copper. Opening it follows the current path, including after Undo. Moving the destination to Trash closes the pin.
 
 In Vault search, move with the arrow keys and press Space to preview. Ctrl+Space also works while typing. Enter opens the result. Ctrl+Enter or Cmd+Enter pins the note as a tab. Click a result to leave the list open. Double-click to pin it and close search. Press Back once to return to your previous position. Escape dismisses the preview first. Reading mode follows matches in the Markdown source and ignores reader controls. Within a table row it prefers a cell containing the full phrase. Searching for an equation label reveals the equation even inside a folded section. Copper matches word prefixes and ignores Latin accents, so searching for `cafe` finds Café. For a multiword search, Copper looks for the phrase and then a matching term. Standalone hyphens and underscores are skipped when looking for a term.
 
