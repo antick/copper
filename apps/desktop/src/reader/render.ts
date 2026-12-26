@@ -185,9 +185,21 @@ export async function diagram(code: Element) {
   code.parentElement?.replaceWith(image);
 }
 
+/** Two adjoining ranges of one-based lines, with an exclusive end. */
+export interface SectionSwap {
+  first: number;
+  middle: number;
+  end: number;
+}
+
 // Move complete sibling sections, including any nested headings. The parser
 // excludes heading-like lines in fenced code, task boards stay whole, and leaves text before the first heading in place.
-export function moveSection(source: string, from: number, to: number) {
+export function moveSection(
+  source: string,
+  from: number,
+  to: number,
+  apply?: (text: string, swap: SectionSwap) => void,
+) {
   const headings = parseNote(source, {}).filter(
     (t) => t.type === "heading_open" && t.attrGet(BOARD_COLUMN) === null,
   );
@@ -207,9 +219,16 @@ export function moveSection(source: string, from: number, to: number) {
   };
   const trailing = lines.at(-1) === "";
   if (trailing) lines.pop();
+  const swap = {
+    first: line(a) + 1,
+    middle: (from < to ? after(from) : line(from)) + 1,
+    end: after(b) + 1,
+  };
   const finish = after(to);
   const chunk = lines.splice(line(from), after(from) - line(from));
   lines.splice(from < to ? finish - chunk.length : line(to), 0, ...chunk);
   if (trailing) lines.push("");
-  return lines.join(source.includes("\r\n") ? "\r\n" : "\n");
+  const text = lines.join(source.includes("\r\n") ? "\r\n" : "\n");
+  if (text !== source) apply?.(text, swap);
+  return text;
 }

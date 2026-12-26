@@ -96,6 +96,7 @@ import {
   linkTarget,
   relativePath as relativeLink,
 } from "../../../shared/vault-links";
+import { reorderSections } from "./passage-notes";
 import {
   SECTION_JUMP,
   showPassage,
@@ -609,15 +610,13 @@ export function CopperEditor({
                 ? `${format === "pdf" ? "PDF" : "HTML"} export saved`
                 : "Export canceled"
             }
-            reorder={(text) => {
+            reorder={(text, swap) => {
               const view = viewRef.current;
               if (!view || view.state.readOnly || document.conflict)
                 return window.alert(
                   "Resolve pending changes before moving sections.",
                 );
-              view.dispatch({
-                changes: { from: 0, to: view.state.doc.length, insert: text },
-              });
+              reorderSections(view, text, swap);
             }}
             image={(ref) => loadNoteImage(vaultId, path, ref)}
             link={(ref) => {

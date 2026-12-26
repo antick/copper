@@ -9,13 +9,14 @@ import {
 import { afterEach, expect, it, vi } from "vitest";
 import { setAssistantReady } from "@/features/assistant/assistant-store";
 import { copper } from "@/lib/copper";
+import { Reader } from "@/reader/reader";
 import { createCopperEditor, syncCopperEditorDocument } from "./create-editor";
 import {
   clearDocumentDraft,
   documentDraftKey,
   keepDocumentDraft,
 } from "./document-drafts";
-import { passages, replacePassages } from "./passage-notes";
+import { passages, reorderSections, replacePassages } from "./passage-notes";
 import { PassageNotes } from "./passage-notes-panel";
 import {
   annotatedPaths,
@@ -350,3 +351,55 @@ it.each(["docs/Test.md", "docs"])(
     reused.dispose();
   },
 );
+
+it("keeps highlights and suggestions on their sections through reader reorder and undo", () => {
+  const ui = setup("list");
+  const { view } = ui;
+  const source = "# Intro\nKeep\n## A\nSame\n## Longer\nSame\n";
+  const key = passageKey("a", "docs/Test.md");
+  const rows = ["Keep", "Same", "Same"].map((quote, i) => ({
+    quote,
+    id: crypto.randomUUID(),
+    instruction: "Check",
+    from: i === 2 ? source.lastIndexOf(quote) : source.indexOf(quote),
+  }));
+  act(() => {
+    syncCopperEditorDocument(view, source);
+    view.dispatch({ effects: replacePassages.of(rows) });
+  });
+  recordAnswer(key, rows[1], "Revised");
+  render(
+    <Reader
+      source={source}
+      identity="test"
+      name="Test.md"
+      image={async () => undefined}
+      edit={vi.fn()}
+      issue={vi.fn()}
+      link={vi.fn()}
+      reorder={(text, swap) => reorderSections(view, text, swap)}
+    />,
+  );
+  fireEvent.click(screen.getByText("Outline"));
+  fireEvent.click(screen.getByText("Edit order"));
+  fireEvent.keyDown(screen.getByRole("button", { name: "A", hidden: true }), {
+    key: "ArrowDown",
+    altKey: true,
+  });
+  const moved = view.state.doc.toString();
+  expect(moved).toBe("# Intro\nKeep\n## Longer\nSame\n## A\nSame\n");
+  const marks = view.state.field(passages);
+  expect(marks.map((row) => row.from)).toEqual([
+    source.indexOf("Keep"),
+    moved.lastIndexOf("Same"),
+    moved.indexOf("Same"),
+  ]);
+  expect(view.dom.querySelectorAll(".cm-copper-passage")).toHaveLength(3);
+  expect(JSON.parse(localStorage.getItem(key) ?? "[]")).toEqual(marks);
+  expect(pendingAnswer(key, marks[1])).toBe("Revised");
+  act(() => {
+    undo(view);
+  });
+  expect(view.state.field(passages)).toEqual(rows);
+  ui.dispose();
+});

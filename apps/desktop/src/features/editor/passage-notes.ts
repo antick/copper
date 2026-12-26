@@ -1,3 +1,4 @@
+import { invertedEffects, isolateHistory } from "@codemirror/commands";
 import {
   Compartment,
   StateEffect,
@@ -6,6 +7,7 @@ import {
   Transaction,
 } from "@codemirror/state";
 import { Decoration, EditorView } from "@codemirror/view";
+import type { SectionSwap } from "@/reader/render";
 
 export interface Passage {
   id: string;
@@ -59,12 +61,59 @@ function syncPositions(before: string, after: string) {
   };
 }
 
+const swapSections = StateEffect.define<SectionSwap>();
+export function reorderSections(
+  view: EditorView,
+  text: string,
+  swap: SectionSwap,
+) {
+  view.dispatch({
+    changes: { from: 0, to: view.state.doc.length, insert: text },
+    effects: swapSections.of(swap),
+    annotations: isolateHistory.of("full"),
+  });
+}
+
+function movedPassage(
+  row: Passage,
+  before: Text,
+  after: Text,
+  { first, middle, end }: SectionSwap,
+) {
+  if (!matches(before, row)) return row;
+  const start = before.lineAt(row.from);
+  const last = before.lineAt(row.from + row.quote.length - 1).number;
+  if (
+    [first, middle, end].some(
+      (boundary) => start.number < boundary && last >= boundary,
+    )
+  )
+    return { ...row, from: -1 };
+  if (start.number < first || start.number >= end) return row;
+  const shift = start.number < middle ? end - middle : first - middle;
+  const from = after.line(start.number + shift).from + row.from - start.from;
+  return { ...row, from: matches(after, { ...row, from }) ? from : -1 };
+}
+
+const undoSwap = invertedEffects.of((tr) =>
+  tr.effects.flatMap((effect) => {
+    if (!effect.is(swapSections)) return [];
+    const { first, middle, end } = effect.value;
+    return [swapSections.of({ first, middle: first + end - middle, end })];
+  }),
+);
+
 export const replacePassages = StateEffect.define<Passage[]>();
 export const passages = StateField.define<Passage[]>({
   create: () => [],
   update(rows, tr) {
-    for (const effect of tr.effects)
+    for (const effect of tr.effects) {
       if (effect.is(replacePassages)) return effect.value;
+      if (effect.is(swapSections))
+        return rows.map((row) =>
+          movedPassage(row, tr.startState.doc, tr.newDoc, effect.value),
+        );
+    }
     if (!tr.docChanged || !rows.length) return rows;
     const sync = tr.annotation(Transaction.remote)
       ? syncPositions(tr.startState.doc.toString(), tr.newDoc.toString())
@@ -164,7 +213,9 @@ export function installPassages(
   });
   view.dispatch({
     effects: [
-      StateEffect.appendConfig.of(compartment.of([passages, listener])),
+      StateEffect.appendConfig.of(
+        compartment.of([passages, listener, undoSwap]),
+      ),
       replacePassages.of(initial),
     ],
   });

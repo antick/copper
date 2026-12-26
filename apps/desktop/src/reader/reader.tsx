@@ -7,7 +7,12 @@ import {
 } from "react";
 import { equationPeeks } from "./equations";
 import type { ExportFormat } from "./export-document";
-import { diagram, moveSection, renderDocument } from "./render";
+import {
+  diagram,
+  moveSection,
+  renderDocument,
+  type SectionSwap,
+} from "./render";
 import { sectionFolds } from "./sections";
 import { share } from "./share";
 import "./reader.css";
@@ -51,7 +56,7 @@ export function Reader({
   issue: (text: string) => void;
   anchor?: string;
   edit: () => void;
-  reorder: (text: string) => void;
+  reorder: (text: string, swap: SectionSwap) => void;
   /** Save the document as PDF or HTML; resolves to a status message. */
   exportDocument?: (format: ExportFormat) => Promise<string>;
 }) {
@@ -62,10 +67,9 @@ export function Reader({
   const drag = useRef<number | null>(null);
   const [organize, organizing] = useState(false);
   function move(from: number, to: number) {
-    const updated = moveSection(source, from, to);
+    const updated = moveSection(source, from, to, reorder);
     if (updated === source)
       return report("Choose headings at the same level within one section.");
-    reorder(updated);
   }
   const [focus, setFocus] = useState(false);
   const [collapsed, fold] = useState<string[]>([]);
