@@ -14,7 +14,10 @@ import {
   emptyDrawing,
   uniqueDrawingPath,
 } from "@/features/boards/drawing-files";
-import { renamePassages } from "@/features/editor/passage-review";
+import {
+  renamePassages,
+  trashWithPassages,
+} from "@/features/editor/passage-review";
 import {
   captureLocation,
   type Location,
@@ -206,7 +209,7 @@ export function useNoteWorkspaceActions({
       return;
     try {
       await flushActiveDocument();
-      await copper.files.trash(vaultId, path);
+      await trashWithPassages(vaultId, path);
       await indexMovedFile(vaultId, path);
       queryClient.removeQueries({ queryKey: ["file", vaultId, path] });
       removeSessionPaths(path);

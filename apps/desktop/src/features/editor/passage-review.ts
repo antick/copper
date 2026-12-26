@@ -1,4 +1,5 @@
 import { Text } from "@codemirror/state";
+import { showNotice } from "@/components/shell/notice";
 import { copper } from "@/lib/copper";
 import { documentDraftKey, readDocumentDraft } from "./document-drafts";
 import { loadPassages, matches, type Passage } from "./passage-notes";
@@ -33,6 +34,14 @@ export function pendingAnswer(key: string, row: Passage) {
 }
 
 export function recordAnswer(key: string, row: Passage, replacement: string) {
+  // A cross-note review can finish after the target was trashed or replaced.
+  if (
+    replacement &&
+    !loadPassages(localStorage.getItem(key)).some(
+      (saved) => saved.id === row.id,
+    )
+  )
+    return;
   const answers = pending.get(key) ?? new Map<string, Suggestion>();
   if (replacement) answers.set(row.id, { row, replacement });
   else answers.delete(row.id);
@@ -53,6 +62,23 @@ export function annotatedPaths(vaultId: string) {
     }
   }
   return paths.sort();
+}
+
+export async function trashWithPassages(vaultId: string, path: string) {
+  await copper.files.trash(vaultId, path);
+  try {
+    for (const note of annotatedPaths(vaultId)) {
+      if (note !== path && !note.startsWith(`${path}/`)) continue;
+      const key = passageKey(vaultId, note);
+      pending.delete(key);
+      if (openKey === key) openKey = undefined;
+      localStorage.removeItem(key);
+    }
+  } catch {
+    showNotice({
+      text: "Moved to Trash, but couldn’t remove local annotations.",
+    });
+  }
 }
 
 export function renamePassages(vaultId: string, from: string, to: string) {

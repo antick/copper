@@ -9,7 +9,7 @@ import {
 import { afterEach, expect, it, vi } from "vitest";
 import { setAssistantReady } from "@/features/assistant/assistant-store";
 import { copper } from "@/lib/copper";
-import { createCopperEditor } from "./create-editor";
+import { createCopperEditor, syncCopperEditorDocument } from "./create-editor";
 import {
   clearDocumentDraft,
   documentDraftKey,
@@ -17,7 +17,16 @@ import {
 } from "./document-drafts";
 import { passages, replacePassages } from "./passage-notes";
 import { PassageNotes } from "./passage-notes-panel";
-import { annotatedPaths, renamePassages, takeReview } from "./passage-review";
+import {
+  annotatedPaths,
+  passageKey,
+  pendingAnswer,
+  recordAnswer,
+  renamePassages,
+  requestReview,
+  takeReview,
+  trashWithPassages,
+} from "./passage-review";
 
 const doc = "One two One";
 function setup(mode: "add" | "list", vaultId = "a", path = "docs/Test.md") {
@@ -262,3 +271,82 @@ it("skips an annotation if a dirty draft changed the passage", async () => {
     current.dispose();
   }
 });
+
+it("keeps unchanged marks through sync and persists unambiguous shifts", () => {
+  const ui = setup("add");
+  save("Keep");
+  const original = ui.view.state.field(passages)[0];
+  const unique = { ...original, id: "two", quote: "two", from: 4 };
+  act(() =>
+    ui.view.dispatch({ effects: replacePassages.of([original, unique]) }),
+  );
+  act(() => syncCopperEditorDocument(ui.view, `${doc}!`));
+  expect(ui.view.state.field(passages)).toEqual([original, unique]);
+  act(() => syncCopperEditorDocument(ui.view, `New ${doc}!`));
+  expect(ui.view.state.field(passages).map((row) => row.from)).toEqual([4, 8]);
+  act(() => syncCopperEditorDocument(ui.view, "Different two One?"));
+  const expected = [
+    { ...original, from: -1 },
+    { ...unique, from: 10 },
+  ];
+  expect(ui.view.state.field(passages)).toEqual(expected);
+  expect(
+    JSON.parse(localStorage.getItem(passageKey("a", "docs/Test.md")) ?? "[]"),
+  ).toEqual(expected);
+  ui.dispose();
+});
+
+it.each(["Changed two One", "One", "One two One two One"])(
+  "does not retarget an ambiguous mark after sync to %s",
+  (contents) => {
+    const ui = setup("add");
+    save("Check");
+    act(() => syncCopperEditorDocument(ui.view, contents));
+    expect(ui.view.state.field(passages)[0].from).toBe(-1);
+    act(() => syncCopperEditorDocument(ui.view, doc));
+    expect(ui.view.state.field(passages)[0].from).toBe(-1);
+    ui.dispose();
+  },
+);
+
+it.each(["docs/Test.md", "docs"])(
+  "clears only the trashed annotations and suggestions after successful trash of %s",
+  async (path) => {
+    const file = "docs/Test.md";
+    const key = passageKey("a", file);
+    const ui = setup("add");
+    save("Check");
+    const row = ui.view.state.field(passages)[0];
+    ui.dispose();
+    for (const [vault, note] of [
+      ["b", file],
+      ["a", "docs2/Test.md"],
+      ["a", "docs/nested/Test.md"],
+    ])
+      localStorage.setItem(passageKey(vault, note), JSON.stringify([row]));
+    recordAnswer(key, row, "Change");
+    requestReview("a", file);
+    const trash = vi
+      .spyOn(copper.files, "trash")
+      .mockRejectedValueOnce(new Error("Failed"))
+      .mockResolvedValue(undefined);
+    await expect(trashWithPassages("a", path)).rejects.toThrow("Failed");
+    expect(localStorage.getItem(key)).toBeTruthy();
+    expect(pendingAnswer(key, row)).toBe("Change");
+    await trashWithPassages("a", path);
+    expect(trash).toHaveBeenCalledWith("a", path);
+    expect(annotatedPaths("a")).toEqual(
+      path === "docs"
+        ? ["docs2/Test.md"]
+        : ["docs/nested/Test.md", "docs2/Test.md"],
+    );
+    expect(annotatedPaths("b")).toEqual([file]);
+    expect(takeReview("a", file)).toBe(false);
+    expect(pendingAnswer(key, row)).toBe("");
+    const reused = setup("list");
+    expect(reused.view.state.field(passages)).toEqual([]);
+    recordAnswer(key, row, "Late answer");
+    expect(pendingAnswer(key, row)).toBe("");
+    reused.dispose();
+  },
+);

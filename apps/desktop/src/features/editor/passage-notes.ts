@@ -3,6 +3,7 @@ import {
   StateEffect,
   StateField,
   type Text,
+  Transaction,
 } from "@codemirror/state";
 import { Decoration, EditorView } from "@codemirror/view";
 
@@ -35,17 +36,49 @@ export function matches(doc: Text, passage: Passage) {
   );
 }
 
+// A sync replaces the entire document, so ChangeSet.mapPos loses all interior
+// offsets. Retain the unchanged edges, excluding any overlap where a deletion
+// or insertion could have affected either copy of the same text.
+function syncPositions(before: string, after: string) {
+  const limit = Math.min(before.length, after.length);
+  let prefix = 0;
+  let suffix = 0;
+  while (prefix < limit && before[prefix] === after[prefix]) prefix++;
+  while (suffix < limit && before.at(-1 - suffix) === after.at(-1 - suffix))
+    suffix++;
+  const left = Math.min(prefix, limit - suffix);
+  const right = before.length - Math.min(suffix, limit - prefix);
+  return ({ from, quote }: Passage) => {
+    if (before === after || from + quote.length <= left) return from;
+    if (from >= right) return from + after.length - before.length;
+    // Between edits only a quote unique in both versions identifies a passage.
+    if (before.indexOf(quote) !== from || before.lastIndexOf(quote) !== from)
+      return -1;
+    const next = after.indexOf(quote);
+    return next === after.lastIndexOf(quote) ? next : -1;
+  };
+}
+
 export const replacePassages = StateEffect.define<Passage[]>();
 export const passages = StateField.define<Passage[]>({
   create: () => [],
   update(rows, tr) {
     for (const effect of tr.effects)
       if (effect.is(replacePassages)) return effect.value;
-    if (!tr.docChanged) return rows;
+    if (!tr.docChanged || !rows.length) return rows;
+    const sync = tr.annotation(Transaction.remote)
+      ? syncPositions(tr.startState.doc.toString(), tr.newDoc.toString())
+      : null;
     let moved = false;
     const mapped = rows.map((row) => {
       // Never search for another occurrence if this one was edited.
       if (row.from < 0) return row;
+      if (sync) {
+        const from = sync(row);
+        if (from === row.from) return row;
+        moved = true;
+        return { ...row, from };
+      }
       const from = tr.changes.mapPos(row.from, 1);
       const to = tr.changes.mapPos(row.from + row.quote.length, -1);
       const valid =

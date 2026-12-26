@@ -346,6 +346,10 @@ export function syncCopperEditorDocument(view: EditorView, contents: string) {
   if (view.state.doc.toString() === contents) return;
   view.dispatch({
     changes: { from: 0, to: view.state.doc.length, insert: contents },
-    annotations: [Transaction.addToHistory.of(false), documentSync.of(true)],
+    annotations: [
+      Transaction.addToHistory.of(false),
+      documentSync.of(true),
+      Transaction.remote.of(true),
+    ],
   });
 }

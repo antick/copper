@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { trashWithPassages } from "@/features/editor/passage-review";
 import type { SupportedFileKind } from "@/features/file-tree/types";
 import {
   invalidateIndexedViews,
@@ -80,7 +81,7 @@ export function useFileMutations(vaultId: string | undefined) {
   });
   const trash = useMutation({
     mutationFn: ({ path }: FileMutationTarget) =>
-      copper.files.trash(vaultId ?? "", path),
+      trashWithPassages(vaultId ?? "", path),
     onSuccess: async (_result, { path, kind }) => {
       if (vaultId && kind === "file") {
         await indexMovedFile(vaultId, path);
