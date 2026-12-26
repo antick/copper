@@ -75,6 +75,7 @@
 
 ### Fixed
 
+- Wiki links, backlinks and rename previews prefer an exact Vault path over a nested match. Find in reading mode reveals matching text inside folded sections.
 - HTML and PDF exports preserve heading links when wiki aliases or folder paths display the same name as another section.
 - Reading mode prefers the full search phrase in table cells and reveals folded equations when a search matches their labels.
 - Mixed search queries skip standalone punctuation when matching terms. Long wiki links retain their full selection even when previews are truncated.

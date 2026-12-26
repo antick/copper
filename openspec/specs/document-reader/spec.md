@@ -23,3 +23,10 @@ Copper SHALL provide rendered Markdown, heading navigation, reading preferences,
 #### Scenario: Read a note
 - **WHEN** the reader jumps to a heading and exports a document
 - **THEN** the original file remains unchanged
+
+### Requirement: Find folded text
+Reader Find SHALL search folded passages.
+
+#### Scenario: A match inside nested folds
+- **WHEN** the only matching passage is inside a folded child and parent
+- **THEN** Find reveals the passage and leaves unrelated sections folded

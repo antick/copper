@@ -268,6 +268,7 @@ plans distinguishable from implementation evidence.
 - [Markdown code and table cell handling](../apps/desktop/shared/note-links.ts) and [annotation recovery](../apps/desktop/src/features/editor/passage-review.ts)
 - [Editor heading navigation](../apps/desktop/src/features/editor/extensions/note-tools.test.ts) and [outline reference counts](../apps/desktop/src/components/shell/search-history.test.tsx)
 - [Backlink indexing tests](../apps/desktop/electron/native/backlinks.test.ts) and [reviewed rename tests](../apps/desktop/electron/native/note-links.test.ts)
+- [Shared wiki target resolution](../apps/desktop/shared/link-resolver.ts), [navigation tests](../apps/desktop/src/features/journal/journal-model.test.ts) and [rename collision tests](../apps/desktop/electron/native/note-links.test.ts)
 - [Shared heading resolution](../apps/desktop/src/features/editor/heading-resolver.ts) and [reader navigation tests](../apps/desktop/src/reader/reader.test.tsx)
 
 - [Split navigation](../apps/desktop/src/components/shell/split-panes-workflow.test.tsx), [section moves and annotations](../apps/desktop/src/features/editor/passage-notes.test.tsx) and [citation offsets](../apps/desktop/electron/native/backlinks.test.ts)
