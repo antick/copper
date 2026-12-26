@@ -36,6 +36,7 @@ import { loadRates } from "@/features/calculations/rates";
 import { CalendarWorkspace } from "@/features/calendar/calendar-workspace";
 import { followMarks } from "@/features/editor/note-marks";
 import { setQuietMode, useQuietMode } from "@/features/editor/quiet-mode";
+import { ExportDialogHost } from "@/features/export/export-dialog";
 import { useVaultTree } from "@/features/file-tree/queries";
 import {
   collectSupportedFilePaths,
@@ -1163,6 +1164,7 @@ export function AppShell({
           onClose={() => setClipOpen(false)}
         />
       ) : null}
+      {vaultId ? <ExportDialogHost vaultId={vaultId} /> : null}
       {vaultId ? <NoteHistoryDialog vaultId={vaultId} /> : null}
       {vaultId ? <UnusedImagesDialog vaultId={vaultId} /> : null}
       <ShortcutSheet />

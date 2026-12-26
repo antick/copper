@@ -55,3 +55,31 @@ The file tree SHALL show the start of a file after the pointer rests on its row,
 
 - **WHEN** the pointer rests on a picture file
 - **THEN** the picture shows beside the tree
+
+### Requirement: More export formats
+
+The user SHALL be able to export a note, a folder or a combined page as PDF, HTML, Word, ePub or a website. Pictures, diagrams and formulas SHALL be in the exported file. Word files SHALL have real headings, lists, tables and links. A website SHALL have one page for each note, the same list of pages on all of them, and working links between them. A website SHALL go into a new folder and SHALL NOT replace a file.
+
+#### Scenario: Links in a website
+
+- **WHEN** an exported note links to another exported note
+- **THEN** the link opens the page of that note
+
+#### Scenario: Link to a note that is not exported
+
+- **WHEN** an exported note links to a note outside the export
+- **THEN** the words of the link stay as text
+
+#### Scenario: Contents list
+
+- **WHEN** the user exports one note with a contents list
+- **THEN** the document starts with links to its headings
+
+### Requirement: Export styles
+
+The user SHALL be able to choose a page, a manuscript or a book style, and SHALL see the first notes in that style before the export. Copper SHALL remember the style.
+
+#### Scenario: Preview
+
+- **WHEN** the user chooses the book style
+- **THEN** the preview changes and no file is written

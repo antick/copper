@@ -23,10 +23,10 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { CopperEditor } from "@/features/editor/copper-editor";
 import { fileKeys } from "@/features/editor/file-keys";
 import { noteFinder } from "@/features/editor/note-finder";
-import { exportNotes } from "@/features/export/note-export";
 import { useVaultTree } from "@/features/file-tree/queries";
 import { changeNote } from "@/features/library/change-note";
 import { useNoteList } from "@/features/search/queries";
+import { requestApp } from "@/lib/app-requests";
 import { copper } from "@/lib/copper";
 import { indexSavedFile } from "@/lib/copper/index-saved";
 import { messageOf } from "@/lib/message-of";
@@ -226,24 +226,6 @@ function CombinedPage({
       await edit((text) => renamePart(text, part.at, `[[${file}]]`));
   }
 
-  async function save(format: "pdf" | "html") {
-    setBusy(true);
-    try {
-      const result = await exportNotes(
-        vaultId,
-        fileStem(path),
-        shown.map((part) => ({ path: part.path ?? "", label: part.label })),
-        format,
-      );
-      if (result === "saved")
-        showNotice({ text: `${format.toUpperCase()} export saved.` });
-    } catch (cause) {
-      showNotice({ text: messageOf(cause) });
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <div className="copper-combined">
       <nav aria-label="Notes on this page">
@@ -331,17 +313,22 @@ function CombinedPage({
           </datalist>
         </form>
         <div className="copper-combined-export">
-          {(["pdf", "html"] as const).map((format) => (
-            <button
-              key={format}
-              type="button"
-              className="copper-text-button"
-              disabled={busy || !shown.length}
-              onClick={() => void save(format)}
-            >
-              <FileDown size={13} aria-hidden /> {format.toUpperCase()}
-            </button>
-          ))}
+          <button
+            type="button"
+            className="copper-text-button"
+            disabled={!shown.length}
+            onClick={() =>
+              requestApp("export-notes", {
+                title: fileStem(path),
+                parts: shown.map((part) => ({
+                  path: part.path ?? "",
+                  label: part.label,
+                })),
+              })
+            }
+          >
+            <FileDown size={13} aria-hidden /> Export…
+          </button>
         </div>
       </nav>
       <div className="copper-combined-page" ref={page}>

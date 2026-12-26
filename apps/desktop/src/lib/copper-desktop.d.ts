@@ -6,6 +6,8 @@ declare global {
       setFocusSaving?: (pending: boolean) => void;
       packaged: boolean;
       capture?: boolean;
+      /** An export for the terminal, in a page that nobody sees. */
+      exportJob?: import("../../shared/export-job").ExportJob | null;
       note?: import("../../shared/note-window").NoteWindowTarget;
       updatesSupported: boolean;
       invoke: <T>(

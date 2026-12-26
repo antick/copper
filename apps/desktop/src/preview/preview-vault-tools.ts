@@ -143,7 +143,10 @@ export function dispatchPreviewTool(
       return null;
     }
     case "import_calendar":
+    case "export_site":
       return null;
+    case "export_file":
+      return "saved";
     case "export_calendars":
       return false;
     case "list_tags": {

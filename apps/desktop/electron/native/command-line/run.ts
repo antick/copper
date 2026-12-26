@@ -35,6 +35,12 @@ const HELP = `Copper command line
 
 Text can also come from another program: git log -5 | copper note --title Log
 
+  copper open <path>                Open a file in Copper
+           --heading <heading>
+  copper export <path…>             Export a note, a folder or several notes
+           -f, --format <pdf, html, docx, epub or site>  -o, --output <file>
+           --style <page, manuscript or book>  --contents  --force
+
   copper mcp                        Let another AI app read notes (see Settings, Assistant)
 
 For every command
@@ -98,7 +104,7 @@ export const isCommand = (args: readonly string[]): boolean =>
 
 const usage = (message: string) => new CopperError("usage", message);
 
-function pickVault(recent: VaultInfo[], wanted?: string): VaultInfo {
+export function pickVault(recent: VaultInfo[], wanted?: string): VaultInfo {
   if (wanted === undefined) {
     if (recent[0]) return recent[0];
     throw CopperError.notFound("Open a Vault in Copper first");

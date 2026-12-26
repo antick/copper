@@ -197,6 +197,14 @@ const commands: Record<string, Record<string, Rule>> = {
     name: text,
     html: text,
   },
+  finish_export: { error: optional(text) },
+  export_file: {
+    format: (value) => value === "docx" || value === "epub",
+    name: text,
+    /** Base64, because commands only carry plain data. */
+    data: text,
+  },
+  export_site: { name: text, pages: list(object({ path: text, html: text })) },
   viewer: {
     action: text,
     id: optional(text),

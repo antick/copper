@@ -33,6 +33,8 @@ export interface Preferences {
   dailyTemplate: string;
   /** Words to add each day. 0 is no goal. */
   wordGoal: number;
+  /** Style of exports: `page`, `manuscript` or `book`. */
+  exportLook: string;
   /** Folder of the calendar files. */
   calendarFolder: string;
   /** Shows the reminders that events have. */
@@ -44,6 +46,7 @@ export interface Preferences {
 /** Settings that take one of a few values. */
 const CHOICES: Partial<Record<keyof Preferences, readonly string[]>> = {
   mcpAccess: ["off", "read", "write"],
+  exportLook: ["page", "manuscript", "book"],
 };
 
 export const defaultPreferences: Preferences = {
@@ -64,6 +67,7 @@ export const defaultPreferences: Preferences = {
   dailyName: "YYYY-MM-DD",
   dailyTemplate: "",
   wordGoal: 0,
+  exportLook: "page",
   calendarFolder: "Calendar",
   remindEvents: true,
   remindWorkAt: "",

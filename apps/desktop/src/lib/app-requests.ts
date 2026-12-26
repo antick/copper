@@ -12,6 +12,13 @@ interface AppRequests {
   "move-files": { paths: string[] };
   "duplicate-file": { path: string };
   "remove-files": { paths: string[]; to: "trash" | "archive" };
+  /** Opens the choices for an export. */
+  "export-notes": {
+    title: string;
+    parts: readonly { path: string; label: string }[];
+    /** These are the notes of a folder or a list. */
+    collection?: boolean;
+  };
   "show-shortcuts": Record<string, never>;
   "open-settings": { page: string; row?: string };
 }

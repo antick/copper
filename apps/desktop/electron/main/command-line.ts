@@ -1,6 +1,10 @@
 import fs from "node:fs";
 import tty from "node:tty";
 import { app } from "electron";
+import {
+  type AppCommand,
+  readAppCommand,
+} from "../native/command-line/app-commands";
 import { createMcpServer } from "../native/command-line/mcp";
 import { isCommand, runCommand } from "../native/command-line/run";
 
@@ -54,6 +58,23 @@ function serveMcp(dataDir: string, args: string[]): number {
     }
   }
 }
+
+/** A command that needs windows, or its exit code when it is wrong. */
+export function readWindowCommand(dataDir: string): AppCommand | number | null {
+  const args = process.argv.slice(process.defaultApp ? 2 : 1);
+  try {
+    return readAppCommand(args, { dataDir }, process.cwd());
+  } catch (error) {
+    const wrong = (error as { code?: string }).code ?? "";
+    write(
+      2,
+      `${(error as Error).message}\n${wrong === "usage" || wrong.startsWith("ERR_PARSE_ARGS") ? "Run `copper help` for the commands.\n" : ""}`,
+    );
+    return wrong === "usage" || wrong.startsWith("ERR_PARSE_ARGS") ? 2 : 1;
+  }
+}
+export const say = (text: string) => write(1, `${text}\n`);
+export const complain = (text: string) => write(2, `${text}\n`);
 
 /**
  * Answers a command in the terminal, before Copper opens windows or looks for

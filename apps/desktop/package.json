@@ -60,8 +60,10 @@
     "@tanstack/react-virtual": "3.14.10",
     "better-sqlite3": "13.0.3",
     "chokidar": "5.0.0",
+    "docx": "9.21.0",
     "electron-updater": "6.8.9",
     "emoji-picker-react": "4.19.1",
+    "fflate": "0.8.4",
     "ignore": "7.0.18",
     "lucide-react": "0.541.0",
     "lz-string": "1.5.0",
@@ -117,6 +119,14 @@
     "appId": "app.copper.desktop",
     "buildVersion": "0.4.0",
     "productName": "Copper",
+    "protocols": [
+      {
+        "name": "Copper link",
+        "schemes": [
+          "copper"
+        ]
+      }
+    ],
     "directories": {
       "output": "release"
     },
@@ -203,7 +213,8 @@
       ],
       "mimeTypes": [
         "text/markdown",
-        "text/x-markdown"
+        "text/x-markdown",
+        "x-scheme-handler/copper"
       ]
     },
     "appImage": {

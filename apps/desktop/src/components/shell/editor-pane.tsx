@@ -9,6 +9,7 @@ import {
   Columns2,
   FileCode2,
   FileDown,
+  FileOutput,
   FolderInput,
   History,
   ListChecks,
@@ -56,9 +57,11 @@ import { EditorTypographyControls } from "@/features/settings/editor-typography-
 import { SettingsDialog } from "@/features/settings/settings-dialog";
 import { tabFolders } from "@/features/tabs/tab-folders";
 import type { EditorTab } from "@/features/tabs/types";
+import { requestApp } from "@/lib/app-requests";
 import { copper } from "@/lib/copper";
 import type { FolderStyles } from "@/lib/copper/folder-styles";
 import { messageOf } from "@/lib/message-of";
+import { fileStem } from "@/lib/paths";
 import { isEditorKind } from "../../../shared/file-kinds";
 import { isTaskSourcePath } from "../../../shared/task-paths";
 
@@ -559,6 +562,20 @@ export function EditorPane({
                             <FileCode2 size={14} strokeWidth={1.75} />
                             Export as HTML…
                           </DropdownMenu.Item>
+                          {path ? (
+                            <DropdownMenu.Item
+                              className="copper-menu-item copper-menu-item-with-icon"
+                              onSelect={() =>
+                                requestApp("export-notes", {
+                                  title: fileStem(path),
+                                  parts: [{ path, label: fileStem(path) }],
+                                })
+                              }
+                            >
+                              <FileOutput size={14} strokeWidth={1.75} />
+                              Word, ePub and styles…
+                            </DropdownMenu.Item>
+                          ) : null}
                           <DropdownMenu.Separator className="copper-menu-separator" />
                         </>
                       ) : null}

@@ -92,9 +92,9 @@
 
 ## H. Import, export and appearance
 - [ ] 79 Vault check and settings import
-- [ ] 80 Word, ePub, website and HTML contents
-- [ ] 81 Export looks with a preview
-- [ ] 82 Terminal exports and links that open Copper
+- [x] 80 Word, ePub, website and HTML contents
+- [x] 81 Export looks with a preview
+- [x] 82 Terminal exports and links that open Copper
 - [ ] 83 Window memory and saved layouts
 - [ ] 84 Reading comfort settings
 - [ ] 85 High contrast and own themes

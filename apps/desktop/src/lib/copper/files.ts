@@ -270,3 +270,17 @@ export function trashUnusedImages(vaultId: string, paths: string[]) {
     { vaultId, paths },
   );
 }
+
+/** Asks for a place and saves a Word document or a book there. */
+export const exportFile = (
+  format: "docx" | "epub",
+  name: string,
+  /** Base64. */
+  data: string,
+) => copperInvoke<"saved" | "canceled">("export_file", { format, name, data });
+
+/** Asks for a folder and saves a website in a new folder inside it. */
+export const exportSite = (
+  name: string,
+  pages: { path: string; html: string }[],
+) => copperInvoke<string | null>("export_site", { name, pages });

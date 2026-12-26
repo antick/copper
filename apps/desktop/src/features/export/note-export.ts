@@ -6,6 +6,7 @@ import {
   loadFirstCandidate,
   noteImageCandidates,
 } from "@/features/editor/note-image-path";
+import { buildSite, pageLink, sitePaths } from "@/features/export/site-export";
 import { collectSupportedFilePaths } from "@/features/file-tree/types";
 import {
   journalLinkableNotes,
@@ -18,9 +19,12 @@ import {
   buildExportDocument,
   bytesToBase64,
   type ExportFormat,
+  type ExportOptions,
   noteTitle,
+  renderExportArticle,
 } from "@/reader/export-document";
 import { parseLiveList } from "../../../shared/live-list";
+import { resolveVaultPath } from "../../../shared/vault-links";
 
 export { noteTitle, stripFrontmatter } from "@/reader/export-document";
 
@@ -130,23 +134,131 @@ export async function exportNote(
   return copper.files.exportNote(format, noteTitle(path), html);
 }
 
-export async function exportFolder(
+export const EXPORT_FORMATS = {
+  pdf: "PDF",
+  html: "HTML",
+  docx: "Word",
+  epub: "ePub",
+  site: "Website",
+} as const;
+export type ExportKind = keyof typeof EXPORT_FORMATS;
+
+export interface ExportPart {
+  path: string;
+  label: string;
+}
+export interface ExportChoice extends ExportOptions {
+  format: ExportKind;
+  /** Makes a list of the notes, even when there is only one. */
+  collection?: boolean;
+}
+
+/** Rendered notes. Links between them can become links of a website. */
+async function renderParts(
   vaultId: string,
-  folder: string,
-  paths: string[],
-  format: NoteExportFormat,
+  parts: readonly ExportPart[],
+  linked = false,
 ) {
-  return exportNotes(
-    vaultId,
-    folder.split("/").at(-1) || "Notes",
-    paths.map((path) => ({
+  const find = noteFinder(vaultId);
+  const places = linked ? sitePaths(parts.map(({ path }) => path)) : null;
+  const rendered = [];
+  for (const { path, label } of parts) {
+    const source = exportSource(
+      vaultId,
       path,
-      label: path
-        .slice(folder ? folder.length + 1 : 0)
-        .replace(/\.(md|markdown)$/i, ""),
-    })),
-    format,
+      await readSource(vaultId, path),
+      find,
+    );
+    const here = places?.get(path) ?? "";
+    const place = (target: string | undefined, heading = "") => {
+      const page = target && places?.get(target);
+      return page ? `${pageLink(here, page)}${heading}` : undefined;
+    };
+    const article = await renderExportArticle({
+      ...source,
+      ...(places
+        ? {
+            link: async (name) =>
+              place(
+                await find(name.split("#")[0] ?? "").catch(() => undefined),
+              ),
+          }
+        : {}),
+    });
+    if (places)
+      for (const link of article.querySelectorAll<HTMLAnchorElement>("a")) {
+        const ref = link.getAttribute("href") ?? "";
+        if (!/\.(md|markdown)(#|$)/i.test(ref) || /^[a-z]+:/i.test(ref))
+          continue;
+        const target = resolveVaultPath(
+          path.split("/").slice(0, -1).join("/"),
+          decodeURI(ref.split("#")[0] ?? ""),
+        );
+        const page = place(target ?? undefined);
+        if (page) link.setAttribute("href", page);
+      }
+    rendered.push({ path, label, article });
+  }
+  return rendered;
+}
+
+/** Exports notes in one of the formats. Null when the user canceled. */
+export async function exportAs(
+  vaultId: string,
+  title: string,
+  parts: readonly ExportPart[],
+  { format, look, contents, collection }: ExportChoice,
+): Promise<string | null> {
+  await flushForExport(vaultId);
+  const done = (result: string) =>
+    result === "saved" ? `${EXPORT_FORMATS[format]} export saved.` : null;
+  const [only] = parts;
+  if (!only) throw new Error("Select at least one note.");
+  if (format === "pdf" || format === "html") {
+    if (collection || parts.length > 1)
+      return done(await exportNotes(vaultId, title, parts, format, { look }));
+    const source = await readSource(vaultId, only.path);
+    const html = await buildExportDocument(
+      exportSource(vaultId, only.path, source),
+      { look, contents },
+    );
+    return done(await copper.files.exportNote(format, title, html));
+  }
+  const notes = await renderParts(vaultId, parts, format === "site");
+  if (format === "site") {
+    const folder = await copper.files.exportSite(
+      title,
+      buildSite(title, notes, look),
+    );
+    return folder && `The website is in ${folder}.`;
+  }
+  // These are large, so they load when they are first needed.
+  const data =
+    format === "docx"
+      ? await (await import("@/features/export/docx-export")).buildDocx(
+          title,
+          notes.map(({ article }) => article),
+          look,
+        )
+      : (await import("@/features/export/epub-export")).buildEpub(
+          title,
+          notes,
+          look,
+        );
+  return done(
+    await copper.files.exportFile(format, title, bytesToBase64(data)),
   );
+}
+
+/** The first notes as they will look, for the preview. */
+export async function previewParts(
+  vaultId: string,
+  parts: readonly ExportPart[],
+): Promise<string> {
+  await flushForExport(vaultId);
+  return (await renderParts(vaultId, parts.slice(0, 2)))
+    .map(({ article }) => article.outerHTML)
+    .join("");
 }
 
 /** Several notes in this order as one document. */
@@ -155,6 +267,7 @@ export async function exportNotes(
   title: string,
   parts: readonly { path: string; label: string }[],
   format: NoteExportFormat,
+  options: ExportOptions = {},
 ) {
   await flushForExport(vaultId);
   async function* notes() {
@@ -163,6 +276,6 @@ export async function exportNotes(
       yield { ...exportSource(vaultId, path, source), label };
     }
   }
-  const html = await buildCollectionDocument(title, notes());
+  const html = await buildCollectionDocument(title, notes(), options);
   return copper.files.exportNote(format, title, html);
 }

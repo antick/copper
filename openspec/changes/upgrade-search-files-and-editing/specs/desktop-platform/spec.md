@@ -54,3 +54,26 @@ The user SHALL be able to keep the windows of Copper out of screen sharing and s
 
 - **WHEN** the user opens the setting on Linux
 - **THEN** its description says that it has no effect there
+
+### Requirement: Open and export from the terminal
+
+`copper open` SHALL show a file of a known Vault in Copper. `copper export` SHALL write a note, a folder or several notes in each export format without showing a window, also while Copper is open. It SHALL NOT replace a file unless `--force` is given, and SHALL return an exit code other than 0 when it fails.
+
+#### Scenario: File is there already
+
+- **WHEN** the output file exists and `--force` is not given
+- **THEN** the command fails, names the file and leaves it as it is
+
+#### Scenario: No display
+
+- **WHEN** the command runs on Linux without a display
+- **THEN** the export still works
+
+### Requirement: Links from other apps
+
+A `copper://` link SHALL open a file at a heading, a search or the Today page in a Vault that the user opened before. A link SHALL NOT create, change or delete anything. The user SHALL be able to copy such a link for each file.
+
+#### Scenario: Unknown Vault
+
+- **WHEN** a link names a Vault that was never opened
+- **THEN** Copper says so and opens nothing

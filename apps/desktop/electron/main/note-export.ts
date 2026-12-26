@@ -1,4 +1,5 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -14,12 +15,14 @@ import {
 export type NoteExportFormat = "pdf" | "html";
 
 const FORMATS = {
+  docx: { name: "Word document", extension: "docx" },
+  epub: { name: "ePub book", extension: "epub" },
   pdf: { name: "PDF document", extension: "pdf" },
   html: { name: "HTML document", extension: "html" },
 } as const;
 
 /** A safe default file name: no folders, reserved or control characters. */
-export function exportFileName(name: string, format: NoteExportFormat) {
+export function exportFileName(name: string, format: keyof typeof FORMATS) {
   const base =
     name
       // biome-ignore lint/suspicious/noControlCharactersInRegex: strip control characters from file names
@@ -33,7 +36,10 @@ export function exportFileName(name: string, format: NoteExportFormat) {
 }
 
 /** Keep the chosen location and force the export format's extension. */
-export function withExportExtension(file: string, format: NoteExportFormat) {
+export function withExportExtension(
+  file: string,
+  format: keyof typeof FORMATS,
+) {
   const extension = `.${FORMATS[format].extension}`;
   return file.toLowerCase().endsWith(extension) ? file : `${file}${extension}`;
 }
@@ -79,7 +85,7 @@ function exportPartition() {
   return exportSession;
 }
 
-async function renderPdf(html: string): Promise<Buffer> {
+export async function renderPdf(html: string): Promise<Buffer> {
   const folder = await mkdtemp(path.join(os.tmpdir(), "copper-export-"));
   const file = path.join(folder, "note.html");
   const documentUrl = pathToFileURL(file).toString();
@@ -110,24 +116,87 @@ async function renderPdf(html: string): Promise<Buffer> {
   }
 }
 
+async function askForPlace(
+  sender: WebContents,
+  name: string,
+  format: keyof typeof FORMATS,
+): Promise<string | null> {
+  const owner = BrowserWindow.fromWebContents(sender);
+  if (!owner) throw new Error("The note window is closed.");
+  const { name: kind, extension } = FORMATS[format];
+  const result = await dialog.showSaveDialog(owner, {
+    title: `Export as ${kind.replace(/ (document|book)$/, "")}`,
+    defaultPath: exportFileName(name, format),
+    filters: [{ name: kind, extensions: [extension] }],
+  });
+  return result.canceled || !result.filePath
+    ? null
+    : withExportExtension(result.filePath, format);
+}
+
 export async function exportNote(
   sender: WebContents,
   payload: { format: NoteExportFormat; name: string; html: string },
 ): Promise<"saved" | "canceled"> {
-  const owner = BrowserWindow.fromWebContents(sender);
-  if (!owner) throw new Error("The note window is closed.");
-  const format = FORMATS[payload.format];
-  const result = await dialog.showSaveDialog(owner, {
-    title: `Export as ${payload.format === "pdf" ? "PDF" : "HTML"}`,
-    defaultPath: exportFileName(payload.name, payload.format),
-    filters: [{ name: format.name, extensions: [format.extension] }],
-  });
-  if (result.canceled || !result.filePath) return "canceled";
-  const target = withExportExtension(result.filePath, payload.format);
-  const data =
+  const target = await askForPlace(sender, payload.name, payload.format);
+  if (!target) return "canceled";
+  await writeFile(
+    target,
     payload.format === "pdf"
       ? await renderPdf(payload.html)
-      : Buffer.from(payload.html, "utf8");
-  await writeFile(target, data);
+      : Buffer.from(payload.html, "utf8"),
+  );
   return "saved";
+}
+
+export async function exportFile(
+  sender: WebContents,
+  payload: { format: "docx" | "epub"; name: string; data: string },
+): Promise<"saved" | "canceled"> {
+  const target = await askForPlace(sender, payload.name, payload.format);
+  if (!target) return "canceled";
+  await writeFile(target, Buffer.from(payload.data, "base64"));
+  return "saved";
+}
+
+export interface SitePage {
+  path: string;
+  html: string;
+}
+
+/** Writes pages into a folder that is not there yet, and nowhere else. */
+export async function writeSite(
+  parent: string,
+  name: string,
+  pages: readonly SitePage[],
+): Promise<string> {
+  const base = exportFileName(name, "html").replace(/\.html$/, "");
+  let folder = path.join(parent, base);
+  for (let count = 2; existsSync(folder); count += 1)
+    folder = path.join(parent, `${base} ${count}`);
+  for (const page of pages) {
+    const file = path.resolve(folder, page.path);
+    if (!file.startsWith(folder + path.sep) || !file.endsWith(".html"))
+      throw new Error("Invalid page of the website");
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, page.html, { flag: "wx" });
+  }
+  return folder;
+}
+
+export async function exportSite(
+  sender: WebContents,
+  payload: { name: string; pages: SitePage[] },
+): Promise<string | null> {
+  const owner = BrowserWindow.fromWebContents(sender);
+  if (!owner) throw new Error("The note window is closed.");
+  const result = await dialog.showOpenDialog(owner, {
+    title: "Choose where the website goes",
+    buttonLabel: "Export here",
+    properties: ["openDirectory", "createDirectory"],
+  });
+  const parent = result.filePaths[0];
+  return result.canceled || !parent
+    ? null
+    : writeSite(parent, payload.name, payload.pages);
 }

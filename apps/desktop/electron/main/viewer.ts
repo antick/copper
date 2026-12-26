@@ -29,6 +29,8 @@ import { appState } from "./state";
 export function installViewer(
   workspace: (folder?: string, issue?: string, note?: string) => void,
   capture: () => void,
+  /** A link says what to show, so no other window opens. */
+  linked: () => boolean = () => false,
 ) {
   let win: BrowserWindow | undefined;
   let ready = false;
@@ -250,7 +252,8 @@ export function installViewer(
     if (started) launch([file]);
     else initial.push(file);
   });
-  app.on("second-instance", (_, args, cwd) => {
+  app.on("second-instance", (_, args, cwd, data) => {
+    if ((data as { link?: string } | undefined)?.link) return;
     const paths = launchFiles(args.slice(1), cwd);
     if (!started) {
       initial.push(...paths);
@@ -269,7 +272,7 @@ export function installViewer(
       started = true;
       // Capturing alone opens only its small window, and Copper quits after it.
       if (capturing) capture();
-      if (initial.length || !(capturing || waiting))
+      if (initial.length || !(capturing || waiting || linked()))
         launch([...new Set(initial)]);
     },
   };

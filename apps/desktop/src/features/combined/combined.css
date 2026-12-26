@@ -163,13 +163,14 @@
   padding-block: 6px 10px;
 }
 @container (max-width: 640px) {
-  .copper-combined nav {
-    display: none;
+  .copper-combined {
+    flex-direction: column;
   }
-}
-@media (max-width: 760px) {
   .copper-combined nav {
-    display: none;
+    width: auto;
+    max-height: 34%;
+    padding-right: 14px;
+    border-bottom: 1px solid var(--border-subtle);
   }
 }
 @media (hover: none) {

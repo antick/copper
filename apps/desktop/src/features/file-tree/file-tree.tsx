@@ -2,7 +2,6 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { useMemo, useRef, useState } from "react";
 import { showNotice } from "@/components/shell/notice";
 import { writeAsOnePage } from "@/features/combined/combined-notes";
-import { FolderExportDialog } from "@/features/export/folder-export-dialog";
 import { useFileNameDialog } from "@/features/file-tree/file-name-dialog";
 import { childPath, renamedPath } from "@/features/file-tree/file-names";
 import { FilePeek } from "@/features/file-tree/file-peek";
@@ -26,6 +25,7 @@ import {
   withoutHiddenFolders,
 } from "@/features/file-tree/types";
 import { collectMarkdownNotes } from "@/features/search/notes-from-tree";
+import { requestApp } from "@/lib/app-requests";
 import type { FolderStyle, FolderStyles } from "@/lib/copper/folder-styles";
 
 const VIRTUALIZE_AFTER = 200;
@@ -68,10 +68,6 @@ export function FileTree({
     () => withoutHiddenFolders(fullTree, hiddenFolders ?? []),
     [fullTree, hiddenFolders],
   );
-  const [exporting, setExporting] = useState<{
-    folder: FileTreeNode;
-    returnFocus: () => void;
-  } | null>(null);
   const [styling, setStyling] = useState<{
     path: string;
     returnFocus: () => void;
@@ -274,7 +270,22 @@ export function FileTree({
         onTrash={() => void requestTrash(row.node)}
         onExport={
           vaultId
-            ? (returnFocus) => setExporting({ folder: row.node, returnFocus })
+            ? () => {
+                const { name, path } = row.node;
+                const parts = collectMarkdownNotes(row.node).map((note) => ({
+                  path: note.path,
+                  label: note.path
+                    .slice(path ? path.length + 1 : 0)
+                    .replace(/\.(md|markdown)$/i, ""),
+                }));
+                if (parts.length)
+                  requestApp("export-notes", {
+                    title: name || "Notes",
+                    parts,
+                    collection: true,
+                  });
+                else showNotice({ text: "This folder has no Markdown notes." });
+              }
             : undefined
         }
         onCombine={() => {
@@ -350,14 +361,6 @@ export function FileTree({
   return (
     <>
       {nameDialog}
-      {exporting && vaultId && (
-        <FolderExportDialog
-          vaultId={vaultId}
-          folder={exporting.folder}
-          onReturnFocus={exporting.returnFocus}
-          onClose={() => setExporting(null)}
-        />
-      )}
       {styling && onFolderStyle ? (
         <FolderStyleDialog
           name={styling.path.split("/").at(-1) ?? styling.path}

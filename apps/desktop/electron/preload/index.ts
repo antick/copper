@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, webFrame, webUtils } from "electron";
 import { ASSISTANT_EVENT_CHANNEL } from "../../shared/assistant";
 import { CAPTURE_SHOW_CHANNEL } from "../../shared/capture";
+import { readExportArgument } from "../../shared/export-job";
 import {
   type NoteWindowTarget,
   readNoteWindow,
@@ -17,6 +18,8 @@ export type CopperDesktopApi = {
   capture: boolean;
   /** The note that this window shows, when it is not the main window. */
   note?: NoteWindowTarget;
+  /** An export for the terminal, in a page that nobody sees. */
+  exportJob?: import("../../shared/export-job").ExportJob | null;
   updatesSupported: boolean;
   pathForFile: (file: File) => string;
   /** Corrections for a misspelled word, or null when it is fine. */
@@ -50,6 +53,7 @@ const api: CopperDesktopApi = {
   packaged: !process.env.ELECTRON_RENDERER_URL,
   capture: process.argv.includes("--copper-capture"),
   note: readNoteWindow(process.argv),
+  exportJob: readExportArgument(process.argv),
   updatesSupported:
     !process.env.ELECTRON_RENDERER_URL &&
     process.platform === "darwin" &&

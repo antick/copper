@@ -1,4 +1,5 @@
-import { app, BrowserWindow, ipcMain } from "electron";
+import { app, BrowserWindow, dialog, ipcMain } from "electron";
+import { LINK_SCHEME, readAppLink } from "../../shared/app-link";
 import type { NoteWindowTarget } from "../../shared/note-window";
 import { validateInvocation } from "../../src/lib/copper/command-contract";
 import { UPDATE_EVENT_CHANNEL } from "../../src/lib/updates/config";
@@ -26,13 +27,25 @@ import {
   openCapture,
   syncCaptureShortcut,
 } from "./capture";
-import { answerCommand } from "./command-line";
+import {
+  answerCommand,
+  complain,
+  readWindowCommand,
+  say,
+} from "./command-line";
+import { prepareExport, runExport } from "./export-job";
 import { focusDesktop, miniAction } from "./focus";
 import { handleCommand, vaultRoot } from "./handlers";
 import { APP_IDENTITY, userDataPath } from "./identity";
 import { allowMedia, serveMedia } from "./media";
 import { installApplicationMenu } from "./menu";
-import { exportNote, type NoteExportFormat } from "./note-export";
+import {
+  exportFile,
+  exportNote,
+  exportSite,
+  type NoteExportFormat,
+  type SitePage,
+} from "./note-export";
 import {
   floatingShortcutWorks,
   floatNote,
@@ -45,6 +58,7 @@ import {
 } from "./note-window";
 import { passwordStore } from "./password-store";
 import { installReminders } from "./reminders";
+import { isPackagedApp } from "./runtime";
 import { assertTrustedSender, openExternalLink } from "./security";
 import { appState } from "./state";
 import { terminalCommand } from "./terminal-command";
@@ -127,6 +141,20 @@ ipcMain.handle(
           event.sender,
           payload as { format: NoteExportFormat; name: string; html: string },
         );
+      if (command === "export_file")
+        return await exportFile(
+          event.sender,
+          payload as {
+            format: "docx" | "epub";
+            name: string;
+            data: string;
+          },
+        );
+      if (command === "export_site")
+        return await exportSite(
+          event.sender,
+          payload as { name: string; pages: SitePage[] },
+        );
       if (command === "check_for_update") {
         return await checkForUpdate();
       }
@@ -158,13 +186,40 @@ ipcMain.on("focus:mini", (event, action) => miniAction(event.sender, action));
 ipcMain.handle("copper:open-external", openExternalLink);
 
 let main: BrowserWindow | undefined;
-const primary = exitCode === null && app.requestSingleInstanceLock();
-if (!primary && exitCode === null) app.quit();
+const asked =
+  exitCode === null ? readWindowCommand(app.getPath("userData")) : null;
+if (typeof asked === "number") app.exit(asked);
+const job = asked && typeof asked === "object" ? asked : null;
+if (job?.kind === "export") prepareExport();
+const wanted =
+  job?.kind === "open"
+    ? job.link
+    : process.argv.find((arg) => readAppLink(arg));
+const primary =
+  exitCode === null &&
+  typeof asked !== "number" &&
+  job?.kind !== "export" &&
+  app.requestSingleInstanceLock({ link: wanted });
+if (!primary && exitCode === null && asked === null) app.quit();
+else if (!primary && job?.kind === "open") app.quit();
+if (job?.kind === "export")
+  void app.whenReady().then(async () => {
+    readyPaths();
+    try {
+      await runExport(job);
+      say(job.output);
+      app.exit(0);
+    } catch (error) {
+      complain((error as Error).message);
+      app.exit(1);
+    }
+  });
 function showMain(
   folder?: string,
   issue?: string,
   note?: string,
   today?: boolean,
+  place?: { heading?: string; search?: string },
 ): void {
   if (!main || main.isDestroyed()) {
     main = createMainWindow();
@@ -177,12 +232,55 @@ function showMain(
     const path = appState.vaults?.grantSelection(folder);
     const target = main.webContents;
     const send = () =>
-      target.send("workspace:open", { path, issue, note, today });
+      target.send("workspace:open", {
+        path,
+        issue,
+        note,
+        today,
+        ...place,
+      });
     if (target.isLoadingMainFrame()) target.once("did-finish-load", send);
     else send();
   }
 }
-const viewer = installViewer(showMain, openCapture);
+/** Shows what a link from another app or from the terminal means. */
+function followLink(text: string): void {
+  const link = readAppLink(text);
+  if (!link) return;
+  const recent = appState.vaults?.listRecent() ?? [];
+  const vault = link.vault
+    ? recent.find(({ id, name }) => [id, name].includes(link.vault ?? ""))
+    : recent[0];
+  if (!vault) {
+    showMain();
+    dialog.showErrorBox(
+      "Copper can’t open this link",
+      link.vault
+        ? `Open the Vault “${link.vault.slice(0, 100)}” in Copper once, and try again.`
+        : "Open a Vault in Copper first.",
+    );
+    return;
+  }
+  if (link.kind === "open")
+    showMain(vault.path, undefined, link.path, false, {
+      heading: link.heading,
+    });
+  else if (link.kind === "search")
+    showMain(vault.path, undefined, undefined, false, { search: link.query });
+  else showMain(vault.path, undefined, undefined, true);
+}
+let ready = false;
+const links = wanted ? [wanted] : [];
+app.on("open-url", (event, url) => {
+  event.preventDefault();
+  if (ready) followLink(url);
+  else links.push(url);
+});
+app.on("second-instance", (_event, _args, _cwd, data) => {
+  const { link } = (data ?? {}) as { link?: string };
+  if (link) followLink(link);
+});
+const viewer = installViewer(showMain, openCapture, () => links.length > 0);
 if (primary)
   app.whenReady().then(() => {
     readyPaths();
@@ -202,6 +300,9 @@ if (primary)
     installReminders((root) => showMain(root, undefined, undefined, true));
     if (startsInBackground(process.argv)) showTray(() => showMain());
     viewer.start();
+    ready = true;
+    for (const link of links.splice(0)) followLink(link);
+    if (isPackagedApp()) app.setAsDefaultProtocolClient(LINK_SCHEME);
     startAssistant((event) => {
       if (main && !main.isDestroyed() && !main.webContents.isDestroyed())
         main.webContents.send(ASSISTANT_EVENT_CHANNEL, event);

@@ -93,10 +93,12 @@ it("selects notes from a folder menu and exports a single document", async () =>
   await user.click(
     await screen.findByRole("menuitem", { name: "Export notes…" }),
   );
-  const note = await screen.findByRole("checkbox", { name: "architecture.md" });
+  const note = await screen.findByRole("checkbox", { name: "architecture" });
   await user.click(note);
+  await user.click(screen.getByRole("radio", { name: "HTML" }));
   expect(screen.getByRole("button", { name: "Export HTML" })).toBeDisabled();
   await user.click(screen.getByRole("button", { name: "Select all" }));
+  await user.click(screen.getByRole("radio", { name: "PDF" }));
   await user.click(screen.getByRole("button", { name: "Export PDF" }));
   await waitFor(() =>
     expect(mocks.exportNote).toHaveBeenCalledWith(

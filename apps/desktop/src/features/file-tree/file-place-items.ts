@@ -5,6 +5,7 @@ import { copper } from "@/lib/copper";
 import { guessPlatform } from "@/lib/copper/platform";
 import { messageOf } from "@/lib/message-of";
 import { fileStem } from "@/lib/paths";
+import { writeAppLink } from "../../../shared/app-link";
 
 export interface PlaceItem {
   label: string;
@@ -61,6 +62,22 @@ export function placeItems(
           },
         ]
       : []),
+    ...(isFolder
+      ? []
+      : [
+          {
+            label: "Copy link for other apps",
+            run: () =>
+              copy(
+                writeAppLink({
+                  kind: "open",
+                  vault: vaultId,
+                  path,
+                }),
+                "link",
+              ),
+          },
+        ]),
     { label: "Copy path", run: () => copy(path, "path") },
     {
       label: "Copy full path",
