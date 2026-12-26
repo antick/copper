@@ -137,3 +137,21 @@ it("follows both copied IDs when the first heading uses a reference definition",
     expect(heading.scrollIntoView).toHaveBeenCalledOnce();
   }
 });
+
+it("keeps board columns out of section IDs and named jumps", () => {
+  const { container } = read(
+    "<!-- task-board -->\n## Done\n- [x] Example\n<!-- /task-board -->\n\n## Done\nFirst\n## Done\nSecond",
+  );
+  const [column, first, second] = container.querySelectorAll("article h2");
+  expect([column.id, first.id, second.id]).toEqual([
+    "done-2",
+    "done",
+    "done-1",
+  ]);
+  first.scrollIntoView = vi.fn();
+  second.scrollIntoView = vi.fn();
+  for (const target of ["Done", "done", "done-1"])
+    requestNoteHeading("v", "test.md", target);
+  expect(first.scrollIntoView).toHaveBeenCalledTimes(2);
+  expect(second.scrollIntoView).toHaveBeenCalledOnce();
+});

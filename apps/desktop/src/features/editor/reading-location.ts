@@ -1,7 +1,7 @@
 import { EditorView } from "@codemirror/view";
 import { useLayoutEffect } from "react";
 import { matchPosition } from "../search/match-position";
-import { headingResolver } from "./heading-resolver";
+import { renderedHeading } from "./heading-resolver";
 import {
   NOTE_HEADING_EVENT,
   takeNoteHeading,
@@ -80,22 +80,6 @@ function indexedBlock(
     );
 }
 
-function readerHeading(nodes: HTMLElement[], name: string) {
-  const headings = nodes.map((node) => {
-    const text = [...node.childNodes]
-      .filter(
-        (child) =>
-          !(
-            child instanceof Element && child.classList.contains("reader-fold")
-          ),
-      )
-      .map((child) => child.textContent)
-      .join("");
-    return { node, text, id: node.id };
-  });
-  return headingResolver(headings)(name)?.node;
-}
-
 export function trackReader(
   vault: string,
   path: string,
@@ -119,7 +103,7 @@ export function trackReader(
       heading ? "h1,h2,h3,h4,h5,h6" : "p,li,pre,td,h1,h2,h3,h4,h5,h6",
     );
     const found = heading
-      ? readerHeading([...nodes], heading)
+      ? renderedHeading(nodes, heading)
       : (indexed ??
         [...nodes].find(
           (node) =>

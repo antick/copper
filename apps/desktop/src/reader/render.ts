@@ -94,15 +94,17 @@ export function renderDocument(
   const ids = new Set<string>();
   const headings = [...fragment.querySelectorAll("h1,h2,h3,h4,h5,h6")].flatMap(
     (node) => {
+      // Board columns are not sections and must not consume section IDs.
+      if (node.hasAttribute(BOARD_COLUMN)) return [];
       const label = node.textContent ?? "";
       const id = headingId(label, ids);
       node.id = id;
-      // A board's columns are not sections of the note.
-      return node.hasAttribute(BOARD_COLUMN)
-        ? []
-        : { label, id, level: Number(node.tagName[1]) };
+      return { label, id, level: Number(node.tagName[1]) };
     },
   );
+  // Keep board anchors available without shifting any real section's ID.
+  for (const column of fragment.querySelectorAll(`[${BOARD_COLUMN}]`))
+    column.id = headingId(column.textContent ?? "", ids);
   for (const paragraph of fragment.querySelectorAll("li > p:first-child,li")) {
     const first = paragraph.firstChild;
     if (

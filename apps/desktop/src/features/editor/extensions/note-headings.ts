@@ -5,7 +5,10 @@ import {
   lineFenceRole,
 } from "@/features/editor/extensions/fence-blocks";
 import { frontmatterEnd } from "@/features/editor/extensions/live-preview-decorations";
-import { drawnBoards } from "@/features/editor/extensions/task-boards";
+import {
+  boardsOf,
+  drawnBoards,
+} from "@/features/editor/extensions/task-boards";
 import { headingResolver } from "../heading-resolver";
 
 export interface NoteHeading {
@@ -62,10 +65,18 @@ export function editorHeadingResolver(
   state: EditorState,
   headings = noteHeadings(state),
 ) {
-  const source = headings.some(({ text }) => text.includes("["))
+  // Source mode exposes columns in the outline, but they are still not link targets.
+  const boards = boardsOf(state);
+  const sections = headings.filter(
+    (heading) =>
+      !boards.some(
+        (board) => heading.from >= board.from && heading.from < board.to,
+      ),
+  );
+  const source = sections.some(({ text }) => text.includes("["))
     ? state.doc.sliceString(frontmatterEnd(state.doc) + 1)
     : undefined;
-  return headingResolver(headings, source);
+  return headingResolver(sections, source);
 }
 
 /** Finds the heading a link such as `[[Note#Heading]]` names. */

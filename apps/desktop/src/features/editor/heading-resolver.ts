@@ -54,3 +54,22 @@ export function headingResolver<T extends { text: string; id?: string }>(
   return (name: string) =>
     anchors.get(name) ?? exact.get(name) ?? normalized.get(plain(name));
 }
+
+export function renderedHeading(nodes: NodeListOf<HTMLElement>, name: string) {
+  const headings = [...nodes]
+    .filter((node) => !node.hasAttribute("data-board-column"))
+    .map((node) => {
+      const text = [...node.childNodes]
+        .filter(
+          (child) =>
+            !(
+              child instanceof Element &&
+              child.classList.contains("reader-fold")
+            ),
+        )
+        .map((child) => child.textContent)
+        .join("");
+      return { node, text, id: node.id };
+    });
+  return headingResolver(headings)(name)?.node;
+}
