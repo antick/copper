@@ -6,6 +6,7 @@ import {
   SettingsSection,
 } from "@/features/settings/settings-controls";
 import { AboutUpdates } from "@/features/updates/about-updates";
+import { WhatsNewSection } from "@/features/updates/whats-new";
 import { copper } from "@/lib/copper";
 
 export const Route = createFileRoute("/settings/advanced")({
@@ -33,6 +34,7 @@ export function AboutSettings() {
         />
       </SettingsSection>
       <AboutUpdates />
+      <WhatsNewSection />
     </SettingsPage>
   );
 }

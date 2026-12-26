@@ -7,6 +7,7 @@ import {
   relativePath,
   resolveVaultPath,
 } from "../../../shared/vault-links";
+import { areaText, type PageArea, parseArea } from "./pdf-area";
 
 /**
  * Highlights live only in a PDF's companion note, as Markdown:
@@ -15,6 +16,9 @@ import {
  *     > [p. 3](paper.pdf#page=3)
  *
  *     Optional comment.
+ *
+ * A part of a page is a picture in place of the text, and its link ends with
+ * `&area=x,y,width,height` in thousandths of the page.
  *
  * `&n=2` after the page marks the second occurrence of the text on that page.
  */
@@ -26,6 +30,8 @@ export interface PdfHighlight {
   page: number;
   /** One-based occurrence of the quote on its page. */
   occurrence: number;
+  /** The box on the page, when the quote is a picture of it. */
+  area?: PageArea;
 }
 
 export const HIGHLIGHTS_HEADING = "## Highlights";
@@ -48,7 +54,7 @@ export function formatHighlight(
 ): string {
   const fragment = `page=${highlight.page}${
     highlight.occurrence > 1 ? `&n=${highlight.occurrence}` : ""
-  }`;
+  }${highlight.area ? `&area=${areaText(highlight.area)}` : ""}`;
   const target = linkTarget(relativePath(notePath, pdfPath));
   const lines = [
     `> ${normalizeQuote(highlight.quote)}`,
@@ -116,7 +122,7 @@ export function parseHighlights(
       index += 1;
     }
     const quote: string[] = [];
-    let found: { page: number; occurrence: number } | null = null;
+    let found: Omit<PdfHighlight, "quote"> | null = null;
     for (const line of block) {
       const match = PAGE_LINK.exec(line);
       const target = match?.[1] && bareDestination(match[1]);
@@ -141,6 +147,8 @@ export function parseHighlights(
             occurrence:
               Number.isInteger(occurrence) && occurrence > 0 ? occurrence : 1,
           };
+          const area = parseArea(params.get("area"));
+          if (area) found.area = area;
           continue;
         }
       }

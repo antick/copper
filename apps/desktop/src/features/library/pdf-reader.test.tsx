@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -19,21 +25,50 @@ const mocks = vi.hoisted(() => ({
   readBinary: vi.fn(),
   fs: undefined as ((event: unknown) => void) | undefined,
   resize: () => {},
+  outline: null as unknown[] | null,
+  getDocument: vi.fn(),
+  goTo: vi.fn(),
+  renderPage: vi.fn(() => ({ promise: Promise.resolve() })),
+  picture: vi.fn(async () => "attachments/area.png"),
+  task: undefined as
+    | {
+        onPassword: (
+          update: (password: string) => void,
+          reason: number,
+        ) => void;
+      }
+    | undefined,
 }));
 const PAGE = "The cat sat. The cat ran.";
 // pdf.js needs a real canvas, so the page and its text layer are drawn here.
 vi.mock("pdfjs-dist/build/pdf.worker.min.mjs?url", () => ({ default: "" }));
 vi.mock("pdfjs-dist", () => ({
   GlobalWorkerOptions: {},
-  getDocument: () => ({
-    promise: Promise.resolve(mocks.open).then(() => ({
+  PasswordResponses: { NEED_PASSWORD: 1, INCORRECT_PASSWORD: 2 },
+  getDocument: (options: unknown) => {
+    mocks.getDocument(options);
+    const task = {
+      onPassword: undefined as unknown,
+      promise: undefined as unknown,
+      destroy: async () => undefined,
+    };
+    mocks.task = task as typeof mocks.task;
+    task.promise = Promise.resolve(mocks.open).then(() => ({
       numPages: 2,
+      getOutline: async () => mocks.outline,
+      getDestination: async () => [{ num: 7 }],
+      getPageIndex: async () => 1,
       getPage: async () => ({
         getTextContent: async () => ({ items: [{ str: PAGE }] }),
+        getViewport: ({ scale }: { scale: number }) => ({
+          width: 600 * scale,
+          height: 800 * scale,
+        }),
+        render: mocks.renderPage,
       }),
-    })),
-    destroy: async () => undefined,
-  }),
+    }));
+    return task;
+  },
 }));
 vi.mock("pdfjs-dist/web/pdf_viewer.mjs", () => ({
   EventBus: class {
@@ -48,6 +83,7 @@ vi.mock("pdfjs-dist/web/pdf_viewer.mjs", () => ({
   PDFFindController: class {},
   PDFLinkService: class {
     setViewer() {}
+    goToDestination = mocks.goTo;
     setDocument() {}
   },
   PDFViewer: class {
@@ -88,6 +124,8 @@ vi.mock("@/lib/copper", () => ({
       read: async () => [mocks.contents, { hash: "h1" }],
       readBinary: mocks.readBinary,
       save: mocks.save,
+      savePastedImage: mocks.picture,
+      binaryMetadata: async () => ({ mimeType: "image/png", size: 1 }),
     },
     search: { indexFile: async () => undefined },
   },
@@ -137,6 +175,7 @@ beforeEach(() => {
   localStorage.clear();
   mocks.note = null;
   mocks.open = undefined;
+  mocks.outline = null;
   mocks.contents = "# Paper\n";
   mocks.createNote.mockReset().mockImplementation(async () => {
     const restoredFrom = mocks.note ?? undefined;
@@ -308,4 +347,109 @@ it("keeps the page as wide as the reader until the user zooms", async () => {
   scale = "1.2";
   mocks.resize();
   expect(set).toHaveBeenCalledTimes(1);
+});
+
+it("lists the contents, marks the chapter and opens a place", async () => {
+  mocks.outline = [
+    { title: "Intro", dest: [0], items: [] },
+    {
+      title: "Results",
+      dest: "results",
+      items: [{ title: "Table", dest: "table", items: [] }],
+    },
+    { title: "Nowhere", dest: null, items: [] },
+  ];
+  const { user } = await setup();
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Contents" })).toBeEnabled(),
+  );
+  await user.click(screen.getByRole("button", { name: "Contents" }));
+  expect(screen.getByRole("button", { name: /Intro/ })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  expect(screen.getByRole("button", { name: "Nowhere" })).toBeDisabled();
+  await user.click(screen.getByRole("button", { name: /Results/ }));
+  expect(mocks.goTo).toHaveBeenCalledWith("results");
+});
+
+it("says that a PDF has no contents, and fits the whole page", async () => {
+  const { user } = await setup();
+  const contents = screen.getByRole("button", { name: "Contents" });
+  expect(contents).toBeDisabled();
+  expect(contents).toHaveAttribute("title", "This PDF has no contents");
+  await user.click(screen.getByRole("button", { name: "Fit page" }));
+  expect(mocks.viewer?.currentScaleValue).toBe("page-fit");
+});
+
+it("asks for a password until it is right and keeps it in memory", async () => {
+  let open: () => void = () => undefined;
+  mocks.open = new Promise((resolve) => {
+    open = resolve;
+  });
+  const ready = setup();
+  await screen.findByText("Opening paper.pdf…");
+  await waitFor(() => expect(mocks.task?.onPassword).toBeTypeOf("function"));
+  const update = vi.fn();
+  act(() => mocks.task?.onPassword(update, 1));
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText("Password"), "wrong{Enter}");
+  expect(update).toHaveBeenLastCalledWith("wrong");
+  act(() => mocks.task?.onPassword(update, 2));
+  expect(screen.getByRole("alert")).toHaveTextContent("wrong");
+  await user.type(screen.getByLabelText("Password"), "right{Enter}");
+  open();
+  await ready;
+  expect(JSON.stringify(localStorage)).not.toContain("right");
+  // A changed file is read again without another question.
+  mocks.fs?.({ type: "modified", path: "Library/paper.pdf" });
+  await waitFor(() =>
+    expect(mocks.getDocument).toHaveBeenLastCalledWith(
+      expect.objectContaining({ password: "right" }),
+    ),
+  );
+});
+
+it("saves a box on a page as a picture with a link", async () => {
+  mocks.note = "Library/paper.md";
+  mocks.save.mockImplementation(async (_vault, _path, contents: string) => {
+    mocks.contents = contents;
+    return { hash: "h2" };
+  });
+  vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((done) =>
+    done(new Blob(["x"], { type: "image/png" })),
+  );
+  const { user } = await setup();
+  await user.click(screen.getByRole("button", { name: "Highlight an area" }));
+  const page = document.querySelector('[data-page-number="2"]') as HTMLElement;
+  vi.spyOn(page, "getBoundingClientRect").mockReturnValue({
+    left: 100,
+    top: 0,
+    width: 500,
+    height: 1000,
+  } as DOMRect);
+  document.elementsFromPoint = () => [page];
+  const layer = document.querySelector(".copper-pdf-box-layer") as Element;
+  const at = (type: string, clientX: number, clientY: number) =>
+    fireEvent(
+      layer,
+      new MouseEvent(type, { bubbles: true, clientX, clientY, button: 0 }),
+    );
+  at("pointerdown", 200, 100);
+  at("pointermove", 400, 300);
+  // The box ends at the side of the page.
+  at("pointerup", 900, 300);
+  await user.click(await screen.findByRole("button", { name: "Save picture" }));
+  await waitFor(() =>
+    expect(mocks.contents).toContain(
+      "> ![Page 2 of paper.pdf](attachments/area.png)\n> [p. 2](paper.pdf#page=2&area=200,100,800,200)",
+    ),
+  );
+  expect(mocks.renderPage).toHaveBeenCalled();
+  expect(
+    await screen.findByRole("button", { name: "Highlights (1)" }),
+  ).toBeVisible();
+  await waitFor(() =>
+    expect(page.querySelector(".copper-pdf-area")).toHaveStyle({ left: "20%" }),
+  );
 });

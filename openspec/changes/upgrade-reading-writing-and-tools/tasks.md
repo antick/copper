@@ -52,9 +52,9 @@ Numbers in brackets refer to the agreed list. Each task includes its tests, prev
 
 ## 8. PDF reader and app
 
-- [ ] 8.1 Contents, fit page and passwords [70, 71, 72], verified by reader tests
-- [ ] 8.2 Area highlights [73], verified by reader and highlight tests
-- [ ] 8.3 What is new and accent color [74, 75], verified by settings and theme tests
+- [x] 8.1 Contents, fit page and passwords [70, 71, 72], verified by reader tests
+- [x] 8.2 Area highlights [73], verified by reader and highlight tests
+- [x] 8.3 What is new and accent color [74, 75], verified by settings and theme tests
 
 ## 9. Integration
 

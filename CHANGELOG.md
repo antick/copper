@@ -33,6 +33,9 @@
 - Board cards snap to the grid and line up with other cards, with guide lines while you move them. Turn this off with the magnet button.
 - Save a whole board as a PNG or SVG picture, or copy it as a picture.
 - Build a mind map with the keyboard. `Tab` adds a connected card and `Shift+Enter` adds one beside it with the same parent.
+- The PDF reader shows the contents of a document and the current chapter, fits a whole page and opens protected PDFs. Copper never saves the password.
+- Draw a box on a PDF page to keep a table or chart as a picture in the companion note, with a link to its page.
+- After an update, a small card shows what is new. The same text is in Settings → About & Diagnostics.
 - Choose an accent color for all themes in Settings → Appearance.
 - [Work across notes](docs/linked-reading.md) with pinned previews, contextual backlinks, Vault search previews, reading positions and colored tab groups.
 - Fold sections and follow numbered equation references in reading mode. Export selected notes in a folder to one HTML document or PDF with linked contents.

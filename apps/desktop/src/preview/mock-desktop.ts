@@ -443,7 +443,14 @@ function dispatch(cmd: string, args?: Record<string, unknown>): unknown {
   if (toolResult !== PREVIEW_TOOL_UNHANDLED) return toolResult;
   switch (cmd) {
     case "app_info":
-      return { name: "Copper", version: "0.1.0", platform: "macos" };
+      return {
+        name: "Copper",
+        // `?whats-new` shows the card that comes after an update.
+        version: new URLSearchParams(window.location.search).has("whats-new")
+          ? "0.4.0"
+          : "0.1.0",
+        platform: "macos",
+      };
     case "pick_vault_folder":
       return DEMO_PATH;
     case "list_recent_vaults":

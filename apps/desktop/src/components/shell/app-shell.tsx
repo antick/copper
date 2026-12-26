@@ -88,6 +88,7 @@ import {
 } from "@/features/templates/new-from-template-dialog";
 import { templatePaths } from "@/features/templates/template";
 import { UnusedImagesDialog } from "@/features/unused-images/unused-images-dialog";
+import { WhatsNewCard } from "@/features/updates/whats-new";
 import { invalidateIndexedViews } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 import {
@@ -1061,6 +1062,12 @@ export function AppShell({
         onChoose={(path) => {
           activateNotes();
           noteActions.activateTab(path);
+        }}
+      />
+      <WhatsNewCard
+        onShowAll={() => {
+          setSettingsPage("/settings/advanced");
+          setSettingsOpen(true);
         }}
       />
       <NoticeBar />

@@ -1,0 +1,42 @@
+.copper-whats-new {
+  position: fixed;
+  z-index: 40;
+  right: 16px;
+  bottom: 42px;
+  width: min(340px, calc(100vw - 32px));
+  padding: 14px 16px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--elevated-bg);
+  box-shadow: 0 18px 50px rgba(28, 27, 25, 0.2);
+  color: var(--text-primary);
+  font-size: 13px;
+}
+.copper-whats-new header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.copper-whats-new h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+.copper-whats-new ul {
+  display: grid;
+  gap: 10px;
+  margin: 8px 0 10px;
+  padding: 0;
+  list-style: none;
+}
+.copper-whats-new li {
+  display: grid;
+  gap: 2px;
+}
+.copper-whats-new li strong {
+  font-weight: 600;
+}
+.copper-whats-new li span {
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
