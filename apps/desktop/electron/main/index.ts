@@ -214,8 +214,7 @@ if (job?.kind === "export")
   void app.whenReady().then(async () => {
     readyPaths();
     try {
-      await runExport(job);
-      say(job.output);
+      say(await runExport(job));
       app.exit(0);
     } catch (error) {
       complain((error as Error).message);

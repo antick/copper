@@ -58,6 +58,8 @@ const run = promisify(execFile);
 const copper = (...args) =>
   run(electron, [".", "export", ...args], { env, timeout: 50_000 });
 const at = (name) => path.join(out, name);
+// The folder gets a name that every system allows.
+const siteName = process.platform === "win32" ? "my.site" : "my: site";
 const checks = {
   pdf: (file) =>
     assert.equal(fs.readFileSync(file).subarray(0, 5).toString(), "%PDF-"),
@@ -85,10 +87,11 @@ try {
   const failures = (
     await Promise.allSettled([
       ...Object.entries(checks).map(async ([format, check]) => {
-        const output = at(format === "site" ? "site" : `book.${format}`);
+        const output = at(format === "site" ? siteName : `book.${format}`);
         const { stdout } = await copper("Book", "-f", format, "-o", output);
-        assert.ok(stdout.includes(output), `${format} says where it is`);
-        check(output);
+        const place = stdout.trim();
+        if (format !== "site") assert.equal(place, output);
+        check(place);
       }),
       // A folder that is not there ends with an error, not with a window.
       assert.rejects(

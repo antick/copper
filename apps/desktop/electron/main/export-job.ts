@@ -34,14 +34,13 @@ async function save(
   command: string,
   args: Record<string, unknown>,
 ): Promise<string> {
-  if (command === "export_site") {
-    await writeSite(
+  // A folder name can lose signs that not every system allows.
+  if (command === "export_site")
+    return writeSite(
       path.dirname(output),
       path.basename(output),
       args.pages as { path: string; html: string }[],
     );
-    return output;
-  }
   const data =
     command === "export_file"
       ? Buffer.from(String(args.data), "base64")
@@ -50,14 +49,15 @@ async function save(
         : Buffer.from(String(args.html), "utf8");
   if (job.format !== args.format) throw new Error("Unexpected format");
   fs.writeFileSync(output, data);
-  return "saved";
+  return output;
 }
 
 export function runExport({
   vault,
   job,
   output,
-}: Extract<AppCommand, { kind: "export" }>): Promise<void> {
+}: Extract<AppCommand, { kind: "export" }>): Promise<string> {
+  let place = output;
   appState.vaults?.openVault(vault.path);
   indexVault(indexPathFor(appState.dataDir, vault.id), vault.path);
   const location = rendererLocation(import.meta.dirname);
@@ -80,7 +80,7 @@ export function runExport({
     const end = (error?: Error) => {
       clearTimeout(late);
       if (error) reject(error);
-      else resolve();
+      else resolve(place);
     };
     window.webContents.on("render-process-gone", () =>
       end(new Error("The export stopped")),
@@ -95,8 +95,10 @@ export function runExport({
             end(args.error ? new Error(String(args.error)) : undefined);
             return null;
           }
-          if (["export_note", "export_file", "export_site"].includes(command))
-            return await save(job, output, command, args);
+          if (["export_note", "export_file", "export_site"].includes(command)) {
+            place = await save(job, output, command, args);
+            return command === "export_site" ? place : "saved";
+          }
           if (!READING.has(command))
             throw new Error(`An export can’t use ${command}`);
           return await handleCommand(command, args);
