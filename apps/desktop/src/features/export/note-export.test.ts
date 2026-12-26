@@ -254,3 +254,52 @@ it("keeps repeated footnote links, return links and equation anchors distinct fr
   const ids = [...doc.querySelectorAll("[id]")].map((n) => n.id);
   expect(new Set(ids).size).toBe(ids.length);
 });
+
+it.each(["html", "pdf"] as const)(
+  "keeps wiki heading targets inside each %s article",
+  async (format) => {
+    const source = [
+      "[Alias](#planbudget) [Plain](#budget) [Path](#projectsplan) [Plan](#plan) [Again](#planbudget-1)",
+      "## [[Plan|Budget]]",
+      "## Budget",
+      "## [[Projects/Plan]]",
+      "## Plan",
+      "## [[Plan|Budget]]",
+    ].join("\n\n");
+    files.read.mockResolvedValue([source]);
+    await exportFolder(vaultId, "Work", ["Work/A.md", "Work/B.md"], format);
+    const doc = parse(files.exportNote.mock.calls[0][2]);
+    const articles = doc.querySelectorAll("article");
+    expect(articles).toHaveLength(2);
+    for (const article of articles) {
+      const headings = [...article.querySelectorAll("h2")];
+      expect(headings.map((h) => h.textContent)).toEqual([
+        "Budget",
+        "Budget",
+        "Plan",
+        "Plan",
+        "Budget",
+      ]);
+      const links = [
+        ...article.querySelectorAll<HTMLAnchorElement>('a[href^="#"]'),
+      ];
+      expect(links).toHaveLength(headings.length);
+      for (const [i, link] of links.entries()) {
+        expect(doc.getElementById(link.hash.slice(1))).toBe(headings[i]);
+      }
+    }
+  },
+);
+
+it("keeps visible-name links on the original standalone heading after shortening an alias", async () => {
+  const doc = parse(
+    await buildNoteExport(
+      vaultId,
+      "A.md",
+      "[Go](#Budget)\n\n## [[Plan|Budget]]\n\n## Budget",
+    ),
+  );
+  const href = doc.querySelector("a")?.hash;
+  expect(href).toBe("#budget");
+  expect(doc.getElementById("budget")).toBe(doc.querySelectorAll("h2")[1]);
+});

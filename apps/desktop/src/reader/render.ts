@@ -6,7 +6,11 @@ import { full } from "markdown-it-emoji";
 import footnote from "markdown-it-footnote";
 import { calloutHead } from "../../shared/callout";
 import { wantsDropCap } from "../../shared/drop-cap";
-import { BOARD_COLUMN, parseNote } from "../../shared/heading-blocks";
+import {
+  BOARD_COLUMN,
+  headingBlocks,
+  parseNote,
+} from "../../shared/heading-blocks";
 import { imageAlt } from "../../shared/image-size";
 import {
   headingId,
@@ -45,7 +49,8 @@ export function renderDocument(
   {
     dropCap = wantsDropCap(source),
     sourceLines = false,
-  }: { dropCap?: boolean; sourceLines?: boolean } = {},
+    headingSource = source,
+  }: { dropCap?: boolean; sourceLines?: boolean; headingSource?: string } = {},
 ) {
   const env = {};
   const tokens = parseNote(parser, source, env);
@@ -65,8 +70,23 @@ export function renderDocument(
   }
   // KaTeX renders the same formula as visual text, MathML and source.
   // Number headings from the same inline Markdown labels as the editor.
+  // Export shortens wiki links without changing line numbers. Resolve names
+  // and allocate IDs from the original headings before reserving other anchors.
+  const originalEnv = {};
+  const originals =
+    headingSource === source
+      ? undefined
+      : new Map(
+          headingBlocks(headingSource, originalEnv).map(({ line, text }) => [
+            line,
+            text,
+          ]),
+        );
   const headingLabels = tokens.flatMap((token, i) => {
     if (token.type !== "heading_open") return [];
+    const original = token.map && originals?.get(token.map[0]);
+    if (original != null)
+      return [{ text: original, label: visibleLabel(original, originalEnv) }];
     const text = tokens[i + 1].content;
     return [{ text, label: visibleLabel(text, env) }];
   });

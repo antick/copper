@@ -128,9 +128,11 @@ export async function buildCollectionDocument(
 }
 
 async function renderArticle({ title, source, image }: ExportSource) {
-  const body = wikiLinksToText(stripFrontmatter(source));
+  const original = stripFrontmatter(source);
+  const body = wikiLinksToText(original);
   const { fragment } = renderDocument(body, {
     dropCap: wantsDropCap(source),
+    headingSource: original,
   });
   // Static documents have no reader click handler. Resolve visible names
   // before collection export prefixes each article's IDs and fragments.
