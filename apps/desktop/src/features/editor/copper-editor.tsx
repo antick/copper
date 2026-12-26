@@ -91,12 +91,17 @@ import {
   DOCUMENT_WRITE_EVENT,
   MISSING_DOCUMENT_MESSAGE,
 } from "../../../shared/document-save";
-
 import { findTodoLine } from "../../../shared/note-todos";
 import {
   linkTarget,
   relativePath as relativeLink,
 } from "../../../shared/vault-links";
+import {
+  SECTION_JUMP,
+  showPassage,
+  trackReader,
+  useReadingLocation,
+} from "./reading-location";
 
 const Reader = lazy(() =>
   import("@/reader/reader").then((m) => ({ default: m.Reader })),
@@ -314,6 +319,7 @@ export function CopperEditor({
     }
   }
 
+  useReadingLocation(view, vaultId, path, !!reading);
   useEffect(() => {
     if (view && focused && !reading && takeReview(vaultId, path))
       setAnnotations("list");
@@ -333,17 +339,29 @@ export function CopperEditor({
 
   useEffect(() => {
     if (!view || reading) return;
+    let mounted = false;
     const show = () => {
       const name = takeNoteHeading(vaultId, path);
       const heading = name && findHeading(view.state, name);
-      if (heading) goToHeading(view, heading.from);
+      if (heading) {
+        if (mounted)
+          window.dispatchEvent(
+            new CustomEvent(SECTION_JUMP, { detail: { vault: vaultId, path } }),
+          );
+        goToHeading(view, heading.from);
+      }
       const line = takeNoteLine(vaultId, path);
+      if (line?.partial) {
+        showPassage(view, line.raw, line.line);
+        return;
+      }
       const at = line
         ? findTodoLine(view.state.doc.toJSON(), line.line, line.raw)
         : -1;
       if (at >= 0) goToHeading(view, view.state.doc.line(at + 1).from);
     };
     show();
+    mounted = true;
     window.addEventListener(NOTE_HEADING_EVENT, show);
     return () => window.removeEventListener(NOTE_HEADING_EVENT, show);
   }, [view, reading, vaultId, path]);
@@ -569,6 +587,16 @@ export function CopperEditor({
       {reading && onEdit && (
         <Suspense fallback="Opening reader…">
           <Reader
+            track={(scroll, reveal) =>
+              trackReader(vaultId, path, scroll, reveal)
+            }
+            beforeJump={() =>
+              window.dispatchEvent(
+                new CustomEvent(SECTION_JUMP, {
+                  detail: { vault: vaultId, path },
+                }),
+              )
+            }
             identity={`${vaultId}:${path}`}
             name={path.split("/").at(-1) ?? path}
             source={document.draft()?.contents ?? document.query.data[0]}
@@ -596,6 +624,9 @@ export function CopperEditor({
                 const page = pdfPageLink(ref);
                 if (page)
                   requestPdfPage({ vaultId, path: target, page: page.page });
+                const anchor = ref.split("#")[1];
+                if (anchor && isMarkdownPath(target))
+                  requestNoteHeading(vaultId, target, decodeFragment(anchor));
                 onLink?.(target);
               } catch (e) {
                 window.alert(String(e));
@@ -628,7 +659,12 @@ export function CopperEditor({
         host
       )}
       {view && !reading && !quietHere && fileKind === "markdown" ? (
-        <NoteOutline view={view} />
+        <NoteOutline
+          view={view}
+          vaultId={vaultId}
+          path={path}
+          onOpen={onLink}
+        />
       ) : null}
       {view &&
       settings.formatBar &&

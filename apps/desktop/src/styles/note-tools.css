@@ -537,3 +537,41 @@
 .copper-document-title[data-compact] .copper-title-heading {
   min-width: 0;
 }
+
+button.copper-source-reference {
+  display: grid;
+  width: 100%;
+  height: auto;
+  gap: 3px;
+  padding: 7px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+  color: var(--text-secondary);
+  font-size: 12px;
+  border-radius: var(--radius);
+}
+.copper-source-reference:hover {
+  background: var(--hover-bg);
+}
+.copper-source-reference span:first-child {
+  font-weight: 560;
+  color: var(--text-primary);
+}
+.copper-source-reference small {
+  color: var(--text-tertiary);
+}
+.copper-note-outline ol button.copper-reference-count {
+  width: auto;
+  flex-shrink: 0;
+  background: var(--accent-muted);
+  color: var(--accent);
+  border-radius: 6px;
+  padding: 2px 6px;
+}
+.copper-heading-references {
+  width: min(310px, 85vw);
+  max-height: min(400px, var(--radix-popover-content-available-height));
+  overflow: auto;
+  z-index: 80;
+}

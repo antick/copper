@@ -1,5 +1,5 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import {
   NoteContextMenu,
   type NoteFileActions,
@@ -19,6 +19,7 @@ const SHOWN_TAGS = 2;
 
 export function SearchResults({
   notes,
+  cursor,
   selectedPath,
   onOpen,
   onPin,
@@ -27,6 +28,7 @@ export function SearchResults({
   vaultId,
 }: {
   notes: SearchHit[];
+  cursor?: number;
   selectedPath?: string;
   onOpen: (path: string) => void;
   onPin?: (path: string) => void;
@@ -44,17 +46,28 @@ export function SearchResults({
     enabled: notes.length > VIRTUALIZE_AFTER,
   });
 
+  const current = cursor === undefined ? undefined : notes[cursor]?.path;
+  useEffect(() => {
+    if (cursor === undefined || !current) return;
+    if (virtualizer.options.enabled)
+      virtualizer.scrollToIndex(cursor, { align: "auto" });
+    else
+      parentRef.current
+        ?.querySelector<HTMLElement>('[data-selected="true"]')
+        ?.scrollIntoView?.({ block: "nearest" });
+  }, [current, cursor, virtualizer]);
   if (notes.length === 0) {
     return <p className="copper-empty">{emptyLabel}</p>;
   }
 
   if (notes.length <= VIRTUALIZE_AFTER) {
     return (
-      <div className="copper-scroll" data-testid="note-results">
+      <div ref={parentRef} className="copper-scroll" data-testid="note-results">
         <div className="copper-note-list">
-          {notes.map((note) => (
+          {notes.map((note, index) => (
             <NoteRow
               key={note.path}
+              index={index}
               note={note}
               selected={note.path === selectedPath}
               onOpen={onOpen}
@@ -90,6 +103,7 @@ export function SearchResults({
             >
               <div className="copper-note-list">
                 <NoteRow
+                  index={item.index}
                   note={note}
                   selected={note.path === selectedPath}
                   onOpen={onOpen}
@@ -108,6 +122,7 @@ export function SearchResults({
 }
 
 function NoteRow({
+  index,
   note,
   selected,
   onOpen,
@@ -116,6 +131,7 @@ function NoteRow({
   vaultId,
   progress,
 }: {
+  index: number;
   note: SearchHit;
   selected: boolean;
   onOpen: (path: string) => void;
@@ -130,6 +146,7 @@ function NoteRow({
       <button
         type="button"
         className="copper-note-row"
+        data-row-index={index}
         data-selected={selected}
         aria-current={selected ? "true" : undefined}
         onClick={() => onOpen(note.path)}

@@ -24,6 +24,10 @@ CREATE TABLE IF NOT EXISTS headings (
 CREATE TABLE IF NOT EXISTS links (
   source_path TEXT NOT NULL,
   target_raw TEXT NOT NULL,
+  source_line INTEGER,
+  section TEXT,
+  excerpt TEXT,
+  target_heading TEXT,
   target_resolved_path TEXT
 );
 

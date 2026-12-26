@@ -1,0 +1,76 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { Reader } from "./reader";
+import { renderDocument } from "./render";
+
+afterEach(cleanup);
+
+function read(source: string) {
+  return render(
+    <Reader
+      source={source}
+      identity="test"
+      name="test.md"
+      image={async () => undefined}
+      edit={vi.fn()}
+      issue={vi.fn()}
+      link={vi.fn()}
+      reorder={vi.fn()}
+    />,
+  );
+}
+
+it("folds nested sections independently while keeping board columns inside their section", () => {
+  read(
+    "# Parent\nIntro\n## Child\nNested\n\n<!-- task-board -->\n# Doing\n- [ ] job\n<!-- /task-board -->\n\n# Next\nTail",
+  );
+  const child = screen.getByLabelText("Toggle section Child");
+  const parent = screen.getByLabelText("Toggle section Parent");
+  fireEvent.click(child);
+  fireEvent.click(parent);
+  expect(screen.getByText("Intro").closest("[hidden]")).toBeTruthy();
+  expect(screen.getByText("Tail").closest("[hidden]")).toBeNull();
+  fireEvent.click(parent);
+  expect(screen.getByText("Intro").closest("[hidden]")).toBeNull();
+  expect(screen.getByText("Doing").closest("[hidden]")).toBeTruthy();
+  expect(screen.queryByLabelText("Toggle section Doing")).toBeNull();
+  fireEvent.click(screen.getByText("Outline"));
+  fireEvent.click(screen.getByText("Fold all"));
+  expect(screen.getByText("Tail").closest("[hidden]")).toBeTruthy();
+  fireEvent.click(screen.getByText("Expand all"));
+  expect(screen.getByText("Doing").closest("[hidden]")).toBeNull();
+});
+
+it("peeks at a forward reference and reveals a folded equation when jumping", () => {
+  const { container } = read(
+    "See \\eqref{eq:energy}\n\n# Parent\n## Child\n$$x$$\n\n$$\nE=mc^2 \\label{eq:energy}\n$$",
+  );
+  const target = container.querySelector<HTMLElement>("#equation-2");
+  if (!target) throw Error("Missing numbered equation");
+  target.scrollIntoView = vi.fn();
+  fireEvent.click(screen.getByLabelText("Toggle section Child"));
+  fireEvent.click(screen.getByLabelText("Toggle section Parent"));
+  const ref = screen.getByRole("link", { name: "Jump to equation (2)" });
+  fireEvent.focus(ref);
+  expect(container.querySelector(".equation-peek .katex")).toBeTruthy();
+  fireEvent.blur(ref);
+  expect(container.querySelector(".equation-peek")).toBeNull();
+  fireEvent.mouseEnter(ref);
+  expect(container.querySelector(".equation-peek")).toBeTruthy();
+  fireEvent.click(ref);
+  expect(target.closest("[hidden]")).toBeNull();
+  expect(target.scrollIntoView).toHaveBeenCalled();
+  expect(document.activeElement).toBe(target);
+  expect(container.querySelector(".equation-peek")).toBeNull();
+});
+
+it("leaves ambiguous, missing and code references alone and avoids heading collisions", () => {
+  const { fragment } = renderDocument(
+    "# Equation 1\n\n$$x \\label{x}$$\n\n$$y \\label{x}$$\n\n$$z \\label{z}$$\n\n\\ref{x} \\ref{missing} `\\ref{z}` $\\eqref{z}$",
+  );
+  expect(fragment.querySelectorAll(".equation-ref")).toHaveLength(1);
+  expect(fragment.querySelector(".equation-ref")?.textContent).toBe("(3)");
+  expect(fragment.querySelector("code")?.textContent).toBe("\\ref{z}");
+  expect(fragment.querySelectorAll("#equation-1")).toHaveLength(1);
+  expect(fragment.textContent).toContain("\\ref{x} \\ref{missing}");
+});

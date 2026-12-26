@@ -292,7 +292,7 @@ export function NotesWorkspace({
         onGroupTab={(path, group, toggle) =>
           updateSession({ type: "group-tab", path, group, toggle })
         }
-        onActivateTab={(tab) => updateSession({ type: "activate", path: tab })}
+        onActivateTab={actions.activateTab}
         onPinTab={(tab) => updateSession({ type: "pin", path: tab })}
         onCloseTab={(tab) => updateSession({ type: "close", path: tab })}
         onReorderTab={(from, to) => {

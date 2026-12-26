@@ -8,6 +8,7 @@ import { calloutHead } from "../../shared/callout";
 import { wantsDropCap } from "../../shared/drop-cap";
 import { imageAlt } from "../../shared/image-size";
 import { findBoards, withoutBoardMarks } from "../../shared/task-board";
+import { equationLabels, numberEquations } from "./equations";
 import "katex/dist/katex.min.css";
 
 const parser = new MarkdownIt({
@@ -68,8 +69,10 @@ export function renderDocument(
   { dropCap = wantsDropCap(source) }: { dropCap?: boolean } = {},
 ) {
   const env = {};
+  const tokens = parseNote(source, env);
+  const labels = equationLabels(tokens);
   const fragment = DOMPurify.sanitize(
-    parser.renderer.render(parseNote(source, env), parser.options, env),
+    parser.renderer.render(tokens, parser.options, env),
     {
       RETURN_DOM_FRAGMENT: true,
       FORBID_TAGS: ["style", "iframe", "object"],
@@ -156,6 +159,7 @@ export function renderDocument(
         fragment.getElementById(href.slice(1))?.textContent ?? "",
       );
   }
+  numberEquations(fragment, labels, ids);
   return { fragment, headings };
 }
 export async function diagram(code: Element) {

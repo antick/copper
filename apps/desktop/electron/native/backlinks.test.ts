@@ -34,10 +34,47 @@ describe("backlinks", () => {
     );
     indexVault(db, root);
     expect(backlinksFor(db, "roadmap.md")).toEqual([
-      { sourcePath: "Notes/Linker.md", targetRaw: "Product Roadmap" },
+      {
+        sourcePath: "Notes/Linker.md",
+        targetRaw: "Product Roadmap",
+        line: 1,
+        section: "",
+        excerpt: "See [[Plan]] and [[Product Roadmap]]",
+        targetHeading: "",
+      },
     ]);
     expect(backlinksFor(db, "Plan.md").map((link) => link.sourcePath)).toEqual([
       "Notes/Linker.md",
     ]);
   });
+});
+
+it("retains distinct source lines, sections and target headings", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "copper-citations-"));
+  temps.push(root);
+  const db = path.join(root, "db");
+  fs.writeFileSync(path.join(root, "Guide.md"), "## Ridge");
+  fs.writeFileSync(
+    path.join(root, "Plan.md"),
+    "# Day one\nSee [[Guide#Ridge|walk]]\n## Return\nRevisit [[Guide#Ridge]]",
+  );
+  indexVault(db, root);
+  expect(backlinksFor(db, "Guide.md")).toEqual([
+    {
+      sourcePath: "Plan.md",
+      targetRaw: "Guide",
+      targetHeading: "Ridge",
+      section: "Day one",
+      line: 2,
+      excerpt: "See [[Guide#Ridge|walk]]",
+    },
+    {
+      sourcePath: "Plan.md",
+      targetRaw: "Guide",
+      targetHeading: "Ridge",
+      section: "Return",
+      line: 4,
+      excerpt: "Revisit [[Guide#Ridge]]",
+    },
+  ]);
 });

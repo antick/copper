@@ -223,6 +223,7 @@ function writeFileIndex(
     parsed.body,
   );
   const inFence = fenceTracker();
+  let section = "";
   const bodyStart = source.length - parsed.body.length;
   let offset = 0;
   const lines = source.split("\n");
@@ -240,16 +241,25 @@ function writeFileIndex(
       const hashes = heading[1].length;
       const text = heading[2];
       if (text) {
+        section = text;
         db.prepare(
           "INSERT INTO headings (file_path, level, text, slug, line) VALUES (?, ?, ?, ?, ?)",
         ).run(relative, hashes, text, slug(text), lineNo + 1);
       }
     }
     for (const cap of extractWikiLinks(line)) {
-      const [note] = parseWikiLink(cap);
+      const [note, targetHeading] = parseWikiLink(cap);
+      const start = Math.max(0, line.indexOf(cap) - 90);
       db.prepare(
-        "INSERT INTO links (source_path, target_raw, target_resolved_path) VALUES (?, ?, NULL)",
-      ).run(relative, note);
+        "INSERT INTO links (source_path, target_raw, target_resolved_path,source_line,section,excerpt,target_heading) VALUES (?, ?, NULL, ?, ?, ?, ?)",
+      ).run(
+        relative,
+        note,
+        lineNo + 1,
+        section,
+        line.slice(start, start + 260).trimEnd(),
+        targetHeading ?? "",
+      );
     }
     for (const tag of extractTags(line)) {
       db.prepare("INSERT INTO tags (file_path, tag) VALUES (?, ?)").run(

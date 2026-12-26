@@ -5,8 +5,10 @@ import {
   useRef,
   useState,
 } from "react";
+import { equationPeeks } from "./equations";
 import type { ExportFormat } from "./export-document";
 import { diagram, moveSection, renderDocument } from "./render";
+import { sectionFolds } from "./sections";
 import { share } from "./share";
 import "./reader.css";
 
@@ -32,7 +34,14 @@ export function Reader({
   edit,
   reorder,
   exportDocument,
+  track,
+  beforeJump,
 }: {
+  track?: (
+    scroll: HTMLElement,
+    reveal: (node: HTMLElement) => void,
+  ) => () => void;
+  beforeJump?: () => void;
   source: string;
   name: string;
   identity: string;
@@ -45,6 +54,7 @@ export function Reader({
   /** Save the document as PDF or HTML; resolves to a status message. */
   exportDocument?: (format: ExportFormat) => Promise<string>;
 }) {
+  const folds = useRef<ReturnType<typeof sectionFolds> | null>(null);
   const article = useRef<HTMLElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const [prefs, set] = useState(preferences);
@@ -69,11 +79,22 @@ export function Reader({
   const [message, report] = useState("");
   const [query, find] = useState<string>();
   const [zoom, enlarge] = useState("");
-  const callbacks = useRef({ image, link });
-  callbacks.current = { image, link };
-  const jump = useCallback((id: string) => {
+  const callbacks = useRef({ image, link, track, beforeJump });
+  callbacks.current = { image, link, track, beforeJump };
+  const jump = useCallback((id: string, initial = false) => {
     article.current?.querySelectorAll("[id]").forEach((node) => {
-      if (node.id === id) node.scrollIntoView({ block: "start" });
+      if (node.id === id) {
+        if (!initial) callbacks.current.beforeJump?.();
+        folds.current?.reveal(node);
+        node.scrollIntoView({ block: "start" });
+        if (
+          node instanceof HTMLElement &&
+          node.classList.contains("katex-block")
+        ) {
+          node.tabIndex = -1;
+          node.focus({ preventScroll: true });
+        }
+      }
     });
   }, []);
   useEffect(() => {
@@ -115,6 +136,7 @@ export function Reader({
     const key = `read:${identity}`;
     let live = true;
     const urls: string[] = [];
+    let hidePeek: (() => void) | undefined;
     try {
       const { fragment, headings } = renderDocument(source);
       root.replaceChildren(fragment);
@@ -123,6 +145,8 @@ export function Reader({
         words: root.textContent?.match(/\S+/g)?.length ?? 0,
         paragraphs: root.querySelectorAll("p").length,
       });
+      folds.current = sectionFolds(root);
+      hidePeek = equationPeeks(root);
       for (const img of root.querySelectorAll<HTMLImageElement>(
         "img[data-local]",
       )) {
@@ -174,11 +198,17 @@ export function Reader({
       report(String(error));
     }
     scroll.scrollTop = Number(localStorage.getItem(key) ?? 0);
-    if (anchor) jump(anchor);
+    if (anchor) jump(anchor, true);
+    const stop = callbacks.current.track?.(scroll, (node) =>
+      folds.current?.reveal(node),
+    );
     const update = () => {
+      hidePeek?.();
       const top = scroll.getBoundingClientRect().top;
       let id = "";
       for (const h of root.querySelectorAll("h1,h2,h3,h4,h5,h6")) {
+        if (h.closest("[hidden]") || h.hasAttribute("data-board-column"))
+          continue;
         if (h.getBoundingClientRect().top > top + 50) break;
         id = h.id;
       }
@@ -187,6 +217,9 @@ export function Reader({
     update();
     scroll.addEventListener("scroll", update);
     return () => {
+      hidePeek?.();
+      stop?.();
+      folds.current = null;
       live = false;
       scroll.removeEventListener("scroll", update);
       localStorage.setItem(key, String(scroll.scrollTop));
@@ -355,6 +388,22 @@ export function Reader({
         {outline && (
           <nav aria-label="Document outline">
             <p>{stats.paragraphs} paragraphs</p>
+            {headings.length > 0 && (
+              <>
+                <button type="button" onClick={() => folds.current?.all(true)}>
+                  Fold all
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    folds.current?.all(false);
+                    fold([]);
+                  }}
+                >
+                  Expand all
+                </button>
+              </>
+            )}
             <button
               type="button"
               aria-pressed={organize}

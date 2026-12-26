@@ -15,6 +15,12 @@ import {
   uniqueDrawingPath,
 } from "@/features/boards/drawing-files";
 import { renamePassages } from "@/features/editor/passage-review";
+import {
+  captureLocation,
+  type Location,
+  restoreLocation,
+  SECTION_JUMP,
+} from "@/features/editor/reading-location";
 import { useFileNameDialog } from "@/features/file-tree/file-name-dialog";
 import {
   childPath,
@@ -77,18 +83,35 @@ export function useNoteWorkspaceActions({
   const queryClient = useQueryClient();
   const settings = useSettings();
   const { requestName, nameDialog, reviewRename } = useFileNameDialog();
-  const [history, setHistory] = useState<string[]>([]);
+  const [history, setHistory] = useState<Location[]>([]);
   const [historyIndex, setHistoryIndex] = useState(-1);
-
-  function recordHistory(path: string, fromHistory = false) {
-    if (fromHistory) return;
-    setHistory((current) => {
-      const trimmed = current.slice(0, historyIndex + 1);
-      if (trimmed.at(-1) === path) return trimmed;
-      const next = [...trimmed, path];
-      setHistoryIndex(next.length - 1);
-      return next;
-    });
+  function remember() {
+    const current = history[historyIndex];
+    if (!current || !vaultId) return history;
+    const next = history.slice();
+    next[historyIndex] = captureLocation(vaultId, current.path);
+    return next;
+  }
+  function recordHistory(path: string, fromHistory = false, section = false) {
+    if (fromHistory || (!section && history[historyIndex]?.path === path))
+      return;
+    const next = remember().slice(0, historyIndex + 1);
+    setHistoryIndex(next.length);
+    setHistory([...next, { path }]);
+  }
+  const sectionJump = useEffectEvent((e: Event) => {
+    const detail = (e as CustomEvent<{ vault: string; path: string }>).detail;
+    if (detail.vault === vaultId && session.activePath === detail.path)
+      recordHistory(detail.path, false, true);
+  });
+  useEffect(() => {
+    const jump = (e: Event) => sectionJump(e);
+    window.addEventListener(SECTION_JUMP, jump);
+    return () => window.removeEventListener(SECTION_JUMP, jump);
+  }, []);
+  function activateTab(path: string) {
+    recordHistory(path);
+    updateSession({ type: "activate", path });
   }
 
   function openPreview(path: string, fromHistory = false) {
@@ -110,14 +133,17 @@ export function useNoteWorkspaceActions({
 
   function goHistory(delta: number) {
     const nextIndex = historyIndex + delta;
-    const path = history[nextIndex];
-    if (!path) return;
+    const target = history[nextIndex];
+    if (!target) return;
+    setHistory(remember());
+    if (vaultId) restoreLocation(vaultId, target);
+    const path = target.path;
     setHistoryIndex(nextIndex);
     openPreview(path, true);
   }
 
   const restoreHistory = useCallback((path?: string) => {
-    setHistory(path ? [path] : []);
+    setHistory(path ? [{ path }] : []);
     setHistoryIndex(path ? 0 : -1);
   }, []);
 
@@ -127,7 +153,9 @@ export function useNoteWorkspaceActions({
         ? `${to}${path.slice(from.length)}`
         : path;
     updateSession({ type: "rename", from, to });
-    setHistory((current) => current.map(rename));
+    setHistory((current) =>
+      current.map((item) => ({ ...item, path: rename(item.path) })),
+    );
     renameAssistantPath(from, to);
     if (vaultId) {
       renameSavedPages(vaultId, from, to);
@@ -156,7 +184,7 @@ export function useNoteWorkspaceActions({
     updateSession({ type: "remove", path });
     setHistory((current) => {
       const next = current.filter(
-        (item) => item !== path && !item.startsWith(`${path}/`),
+        ({ path: item }) => item !== path && !item.startsWith(`${path}/`),
       );
       setHistoryIndex((index) => Math.min(index, next.length - 1));
       return next;
@@ -465,6 +493,7 @@ export function useNoteWorkspaceActions({
     nameDialog,
     renameFileTo,
     moveFile,
+    activateTab,
     historyIndex,
     historyLength: history.length,
     restoreHistory,

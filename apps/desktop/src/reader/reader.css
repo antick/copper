@@ -264,3 +264,52 @@
   font-weight: 700;
   line-height: 0.86;
 }
+
+.reader article .reader-fold {
+  font: 16px var(--font-ui);
+  margin-left: -20px;
+  width: 20px;
+  padding: 0;
+  vertical-align: middle;
+  color: var(--text-secondary);
+  background: transparent;
+}
+
+.reader .katex-block,
+.reader .equation-peek {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.reader :is(.katex-block, .equation-peek) .katex-display {
+  flex: 1;
+  overflow: auto;
+}
+
+.reader .equation-number {
+  color: var(--text-secondary);
+}
+
+.reader .equation-peek {
+  position: fixed;
+  z-index: 48;
+  max-width: 90vw;
+  max-height: 45vh;
+  overflow: hidden;
+  pointer-events: none;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--elevated-bg);
+  padding: 0 16px;
+  box-shadow: 0 8px 20px rgba(28, 27, 25, 0.16);
+}
+
+@media print {
+  .reader .reader-section[hidden] {
+    display: block !important;
+  }
+  .reader .equation-peek {
+    display: none;
+  }
+}
