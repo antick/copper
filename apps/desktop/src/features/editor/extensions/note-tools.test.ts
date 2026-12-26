@@ -113,6 +113,13 @@ describe("templates", () => {
 });
 
 describe("headings", () => {
+  it("uses definitions from this note when numbering heading links", () => {
+    const source = "## [Budget][price]\n## Budget";
+    const { state } = editor(`${source}\n\n[PRICE]: prices.md`);
+    expect(findHeading(state, "budget")?.from).toBe(0);
+    expect(findHeading(state, "budget-1")?.from).toBe(state.doc.line(2).from);
+    expect(findHeading(editor(source).state, "budget")?.text).toBe("Budget");
+  });
   it("numbers visible headings across different Markdown styles", () => {
     const { state } = editor("## _Budget_\n## [Budget](prices.md)\n## Budget");
     for (const [i, name] of ["budget", "budget-1", "budget-2"].entries())

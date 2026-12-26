@@ -124,3 +124,16 @@ it("follows copied ids and exact heading names without matching earlier prefixes
     expect(target.scrollIntoView).toHaveBeenCalledOnce();
   }
 });
+
+it("follows both copied IDs when the first heading uses a reference definition", () => {
+  const { container } = read(
+    "## [Budget][price]\n## Budget\n\n[price]: prices.md",
+  );
+  const headings = container.querySelectorAll("article h2");
+  expect([...headings].map((h) => h.id)).toEqual(["budget", "budget-1"]);
+  for (const heading of headings) {
+    heading.scrollIntoView = vi.fn();
+    requestNoteHeading("v", "test.md", heading.id);
+    expect(heading.scrollIntoView).toHaveBeenCalledOnce();
+  }
+});

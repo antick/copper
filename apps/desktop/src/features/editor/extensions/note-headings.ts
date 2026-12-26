@@ -58,7 +58,17 @@ export function goToHeading(view: EditorView, from: number) {
   view.focus();
 }
 
+export function editorHeadingResolver(
+  state: EditorState,
+  headings = noteHeadings(state),
+) {
+  const source = headings.some(({ text }) => text.includes("["))
+    ? state.doc.sliceString(frontmatterEnd(state.doc) + 1)
+    : undefined;
+  return headingResolver(headings, source);
+}
+
 /** Finds the heading a link such as `[[Note#Heading]]` names. */
 export function findHeading(state: EditorState, name: string) {
-  return headingResolver(noteHeadings(state))(name);
+  return editorHeadingResolver(state)(name);
 }

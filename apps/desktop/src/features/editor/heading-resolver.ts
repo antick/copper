@@ -3,8 +3,8 @@ import MarkdownIt from "markdown-it";
 const markdown = new MarkdownIt();
 
 /** Match the text a reader sees, excluding delimiters and link destinations. */
-function visibleLabel(source: string) {
-  const tokens = markdown.parseInline(source, {})[0]?.children ?? [];
+function visibleLabel(source: string, env: Record<string, unknown>) {
+  const tokens = markdown.parseInline(source, env)[0]?.children ?? [];
   return tokens
     .filter((token) => token.type === "text" || token.type === "code_inline")
     .map((token) => token.content)
@@ -33,14 +33,18 @@ export function headingId(label: string, ids: Set<string>) {
 
 export function headingResolver<T extends { text: string; id?: string }>(
   headings: T[],
+  source?: string,
 ) {
+  // Definitions may follow the headings. Collect them once without rendering the body.
+  const env = {};
+  if (source) markdown.block.parse(source, markdown, env, []);
   const used = new Set<string>();
   const anchors = new Map<string, T>();
   const exact = new Map<string, T>();
   const normalized = new Map<string, T>();
   for (const heading of headings) {
     anchors.set(
-      heading.id ?? headingId(visibleLabel(heading.text), used),
+      heading.id ?? headingId(visibleLabel(heading.text, env), used),
       heading,
     );
     const key = plain(heading.text);

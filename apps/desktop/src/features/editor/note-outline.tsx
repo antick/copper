@@ -3,6 +3,7 @@ import * as Popover from "@radix-ui/react-popover";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  editorHeadingResolver,
   goToHeading,
   headingAt,
   type NoteHeading,
@@ -12,7 +13,6 @@ import { OUTLINE_EVENT } from "@/features/editor/outline-event";
 import { copper } from "@/lib/copper";
 import { BacklinkButton } from "../backlinks/backlink-button";
 import { fileKeys } from "./file-keys";
-import { headingResolver } from "./heading-resolver";
 import { SECTION_JUMP } from "./reading-location";
 
 const MAX_TICKS = 40;
@@ -36,7 +36,10 @@ export function NoteOutline({
   const [headings, setHeadings] = useState<NoteHeading[]>(() =>
     noteHeadings(view.state),
   );
-  const resolveHeading = useMemo(() => headingResolver(headings), [headings]);
+  const resolveHeading = useMemo(
+    () => editorHeadingResolver(view.state, headings),
+    [view, headings],
+  );
   const references = new Map<number, NonNullable<typeof links.data>>();
   for (const link of links.data ?? []) {
     if (!link.targetHeading) continue;
