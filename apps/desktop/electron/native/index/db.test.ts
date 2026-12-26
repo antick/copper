@@ -15,13 +15,13 @@ afterEach(() => {
 });
 
 describe("openIndex", () => {
-  it("rebuilds when user_version does not match", () => {
+  it.each([1, 15])("rebuilds an outdated version %i index", (version) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "copper-db-"));
     temps.push(dir);
     const dbPath = path.join(dir, "index.db");
     const stale = new Database(dbPath);
     stale.exec("CREATE TABLE leftover (id INTEGER)");
-    stale.pragma("user_version = 1");
+    stale.pragma(`user_version = ${version}`);
     stale.close();
     const db = openIndex(dbPath);
     expect(schemaVersion(db)).toBe(INDEX_SCHEMA_VERSION);
@@ -55,7 +55,7 @@ describe("openIndex", () => {
     db.close();
   });
 
-  it("creates task and Journal tables at schema version 15", () => {
+  it("creates task and Journal tables at schema version 16", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "copper-db-tasks-"));
     temps.push(dir);
     const db = openIndex(path.join(dir, "index.db"));
@@ -66,8 +66,8 @@ describe("openIndex", () => {
         )
         .all() as Array<{ name: string }>
     ).map((row) => row.name);
-    expect(INDEX_SCHEMA_VERSION).toBe(15);
-    expect(schemaVersion(db)).toBe(15);
+    expect(INDEX_SCHEMA_VERSION).toBe(16);
+    expect(schemaVersion(db)).toBe(16);
     expect(names).toEqual(
       expect.arrayContaining([
         "tasks",

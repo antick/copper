@@ -151,3 +151,44 @@ it("attributes a shared filename to one target and resolves it again after remov
   expect(targets("Work/Plan.md")).toEqual(["Plan", "Work/Plan"]);
   expect(targets("Personal/Plan.md")).toEqual([]);
 });
+
+it("attributes citations to Markdown sections across properties, code and boards", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "copper-sections-"));
+  temps.push(root);
+  const db = path.join(root, "db");
+  fs.writeFileSync(path.join(root, "Guide.md"), "# Guide");
+  fs.writeFileSync(
+    path.join(root, "Plan.md"),
+    [
+      "---",
+      "title: Plan",
+      "---",
+      "## Planning",
+      "",
+      "Budget",
+      "------",
+      "See [[Guide]]",
+      "",
+      "> ## Costs",
+      "> See [[Guide]]",
+      "",
+      "~~~",
+      "## Example",
+      "~~~",
+      "<!-- task-board -->",
+      "## Done",
+      "- [x] Task",
+      "<!-- /task-board -->",
+      "",
+      "See [[Guide]]",
+    ].join("\r\n"),
+  );
+  indexVault(db, root);
+  expect(
+    backlinksFor(db, "Guide.md").map(({ section, line }) => [section, line]),
+  ).toEqual([
+    ["Budget", 8],
+    ["Costs", 11],
+    ["Costs", 21],
+  ]);
+});

@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import type Database from "better-sqlite3";
+import { headingBlocks } from "../../../shared/heading-blocks";
 import {
   analyzeJournalBody,
   isArchivedJournalPath,
@@ -15,7 +16,6 @@ import {
 import { fenceTracker } from "../../../shared/markdown-code";
 import { maskLinkCode } from "../../../shared/note-links";
 import { findTodos } from "../../../shared/note-todos";
-import { findBoards } from "../../../shared/task-board";
 import { ARCHIVE_DIR, COPPER_DIR } from "../../../shared/task-paths";
 import { MAX_SUPPORTED_FILE_SIZE } from "../constants";
 import { CopperError } from "../errors";
@@ -220,33 +220,25 @@ function writeFileIndex(
     title,
     parsed.body,
   );
-  const inFence = fenceTracker();
   let section = "";
-  const bodyStart = source.length - parsed.body.length;
-  let offset = 0;
+  const bodyLine =
+    source.slice(0, source.length - parsed.body.length).split("\n").length - 1;
+  const headings = headingBlocks(parsed.body);
+  let nextHeading = 0;
   const lines = source.split("\n");
   // A code span may cross lines, but never Markdown blocks.
   const linkLines = source.includes("[[")
     ? maskLinkCode(source).split("\n")
     : lines;
-  const boards = findBoards(lines);
   for (const [lineNo, line] of lines.entries()) {
-    const code = inFence(line);
-    // The columns of a task board are not sections a link can open.
-    const column = boards.some(
-      ({ start, end }) => start < lineNo && lineNo < end,
-    );
-    const inBody = offset >= bodyStart;
-    offset += line.length + 1;
-    const heading = /^ {0,3}(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/.exec(line);
-    if (heading && inBody && !code && !column) {
-      const hashes = heading[1].length;
-      const text = heading[2];
-      if (text) {
-        section = text;
+    const heading = headings[nextHeading];
+    if (heading && heading.line + bodyLine === lineNo) {
+      nextHeading++;
+      if (!heading.column && heading.text) {
+        section = heading.text;
         db.prepare(
           "INSERT INTO headings (file_path, level, text, slug, line) VALUES (?, ?, ?, ?, ?)",
-        ).run(relative, hashes, text, slug(text), lineNo + 1);
+        ).run(relative, heading.level, section, slug(section), lineNo + 1);
       }
     }
     for (const match of extractWikiLinks(linkLines[lineNo])) {
