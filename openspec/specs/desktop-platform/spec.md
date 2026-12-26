@@ -108,3 +108,8 @@ delete them.
 
 - **WHEN** the search index is busy because another Copper process writes to it
 - **THEN** the index is kept
+
+#### Scenario: Save while the index is in use
+
+- **WHEN** a to-do, property, link or clipped page is saved while the search index is busy
+- **THEN** the save is reported as done, and a later scan updates the index

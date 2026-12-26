@@ -99,7 +99,8 @@ export async function changeNote(
     queryClient.setQueryData(fileKeys.detail(vaultId, path), payload);
     return payload;
   });
-  await copper.search.indexFile(vaultId, path);
+  // The note is saved, so a busy index must not make this fail.
+  await copper.search.indexFile(vaultId, path).catch(() => undefined);
   await Promise.all([
     queryClient.invalidateQueries({
       queryKey: fileKeys.properties(vaultId, path),

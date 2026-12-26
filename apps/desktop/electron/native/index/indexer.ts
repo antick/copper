@@ -581,6 +581,22 @@ export function indexFilePath(
   }
 }
 
+/**
+ * Indexes a file that was just saved. An error here would report the save as
+ * failed, so it is dropped: the file watcher or the next scan finds the file.
+ */
+export function indexSavedFile(
+  dbPath: string,
+  vaultRoot: string,
+  relative: string,
+): void {
+  try {
+    indexFilePath(dbPath, vaultRoot, relative);
+  } catch {
+    // Usually another process, such as the command line, is writing.
+  }
+}
+
 export function removeIndexedPath(dbPath: string, relative: string): void {
   const db = openRecovering(dbPath);
   try {

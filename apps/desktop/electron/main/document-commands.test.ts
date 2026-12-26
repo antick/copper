@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import Database from "better-sqlite3";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { validateInvocation } from "../../src/lib/copper/command-contract";
 import {
@@ -17,6 +18,14 @@ import { handleCommand } from "./handlers";
 import { appState } from "./state";
 
 vi.mock("electron", () => ({ app: {}, dialog: {} }));
+// A busy index gives up at once instead of after five seconds.
+vi.mock("../native/index/db", async (original) => {
+  const real = await original<typeof import("../native/index/db")>();
+  return {
+    ...real,
+    openIndex: (file: string) => real.openIndex(file, { timeout: 20 }),
+  };
+});
 let root: string;
 let vaultId: string;
 let parent: string;
@@ -83,4 +92,27 @@ it("exposes archived issues only through the explicit optional bridge flag", asy
   expect(() =>
     validateInvocation("list_issues", { vaultId, includeArchived: "true" }),
   ).toThrow();
+});
+it("reports saved to-dos and links as saved while the index is busy", async () => {
+  createFile(root, "Plan.md", "- [ ] Call Sam\n");
+  createFile(root, "Log.md", "See the Plan today\n");
+  const db = indexPathFor(appState.dataDir, vaultId);
+  indexVault(db, root);
+  const other = new Database(db);
+  other.exec("BEGIN IMMEDIATE");
+  await invoke("change_note_todo", {
+    path: "Plan.md",
+    line: 1,
+    raw: "- [ ] Call Sam",
+    change: { done: true },
+  });
+  expect(readFile(root, "Plan.md")[0]).toBe("- [x] Call Sam\n");
+  expect(
+    await invoke("link_mentions", { path: "Plan.md", sources: ["Log.md"] }),
+  ).toMatchObject({ linked: ["Log.md"] });
+  expect(readFile(root, "Log.md")[0]).toContain("[[Plan]]");
+  other.exec("ROLLBACK");
+  other.close();
+  // The next scan finds what was missed.
+  expect(indexVault(db, root)).toBe(2);
 });

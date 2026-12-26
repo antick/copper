@@ -3,7 +3,7 @@ import path from "node:path";
 import { noteFileName } from "../../shared/note-file-name";
 import { CopperError } from "./errors";
 import { createFile } from "./files/service";
-import { indexFilePath } from "./index/indexer";
+import { indexSavedFile } from "./index/indexer";
 import { normalizeRelative, resolveInVault } from "./path";
 
 const INBOX = "Inbox";
@@ -61,11 +61,6 @@ export function captureNote(
       ? `# ${title}\n\n${body.trim()}`
       : body;
   const created = createFile(root, relative, `${titled.trimEnd()}\n`);
-  try {
-    indexFilePath(dbPath, root, created);
-  } catch {
-    // The note is saved. An error would make the user save it twice, and the
-    // next scan finds it.
-  }
+  indexSavedFile(dbPath, root, created);
   return created;
 }

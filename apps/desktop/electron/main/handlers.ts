@@ -37,6 +37,7 @@ import {
 import { indexPathFor } from "../native/index/db";
 import {
   indexFilePath,
+  indexSavedFile,
   indexVault,
   rebuildIndex,
   removeIndexedPath,
@@ -324,7 +325,7 @@ export async function handleCommand(
       const root = vaultRoot(str("vaultId"));
       return withClip(str("requestId"), async (signal) => {
         const saved = await saveWebClip(root, args.clip as WebClip, { signal });
-        indexFilePath(dbPath(str("vaultId")), root, saved.path);
+        indexSavedFile(dbPath(str("vaultId")), root, saved.path);
         return saved;
       });
     }
@@ -438,7 +439,7 @@ export async function handleCommand(
         str("path"),
         args.sources as string[],
       );
-      for (const path of result.linked) indexFilePath(db, root, path);
+      for (const path of result.linked) indexSavedFile(db, root, path);
       return result;
     }
     case "list_note_todos":
@@ -454,7 +455,7 @@ export async function handleCommand(
       if (change.priority && !TODO_PRIORITIES.includes(change.priority))
         throw CopperError.invalid("Invalid priority");
       const saved = changeNoteTodo(root, todoPlace(args), change);
-      indexFilePath(dbPath(str("vaultId")), root, str("path"));
+      indexSavedFile(dbPath(str("vaultId")), root, str("path"));
       return saved;
     }
     case "note_todo_to_issue": {
@@ -466,7 +467,7 @@ export async function handleCommand(
         todoPlace(args),
         loadSettings(appState.configDir).issueIdPrefix,
       );
-      indexFilePath(db, root, str("path"));
+      indexSavedFile(db, root, str("path"));
       return result;
     }
     case "load_settings":
