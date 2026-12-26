@@ -94,14 +94,20 @@ function mapLinkBlocks(
     pieces.push(transform(lines.slice(start, end).join("\n")));
     start = end;
   }
+  const inline = (part: string) => mapOutsideInlineCode(part, change, code);
+  // Markdown-it gives rows source ranges but individual cells have none.
+  // Split only on unescaped pipes and keep each cell's backticks independent.
+  const tableRow = (row: string) =>
+    row
+      .split(/(?<!\\)\|/)
+      .map(inline)
+      .join("|");
   for (const token of markdownBlocks.parse(source, {})) {
     const literal = token.type === "code_block" || token.type === "fence";
-    if (!token.map || (!literal && token.type !== "inline")) continue;
+    const row = token.type === "tr_open";
+    if (!token.map || (!literal && !row && token.type !== "inline")) continue;
     cut(token.map[0], change);
-    cut(
-      token.map[1],
-      literal ? code : (part) => mapOutsideInlineCode(part, change, code),
-    );
+    cut(token.map[1], literal ? code : row ? tableRow : inline);
   }
   cut(lines.length, change);
   return pieces.join("\n");

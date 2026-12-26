@@ -55,7 +55,7 @@ describe("openIndex", () => {
     db.close();
   });
 
-  it("creates task and Journal tables at schema version 14", () => {
+  it("creates task and Journal tables at schema version 15", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "copper-db-tasks-"));
     temps.push(dir);
     const db = openIndex(path.join(dir, "index.db"));
@@ -66,8 +66,8 @@ describe("openIndex", () => {
         )
         .all() as Array<{ name: string }>
     ).map((row) => row.name);
-    expect(INDEX_SCHEMA_VERSION).toBe(14);
-    expect(schemaVersion(db)).toBe(14);
+    expect(INDEX_SCHEMA_VERSION).toBe(15);
+    expect(schemaVersion(db)).toBe(15);
     expect(names).toEqual(
       expect.arrayContaining([
         "tasks",

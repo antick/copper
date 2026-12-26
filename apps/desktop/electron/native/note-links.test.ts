@@ -251,3 +251,29 @@ it.each([
   expect(rename("Plan.md", "Roadmap.md").updated).toEqual(["Guide.md"]);
   expect(read("Guide.md")).toBe(source.replace("Plan#Real", "Roadmap#Real"));
 });
+
+it("protects table code per cell and preserves escaped pipes in reviewed renames", () => {
+  const row =
+    "| `[[Plan#Fake\\|sample]]` and `[literal](Plan.md)` | [[Plan#Real\\|label]] | [go](Plan.md) |";
+  const source = [
+    "| `[[Plan#Header]]` | Link | More |",
+    "| --- | --- | --- |",
+    row,
+    "| lone ` | [[Plan#Other]] | lone ` |",
+  ].join("\r\n");
+  write({ "Plan.md": "## Real\n## Other", "Guide.md": source });
+  const links = backlinksFor(db, "Plan.md").sort(
+    (a, b) => (a.line ?? 0) - (b.line ?? 0),
+  );
+  expect(links).toMatchObject([
+    { line: 3, targetHeading: "Real", excerpt: row },
+    { line: 4, targetHeading: "Other" },
+  ]);
+  expect(rename("Plan.md", "Roadmap.md").updated).toEqual(["Guide.md"]);
+  expect(read("Guide.md")).toBe(
+    source
+      .replace("Plan#Real", "Roadmap#Real")
+      .replace("Plan#Other", "Roadmap#Other")
+      .replace("[go](Plan.md)", "[go](Roadmap.md)"),
+  );
+});
