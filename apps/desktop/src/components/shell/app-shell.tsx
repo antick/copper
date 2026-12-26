@@ -92,6 +92,7 @@ import {
   normalizeFolderStyles,
   renameFolderStyles,
 } from "@/lib/copper/folder-styles";
+import { indexSavedFile } from "@/lib/copper/index-saved";
 import { canGroupChange, type NoteView } from "@/lib/copper/note-views";
 import { guessPlatform } from "@/lib/copper/platform";
 import type { SavedSearch } from "@/lib/copper/saved-searches";
@@ -982,7 +983,7 @@ export function AppShell({
           onCreateSample={async () => {
             const path = `${settings.templatesFolder}/Meeting.md`;
             await copper.files.createFile(vaultId, path, SAMPLE_TEMPLATE);
-            await copper.search.indexFile(vaultId, path);
+            await indexSavedFile(vaultId, path);
             await queryClient.invalidateQueries({
               queryKey: ["vault", vaultId],
             });

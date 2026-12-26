@@ -12,6 +12,7 @@ import { withoutTemplates } from "@/features/templates/template";
 import { vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 import { flushOpenDocuments } from "@/lib/copper/events";
+import { indexSavedFile } from "@/lib/copper/index-saved";
 import {
   applyNoteView,
   type NoteRecord,
@@ -99,8 +100,7 @@ export async function changeNote(
     queryClient.setQueryData(fileKeys.detail(vaultId, path), payload);
     return payload;
   });
-  // The note is saved, so a busy index must not make this fail.
-  await copper.search.indexFile(vaultId, path).catch(() => undefined);
+  await indexSavedFile(vaultId, path);
   await Promise.all([
     queryClient.invalidateQueries({
       queryKey: fileKeys.properties(vaultId, path),

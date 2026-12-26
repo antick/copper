@@ -116,3 +116,30 @@ it("reports saved to-dos and links as saved while the index is busy", async () =
   // The next scan finds what was missed.
   expect(indexVault(db, root)).toBe(2);
 });
+it("reports comments and task changes as saved while the index is busy", async () => {
+  const db = indexPathFor(appState.dataDir, vaultId);
+  indexVault(db, root);
+  const issue = createIssue(root, db, { title: "Call Sam" });
+  const other = new Database(db);
+  other.exec("BEGIN IMMEDIATE");
+  expect(
+    await invoke("add_issue_comment", { id: issue.id, body: "Hello" }),
+  ).toMatchObject({ comments: [{ body: "Hello" }] });
+  expect(
+    await invoke("update_issue", {
+      id: issue.id,
+      due: "2027-01-01",
+    }),
+  ).toMatchObject({ due: "2027-01-01" });
+  expect(await invoke("create_project", { name: "Garden" })).toMatchObject({
+    id: "garden",
+  });
+  expect(
+    await invoke("update_project", {
+      id: "garden",
+      target: "2027-02-01",
+    }),
+  ).toMatchObject({ target: "2027-02-01" });
+  other.exec("ROLLBACK");
+  other.close();
+});

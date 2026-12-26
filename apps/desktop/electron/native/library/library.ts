@@ -14,7 +14,7 @@ import { validatePdfSignature } from "../files/classification";
 import { updateProperties } from "../files/properties";
 import { readFile, saveFile } from "../files/service";
 import { openIndex } from "../index/db";
-import { indexFilePath, removeIndexedPath } from "../index/indexer";
+import { indexFilePath, indexSavedFile } from "../index/indexer";
 import { resolveInVault, toPosix } from "../path";
 
 export const LIBRARY_ITEM_TYPE = "library-item";
@@ -142,13 +142,12 @@ export function ensureCompanionNote(
   const notePath = openLibraryNote(root, dbPath, pdfPath);
   if (notePath && isArchivedNote(notePath)) {
     const restored = restoreCompanionNote(root, notePath);
-    removeIndexedPath(dbPath, notePath);
-    indexFilePath(dbPath, root, restored);
+    indexSavedFile(dbPath, root, restored, notePath);
     return { pdfPath, notePath: restored, restoredFrom: notePath };
   }
   if (notePath) return { pdfPath, notePath };
   const item = createCompanionNote(root, pdfPath, added);
-  indexFilePath(dbPath, root, item.notePath);
+  indexSavedFile(dbPath, root, item.notePath);
   return item;
 }
 

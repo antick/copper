@@ -582,15 +582,17 @@ export function indexFilePath(
 }
 
 /**
- * Indexes a file that was just saved. An error here would report the save as
+ * Indexes a file that was just saved, or moved from `previous`. An error here would report the save as
  * failed, so it is dropped: the file watcher or the next scan finds the file.
  */
 export function indexSavedFile(
   dbPath: string,
   vaultRoot: string,
   relative: string,
+  previous?: string,
 ): void {
   try {
+    if (previous) removeIndexedPath(dbPath, previous);
     indexFilePath(dbPath, vaultRoot, relative);
   } catch {
     // Usually another process, such as the command line, is writing.

@@ -116,5 +116,6 @@ delete them.
 
 #### Scenario: Save while the index is in use
 
-- **WHEN** a to-do, property, link or clipped page is saved while the search index is busy
+- **WHEN** a note, to-do, property, link, clipped page, comment, issue or project is saved while the
+  search index is busy, and nothing is taken back
 - **THEN** the save is reported as done, and a later scan updates the index

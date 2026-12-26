@@ -48,6 +48,7 @@ import { useSettings } from "@/features/settings/settings-provider";
 import { vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 import { flushOpenDocuments } from "@/lib/copper/events";
+import { indexSavedFile } from "@/lib/copper/index-saved";
 import type { JournalEntry } from "@/lib/copper/journal";
 import type { SearchHit } from "@/lib/copper/search";
 import { fileName } from "@/lib/paths";
@@ -430,7 +431,7 @@ function SummaryView({
       note,
       `# Journal summary: ${title}\n\n${block(note)}\n`,
     );
-    await copper.search.indexFile(vaultId, note);
+    await indexSavedFile(vaultId, note);
     await queryClient.invalidateQueries({ queryKey: ["vault", vaultId] });
     return note;
   }
@@ -900,7 +901,7 @@ function OrganizeView({
       queryClient.setQueryData(fileKeys.detail(vaultId, path), payload);
       return payload;
     });
-    await copper.search.indexFile(vaultId, path);
+    await indexSavedFile(vaultId, path);
     await Promise.all([
       queryClient.invalidateQueries({
         queryKey: fileKeys.properties(vaultId, path),

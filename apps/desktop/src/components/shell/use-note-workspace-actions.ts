@@ -42,6 +42,7 @@ import { refreshAfterRename, vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 import { flushOpenDocuments } from "@/lib/copper/events";
 import type { RenameResult } from "@/lib/copper/files";
+import { indexMovedFile, indexSavedFile } from "@/lib/copper/index-saved";
 import type { SearchHit } from "@/lib/copper/search";
 import { fileName, fileStem } from "@/lib/paths";
 import { outlineDiagram } from "../../../shared/diagram";
@@ -168,7 +169,7 @@ export function useNoteWorkspaceActions({
     try {
       await flushActiveDocument();
       await copper.files.trash(vaultId, path);
-      await copper.search.removeIndexed(vaultId, path);
+      await indexMovedFile(vaultId, path);
       queryClient.removeQueries({ queryKey: ["file", vaultId, path] });
       removeSessionPaths(path);
       await refreshVaultData();
@@ -186,9 +187,11 @@ export function useNoteWorkspaceActions({
     if (!vaultId || path === nextPath) return;
     await flushActiveDocument();
     const result = await copper.files.rename(vaultId, path, nextPath);
-    await copper.search.removeIndexed(vaultId, path);
-    if (isMarkdownPath(nextPath))
-      await copper.search.indexFile(vaultId, nextPath);
+    await indexMovedFile(
+      vaultId,
+      path,
+      isMarkdownPath(nextPath) ? nextPath : undefined,
+    );
     queryClient.removeQueries({ queryKey: ["file", vaultId, path] });
     renameSessionPaths(path, nextPath);
     await refreshVaultData();
@@ -264,8 +267,7 @@ export function useNoteWorkspaceActions({
       const nextPath = restore
         ? await copper.files.restore(vaultId, path)
         : await copper.files.archive(vaultId, path);
-      await copper.search.removeIndexed(vaultId, path);
-      await copper.search.indexFile(vaultId, nextPath);
+      await indexMovedFile(vaultId, path, nextPath);
       queryClient.removeQueries({ queryKey: ["file", vaultId, path] });
       renameSessionPaths(path, nextPath);
       await refreshVaultData();
@@ -287,7 +289,7 @@ export function useNoteWorkspaceActions({
     const path = uniqueNotePath(existing, targetFolder);
     try {
       await copper.files.createFile(vaultId, path, contents);
-      await copper.search.indexFile(vaultId, path);
+      await indexSavedFile(vaultId, path);
       await refreshVaultData();
       openPinned(path);
     } catch (error) {
@@ -316,7 +318,7 @@ export function useNoteWorkspaceActions({
         path,
         fileStem(path) === title ? "" : `# ${title}\n\n`,
       );
-      await copper.search.indexFile(vaultId, path);
+      await indexSavedFile(vaultId, path);
       await refreshVaultData();
       openPinned(path);
     } catch (error) {
@@ -337,7 +339,7 @@ export function useNoteWorkspaceActions({
       path,
       fillTemplate(template, { title: fileStem(path) }),
     );
-    await copper.search.indexFile(vaultId, path);
+    await indexSavedFile(vaultId, path);
     await refreshVaultData();
     openPinned(path);
   }
@@ -395,7 +397,7 @@ export function useNoteWorkspaceActions({
       await flushOpenDocuments(vaultId);
       const item = await copper.library.addPdf(vaultId, settings.libraryFolder);
       if (!item) return;
-      await copper.search.indexFile(vaultId, item.notePath);
+      await indexSavedFile(vaultId, item.notePath);
       queryClient.setQueryData(
         vaultKeys.libraryNote(vaultId, item.pdfPath),
         item.notePath,
