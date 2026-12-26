@@ -163,6 +163,20 @@ it("lets a failed run try again, but not one that was cut off", () => {
   expect(() => runOnce(dataDir, " ", {}, () => 1)).toThrow("1 to 200");
 });
 
+it("never adds twice when the answer can't be stored", () => {
+  let added = 0;
+  const once = () => runOnce(dataDir, "k", {}, () => ++added);
+  runOnce(dataDir, undefined, {}, () => 0);
+  const db = new Database(path.join(dataDir, "command-line.db"));
+  db.exec(
+    "CREATE TRIGGER full BEFORE UPDATE ON requests BEGIN SELECT RAISE(ABORT, 'disk full'); END",
+  );
+  db.close();
+  expect(once()).toEqual({ result: 1, repeated: false });
+  expect(once).toThrow("Check the Vault");
+  expect(added).toBe(1);
+});
+
 it("picks a Vault by name, id or path", () => {
   const work = path.join(dataDir, "Work");
   for (const wanted of ["work", work, `${work}/.`, vaultIdFor(work)])

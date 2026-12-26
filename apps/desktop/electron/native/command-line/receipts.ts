@@ -68,15 +68,9 @@ export function runOnce<T>(
     }
     // The open transaction keeps other runs waiting while files are made.
     db.exec("BEGIN IMMEDIATE");
+    let result: T;
     try {
-      const result = work();
-      if (key !== undefined)
-        db.prepare("UPDATE requests SET result = ? WHERE key = ?").run(
-          JSON.stringify(result),
-          key,
-        );
-      db.exec("COMMIT");
-      return { result, repeated: false };
+      result = work();
     } catch (error) {
       if (db.inTransaction) db.exec("ROLLBACK");
       if (key !== undefined)
@@ -85,6 +79,19 @@ export function runOnce<T>(
         );
       throw error;
     }
+    try {
+      if (key !== undefined)
+        db.prepare("UPDATE requests SET result = ? WHERE key = ?").run(
+          JSON.stringify(result),
+          key,
+        );
+      db.exec("COMMIT");
+    } catch {
+      // The addition is made, so this run succeeded. The key stays without an
+      // answer, and a repeat stops instead of adding it again.
+      if (db.inTransaction) db.exec("ROLLBACK");
+    }
+    return { result, repeated: false };
   } finally {
     db.close();
   }

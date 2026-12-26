@@ -56,7 +56,7 @@ Copper places the cards. `shape` and `label` are optional.
 - `--json` prints one JSON object. It has `"ok": true` with the answer, or `"ok": false` with an `error` that has a `code` and a `message`.
 - The exit code is 0 when it worked, 1 when it failed and 2 when the command was wrong.
 - `--key` makes it safe to run a command again. The same key with the same content gives the first answer and adds nothing. Copper remembers keys for 30 days.
-- If a run with a key was stopped halfway, a repeat fails with `unknown_outcome`. Check the Vault, then use a new key.
+- If a run with a key was stopped halfway or could not store its answer, a repeat fails with `unknown_outcome`. Check the Vault, then use a new key.
 
 ## What it can reach
 

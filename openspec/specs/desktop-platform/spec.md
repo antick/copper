@@ -94,6 +94,11 @@ delete them.
 - **WHEN** a run with a key was stopped before it finished
 - **THEN** a repeat fails and asks the user to check the Vault
 
+#### Scenario: Answer not stored
+
+- **WHEN** something was added but the answer for its key can't be stored, for example on a full disk
+- **THEN** the run succeeds, and a repeat fails instead of adding it again
+
 #### Scenario: Outside the Vault
 
 - **WHEN** a path leads outside the Vault
