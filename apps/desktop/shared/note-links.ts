@@ -1,7 +1,7 @@
 /** Changes the links in a note while leaving its code alone. */
 
 import MarkdownIt from "markdown-it";
-import { mapOutsideFences, mapOutsideInlineCode } from "./markdown-code";
+import { mapOutsideInlineCode } from "./markdown-code";
 import { bareDestination, LINK_TARGET, linkTarget } from "./vault-links";
 
 const WIKI_LINK = /\[\[([^[\]\n]+)\]\]/g;
@@ -77,36 +77,48 @@ function changePaths(text: string, change: LinkChanges["path"]): string {
 
 const markdownBlocks = new MarkdownIt().disable("inline");
 
-/** Match backticks within one inline block, retaining the original source and line endings. */
-export function mapLinkBlocks(
+const unchanged = (text: string) => text;
+
+/** Use parser line ranges so rewrites retain original whitespace and CRLF. */
+function mapLinkBlocks(
   source: string,
   change: (text: string) => string,
+  code: (span: string) => string,
 ) {
-  return mapOutsideFences(source, (part) => {
-    if (!part.includes("`") || !part.includes("\n")) return change(part);
-    const lines = part.split("\n");
-    const pieces: string[] = [];
-    let start = 0;
-    function cut(end: number) {
-      if (end <= start) return;
-      pieces.push(change(lines.slice(start, end).join("\n")));
-      start = end;
-    }
-    for (const token of markdownBlocks.parse(part, {})) {
-      if (token.type !== "inline" || !token.map) continue;
-      cut(token.map[0]);
-      cut(token.map[1]);
-    }
-    cut(lines.length);
-    return pieces.join("\n");
-  });
+  if (!/[`~\t]| {4}/.test(source)) return change(source);
+  const lines = source.split("\n");
+  const pieces: string[] = [];
+  let start = 0;
+  function cut(end: number, transform: (part: string) => string) {
+    if (end <= start) return;
+    pieces.push(transform(lines.slice(start, end).join("\n")));
+    start = end;
+  }
+  for (const token of markdownBlocks.parse(source, {})) {
+    const literal = token.type === "code_block" || token.type === "fence";
+    if (!token.map || (!literal && token.type !== "inline")) continue;
+    cut(token.map[0], change);
+    cut(
+      token.map[1],
+      literal ? code : (part) => mapOutsideInlineCode(part, change, code),
+    );
+  }
+  cut(lines.length, change);
+  return pieces.join("\n");
+}
+
+/** Keep offsets intact for excerpts taken from the original note. */
+export function maskLinkCode(source: string) {
+  return mapLinkBlocks(source, unchanged, (span) =>
+    span.replace(/[^\r\n]/g, " "),
+  );
 }
 
 export function changeLinks(markdown: string, changes: LinkChanges): string {
-  return mapLinkBlocks(markdown, (part) =>
-    mapOutsideInlineCode(part, (text) =>
-      changePaths(changeWiki(text, changes.wiki), changes.path),
-    ),
+  return mapLinkBlocks(
+    markdown,
+    (text) => changePaths(changeWiki(text, changes.wiki), changes.path),
+    unchanged,
   );
 }
 

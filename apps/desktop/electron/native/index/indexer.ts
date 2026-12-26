@@ -12,8 +12,8 @@ import {
   JOURNAL_TYPE,
   journalIdDate,
 } from "../../../shared/journal";
-import { fenceTracker, maskInlineCode } from "../../../shared/markdown-code";
-import { mapLinkBlocks } from "../../../shared/note-links";
+import { fenceTracker } from "../../../shared/markdown-code";
+import { maskLinkCode } from "../../../shared/note-links";
 import { findTodos } from "../../../shared/note-todos";
 import { findBoards } from "../../../shared/task-board";
 import { ARCHIVE_DIR, COPPER_DIR } from "../../../shared/task-paths";
@@ -226,10 +226,9 @@ function writeFileIndex(
   let offset = 0;
   const lines = source.split("\n");
   // A code span may cross lines, but never Markdown blocks.
-  const linkLines =
-    source.includes("`") && source.includes("[[")
-      ? mapLinkBlocks(source, maskInlineCode).split("\n")
-      : lines;
+  const linkLines = source.includes("[[")
+    ? maskLinkCode(source).split("\n")
+    : lines;
   const boards = findBoards(lines);
   for (const [lineNo, line] of lines.entries()) {
     const code = inFence(line);
@@ -250,7 +249,7 @@ function writeFileIndex(
         ).run(relative, hashes, text, slug(text), lineNo + 1);
       }
     }
-    for (const match of extractWikiLinks(code ? "" : linkLines[lineNo])) {
+    for (const match of extractWikiLinks(linkLines[lineNo])) {
       const [note, targetHeading] = parseWikiLink(match.raw);
       const start = Math.max(0, match.index - 90);
       db.prepare(

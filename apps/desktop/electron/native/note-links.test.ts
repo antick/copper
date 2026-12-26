@@ -235,3 +235,19 @@ it("lists notes with plain properties", () => {
   expect(one?.properties).not.toHaveProperty("deep");
   expect(noteRecords(db, "Other").map(({ path }) => path)).toEqual(["Two.md"]);
 });
+
+it.each([
+  ["escaped backtick", "Literal \\` [[Plan#Real]] and `[[Plan#Example]]`"],
+  [
+    "indented code",
+    "    [[Plan#Example]] [plan](Plan.md)\r\n\r\n[[Plan#Real]]",
+  ],
+  ["tab indentation", "\t[[Plan#Example]]\n\n[[Plan#Real]]"],
+])("preserves examples around %s during indexing and rename", (_, source) => {
+  write({ "Guide.md": source, "Plan.md": "## Real" });
+  expect(backlinksFor(db, "Plan.md").map((link) => link.targetHeading)).toEqual(
+    ["Real"],
+  );
+  expect(rename("Plan.md", "Roadmap.md").updated).toEqual(["Guide.md"]);
+  expect(read("Guide.md")).toBe(source.replace("Plan#Real", "Roadmap#Real"));
+});

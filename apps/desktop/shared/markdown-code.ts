@@ -55,24 +55,20 @@ export function mapOutsideFences(
   return parts.join("\n");
 }
 
-const inlineCode = /(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g;
+// Consume escapes before looking for an opener. Inside a span, backslashes
+// are literal and the closing run must match the opener's full length.
+const inlineCode = /\\[\\`]|(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|`+/g;
 
-/** Preserve line and character offsets for callers that cite the original Markdown. */
-export function maskInlineCode(text: string) {
-  return text.replace(inlineCode, (span) =>
-    span.replace(/[^\r\n]+/g, (part) => " ".repeat(part.length)),
-  );
-}
-
-/** Applies `change` to the text around inline code spans. */
 export function mapOutsideInlineCode(
   text: string,
   change: (text: string) => string,
+  code: (span: string) => string = (span) => span,
 ): string {
   let result = "";
   let at = 0;
   for (const match of text.matchAll(inlineCode)) {
-    result += change(text.slice(at, match.index)) + match[0];
+    if (!match[1]) continue;
+    result += change(text.slice(at, match.index)) + code(match[0]);
     at = match.index + match[0].length;
   }
   return result + change(text.slice(at));
