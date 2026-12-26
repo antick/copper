@@ -24,14 +24,18 @@ function fold(text: string) {
 }
 
 /** Try the phrase first, then the prefix terms used by Vault search. */
-export function matchPosition(text: string, query: string) {
+export function matchPosition(
+  text: string,
+  query: string,
+  mode: "phrase" | "phrase-or-term" = "phrase-or-term",
+) {
   const from =
     /^---\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/.exec(text)?.[0]
       .length ?? 0;
   const boundary = "(?<![\\p{L}\\p{N}\\p{M}\\p{Co}])";
   const term = fold(query.trim()).folded;
   const { folded, original } = fold(text.slice(from));
-  const tokens = searchTerms(term);
+  const tokens = mode === "phrase" ? [] : searchTerms(term);
   for (const part of new Set([term, ...tokens])) {
     if (!part) continue;
     const words = part.match(/[\p{L}\p{N}\p{M}\p{Co}]+/gu);

@@ -13,7 +13,7 @@ import {
   renderedLabels,
   visibleLabel,
 } from "../features/editor/heading-resolver";
-import { equationLabels, numberEquations } from "./equations";
+import { displayEquations, numberEquations } from "./equations";
 import "katex/dist/katex.min.css";
 
 const parser = new MarkdownIt({
@@ -70,7 +70,7 @@ export function renderDocument(
     const text = tokens[i + 1].content;
     return [{ text, label: visibleLabel(text, env) }];
   });
-  const labels = equationLabels(tokens);
+  const equations = displayEquations(tokens, sourceLines);
   const fragment = DOMPurify.sanitize(
     parser.renderer.render(tokens, parser.options, env),
     {
@@ -168,7 +168,7 @@ export function renderDocument(
         fragment.getElementById(href.slice(1))?.textContent ?? "",
       );
   }
-  numberEquations(fragment, labels, ids);
+  numberEquations(fragment, equations, ids);
   return { fragment, headings };
 }
 export async function diagram(code: Element) {

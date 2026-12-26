@@ -89,11 +89,19 @@ function passageTarget(
     if (at >= 0) {
       const block = sourceBlock(scroll, source.slice(0, at).split("\n").length);
       if (block) {
-        const term = source.slice(at, at + length).toLowerCase();
+        const cells = [...block.querySelectorAll<HTMLElement>("th,td")];
+        if (!cells.length) return block;
+        // An earlier cell may contain just one word of the matched phrase.
+        const term = source.slice(at, at + length);
         return (
-          [...block.querySelectorAll<HTMLElement>("th,td")].find(
+          cells.find(
+            (cell) =>
+              matchPosition(cell.textContent ?? "", text, "phrase").at >= 0,
+          ) ??
+          cells.find(
             (cell) => matchPosition(cell.textContent ?? "", term).at >= 0,
-          ) ?? block
+          ) ??
+          block
         );
       }
     }

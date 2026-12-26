@@ -2,14 +2,22 @@ import type { MarkdownIt } from "markdown-it";
 
 const reference = /\\(?:eqref|ref)\{([\w:.-]+)\}/g;
 
+interface DisplayEquation {
+  label?: string;
+  lines: [number, number] | null;
+}
+
 /** Only strip labels from display math tokens. Fences and inline code stay literal. */
-export function equationLabels(tokens: ReturnType<MarkdownIt["parse"]>) {
-  const labels: string[] = [];
+export function displayEquations(
+  tokens: ReturnType<MarkdownIt["parse"]>,
+  sourceLines: boolean,
+) {
+  const blocks: DisplayEquation[] = [];
   for (const token of tokens) {
     if (token.type === "math_block") {
       const label = /\\label\{([\w:.-]+)\}/.exec(token.content);
       if (label) token.content = token.content.replace(label[0], "");
-      labels.push(label?.[1] ?? "");
+      blocks.push({ label: label?.[1], lines: sourceLines ? token.map : null });
     }
     for (const child of token.children ?? []) {
       if (
@@ -19,20 +27,26 @@ export function equationLabels(tokens: ReturnType<MarkdownIt["parse"]>) {
         child.type = "text";
     }
   }
-  return labels;
+  return blocks;
 }
 
 export function numberEquations(
   fragment: DocumentFragment,
-  labels: string[],
+  blocks: DisplayEquation[],
   ids: Set<string>,
 ) {
-  if (!labels.length) return;
+  if (!blocks.length) return;
   const equations = new Map<string, HTMLParagraphElement | null>();
   fragment
     .querySelectorAll<HTMLParagraphElement>("p.katex-block")
     .forEach((node, i) => {
-      const label = labels[i];
+      const block = blocks[i];
+      const label = block?.label;
+      // KaTeX builds its own paragraph and drops the Markdown token attributes.
+      if (block?.lines) {
+        node.dataset.sourceStart = String(block.lines[0] + 1);
+        node.dataset.sourceEnd = String(block.lines[1]);
+      }
       let id = `equation-${i + 1}`;
       while (ids.has(id)) id += "-";
       node.id = id;

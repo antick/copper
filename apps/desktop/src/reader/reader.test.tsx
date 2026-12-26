@@ -165,6 +165,22 @@ it("keeps board columns out of section IDs and named jumps", () => {
 it.each([
   ["copy", "~~~\nconsole.log(42)\n~~~\n\nCopy this paragraph", "p"],
   ["quantity", "| Quantity | Price |\n|---|---|\n| 1 | 2 |", "th"],
+  [
+    "budget plan",
+    "| Budget | Budget plan |\n|---|---|\n| 1 | 2 |",
+    "th:nth-child(2)",
+  ],
+  [
+    "budget plan",
+    "| A | B |\n|---|---|\n| Budget | **Budget** plan |",
+    "td:nth-child(2)",
+  ],
+  [
+    "absent price",
+    "| Quantity | Price |\n|---|---|\n| 1 | 2 |",
+    "th:nth-child(2)",
+  ],
+  ["revenue", "$$x$$\n\n$$\ny = 3 \\label{eq:revenue}\n$$", "#equation-2"],
   ["bananas apples", "Apples here.\n\nBananas here.", "p:last-child"],
 ])(
   "reveals the source match for %s inside a folded section",
@@ -179,6 +195,14 @@ it.each([
     expect(target.scrollIntoView).toHaveBeenCalledOnce();
   },
 );
+
+it("keeps equation source positions out of untracked documents", () => {
+  const { fragment } = renderDocument("$$x \\label{eq:energy}$$");
+  const equation = fragment.querySelector("#equation-1");
+  if (!equation) throw Error("Missing equation");
+  expect(equation.hasAttribute("data-source-start")).toBe(false);
+  expect(equation.hasAttribute("data-source-end")).toBe(false);
+});
 
 it("assigns IDs before rendering inline math", () => {
   const { fragment, headings } = renderDocument("## Rate $x$\n\n## Rate x");
