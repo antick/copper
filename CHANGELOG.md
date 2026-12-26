@@ -75,6 +75,9 @@
 
 ### Fixed
 
+- Back returns to the previous position after a search within a note. Backlinks reveal the cited block even when a section is folded or a link has a label.
+- Tab groups stay together when reordered. Unrelated file changes preserve passage marks, and moving notes to Trash clears their annotations and pending suggestions.
+- Rename reviews warn when Copper cannot check a board or PDF companion note.
 - Dates of notes, issues and projects can be typed. Half-typed dates were saved, and removed the date that was there.
 - Visiting the Date property no longer rewrites it. A date with a time, or in words, was shortened or erased.
 - A property is always saved in the note where it was changed, also when another note opens at that moment.

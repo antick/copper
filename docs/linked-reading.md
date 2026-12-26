@@ -6,11 +6,11 @@ Hover over a link in the editor. Choose **Pin preview** to keep an excerpt on sc
 
 In Vault search, move with the arrow keys and press Space to preview. Ctrl+Space also works while typing. Enter opens the result. Ctrl+Enter or Cmd+Enter pins the note as a tab. Click a result to leave the list open. Escape dismisses the preview first. For a multiword search, Copper looks for the phrase and then a matching term.
 
-The **Related to** list in Properties shows the source section and excerpt for indexed wiki links. Open the excerpt to visit its source. In the editor outline, a number beside a heading lists references to that section. Use Back and Forward to revisit reading positions. Changes to text or layout can shift those positions.
+The **Related to** list in Properties shows the source section and excerpt for indexed wiki links. Open the excerpt to visit its source. In the editor outline, a number beside a heading lists references to that section. Use Back and Forward to revisit reading positions, including search matches within the same note. Changes to text or layout can shift those positions.
 
 ## Organize and read
 
-Right-click a Notes tab and choose **New tab group**. Name it and pick a color. Other tabs in that pane can join from their context menu. Click a group name to collapse or expand it. The active tab stays visible. Copper saves groups in the Vault session.
+Right-click a Notes tab and choose **New tab group**. Name it and pick a color. Other tabs in that pane can join from their context menu. Click a group name to collapse or expand it. The active tab stays visible. Drag a tab within its group to reorder it. Moving it past another group moves its whole group. Copper saves groups in the Vault session.
 
 In reading mode, use the disclosure controls beside headings or collapse and expand all sections from the outline. Numbered equations support labels and local references.
 
@@ -28,10 +28,10 @@ Hover or focus a reference to inspect the equation. Follow it to reveal the targ
 
 Select text and choose **Annotate selection** from the context menu. Use **Annotations** to edit or remove a comment, or turn it into a task. Converting removes the annotation after creating the task. Annotations stay in local storage on this device and do not travel with Markdown files.
 
-If the Assistant is configured, choose which additional notes to include before selecting **Review with AI**. Each request sends a note title, a marked passage and its instruction to the configured provider. Check each suggestion, then accept or reject it. Use **Open to review** to accept edits in another note. Accepted changes use the editor's ordinary save and undo. Pending suggestions last only until the window closes. Copper skips changed passages rather than guessing where to apply edits.
+If the Assistant is configured, choose which additional notes to include before selecting **Review with AI**. Each request sends a note title, a marked passage and its instruction to the configured provider. Check each suggestion, then accept or reject it. Use **Open to review** to accept edits in another note. Accepted changes use the editor's ordinary save and undo. Moving a note or folder to Trash clears its local annotations and suggestions, even if you later restore it. Pending suggestions last only until the window closes. Copper skips changed passages rather than guessing where to apply edits.
 
 ## Rename and export
 
-Review affected files and link changes when renaming or moving a note or folder. If the reviewed files change, start again. Use **Undo** in the rename notice immediately to reverse the last operation. Copper checks for later edits before restoring the original text. Check any warnings about links it could not update.
+Review affected files and link changes when renaming or moving a note or folder. If the reviewed files change, start again. Use **Undo** in the rename notice immediately to reverse the last operation. Copper checks for later edits before restoring the original text. Check any warnings about links it could not update or boards and PDF companion notes it could not inspect.
 
 Right-click a folder and choose **Export notes**. Select the notes to combine and choose HTML or PDF. The document includes a linked table of contents. Check the selection and any local drafts before sharing.

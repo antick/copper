@@ -260,6 +260,7 @@ plans distinguishable from implementation evidence.
 ## Linked reading
 
 - [User guide](../docs/linked-reading.md)
+- [Same-note search history](../apps/desktop/src/components/shell/search-history.test.tsx), [folded citations](../apps/desktop/src/reader/reader.test.tsx) and [split group behavior](../apps/desktop/src/features/tabs/split-session.test.ts)
 - [Reading positions](../apps/desktop/src/features/editor/reading-location.ts) and [tests](../apps/desktop/src/features/editor/reading-location.test.ts)
 - [Search previews](../apps/desktop/src/features/search/passage-preview.tsx), [backlink context](../apps/desktop/electron/native/backlinks.ts) and [pinned references](../apps/desktop/src/features/editor/pinned-previews.tsx)
 - [Tab groups](../apps/desktop/shared/tab-group.ts) and [session tests](../apps/desktop/src/features/tabs/session-reducer.test.ts)
