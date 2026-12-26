@@ -68,6 +68,11 @@ export function indexFile(vaultId: string, path: string): Promise<void> {
   return copperInvoke<void>("index_file_path", { vaultId, path });
 }
 
+/** Brings the index up to date for many files, also ones that are gone. */
+export function indexFiles(vaultId: string, paths: string[]): Promise<void> {
+  return copperInvoke<void>("index_file_paths", { vaultId, paths });
+}
+
 export function removeIndexed(vaultId: string, path: string): Promise<void> {
   return copperInvoke<void>("remove_indexed_file", { vaultId, path });
 }

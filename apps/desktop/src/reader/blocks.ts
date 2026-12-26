@@ -106,6 +106,9 @@ export function calcControls(
   }
 }
 
+/** Sent when a diagram takes the place of its code, or the other way round. */
+export const DIAGRAM_SWITCHED = "copper:diagram-switched";
+
 /** Replaces Mermaid code with its drawing. Returns how to stop following the theme. */
 export function diagramBlock(
   code: Element,
@@ -128,8 +131,11 @@ export function diagramBlock(
   let showCode = false;
   let drawn = false;
   const show = () => {
+    const before = pre.hidden;
     image.hidden = showCode || !drawn;
     pre.hidden = !image.hidden;
+    if (pre.hidden !== before)
+      figure.dispatchEvent(new Event(DIAGRAM_SWITCHED, { bubbles: true }));
     toggle.textContent = showCode ? "Show diagram" : "Show code";
     toggle.hidden = !drawn;
   };

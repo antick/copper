@@ -461,6 +461,23 @@ it("draws a diagram, shows its code and explains a mistake", async () => {
   expect(screen.getByText(/Draft -->/)).toBeVisible();
 });
 
+it("finds the code of a diagram only while it shows", async () => {
+  render(
+    reader("Harbor\n\n~~~mermaid\nflowchart LR\nHarbor-->Hotel\n~~~\n\nHarbor"),
+  );
+  const image = await screen.findByAltText(/^Diagram:/);
+  await waitFor(() => expect(image).toBeVisible());
+  fireEvent.keyDown(window, { key: "f", ctrlKey: true });
+  fireEvent.change(screen.getByLabelText("Find in document"), {
+    target: { value: "harbor" },
+  });
+  expect(await screen.findByText("2 matches")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Show code" }));
+  expect(await screen.findByText("3 matches")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Show diagram" }));
+  expect(await screen.findByText("2 matches")).toBeVisible();
+});
+
 it("numbers code lines without putting numbers in copies", async () => {
   const { container } = render(reader("~~~js\nlet a\nlet b\n~~~"));
   expect(container.querySelector(".reader-lines")?.textContent).toBe("1\n2");

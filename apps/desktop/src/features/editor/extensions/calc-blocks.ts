@@ -122,7 +122,8 @@ class AskWidget extends WidgetType {
             at.number > start && at.number <= start + lines.length,
         );
         if (!block) return;
-        // Only this block is sent, with the values its names have.
+        // The lines above in this block are sent, and all names of the note
+        // with their values. The writing and assistant guides say so too.
         const above = [
           // Names from the note around the block.
           ...block.names

@@ -492,11 +492,16 @@ function dispatch(cmd: string, args?: Record<string, unknown>): unknown {
     case "index_open_vault":
     case "rebuild_vault_index":
       return NOTES.length;
-    case "index_file_path": {
-      const path = String(payload.path ?? "");
-      NOTES = NOTES.filter((item) => item.path !== path);
-      if (/\.(md|markdown)$/i.test(path) && previewFiles.has(path)) {
-        NOTES = [...NOTES, noteFromFile(path)];
+    case "index_file_path":
+    case "index_file_paths": {
+      const paths = (payload.paths as string[] | undefined) ?? [
+        String(payload.path ?? ""),
+      ];
+      for (const path of paths) {
+        NOTES = NOTES.filter((item) => item.path !== path);
+        if (/\.(md|markdown)$/i.test(path) && previewFiles.has(path)) {
+          NOTES = [...NOTES, noteFromFile(path)];
+        }
       }
       return null;
     }

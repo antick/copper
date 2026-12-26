@@ -216,6 +216,7 @@ const commands: Record<string, Record<string, Rule>> = {
   rebuild_vault_index: vault,
   index_open_vault: vault,
   index_file_path: file,
+  index_file_paths: { ...vault, paths: strings },
   remove_indexed_file: file,
   search_vault: { ...vault, query: text, folder: optional(text) },
   search_passages: {

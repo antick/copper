@@ -147,6 +147,14 @@ describe("property names", () => {
       "B.md",
     ]);
     expect(linkMap(db).links).toHaveLength(2);
+    // A note that is gone leaves the index in the same way.
+    fs.rmSync(path.join(root, "B.md"));
+    indexSavedFiles(db, root, ["A.md", "B.md"]);
+    expect(
+      linkMap(db)
+        .nodes.map((node) => node.path)
+        .sort(),
+    ).toEqual(["A.md", "New.md"]);
   });
 
   it("changes only the name", () => {

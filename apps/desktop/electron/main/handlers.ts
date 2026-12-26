@@ -398,6 +398,13 @@ export async function handleCommand(
         str("path"),
       );
       return null;
+    case "index_file_paths":
+      indexSavedFiles(
+        dbPath(str("vaultId")),
+        vaultRoot(str("vaultId")),
+        args.paths as string[],
+      );
+      return null;
     case "remove_indexed_file":
       removeIndexedPath(dbPath(str("vaultId")), str("path"));
       return null;

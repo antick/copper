@@ -3,7 +3,7 @@
 const BLOCKS =
   "p,li,h1,h2,h3,h4,h5,h6,td,th,pre,blockquote,div,section,figure,figcaption,dt,dd,summary";
 const SKIP =
-  "button,.katex-mathml,.reader-lines,.equation-peek,[data-copy-skip],[aria-hidden='true']:not(.katex-html)";
+  "button,.diagram-source[hidden],.katex-mathml,.reader-lines,.equation-peek,[data-copy-skip],[aria-hidden='true']:not(.katex-html)";
 
 /** Lower case without accents, with the place of each letter in the text. */
 function fold(text: string) {

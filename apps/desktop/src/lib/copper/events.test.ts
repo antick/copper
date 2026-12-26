@@ -7,13 +7,16 @@ import {
   readDocumentDraft,
 } from "@/features/editor/document-drafts";
 import { documentSaveQueue } from "@/features/editor/document-save-queue";
+import { fileKeys } from "@/features/editor/file-keys";
 import { vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 import {
+  type FileSystemEvent,
   flushOpenDocuments,
   handleVaultFileSystemEvent,
   invalidateVaultNoteQueries,
   isRecentVaultGitOperation,
+  listenToVaultEvents,
   markCopperSave,
   markVaultGitOperation,
 } from "@/lib/copper/events";
@@ -142,6 +145,61 @@ describe("Vault filesystem invalidation", () => {
     await flushOpenDocuments();
     stop();
     expect(flushed).toEqual(["note"]);
+  });
+
+  it("handles changes that arrive together in one step", async () => {
+    // Other tests mark a recent Git operation in the usual Vault.
+    const vaultId = "many-changes";
+    let send: (event: FileSystemEvent) => void = () => undefined;
+    const stop = vi.fn();
+    vi.spyOn(
+      window.copperDesktop as NonNullable<typeof window.copperDesktop>,
+      "on",
+    ).mockImplementation((_channel, handler) => {
+      send = handler as typeof send;
+      return stop;
+    });
+    const indexFile = vi
+      .spyOn(copper.search, "indexFile")
+      .mockResolvedValue(undefined);
+    const indexFiles = vi
+      .spyOn(copper.search, "indexFiles")
+      .mockRejectedValueOnce(new Error("busy"))
+      .mockResolvedValue(undefined);
+    const invalidate = vi
+      .spyOn(queryClient, "invalidateQueries")
+      .mockResolvedValue(undefined);
+    const removed = vi.spyOn(queryClient, "removeQueries");
+    const refreshes = () =>
+      invalidate.mock.calls.filter(
+        ([filter]) =>
+          JSON.stringify(filter?.queryKey) ===
+          JSON.stringify(vaultKeys.tree(vaultId)),
+      ).length;
+
+    const unlisten = await listenToVaultEvents(vaultId);
+    for (let index = 0; index < 50; index++)
+      send({ type: "modified", path: `${index}.md` });
+    send({ type: "renamed", from: "a.md", to: "b.md" });
+    send({ type: "removed", path: "c.md" });
+    await vi.waitFor(() => expect(refreshes()).toBe(2));
+    expect(indexFile.mock.calls).toEqual([[vaultId, "0.md"]]);
+    expect(indexFiles).toHaveBeenCalledTimes(1);
+    const [, paths] = indexFiles.mock.calls[0];
+    expect(paths).toHaveLength(52);
+    expect(paths).toEqual(expect.arrayContaining(["1.md", "a.md", "b.md"]));
+    // Every open document still reads its own file again.
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: fileKeys.detail(vaultId, "49.md"),
+    });
+    expect(removed).toHaveBeenCalledWith({
+      queryKey: fileKeys.detail(vaultId, "c.md"),
+    });
+    // An index that is busy does not stop the events after it.
+    send({ type: "modified", path: "later.md" });
+    await vi.waitFor(() => expect(refreshes()).toBe(3));
+    unlisten();
+    expect(stop).toHaveBeenCalled();
   });
 
   it("indexes created and externally modified notes before invalidating scopes", async () => {

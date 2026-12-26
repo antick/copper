@@ -12,6 +12,7 @@ import type { EmbedView } from "../features/embeds/embed-view";
 import {
   calcControls,
   codeControls,
+  DIAGRAM_SWITCHED,
   diagramBlock,
   fadeWideBlocks,
   pictureControls,
@@ -125,6 +126,8 @@ export function Reader({
     first: 0,
   });
   const [match, setMatch] = useState({ at: -1, count: 0 });
+  /** Counts how often a diagram and its code changed places. */
+  const [switched, setSwitched] = useState(0);
   /** A short note over the text that goes away by itself. */
   const [note, setNote] = useState("");
   const [zoom, enlarge] = useState("");
@@ -393,6 +396,8 @@ export function Reader({
       scroll = scroller.current;
     // New headings mean that the text was rendered again.
     void headings;
+    // Hidden code of a diagram is not searched.
+    void switched;
     const ranges = root && query ? findMatches(root, query) : [];
     const top = scroll?.getBoundingClientRect().top ?? 0;
     const first = ranges.findIndex(
@@ -404,7 +409,14 @@ export function Reader({
     setMatch({ at: -1, count: ranges.length });
     markMatches(ranges, -1);
     return () => markMatches([], -1);
-  }, [query, headings]);
+  }, [query, headings, switched]);
+  useEffect(() => {
+    const root = article.current;
+    if (!root || query === undefined) return;
+    const search = () => setSwitched((count) => count + 1);
+    root.addEventListener(DIAGRAM_SWITCHED, search);
+    return () => root.removeEventListener(DIAGRAM_SWITCHED, search);
+  }, [query]);
 
   function goToMatch(step: 1 | -1) {
     const { ranges, first } = matches.current;
