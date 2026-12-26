@@ -14,6 +14,7 @@ import {
   Transaction,
 } from "@codemirror/state";
 import {
+  crosshairCursor,
   drawSelection,
   EditorView,
   placeholder as editorPlaceholder,
@@ -195,7 +196,11 @@ export function createCopperEditor({
       highlightActiveLine(),
       history(),
       drawSelection(),
+      EditorState.allowMultipleSelections.of(true),
+      // Ctrl or Cmd with a click follows links, so Alt adds a cursor.
+      EditorView.clickAddsSelectionRange.of((event) => event.altKey),
       rectangularSelection(),
+      crosshairCursor(),
       indentOnInput(),
       bracketMatching(),
       markdown ? closingPairs : [],

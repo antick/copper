@@ -14,7 +14,12 @@ function publish(next: string) {
 const plural = (count: number, one: string) =>
   `${count.toLocaleString()} ${one}${count === 1 ? "" : "s"}`;
 
-export function noteCount(source: string, selected: string): string {
+export function noteCount(
+  source: string,
+  selected: string,
+  cursors = 1,
+): string {
+  if (cursors > 1) return `${cursors} cursors`;
   if (selected.trim())
     return `${plural(countWords(selected), "word")} selected`;
   const words = countWords(source);
@@ -29,7 +34,13 @@ export function usePublishNoteCount(view: EditorView | null, active: boolean) {
     const count = () => {
       const { doc, selection } = view.state;
       const { from, to } = selection.main;
-      publish(noteCount(doc.toString(), doc.sliceString(from, to)));
+      publish(
+        noteCount(
+          doc.toString(),
+          doc.sliceString(from, to),
+          selection.ranges.length,
+        ),
+      );
     };
     const later = () => {
       window.clearTimeout(timer);
