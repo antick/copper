@@ -259,7 +259,8 @@ plans distinguishable from implementation evidence.
 
 ## Linked reading
 
-- [Markdown code handling](../apps/desktop/shared/note-links.ts) and [annotation recovery](../apps/desktop/src/features/editor/passage-review.ts)
+- [Heading reference definitions](../apps/desktop/src/features/editor/extensions/note-headings.ts)
+- [Markdown code and table cell handling](../apps/desktop/shared/note-links.ts) and [annotation recovery](../apps/desktop/src/features/editor/passage-review.ts)
 - [Editor heading navigation](../apps/desktop/src/features/editor/extensions/note-tools.test.ts) and [outline reference counts](../apps/desktop/src/components/shell/search-history.test.tsx)
 - [Backlink indexing tests](../apps/desktop/electron/native/backlinks.test.ts) and [reviewed rename tests](../apps/desktop/electron/native/note-links.test.ts)
 - [Shared heading resolution](../apps/desktop/src/features/editor/heading-resolver.ts) and [reader navigation tests](../apps/desktop/src/reader/reader.test.tsx)
