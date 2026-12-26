@@ -19,6 +19,7 @@ import {
   readDocumentDraft,
 } from "./document-drafts";
 import { documentSaveQueue } from "./document-save-queue";
+import { requestNoteLine } from "./note-heading-requests";
 
 const mocks = vi.hoisted(() => ({
   disk: "Original",
@@ -122,6 +123,13 @@ async function edit(contents: string) {
   );
   return editor;
 }
+it("goes to a requested line, also with Windows line endings", async () => {
+  mocks.disk = "# Plan\r\n\r\n- [ ] One\r\n- [ ] Two\r\n";
+  requestNoteLine("v", "Note.md", { line: 4, raw: "- [ ] Two\r" });
+  mount();
+  const { state } = await view();
+  expect(state.doc.lineAt(state.selection.main.head).number).toBe(4);
+});
 it("keeps saved text, selection and undo when switching source mode and wrapping", async () => {
   const result = mount();
   const editor = await edit("Saved new work");

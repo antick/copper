@@ -72,5 +72,6 @@ describe("SearchResults", () => {
       ),
     ).toBe("See the plan and docs. Call Sam Hint | a | b |");
     expect(plainSnippet("# Other\ntext", "My note")).toBe("Other text");
+    expect(plainSnippet("# My note\r\n\r\nText\r\n", "My note")).toBe("Text");
   });
 });

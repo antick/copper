@@ -34,7 +34,9 @@ const lines = new Map<string, NoteLine>();
 
 /** Shows a line of a note in the same way. */
 export function requestNoteLine(vaultId: string, path: string, line: NoteLine) {
-  lines.set(keyFor(vaultId, path), line);
+  // The editor has no Windows line endings, but the file can.
+  const raw = line.raw.replace(/\r$/, "");
+  lines.set(keyFor(vaultId, path), { ...line, raw });
   window.dispatchEvent(new Event(NOTE_HEADING_EVENT));
 }
 

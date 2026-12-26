@@ -9,7 +9,7 @@ export const sameName = (a: string, b: string) => plain(a) === plain(b);
 
 /** The words of a snippet, without Markdown marks and the note's own title. */
 export function plainSnippet(snippet: string, title: string): string {
-  const lines = snippet.trimStart().split("\n");
+  const lines = snippet.trimStart().split(/\r?\n/);
   const heading = /^#{1,6}\s+(.*)$/.exec(lines[0] ?? "")?.[1];
   if (heading !== undefined && sameName(heading, title)) lines.shift();
   return lines
