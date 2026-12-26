@@ -70,3 +70,40 @@ it.each(["close", "quit"])(
     expect(app.listenerCount("before-quit")).toBe(0);
   },
 );
+
+it("ends a recording before it closes, and waits for all work", () => {
+  const webContents = Object.assign(new EventEmitter(), {
+    ipc: new EventEmitter(),
+    mainFrame: {},
+    send: vi.fn(),
+  });
+  const win = Object.assign(new EventEmitter(), {
+    webContents,
+    isDestroyed: () => false,
+    close: vi.fn(),
+  });
+  const say = (channel: string, pending: boolean) =>
+    webContents.ipc.emit(
+      channel,
+      { senderFrame: webContents.mainFrame },
+      pending,
+    );
+  const event = { preventDefault: vi.fn() };
+  deferCloseWhileSaving(win as unknown as BrowserWindow);
+  say("focus:saving", true);
+  win.emit("close", event);
+  expect(webContents.send).not.toHaveBeenCalled();
+  say("recording:active", true);
+  win.emit("close", event);
+  expect(webContents.send).toHaveBeenCalledWith("recording:finish");
+  say("focus:saving", false);
+  expect(win.close).not.toHaveBeenCalled();
+  say("recording:active", false);
+  expect(win.close).toHaveBeenCalledOnce();
+  // A page that is gone has nothing left to finish.
+  say("recording:active", true);
+  win.emit("close", event);
+  webContents.emit("render-process-gone");
+  expect(win.close).toHaveBeenCalledTimes(2);
+  win.emit("closed");
+});

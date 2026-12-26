@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import { showNotice } from "@/components/shell/notice";
 import { waitForDocumentWrite } from "@/features/editor/document-write-lock";
 import { copper } from "@/lib/copper";
+import { flushOpenDocuments } from "@/lib/copper/events";
 import { messageOf } from "@/lib/message-of";
 import { bytesToBase64 } from "@/reader/export-document";
 import { localDay } from "../../../shared/local-day";
@@ -32,6 +33,10 @@ const OFF: Recording = { phase: "off", seconds: 0 };
 let now = OFF;
 const listeners = new Set<() => void>();
 function show(next: Recording) {
+  const active = next.phase !== "off";
+  // The window stays open until the sound and its link are saved.
+  if (active !== (now.phase !== "off"))
+    window.copperDesktop?.setRecording?.(active);
   now = next;
   for (const listener of listeners) listener();
 }
@@ -212,7 +217,10 @@ async function putInNote({ vaultId, path }: RecordingNote, text: string) {
   await waitForDocumentWrite(vaultId, path);
   const detail: InsertRequest = { vaultId, path, text, taken: false };
   window.dispatchEvent(new CustomEvent(INSERT, { detail }));
-  if (detail.taken) return true;
+  if (detail.taken) {
+    await flushOpenDocuments(vaultId).catch(() => undefined);
+    return true;
+  }
   // The note is not open anymore, or it is open for reading.
   return Boolean(
     writeNote &&

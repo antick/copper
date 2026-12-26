@@ -38,6 +38,8 @@ class Recorder {
     this.state = "recording";
   }
 }
+const setRecording = vi.fn();
+let finish: () => void = vi.fn();
 const track = { stop: vi.fn() };
 const disk = new Map<string, string>();
 let full = false;
@@ -73,7 +75,11 @@ beforeEach(() => {
   });
   window.copperDesktop = {
     invoke,
-    on: () => () => undefined,
+    setRecording,
+    on: (channel: string, run: () => void) => {
+      if (channel === "recording:finish") finish = run;
+      return () => undefined;
+    },
   } as unknown as typeof window.copperDesktop;
   disk.clear();
   notes.clear();
@@ -195,4 +201,22 @@ it("asks for a note when none is open", async () => {
   render(window_("", []));
   act(requestRecording);
   expect(await screen.findByText(/Open a note first/)).toBeVisible();
+});
+
+it("asks the window to wait until the link is saved, and ends when told", async () => {
+  notes.set("Plan.md", "Start\n");
+  let written = "";
+  setRecording.mockImplementation((active: boolean) => {
+    if (!active)
+      written = `${notes.get("Plan.md")}${disk.get("attachments/r.webm")}`;
+  });
+  const { rerender } = render(window_("Plan.md"));
+  await begin();
+  expect(setRecording).toHaveBeenLastCalledWith(true);
+  await say("a");
+  rerender(window_("Other.md", ["Other.md"]));
+  act(() => finish());
+  await gone();
+  expect(setRecording).toHaveBeenLastCalledWith(false);
+  expect(written).toBe("Start\n\n![[attachments/r.webm]]\naend");
 });

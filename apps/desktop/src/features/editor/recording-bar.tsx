@@ -79,6 +79,10 @@ export function RecordingBar({ vaultId }: { vaultId: string }) {
       ),
     );
   }, [queryClient]);
+  useEffect(
+    () => window.copperDesktop?.on("recording:finish", () => stopRecording()),
+    [],
+  );
   // biome-ignore lint/correctness/useExhaustiveDependencies: Another Vault ends the recording.
   useEffect(() => () => stopRecording(), [vaultId]);
 

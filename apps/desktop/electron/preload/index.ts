@@ -13,6 +13,8 @@ import { RELEASE_UPDATES } from "../../src/lib/updates/release-policy";
 
 export type CopperDesktopApi = {
   setFocusSaving: (pending: boolean) => void;
+  /** A recording that runs is saved before the window closes. */
+  setRecording: (active: boolean) => void;
   packaged: boolean;
   /** This is the small quick capture window. */
   capture: boolean;
@@ -34,6 +36,7 @@ const allowedSubscribe = new Set([
   "vault://fs",
   "workspace:open",
   "focus:action",
+  "recording:finish",
   ASSISTANT_EVENT_CHANNEL,
   CAPTURE_SHOW_CHANNEL,
   UPDATE_EVENT_CHANNEL,
@@ -41,6 +44,7 @@ const allowedSubscribe = new Set([
 
 const api: CopperDesktopApi = {
   setFocusSaving: (pending) => ipcRenderer.send("focus:saving", pending),
+  setRecording: (active) => ipcRenderer.send("recording:active", active),
   pathForFile: (file) => webUtils.getPathForFile(file),
   spelling: (word) =>
     typeof word === "string" && webFrame.isWordMisspelled(word)
