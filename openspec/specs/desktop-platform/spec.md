@@ -74,6 +74,11 @@ delete them.
 - **WHEN** a command runs while Copper shows the same Vault
 - **THEN** it answers in the terminal, and the new file appears in Copper
 
+#### Scenario: Both add at once
+
+- **WHEN** a command and the open app add issues or projects to a Vault at the same moment
+- **THEN** each one gets an id of its own
+
 #### Scenario: Answers for programs
 
 - **WHEN** a command has `--json`

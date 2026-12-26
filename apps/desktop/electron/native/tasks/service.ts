@@ -31,6 +31,7 @@ import {
   TASKS_DIR,
   TYPE_ISSUE,
 } from "./constants";
+import { withCreationLock } from "./creation-lock";
 import {
   asIssuePriority,
   asIssueStatus,
@@ -204,6 +205,17 @@ function findIssuePath(root: string, id: string): string {
 }
 
 export function createIssue(
+  root: string,
+  dbPath: string,
+  input: CreateIssueInput,
+  issueIdPrefix?: string,
+): TaskIssue {
+  return withCreationLock(dbPath, () =>
+    addIssue(root, dbPath, input, issueIdPrefix),
+  );
+}
+
+function addIssue(
   root: string,
   dbPath: string,
   input: CreateIssueInput,

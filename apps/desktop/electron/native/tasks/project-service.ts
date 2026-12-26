@@ -31,6 +31,7 @@ import {
   TYPE_ISSUE,
   TYPE_PROJECT,
 } from "./constants";
+import { withCreationLock } from "./creation-lock";
 import {
   asOptionalString,
   asProjectStatus,
@@ -45,6 +46,7 @@ import {
   listIssues,
   updateIssueForTransaction,
 } from "./service";
+import { discoverTaskIdentities } from "./task-discovery";
 import { fallbackTaskId } from "./task-identity";
 import { findTaskPath } from "./task-lookup";
 import type {
@@ -228,10 +230,23 @@ export function createProject(
   dbPath: string,
   input: CreateProjectInput,
 ): TaskProject {
+  return withCreationLock(dbPath, () => addProject(root, dbPath, input));
+}
+
+function addProject(
+  root: string,
+  dbPath: string,
+  input: CreateProjectInput,
+): TaskProject {
   ensureTaskFolders(root);
   const title = input.name.trim() || "Untitled";
   let id = slugifyTitle(title) || "project";
-  const ids = new Set(listProjects(dbPath).map((project) => project.id));
+  // The files are always current. The index can still miss a new project.
+  const ids = new Set(
+    discoverTaskIdentities(root).flatMap((task) =>
+      task.kind === "project" ? [task.id] : [],
+    ),
+  );
   if (ids.has(id)) {
     let suffix = 2;
     while (ids.has(`${id}-${suffix}`)) suffix += 1;

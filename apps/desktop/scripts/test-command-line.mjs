@@ -86,14 +86,31 @@ try {
   await page.getByText("Home", { exact: true }).first().click();
   await page.getByRole("button", { name: /All Notes/ }).waitFor();
 
-  // Several commands at once, while the app has the Vault and its index open.
+  // Several commands at once, while the app adds issues to the same Vault.
+  let running = true;
+  const fromApp = (async () => {
+    const vaultId = createHash("sha256").update(vault).digest("hex");
+    const made = [];
+    while (running)
+      made.push(
+        await page.evaluate(
+          (payload) => window.copperDesktop.invoke("create_issue", payload),
+          { vaultId, title: `App ${made.length}` },
+        ),
+      );
+    return made.map(({ id }) => id);
+  })();
   const added = await Promise.all(
     Array.from({ length: 6 }, (_, n) =>
       copper("issue", `Task ${n}`, "--json", "--key", `task-${n}`),
     ),
-  );
+  ).finally(() => {
+    running = false;
+  });
   const ids = added.map((line) => JSON.parse(line).id);
-  assert.equal(new Set(ids).size, 6, "every issue has its own id");
+  const all = [...ids, ...(await fromApp)];
+  assert.ok(all.length > 6, "the app added issues too");
+  assert.equal(new Set(all).size, all.length, "every issue has its own id");
   const again = JSON.parse(
     await copper("issue", "Task 0", "--json", "--key", "task-0"),
   );

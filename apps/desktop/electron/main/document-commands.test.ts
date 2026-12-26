@@ -140,6 +140,10 @@ it("reports comments and task changes as saved while the index is busy", async (
       target: "2027-02-01",
     }),
   ).toMatchObject({ target: "2027-02-01" });
+  // The index does not have the first one yet.
+  expect(await invoke("create_project", { name: "Garden" })).toMatchObject({
+    id: "garden-2",
+  });
   other.exec("ROLLBACK");
   other.close();
 });
