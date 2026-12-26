@@ -14,6 +14,7 @@ import {
   emptyDrawing,
   uniqueDrawingPath,
 } from "@/features/boards/drawing-files";
+import { renamePassages } from "@/features/editor/passage-review";
 import { useFileNameDialog } from "@/features/file-tree/file-name-dialog";
 import {
   childPath,
@@ -128,7 +129,16 @@ export function useNoteWorkspaceActions({
     updateSession({ type: "rename", from, to });
     setHistory((current) => current.map(rename));
     renameAssistantPath(from, to);
-    if (vaultId) renameSavedPages(vaultId, from, to);
+    if (vaultId) {
+      renameSavedPages(vaultId, from, to);
+      try {
+        renamePassages(vaultId, from, to);
+      } catch {
+        showNotice({
+          text: "Couldn’t move local annotations. They remain under the old name.",
+        });
+      }
+    }
     onPathRenamed?.(from, to);
   }
 

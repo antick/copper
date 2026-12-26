@@ -10,6 +10,7 @@ import {
   Link,
   ListPlus,
   type LucideIcon,
+  MessageSquarePlus,
   Scissors,
   Sparkles,
 } from "lucide-react";
@@ -121,12 +122,14 @@ export function EditorContextMenu({
   path,
   onLinkToHeading,
   onMakeTask,
+  onAnnotations,
   children,
 }: {
   view: () => EditorView | null;
   path: string;
   /** Copies a link to a heading of this note. */
   onLinkToHeading: (heading: string) => void;
+  onAnnotations: (add: boolean) => void;
   onMakeTask: (text: string) => void;
   children: ReactNode;
 }) {
@@ -252,6 +255,24 @@ export function EditorContextMenu({
             />
           ) : null}
           <ContextMenu.Separator className="copper-menu-separator" />
+          {target?.selected.trim() ? (
+            <Item
+              icon={MessageSquarePlus}
+              label="Annotate selection…"
+              onSelect={() => {
+                keepFocus.current = true;
+                onAnnotations(true);
+              }}
+            />
+          ) : null}
+          <Item
+            icon={MessageSquarePlus}
+            label="Annotations…"
+            onSelect={() => {
+              keepFocus.current = true;
+              onAnnotations(false);
+            }}
+          />
           {assistantReady ? (
             <>
               <Item

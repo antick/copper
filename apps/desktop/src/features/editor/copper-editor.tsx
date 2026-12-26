@@ -53,6 +53,8 @@ import {
   noteImageCandidates,
 } from "@/features/editor/note-image-path";
 import { NoteOutline } from "@/features/editor/note-outline";
+import { PassageNotes } from "@/features/editor/passage-notes-panel";
+import { takeReview } from "@/features/editor/passage-review";
 import { QuietBar } from "@/features/editor/quiet-bar";
 import { useQuietMode } from "@/features/editor/quiet-mode";
 import { RewriteCard } from "@/features/editor/rewrite-card";
@@ -130,6 +132,7 @@ export function CopperEditor({
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const [view, setView] = useState<EditorView | null>(null);
+  const [annotations, setAnnotations] = useState<"add" | "list" | null>(null);
   const [rewrite, setRewrite] = useState<Rewrite | null>(null);
   const [boards, setBoards] = useState<readonly EditorBoard[]>([]);
   const quiet = useQuietMode();
@@ -295,7 +298,7 @@ export function CopperEditor({
         )
         .trim()
         .slice(0, 100);
-      if (!title) return;
+      if (!title) return false;
       await copper.tasks.createIssue(vaultId, {
         title,
         ...(text.trim() === line.trim() ? {} : { body: text }),
@@ -304,11 +307,17 @@ export function CopperEditor({
         queryKey: ["vault", vaultId, "tasks"],
       });
       showNotice({ text: `Issue created: ${title}` });
+      return true;
     } catch (cause) {
       showNotice({ text: `Couldn’t create the issue: ${messageOf(cause)}` });
+      return false;
     }
   }
 
+  useEffect(() => {
+    if (view && focused && !reading && takeReview(vaultId, path))
+      setAnnotations("list");
+  }, [view, focused, reading, vaultId, path]);
   const quietHere = quiet.on && focused && !reading && fileKind === "markdown";
   useEffect(() => {
     if (!view) return;
@@ -610,6 +619,7 @@ export function CopperEditor({
           view={() => viewRef.current}
           path={path}
           onLinkToHeading={(heading) => void copyHeadingLink(heading)}
+          onAnnotations={(add) => setAnnotations(add ? "add" : "list")}
           onMakeTask={(text) => void makeIssue(text)}
         >
           {host}
@@ -638,6 +648,19 @@ export function CopperEditor({
             />
           ))
         : null}
+      {view && fileKind === "markdown" ? (
+        <PassageNotes
+          key={JSON.stringify([vaultId, path])}
+          vaultId={vaultId}
+          path={path}
+          view={view}
+          mode={annotations}
+          openNote={onLink}
+          close={() => setAnnotations(null)}
+          conflict={document.conflict}
+          makeIssue={makeIssue}
+        />
+      ) : null}
       {view && rewrite ? (
         <RewriteCard
           key={rewrite.original}

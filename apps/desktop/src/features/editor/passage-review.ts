@@ -1,0 +1,109 @@
+import { Text } from "@codemirror/state";
+import { copper } from "@/lib/copper";
+import { documentDraftKey, readDocumentDraft } from "./document-drafts";
+import { loadPassages, matches, type Passage } from "./passage-notes";
+
+const prefix = "copper:annotations:";
+export const passageKey = (vaultId: string, path: string) =>
+  prefix + JSON.stringify([vaultId, path]);
+
+// Suggestions stay in the current renderer while opening the target editor.
+interface Suggestion {
+  row: Passage;
+  replacement: string;
+}
+const pending = new Map<string, Map<string, Suggestion>>();
+let openKey: string | undefined;
+
+export function requestReview(vaultId: string, path: string) {
+  openKey = passageKey(vaultId, path);
+}
+export function takeReview(vaultId: string, path: string) {
+  if (openKey !== passageKey(vaultId, path)) return false;
+  openKey = undefined;
+  return true;
+}
+
+export function pendingAnswer(key: string, row: Passage) {
+  const suggestion = pending.get(key)?.get(row.id);
+  return suggestion?.row.instruction === row.instruction &&
+    suggestion.row.quote === row.quote
+    ? suggestion.replacement
+    : "";
+}
+
+export function recordAnswer(key: string, row: Passage, replacement: string) {
+  const answers = pending.get(key) ?? new Map<string, Suggestion>();
+  if (replacement) answers.set(row.id, { row, replacement });
+  else answers.delete(row.id);
+  if (answers.size) pending.set(key, answers);
+  else pending.delete(key);
+}
+
+export function annotatedPaths(vaultId: string) {
+  const paths: string[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (!key?.startsWith(prefix)) continue;
+    try {
+      const [owner, path] = JSON.parse(key.slice(prefix.length));
+      if (owner === vaultId && typeof path === "string") paths.push(path);
+    } catch {
+      /* Ignore unrelated malformed keys. */
+    }
+  }
+  return paths.sort();
+}
+
+export function renamePassages(vaultId: string, from: string, to: string) {
+  for (const path of annotatedPaths(vaultId)) {
+    if (path !== from && !path.startsWith(`${from}/`)) continue;
+    const source = passageKey(vaultId, path);
+    const target = passageKey(vaultId, to + path.slice(from.length));
+    const raw = localStorage.getItem(source);
+    if (!raw || source === target) continue;
+    const existing = localStorage.getItem(target);
+    if (existing)
+      throw new Error("The destination already has local annotations.");
+    localStorage.setItem(target, raw);
+    localStorage.removeItem(source);
+    const answers = pending.get(source);
+    if (answers) {
+      pending.set(target, answers);
+      pending.delete(source);
+    }
+  }
+}
+
+export function otherNotes(vaultId: string, current: string) {
+  return annotatedPaths(vaultId)
+    .filter((path) => path !== current)
+    .map((path) => {
+      const key = passageKey(vaultId, path);
+      const rows = loadPassages(localStorage.getItem(key));
+      return { path, key, rows };
+    });
+}
+
+export async function checkedPassages(
+  vaultId: string,
+  path: string,
+  rows: Passage[],
+) {
+  const draft = readDocumentDraft(documentDraftKey(vaultId, path));
+  const contents =
+    draft?.contents ?? (await copper.files.read(vaultId, path))[0];
+  const doc = Text.of(contents.split(/\r\n?|\n/));
+  const current = loadPassages(localStorage.getItem(passageKey(vaultId, path)));
+  return rows.filter(
+    (row) =>
+      matches(doc, row) &&
+      current.some(
+        (saved) =>
+          saved.id === row.id &&
+          saved.from === row.from &&
+          saved.instruction === row.instruction &&
+          saved.quote === row.quote,
+      ),
+  );
+}
