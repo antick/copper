@@ -90,6 +90,17 @@ describe("reading to-dos", () => {
     );
     expect(changeTodoLine("- [X] a", { done: true })).toBe("- [X] a");
   });
+
+  it("replaces every date and priority that a line has", () => {
+    const raw =
+      "- [ ] Call [due:: 2026-01-02] Sam [due:: 2026-01-05] 📅 2026-01-06 📅 2026-01-07 [priority:: low] [priority:: high]";
+    expect(changeTodoLine(raw, { due: "2027-01-01", priority: "urgent" })).toBe(
+      "- [ ] Call Sam [due:: 2027-01-01] [priority:: urgent]",
+    );
+    expect(changeTodoLine(raw, { due: null, priority: null })).toBe(
+      "- [ ] Call Sam",
+    );
+  });
 });
 
 describe("to-dos of a Vault", () => {

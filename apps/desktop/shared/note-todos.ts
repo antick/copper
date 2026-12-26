@@ -81,6 +81,10 @@ export interface TodoChange {
   priority?: TodoPriority | null;
 }
 
+/** Leaves out every match. One that stays would count before a new value. */
+const without = (text: string, field: RegExp) =>
+  text.replace(new RegExp(field, `g${field.flags}`), "");
+
 /** Writes a change into the to-do's own line. The other words stay. */
 export function changeTodoLine(raw: string, change: TodoChange): string {
   const match = TODO.exec(raw);
@@ -88,11 +92,11 @@ export function changeTodoLine(raw: string, change: TodoChange): string {
   const [, open = "", box = " ", close = "", , end = ""] = match;
   let text = match[4] ?? "";
   if (change.due !== undefined) {
-    text = text.replace(DUE_FIELD, "").replace(DUE_MARK, "").trimEnd();
+    text = without(without(text, DUE_FIELD), DUE_MARK).trimEnd();
     if (change.due) text += ` [due:: ${change.due}]`;
   }
   if (change.priority !== undefined) {
-    text = text.replace(PRIORITY_FIELD, "").trimEnd();
+    text = without(text, PRIORITY_FIELD).trimEnd();
     if (change.priority) text += ` [priority:: ${change.priority}]`;
   }
   const mark =
