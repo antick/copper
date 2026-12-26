@@ -482,3 +482,25 @@ it("skips a queued annotation removed while the first request runs", async () =>
     dispose();
   }
 });
+
+it("preserves displaced annotations separately and moves every source and pending answer", () => {
+  const key = (path: string) => passageKey("a", path);
+  const row = { id: "b", from: 0, quote: "One", instruction: "Improve" };
+  for (const path of ["Old/A.md", "Old/B.md", "Old/C.md"])
+    localStorage.setItem(key(path), JSON.stringify([row]));
+  const displaced = JSON.stringify([{ ...row, id: "other" }]);
+  localStorage.setItem(key("New/B.md"), displaced);
+  localStorage.setItem(key("New/D.md"), displaced);
+  recordAnswer(key("Old/B.md"), row, "Revised");
+  expect(renamePassages("a", "Old", "New")).toContain("New/B.md");
+  expect(annotatedPaths("a")).toEqual(["New/A.md", "New/B.md", "New/C.md"]);
+  expect(localStorage.getItem(key("New/B.md"))).toBe(JSON.stringify([row]));
+  expect(pendingAnswer(key("New/B.md"), row)).toBe("Revised");
+  expect(
+    Object.values(localStorage).filter((value) => value === displaced),
+  ).toHaveLength(2);
+  renamePassages("a", "New", "Old");
+  expect(annotatedPaths("a")).toEqual(["Old/A.md", "Old/B.md", "Old/C.md"]);
+  expect(pendingAnswer(key("Old/B.md"), row)).toBe("Revised");
+  recordAnswer(key("Old/B.md"), row, "");
+});

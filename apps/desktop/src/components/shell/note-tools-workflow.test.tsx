@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import {
   getAppShellMocks,
   renderShell,
@@ -9,6 +9,7 @@ import {
 import { showNotice } from "@/components/shell/notice";
 import { previewDom } from "@/features/editor/extensions/link-previews";
 import { takeNoteHeading } from "@/features/editor/note-heading-requests";
+import { passageKey } from "@/features/editor/passage-review";
 
 const mocks = getAppShellMocks();
 beforeEach(() => {
@@ -226,3 +227,97 @@ it("cancels a link review before the rename is sent", async () => {
   expect(mocks.renameFile).not.toHaveBeenCalled();
   expect(await screen.findByRole("heading", { name: "copper" })).toBeVisible();
 });
+
+it.each(["rename", "trash"])(
+  "reconciles a folder %s even when search fails",
+  async (operation) => {
+    const user = userEvent.setup();
+    renderShell();
+    await user.click(await screen.findByText("Architecture"));
+    const tooltip = previewDom(
+      {
+        vaultId: "demo",
+        path: "Projects/architecture.md",
+        title: "Pinned",
+        folder: "Projects",
+        heading: "budget",
+        body: document.createDocumentFragment(),
+      },
+      () => tooltip.remove(),
+    );
+    document.body.append(tooltip);
+    fireEvent.click(within(tooltip).getByText("Pin preview"));
+    const pin = screen.getByLabelText("Pinned preview: Pinned");
+    const key = (folder: string) =>
+      passageKey("demo", `${folder}/architecture.md`);
+    const saved = JSON.stringify([
+      { id: "source", quote: "Note", from: 2, instruction: "Check" },
+    ]);
+    localStorage.setItem(key("Projects"), saved);
+    expect(screen.getByRole("tab", { name: /architecture.md/i })).toBeVisible();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const alert = vi.spyOn(window, "alert").mockImplementation(() => {});
+    try {
+      await user.pointer({
+        keys: "[MouseRight]",
+        target: await screen.findByRole("treeitem", { name: "Projects" }),
+      });
+      mocks.indexVault.mockRejectedValueOnce(new Error("index busy"));
+      if (operation === "trash") {
+        await user.click(
+          screen.getByRole("menuitem", { name: "Move to Trash…" }),
+        );
+        expect(await screen.findByText(/search.*refresh/i)).toBeVisible();
+        expect(pin).not.toBeInTheDocument();
+        expect(localStorage.getItem(key("Projects"))).toBeNull();
+        expect(
+          screen.queryByRole("tab", { name: /architecture.md/i }),
+        ).toBeNull();
+      } else {
+        localStorage.setItem(key("Work"), "[]");
+        mocks.renameFile.mockResolvedValueOnce({
+          path: "Work",
+          updated: [],
+          failed: 0,
+          undo: "token",
+        });
+        await user.click(screen.getByRole("menuitem", { name: "Rename" }));
+        const field = await screen.findByRole("textbox", {
+          name: "Folder name",
+        });
+        await user.clear(field);
+        await user.type(field, "Work{Enter}");
+        expect(
+          await screen.findByText(/Renamed to.*annotations.*search.*refresh/i),
+        ).toBeVisible();
+        expect(localStorage.getItem(key("Work"))).toBe(saved);
+        expect(localStorage.getItem(key("Projects"))).toBeNull();
+        fireEvent.click(within(pin).getByLabelText("Open to the side"));
+        expect(takeNoteHeading("demo", "Work/architecture.md")).toBe("budget");
+        mocks.indexVault.mockRejectedValueOnce(new Error("index busy"));
+        await user.click(screen.getByRole("button", { name: "Undo" }));
+        expect(
+          await screen.findByText(/Renamed back.*search.*refresh/i),
+        ).toBeVisible();
+        expect(localStorage.getItem(key("Projects"))).toBe(saved);
+        fireEvent.click(within(pin).getByLabelText("Open to the side"));
+        expect(takeNoteHeading("demo", "Projects/architecture.md")).toBe(
+          "budget",
+        );
+      }
+      expect(alert).not.toHaveBeenCalled();
+    } finally {
+      confirm.mockRestore();
+      alert.mockRestore();
+      localStorage.removeItem(key("Projects"));
+      localStorage.removeItem(key("Work"));
+      for (const backup of Object.keys(localStorage))
+        if (
+          backup.startsWith(
+            'copper:annotation-backup:["demo","Work/architecture.md",',
+          )
+        )
+          localStorage.removeItem(backup);
+    }
+  },
+);

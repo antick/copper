@@ -1,5 +1,4 @@
 import { Text } from "@codemirror/state";
-import { showNotice } from "@/components/shell/notice";
 import { copper } from "@/lib/copper";
 import { documentDraftKey, readDocumentDraft } from "./document-drafts";
 import { loadPassages, matches, type Passage } from "./passage-notes";
@@ -75,30 +74,71 @@ export async function trashWithPassages(vaultId: string, path: string) {
       localStorage.removeItem(key);
     }
   } catch {
-    showNotice({
-      text: "Moved to Trash, but couldn’t remove local annotations.",
-    });
+    return "Couldn’t remove local annotations.";
   }
+  return "";
 }
 
 export function renamePassages(vaultId: string, from: string, to: string) {
-  for (const path of annotatedPaths(vaultId)) {
-    if (path !== from && !path.startsWith(`${from}/`)) continue;
-    const source = passageKey(vaultId, path);
-    const target = passageKey(vaultId, to + path.slice(from.length));
-    const raw = localStorage.getItem(source);
-    if (!raw || source === target) continue;
-    const existing = localStorage.getItem(target);
-    if (existing)
-      throw new Error("The destination already has local annotations.");
-    localStorage.setItem(target, raw);
-    localStorage.removeItem(source);
-    const answers = pending.get(source);
-    if (answers) {
-      pending.set(target, answers);
-      pending.delete(source);
+  if (from === to) return "";
+  const paths = annotatedPaths(vaultId);
+  const under = (path: string, root: string) =>
+    path === root || path.startsWith(`${root}/`);
+  const displaced: string[] = [];
+  const failed = new Set<string>();
+  // A path reused after an external move can still have local records. Keep
+  // those outside the active review list, even if the incoming note has none.
+  for (const path of paths.filter((path) => under(path, to))) {
+    const key = passageKey(vaultId, path);
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw === null) continue;
+      const backup =
+        "copper:annotation-backup:" +
+        JSON.stringify([vaultId, path, crypto.randomUUID()]);
+      localStorage.setItem(backup, raw);
+      localStorage.removeItem(key);
+      pending.delete(key);
+      if (openKey === key) openKey = undefined;
+      displaced.push(path);
+    } catch {
+      failed.add(path);
     }
   }
+  for (const path of paths.filter((path) => under(path, from))) {
+    const next = to + path.slice(from.length);
+    if (failed.has(next)) continue;
+    const source = passageKey(vaultId, path);
+    const target = passageKey(vaultId, next);
+    try {
+      const raw = localStorage.getItem(source);
+      if (raw === null) continue;
+      if (localStorage.getItem(target) !== null) {
+        failed.add(next);
+        continue;
+      }
+      localStorage.setItem(target, raw);
+      localStorage.removeItem(source);
+      const answers = pending.get(source);
+      if (answers) {
+        pending.set(target, answers);
+        pending.delete(source);
+      }
+      if (openKey === source) openKey = target;
+    } catch {
+      failed.add(next);
+    }
+  }
+  return [
+    displaced.length
+      ? `Backed up previous local annotations separately for ${displaced.join(", ")}.`
+      : "",
+    failed.size
+      ? `Couldn’t move local annotations for ${[...failed].join(", ")}. Check device storage.`
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 export function otherNotes(vaultId: string, current: string) {

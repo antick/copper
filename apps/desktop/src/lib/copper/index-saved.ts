@@ -22,3 +22,13 @@ export async function indexMovedFile(
     // See above.
   }
 }
+
+/** The filesystem operation has already succeeded. Report a stale index separately. */
+export async function rescanAfterMove(vaultId: string) {
+  try {
+    await copper.search.indexVault(vaultId);
+    return "";
+  } catch {
+    return "Search needs a refresh. Rebuild the index in Settings.";
+  }
+}

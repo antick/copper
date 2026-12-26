@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { showNotice } from "@/components/shell/notice";
 import { trashWithPassages } from "@/features/editor/passage-review";
 import type { SupportedFileKind } from "@/features/file-tree/types";
 import {
@@ -7,7 +8,12 @@ import {
   vaultKeys,
 } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
-import { indexMovedFile, indexSavedFile } from "@/lib/copper/index-saved";
+import type { RenameResult } from "@/lib/copper/files";
+import {
+  indexMovedFile,
+  indexSavedFile,
+  rescanAfterMove,
+} from "@/lib/copper/index-saved";
 
 export interface FileMutationTarget {
   path: string;
@@ -15,7 +21,21 @@ export interface FileMutationTarget {
   fileKind?: SupportedFileKind;
 }
 
-export function useFileMutations(vaultId: string | undefined) {
+export interface FileChangeCallbacks {
+  onPathRenamed?: (from: string, to: string) => string;
+  onPathRemoved?: (path: string) => void;
+  onLinksUpdated?: (
+    from: string,
+    to: string,
+    result: RenameResult,
+    warning: string,
+  ) => void;
+}
+
+export function useFileMutations(
+  vaultId: string | undefined,
+  callbacks: FileChangeCallbacks = {},
+) {
   const queryClient = useQueryClient();
 
   function invalidateTree() {
@@ -28,11 +48,12 @@ export function useFileMutations(vaultId: string | undefined) {
   }
 
   async function rescanFolderChanges(id: string) {
-    await copper.search.indexVault(id);
+    const warning = await rescanAfterMove(id);
     await Promise.all([
       invalidateIndexedViews(queryClient, id),
       queryClient.invalidateQueries({ queryKey: vaultKeys.tree(id) }),
     ]);
+    return warning;
   }
 
   async function updateIndexForMove(
@@ -67,28 +88,42 @@ export function useFileMutations(vaultId: string | undefined) {
       "path"
     >) => copper.files.rename(vaultId ?? "", from, to, { review }),
     onSuccess: async (result, { from, to, kind, fileKind }) => {
+      const warnings = [callbacks.onPathRenamed?.(from, to)];
       if (vaultId) void refreshAfterRename(queryClient, vaultId, from);
       if (kind === "file") {
         await updateIndexForMove(from, to, fileKind === "markdown");
         // Changed links can also be in Journal entries.
         if (vaultId && result.updated.length)
           await invalidateIndexedViews(queryClient, vaultId);
+        invalidateTree();
       } else if (vaultId) {
-        return rescanFolderChanges(vaultId);
+        warnings.push(await rescanFolderChanges(vaultId));
       }
-      invalidateTree();
+      callbacks.onLinksUpdated?.(
+        from,
+        to,
+        result,
+        warnings.filter(Boolean).join(" "),
+      );
     },
   });
   const trash = useMutation({
     mutationFn: ({ path }: FileMutationTarget) =>
       trashWithPassages(vaultId ?? "", path),
-    onSuccess: async (_result, { path, kind }) => {
+    onSuccess: async (cleanupWarning, { path, kind }) => {
+      callbacks.onPathRemoved?.(path);
       if (vaultId && kind === "file") {
         await indexMovedFile(vaultId, path);
-      } else if (vaultId) {
-        return rescanFolderChanges(vaultId);
+        invalidateTree();
       }
-      invalidateTree();
+      const searchWarning =
+        vaultId && kind !== "file" ? await rescanFolderChanges(vaultId) : "";
+      if (cleanupWarning || searchWarning)
+        showNotice({
+          text: ["Moved to Trash.", cleanupWarning, searchWarning]
+            .filter(Boolean)
+            .join(" "),
+        });
     },
   });
   const archive = useMutation({

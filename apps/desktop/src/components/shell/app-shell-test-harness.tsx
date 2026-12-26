@@ -71,6 +71,7 @@ const mocks = vi.hoisted(() => ({
   restoreFile: vi.fn(async (_vaultId: string, path: string) =>
     path.replace(/^Archive\//, ""),
   ),
+  indexVault: vi.fn(async () => 0),
   trashFile: vi.fn(async () => undefined),
   stayOnTop: vi.fn(async (on?: boolean) => on ?? false),
   updateProperties: vi.fn(async () => undefined),
@@ -200,7 +201,7 @@ vi.mock("@/lib/copper", () => ({
       suggestLinks: mocks.suggestLinks,
       notePathByTitle: mocks.notePathByTitle,
       rebuild: async () => 2,
-      indexVault: async () => 0,
+      indexVault: mocks.indexVault,
       notes: async (_vaultId: string, scope: string) => {
         const rows = [
           {
@@ -430,6 +431,7 @@ export function resetAppShellMocks() {
   mocks.saveSession.mockClear();
   mocks.archiveFile.mockClear();
   mocks.restoreFile.mockClear();
+  mocks.indexVault.mockReset();
   mocks.trashFile.mockClear();
   mocks.exportNote.mockReset();
   mocks.exportNote.mockResolvedValue("saved");

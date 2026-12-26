@@ -53,7 +53,11 @@ import { refreshAfterRename, vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 import { flushOpenDocuments } from "@/lib/copper/events";
 import type { RenameResult } from "@/lib/copper/files";
-import { indexMovedFile, indexSavedFile } from "@/lib/copper/index-saved";
+import {
+  indexMovedFile,
+  indexSavedFile,
+  rescanAfterMove,
+} from "@/lib/copper/index-saved";
 import type { SearchHit } from "@/lib/copper/search";
 import { fileName, fileStem } from "@/lib/paths";
 import { outlineDiagram } from "../../../shared/diagram";
@@ -166,23 +170,25 @@ export function useNoteWorkspaceActions({
       current.map((item) => ({ ...item, path: rename(item.path) })),
     );
     renameAssistantPath(from, to);
+    let warning = "";
     if (vaultId) {
       updatePreviewPath({ vaultId, from, to });
       renameSavedPages(vaultId, from, to);
       try {
-        renamePassages(vaultId, from, to);
+        warning = renamePassages(vaultId, from, to);
       } catch {
-        showNotice({
-          text: "Couldn’t move local annotations. They remain under the old name.",
-        });
+        warning = "Couldn’t access local annotations. Check device storage.";
       }
     }
     onPathRenamed?.(from, to);
+    return warning;
   }
 
   const followRestored = useEffectEvent((event: Event) => {
     const { detail } = event as CustomEvent<NoteRestored>;
-    if (detail.vaultId === vaultId) renameSessionPaths(detail.from, detail.to);
+    if (detail.vaultId !== vaultId) return;
+    const warning = renameSessionPaths(detail.from, detail.to);
+    if (warning) showNotice({ text: warning });
   });
   useEffect(() => {
     const listener = (event: Event) => followRestored(event);
@@ -217,7 +223,8 @@ export function useNoteWorkspaceActions({
       return;
     try {
       await flushActiveDocument();
-      await trashWithPassages(vaultId, path);
+      const warning = await trashWithPassages(vaultId, path);
+      if (warning) showNotice({ text: `Moved to Trash. ${warning}` });
       await indexMovedFile(vaultId, path);
       queryClient.removeQueries({ queryKey: ["file", vaultId, path] });
       removeSessionPaths(path);
@@ -246,17 +253,22 @@ export function useNoteWorkspaceActions({
       isMarkdownPath(nextPath) ? nextPath : undefined,
     );
     queryClient.removeQueries({ queryKey: ["file", vaultId, path] });
-    renameSessionPaths(path, nextPath);
+    const warning = renameSessionPaths(path, nextPath);
     await refreshVaultData();
     await refreshAfterRename(queryClient, vaultId, path);
-    reportLinks(path, nextPath, result);
+    reportLinks(path, nextPath, result, warning);
   }
 
   /** Says when a rename changed other notes, and offers to take it back. */
-  function reportLinks(from: string, to: string, result: RenameResult) {
+  function reportLinks(
+    from: string,
+    to: string,
+    result: RenameResult,
+    warning = "",
+  ) {
     const { updated, failed, unchecked } = result;
     const token = result.undo;
-    if (!updated.length && !failed && !unchecked && !token) return;
+    if (!updated.length && !failed && !unchecked && !token && !warning) return;
     const count = (notes: number) =>
       `${notes} ${notes === 1 ? "note" : "notes"}`;
     showNotice({
@@ -265,6 +277,7 @@ export function useNoteWorkspaceActions({
         updated.length ? `Updated links in ${count(updated.length)}.` : "",
         failed ? `Couldn’t update ${count(failed)}.` : "",
         unchecked ? UNCHECKED : "",
+        warning,
       ]
         .filter(Boolean)
         .join(" "),
@@ -285,13 +298,19 @@ export function useNoteWorkspaceActions({
         from,
         { undo: token },
       );
-      await copper.search.indexVault(vaultId);
       queryClient.removeQueries({ queryKey: ["file", vaultId, to] });
-      renameSessionPaths(to, from);
+      const warning = renameSessionPaths(to, from);
+      const searchWarning = await rescanAfterMove(vaultId);
       await refreshVaultData();
       await refreshAfterRename(queryClient, vaultId, to);
       showNotice({
-        text: `Renamed back to “${fileName(from)}”.${failed ? ` Couldn’t restore links in ${failed} notes.` : ""}${unchecked ? ` ${UNCHECKED}` : ""}`,
+        text: [
+          `Renamed back to “${fileName(from)}”.${failed ? ` Couldn’t restore links in ${failed} notes.` : ""}${unchecked ? ` ${UNCHECKED}` : ""}`,
+          warning,
+          searchWarning,
+        ]
+          .filter(Boolean)
+          .join(" "),
       });
     } catch (error) {
       window.alert(operationError("Couldn’t undo the rename", error));
@@ -330,7 +349,8 @@ export function useNoteWorkspaceActions({
         : await copper.files.archive(vaultId, path);
       await indexMovedFile(vaultId, path, nextPath);
       queryClient.removeQueries({ queryKey: ["file", vaultId, path] });
-      renameSessionPaths(path, nextPath);
+      const warning = renameSessionPaths(path, nextPath);
+      if (warning) showNotice({ text: warning });
       await refreshVaultData();
     } catch (error) {
       window.alert(
