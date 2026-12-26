@@ -14,6 +14,7 @@ import {
   type PreviewAction,
 } from "./extensions/link-previews";
 import { requestNoteHeading } from "./note-heading-requests";
+import { PREVIEW_PATH, type PreviewPathChange } from "./preview-path";
 
 function pinnedKey({ preview }: PreviewAction) {
   return JSON.stringify([preview.path, preview.heading]);
@@ -26,7 +27,37 @@ export function PinnedPreviews({
   vaultId: string;
   onOpenToSide: (path: string) => void;
 }) {
-  const [pins, setPins] = useState<PreviewAction[]>([]);
+  const [pins, setPins] = useState<(PreviewAction & { id: string })[]>([]);
+  useEffect(() => {
+    function follow(event: Event) {
+      const {
+        vaultId: owner,
+        from,
+        to,
+      } = (event as CustomEvent<PreviewPathChange>).detail;
+      if (owner !== vaultId) return;
+      setPins((items) =>
+        items.flatMap((pin) => {
+          const old = pin.preview.path;
+          if (old !== from && !old.startsWith(`${from}/`)) return [pin];
+          if (!to) return [];
+          const path = to + old.slice(from.length);
+          return [
+            {
+              ...pin,
+              preview: {
+                ...pin.preview,
+                path,
+                folder: path.split("/").slice(0, -1).join("/"),
+              },
+            },
+          ];
+        }),
+      );
+    }
+    window.addEventListener(PREVIEW_PATH, follow);
+    return () => window.removeEventListener(PREVIEW_PATH, follow);
+  }, [vaultId]);
   function side(preview: LinkPreview) {
     if (preview.heading)
       requestNoteHeading(vaultId, preview.path, preview.heading);
@@ -37,9 +68,10 @@ export function PinnedPreviews({
       const detail = (event as CustomEvent<PreviewAction>).detail;
       if (detail.preview.vaultId !== vaultId) return;
       if (detail.action === "side") return side(detail.preview);
+      const id = crypto.randomUUID();
       setPins((items) => [
         ...items.filter((item) => pinnedKey(item) !== pinnedKey(detail)),
-        detail,
+        { ...detail, id },
       ]);
     }
     window.addEventListener(PREVIEW_ACTION, handle);
@@ -48,10 +80,12 @@ export function PinnedPreviews({
   return createPortal(
     pins.map((pin) => (
       <PinnedPreview
-        key={pinnedKey(pin)}
+        key={pin.id}
         pin={pin}
         side={() => side(pin.preview)}
-        close={() => setPins((items) => items.filter((item) => item !== pin))}
+        close={() =>
+          setPins((items) => items.filter((item) => item.id !== pin.id))
+        }
       />
     )),
     document.body,
@@ -93,7 +127,7 @@ function PinnedPreview({
       observer?.disconnect();
       window.removeEventListener("resize", constrain);
     };
-  }, [pin, preview, place]);
+  }, [pin.left, pin.top, preview.body, place]);
   return (
     <aside
       ref={card}

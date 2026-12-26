@@ -2,7 +2,7 @@ import { queryClient } from "@/app/query-client";
 import { hasDocumentDrafts } from "@/features/editor/document-drafts";
 import { flushDocumentSaves } from "@/features/editor/document-save-queue";
 import { fileKeys } from "@/features/editor/file-keys";
-import { vaultKeys } from "@/features/vault/queries";
+import { invalidateBacklinks, vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 import {
   isJournalStorageDirectory,
@@ -82,6 +82,7 @@ export type FileSystemEvent =
  */
 export async function invalidateVaultNoteQueries(vaultId: string) {
   await Promise.all([
+    invalidateBacklinks(queryClient, vaultId),
     queryClient.invalidateQueries({ queryKey: vaultKeys.tree(vaultId) }),
     queryClient.invalidateQueries({
       queryKey: ["vault", vaultId, "notes"],

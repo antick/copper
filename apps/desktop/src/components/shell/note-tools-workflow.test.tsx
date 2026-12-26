@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it } from "vitest";
 import {
@@ -7,6 +7,8 @@ import {
   resetAppShellMocks,
 } from "@/components/shell/app-shell-test-harness";
 import { showNotice } from "@/components/shell/notice";
+import { previewDom } from "@/features/editor/extensions/link-previews";
+import { takeNoteHeading } from "@/features/editor/note-heading-requests";
 
 const mocks = getAppShellMocks();
 beforeEach(() => {
@@ -45,6 +47,24 @@ it("says how many links a rename changed and takes the rename back", async () =>
   });
   renderShell();
   await user.click(await screen.findByText("Copper MVP"));
+  const tooltip = previewDom(
+    {
+      vaultId: "demo",
+      path: "Inbox/copper.md",
+      title: "Copper",
+      folder: "Inbox",
+      heading: "budget",
+      body: document.createDocumentFragment(),
+    },
+    () => tooltip.remove(),
+  );
+  document.body.append(tooltip);
+  fireEvent.click(within(tooltip).getByText("Pin preview"));
+  const pin = screen.getByLabelText("Pinned preview: Copper");
+  function openPin(path: string) {
+    fireEvent.click(within(pin).getByLabelText("Open to the side"));
+    expect(takeNoteHeading("demo", path)).toBe("budget");
+  }
   await user.click(await screen.findByRole("button", { name: "Rename note" }));
   const title = await screen.findByRole("textbox", { name: "Note title" });
   await user.clear(title);
@@ -55,6 +75,7 @@ it("says how many links a rename changed and takes the rename back", async () =>
   expect(mocks.renameFile).not.toHaveBeenCalled();
   await user.click(screen.getByRole("button", { name: "Confirm changes" }));
   expect(await screen.findByText(/Updated links in 2 notes/)).toBeVisible();
+  openPin("Inbox/Plan.md");
   await user.click(screen.getByRole("button", { name: "Undo" }));
   await waitFor(() =>
     expect(mocks.renameFile).toHaveBeenLastCalledWith(
@@ -65,6 +86,7 @@ it("says how many links a rename changed and takes the rename back", async () =>
     ),
   );
   expect(await screen.findByText("Renamed back to “copper.md”.")).toBeVisible();
+  openPin("Inbox/copper.md");
 });
 
 it("says when a rename could not look for links", async () => {

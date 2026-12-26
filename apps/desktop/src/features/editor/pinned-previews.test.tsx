@@ -10,6 +10,7 @@ import { previewDom } from "./extensions/link-previews";
 import { loadNotePreview } from "./load-note-preview";
 import { takeNoteHeading } from "./note-heading-requests";
 import { PinnedPreviews } from "./pinned-previews";
+import { PREVIEW_PATH } from "./preview-path";
 
 const read = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/copper", () => ({ copper: { properties: { read } } }));
@@ -66,4 +67,51 @@ it("loads and pins the second section and opens that same anchor beside the note
   fireEvent.click(within(pin).getByLabelText("Open to the side"));
   expect(side).toHaveBeenCalledWith("Costs.md");
   expect(takeNoteHeading("v", "Costs.md")).toBe("budget-1");
+});
+
+it("keeps the snapshot and heading through folder moves, rename and undo, then removes trashed pins", () => {
+  const side = vi.fn();
+  render(<PinnedPreviews vaultId="v" onOpenToSide={side} />);
+  const body = document.createDocumentFragment();
+  body.append("Original snapshot");
+  const tooltip = previewDom(
+    {
+      vaultId: "v",
+      path: "Work/Plan.md",
+      folder: "Work",
+      title: "Plan",
+      heading: "costs",
+      body,
+    },
+    () => tooltip.remove(),
+  );
+  document.body.append(tooltip);
+  fireEvent.click(within(tooltip).getByText("Pin preview"));
+  fireEvent.keyDown(screen.getByLabelText("Move preview"), {
+    key: "ArrowRight",
+  });
+  function change(from: string, to?: string, vaultId = "v") {
+    fireEvent(
+      window,
+      new CustomEvent(PREVIEW_PATH, { detail: { vaultId, from, to } }),
+    );
+  }
+  function check(path: string) {
+    const pin = screen.getByLabelText("Pinned preview: Plan");
+    expect(pin).toHaveTextContent("Original snapshot");
+    expect(pin.style.left).toBe("16px");
+    fireEvent.click(within(pin).getByLabelText("Open to the side"));
+    expect(side).toHaveBeenLastCalledWith(path);
+    expect(takeNoteHeading("v", path)).toBe("costs");
+  }
+  change("Work", undefined, "other");
+  change("Wor");
+  change("Work", "Archive/Work");
+  check("Archive/Work/Plan.md");
+  change("Archive/Work/Plan.md", "Archive/Work/Costs.md");
+  check("Archive/Work/Costs.md");
+  change("Archive/Work/Costs.md", "Archive/Work/Plan.md");
+  check("Archive/Work/Plan.md");
+  change("Archive");
+  expect(screen.queryByText("Original snapshot")).toBeNull();
 });

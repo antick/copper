@@ -2,12 +2,16 @@ import { EditorView } from "@codemirror/view";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it } from "vitest";
+import { queryClient } from "@/app/query-client";
 import {
   getAppShellMocks,
   renderShell,
   resetAppShellMocks,
 } from "@/components/shell/app-shell-test-harness";
+import { previewDom } from "@/features/editor/extensions/link-previews";
+import { fileKeys } from "@/features/editor/file-keys";
 import { passageKey, recordAnswer } from "@/features/editor/passage-review";
+import { handleVaultFileSystemEvent } from "@/lib/copper/events";
 
 const mocks = getAppShellMocks();
 beforeEach(resetAppShellMocks);
@@ -434,4 +438,89 @@ it("opens a pending suggestion in a reading pane and accepts it there", async ()
     localStorage.removeItem(key);
     recordAnswer(key, row, "");
   }
+});
+
+it("refreshes an open outline when another pane adds and removes a citation", async () => {
+  const a = "Inbox/quick-thought.md",
+    b = "Projects/architecture.md";
+  mocks.noteText = "## Expenses\n## Other";
+  restore({
+    tabs: [tab(a)],
+    activePath: a,
+    notesSplit: {
+      panes: [{ tabs: [tab(b)], activePath: b }],
+      focusedIndex: 0,
+      sizes: null,
+    },
+  });
+  queryClient.clear();
+  const shell = renderShell({ realEditor: true, client: queryClient });
+  try {
+    const right = await screen.findByRole("region", { name: "Editor 2 of 2" });
+    await within(right).findByRole("navigation", { name: "Note outline" });
+    await waitFor(() =>
+      expect(queryClient.getQueryData(fileKeys.backlinks("demo", b))).toEqual(
+        [],
+      ),
+    );
+    const view = editorView(right);
+    const changed = () =>
+      handleVaultFileSystemEvent("demo", { type: "modified", path: a });
+    mocks.backlinks = [
+      { sourcePath: a, targetRaw: "architecture", targetHeading: "expenses" },
+    ];
+    await changed();
+    expect(
+      await within(right).findByLabelText("1 reference to Expenses"),
+    ).toBeVisible();
+    mocks.backlinks = [];
+    await changed();
+    await waitFor(() =>
+      expect(
+        within(right).queryByLabelText("1 reference to Expenses"),
+      ).toBeNull(),
+    );
+    expect(editorView(right)).toBe(view);
+  } finally {
+    shell.unmount();
+    queryClient.clear();
+  }
+});
+
+it("reuses a visible pinned destination without merging the panes", async () => {
+  const a = "Inbox/quick-thought.md",
+    b = "Projects/architecture.md";
+  mocks.noteText = "## Expenses\n## Other";
+  restore({
+    tabs: [tab(a)],
+    activePath: a,
+    notesSplit: {
+      panes: [{ tabs: [tab(b)], activePath: b }],
+      focusedIndex: 0,
+      sizes: null,
+    },
+  });
+  renderShell({ realEditor: true });
+  const right = await screen.findByRole("region", { name: "Editor 2 of 2" });
+  await waitFor(() => expect(editorView(right)).toBeTruthy());
+  const tooltip = previewDom(
+    {
+      vaultId: "demo",
+      path: b,
+      title: "Architecture",
+      folder: "Projects",
+      heading: "other",
+      body: document.createDocumentFragment(),
+    },
+    () => tooltip.remove(),
+  );
+  document.body.append(tooltip);
+  fireEvent.click(within(tooltip).getByText("Pin preview"));
+  const pin = screen.getByLabelText("Pinned preview: Architecture");
+  fireEvent.click(within(pin).getByLabelText("Open to the side"));
+  expect(right).toBeInTheDocument();
+  expect(right).toHaveAttribute("data-focused", "true");
+  expect(editorView(right).state.selection.main.head).toBe(
+    mocks.noteText.length,
+  );
 });

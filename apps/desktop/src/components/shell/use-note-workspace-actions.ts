@@ -18,6 +18,7 @@ import {
   renamePassages,
   trashWithPassages,
 } from "@/features/editor/passage-review";
+import { updatePreviewPath } from "@/features/editor/preview-path";
 import {
   captureLocation,
   type Location,
@@ -166,6 +167,7 @@ export function useNoteWorkspaceActions({
     );
     renameAssistantPath(from, to);
     if (vaultId) {
+      updatePreviewPath({ vaultId, from, to });
       renameSavedPages(vaultId, from, to);
       try {
         renamePassages(vaultId, from, to);
@@ -189,6 +191,7 @@ export function useNoteWorkspaceActions({
   }, []);
 
   function removeSessionPaths(path: string) {
+    if (vaultId) updatePreviewPath({ vaultId, from: path });
     updateSession({ type: "remove", path });
     setHistory((current) => {
       const next = current.filter(

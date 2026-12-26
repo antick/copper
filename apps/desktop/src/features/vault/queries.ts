@@ -33,15 +33,23 @@ export async function refreshAfterRename(
   ]);
 }
 
+// Any source may add or remove a link to a different open note.
+export function invalidateBacklinks(client: QueryClient, vaultId: string) {
+  return client.invalidateQueries({
+    queryKey: ["file", vaultId],
+    predicate: ({ queryKey }) => queryKey[3] === "backlinks",
+  });
+}
+
 // A full scan also updates Journal entries and read warnings. Invalidate
 // inactive views too, so a quick Vault reopen cannot reuse pre-scan data.
 export async function invalidateIndexedViews(
   client: QueryClient,
   vaultId: string,
 ) {
-  await Promise.all(
-    ["notes", "journal"].map((view) =>
-      client.invalidateQueries({ queryKey: ["vault", vaultId, view] }),
-    ),
-  );
+  await Promise.all([
+    invalidateBacklinks(client, vaultId),
+    client.invalidateQueries({ queryKey: ["vault", vaultId, "notes"] }),
+    client.invalidateQueries({ queryKey: ["vault", vaultId, "journal"] }),
+  ]);
 }

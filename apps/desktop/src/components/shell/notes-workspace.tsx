@@ -580,7 +580,12 @@ export function NotesWorkspace({
         <PinnedPreviews
           key={vaultId}
           vaultId={vaultId}
-          onOpenToSide={(path) => updateSession({ type: "open-to-side", path })}
+          onOpenToSide={(path) => {
+            // A heading jump can already have focused the visible destination.
+            const index = panes.findIndex((pane) => pane.activePath === path);
+            if (index >= 0) updateSession({ type: "focus-pane", index });
+            else updateSession({ type: "open-to-side", path });
+          }}
         />
       )}
       {actions.nameDialog}
