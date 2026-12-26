@@ -4,6 +4,11 @@
 
 ### Added
 
+- [Work across notes](docs/linked-reading.md) with pinned previews, contextual backlinks, Vault search previews, reading positions and colored tab groups.
+- Fold sections and follow numbered equation references in reading mode. Export selected notes in a folder to one HTML document or PDF with linked contents.
+- Save local passage annotations, turn them into tasks and review optional Assistant suggestions across selected notes.
+- Check affected links before a rename or move and undo the latest reviewed rename from its notice.
+
 - Use Focus to run Pomodoro sessions, a stopwatch or a countdown. Start from a note or issue to link the session automatically.
 - Plan time blocks, compare tracked time with task estimates, review weekly totals and optionally include a daily summary in Journal.
 - Enable the global timer shortcut separately for each Vault on each device. Focus history lives in `.copper/focus.json`.

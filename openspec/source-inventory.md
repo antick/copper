@@ -256,3 +256,13 @@ plans distinguishable from implementation evidence.
 - [Commands](../apps/desktop/electron/native/command-line/run.ts), [safe retries](../apps/desktop/electron/native/command-line/receipts.ts), [added command](../apps/desktop/electron/native/command-line/launcher.ts) and [tests](../apps/desktop/electron/native/command-line/run.test.ts)
 - [User guide for the command line](../docs/command-line.md)
 - [Electron acceptance script](../apps/desktop/scripts/test-command-line.mjs)
+
+## Linked reading
+
+- [User guide](../docs/linked-reading.md)
+- [Reading positions](../apps/desktop/src/features/editor/reading-location.ts) and [tests](../apps/desktop/src/features/editor/reading-location.test.ts)
+- [Search previews](../apps/desktop/src/features/search/passage-preview.tsx), [backlink context](../apps/desktop/electron/native/backlinks.ts) and [pinned references](../apps/desktop/src/features/editor/pinned-previews.tsx)
+- [Tab groups](../apps/desktop/shared/tab-group.ts) and [session tests](../apps/desktop/src/features/tabs/session-reducer.test.ts)
+- [Folding](../apps/desktop/src/reader/sections.ts), [equation references](../apps/desktop/src/reader/equations.ts) and [reader tests](../apps/desktop/src/reader/reader.test.tsx)
+- [Annotations](../apps/desktop/src/features/editor/passage-notes.ts), [review](../apps/desktop/src/features/editor/passage-review.ts) and [tests](../apps/desktop/src/features/editor/passage-notes.test.tsx)
+- [Rename review and undo](../apps/desktop/electron/native/rename.ts), [tests](../apps/desktop/electron/native/rename.test.ts) and [folder export](../apps/desktop/src/features/export/folder-export-dialog.tsx)
