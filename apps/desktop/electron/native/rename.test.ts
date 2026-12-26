@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
+import { MAX_SUPPORTED_FILE_SIZE } from "./constants";
 import { isIndexReady, openIndex } from "./index/db";
 import { indexVault } from "./index/indexer";
 import { previewRename, renameWithLinks, undoRename } from "./rename";
@@ -143,4 +144,49 @@ it("reviews board cards and PDF companion properties and restores their exact te
   undoRename(root, db, "new.pdf", "book.pdf", result.undo ?? "");
   expect(fs.readFileSync(path.join(root, "reading.md"), "utf8")).toBe(note);
   expect(fs.readFileSync(path.join(root, "board.canvas"), "utf8")).toBe(board);
+});
+
+it("warns about an unreadable board even when no edits are found", () => {
+  fs.writeFileSync(path.join(root, "broken.canvas"), "{");
+  const preview = previewRename(root, db, "a.md", "new.md");
+  expect(preview).toMatchObject({ unchecked: true, updated: [] });
+  const result = renameWithLinks(root, db, "a.md", "new.md", preview.review);
+  expect(result).toMatchObject({ unchecked: true, updated: [] });
+  expect(fs.readFileSync(path.join(root, "broken.canvas"), "utf8")).toBe("{");
+});
+
+it("warns about an unreadable companion and still updates healthy companions", () => {
+  const note = "---\ntype: library-item\nsource: book.pdf\n---\n";
+  // The index can read the properties, but the editor requires valid UTF-8.
+  const broken = Buffer.concat([Buffer.from(note), Buffer.from([0xff])]);
+  fs.writeFileSync(path.join(root, "book.pdf"), "%PDF-1.4");
+  fs.writeFileSync(path.join(root, "broken.md"), broken);
+  fs.writeFileSync(path.join(root, "reading.md"), note);
+  const preview = previewRename(root, db, "book.pdf", "new.pdf");
+  expect(preview).toMatchObject({ unchecked: true, updated: ["reading.md"] });
+  const result = renameWithLinks(
+    root,
+    db,
+    "book.pdf",
+    "new.pdf",
+    preview.review,
+  );
+  expect(result).toMatchObject({ unchecked: true, updated: ["reading.md"] });
+  expect(fs.readFileSync(path.join(root, "reading.md"), "utf8")).toContain(
+    "new.pdf",
+  );
+  expect(fs.readFileSync(path.join(root, "broken.md"))).toEqual(broken);
+});
+
+it("requires a new review when an oversized board prevents inspection", () => {
+  const { review } = previewRename(root, db, "b.md", "c.md");
+  const board = path.join(root, "large.canvas");
+  fs.writeFileSync(board, "");
+  fs.truncateSync(board, MAX_SUPPORTED_FILE_SIZE + 1);
+  expect(() => renameWithLinks(root, db, "b.md", "c.md", review)).toThrow(
+    /changed/,
+  );
+  expect(link()).toBe("See [[b]]");
+  const preview = previewRename(root, db, "b.md", "c.md");
+  expect(preview).toMatchObject({ unchecked: true, updated: ["a.md"] });
 });

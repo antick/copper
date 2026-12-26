@@ -62,6 +62,11 @@ export interface LinkEdit {
   hash: string;
 }
 
+export interface LinkPreview {
+  edits: LinkEdit[];
+  unchecked: boolean;
+}
+
 export interface LinkRename {
   /** Vault paths of the notes that changed. */
   updated: string[];

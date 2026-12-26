@@ -15,7 +15,7 @@ import { updateProperties, withProperties } from "../files/properties";
 import { readFile, saveFile } from "../files/service";
 import { openIndex } from "../index/db";
 import { indexFilePath, indexSavedFile } from "../index/indexer";
-import type { LinkEdit } from "../note-links";
+import type { LinkPreview } from "../note-links";
 import { resolveInVault, toPosix } from "../path";
 
 export const LIBRARY_ITEM_TYPE = "library-item";
@@ -318,7 +318,7 @@ export function followLibraryRename(
   dbPath: string,
   fromInput: string,
   to: string,
-  preview?: LinkEdit[],
+  preview?: LinkPreview,
 ): void {
   const from = toPosix(fromInput);
   const moved = (value: string) =>
@@ -331,6 +331,7 @@ export function followLibraryRename(
   try {
     rows = libraryNotes(dbPath);
   } catch {
+    if (preview) preview.unchecked = true;
     return;
   }
   for (const row of rows) {
@@ -343,7 +344,7 @@ export function followLibraryRename(
         continue;
       }
       // The ordinary link pass may already have changed this companion note.
-      const previous = preview.find((edit) => edit.source === note.from);
+      const previous = preview.edits.find((edit) => edit.source === note.from);
       const [contents, revision] = readFile(root, note.from);
       let next = previous?.next ?? contents;
       if (pdf.from !== pdf.to) next = withProperties(next, { source: pdf.to });
@@ -354,7 +355,7 @@ export function followLibraryRename(
       );
       if (previous) previous.next = next;
       else if (next !== contents)
-        preview.push({
+        preview.edits.push({
           source: note.from,
           place: note.to,
           contents,
@@ -362,7 +363,7 @@ export function followLibraryRename(
           hash: revision.hash,
         });
     } catch {
-      // Broken frontmatter or a missing note must not block the others.
+      if (preview) preview.unchecked = true;
     }
   }
 }

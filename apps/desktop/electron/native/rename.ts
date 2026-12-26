@@ -8,7 +8,12 @@ import { readFile, renamePath, saveFile } from "./files/service";
 import { isIndexReady } from "./index/db";
 import { refreshVaultIndex } from "./index/indexer";
 import { followLibraryRename } from "./library/library";
-import { followLinkRename, type LinkEdit, type LinkRename } from "./note-links";
+import {
+  followLinkRename,
+  type LinkEdit,
+  type LinkPreview,
+  type LinkRename,
+} from "./note-links";
 import { normalizeRelative, resolveInVault } from "./path";
 
 export interface RenameResult extends LinkRename {
@@ -57,24 +62,23 @@ function plan(
   to: string,
   refresh: boolean,
 ) {
-  const edits: LinkEdit[] = [];
-  let unchecked = false;
+  const preview: LinkPreview = { edits: [], unchecked: false };
   let failed = 0;
   try {
     if (refresh || !isIndexReady(dbPath)) refreshVaultIndex(dbPath, root);
     failed = followLinkRename(root, dbPath, from, to, (edit) =>
-      edits.push(edit),
+      preview.edits.push(edit),
     ).failed;
   } catch {
-    unchecked = true;
+    preview.unchecked = true;
   }
   try {
-    followLibraryRename(root, dbPath, from, to, edits);
-    followBoardRename(root, from, to, edits);
+    followLibraryRename(root, dbPath, from, to, preview);
+    followBoardRename(root, from, to, preview);
   } catch {
-    unchecked = true;
+    preview.unchecked = true;
   }
-  return { edits, unchecked, failed };
+  return { ...preview, failed };
 }
 
 function reviewKey(
