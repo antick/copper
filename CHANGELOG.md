@@ -75,6 +75,7 @@
 
 ### Fixed
 
+- HTML and PDF exports follow local links by heading name, including names with spaces. Headings named FN1 or FNREF1 no longer interfere with footnote links or outline navigation.
 - Copy link to this heading keeps the selected occurrence in the editor. Local Markdown links in reading mode reveal folded destinations by heading name.
 - Heading links now follow the first matching visible name, including linked text. Display equations followed by dividers no longer appear as headings or displace backlink sections.
 - Reader search finds table headers, ignores Copy buttons and leaves the Vault search shortcut available. Copied heading links now handle inline math consistently. Assistant review skips passages changed or removed while waiting.
