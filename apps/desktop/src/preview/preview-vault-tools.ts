@@ -172,8 +172,10 @@ export function dispatchPreviewTool(
         favorites: ["Data/writing.md"],
       };
     case "note_opened":
+    case "append_recording":
+    case "end_recording":
       return null;
-    case "save_recording":
+    case "start_recording":
       return `attachments/${String(args.name)}.webm`;
     case "export_calendars":
     case "export_settings":

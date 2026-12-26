@@ -285,19 +285,25 @@ export const exportSite = (
   pages: { path: string; html: string }[],
 ) => copperInvoke<string | null>("export_site", { name, pages });
 
-/** Saves a recording as an attachment and returns its Vault path. */
-export const saveRecording = (
+/** Saves the first sound of a recording as an attachment. Returns its Vault path. */
+export const startRecording = (
   vaultId: string,
   attachmentFolder: string,
   name: string,
   data: string,
 ) =>
-  copperInvoke<string>("save_recording", {
+  copperInvoke<string>("start_recording", {
     vaultId,
     attachmentFolder,
     name,
     data,
   });
+
+export const appendRecording = (vaultId: string, path: string, data: string) =>
+  copperInvoke<null>("append_recording", { vaultId, path, data });
+/** Ends a recording. Without `keep`, its file is removed. */
+export const endRecording = (vaultId: string, path: string, keep: boolean) =>
+  copperInvoke<null>("end_recording", { vaultId, path, keep });
 
 /** Keeps the note in the recent notes of the Dock and the taskbar. */
 export const noteOpened = (vaultId: string, path: string) =>

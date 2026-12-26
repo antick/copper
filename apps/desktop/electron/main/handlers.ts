@@ -95,7 +95,11 @@ import {
 import { suggestParagraphs } from "../native/paragraphs";
 import { searchPassages } from "../native/passage-search";
 import { resolveInVault } from "../native/path";
-import { saveRecording } from "../native/recordings";
+import {
+  appendRecording,
+  endRecording,
+  startRecording,
+} from "../native/recordings";
 import { previewRename, renameWithLinks, undoRename } from "../native/rename";
 import { renameProperty } from "../native/rename-property";
 import { notePathByTitle, notesInFolder, searchNotes } from "../native/search";
@@ -737,13 +741,21 @@ export async function handleCommand(
       return checkVault(vaultRoot(str("vaultId")));
     case "has_other_settings":
       return hasOtherSettings(vaultRoot(str("vaultId")));
-    case "save_recording":
-      return saveRecording(
+    case "start_recording":
+      return startRecording(
+        str("vaultId"),
         vaultRoot(str("vaultId")),
         str("attachmentFolder"),
         str("name"),
         str("data"),
       );
+    // The last sound can come after the Vault has closed.
+    case "append_recording":
+      appendRecording(str("vaultId"), str("path"), str("data"));
+      return null;
+    case "end_recording":
+      endRecording(str("vaultId"), str("path"), args.keep === true);
+      return null;
     case "note_opened":
       vaultRoot(str("vaultId"));
       rememberNote(str("vaultId"), str("path"));

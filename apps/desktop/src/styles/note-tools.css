@@ -634,7 +634,7 @@ button.copper-source-reference {
   position: absolute;
   /* A running recording is always in reach. */
   z-index: 200;
-  bottom: 74px;
+  bottom: calc(var(--status-height) + 66px);
   left: 50%;
   display: flex;
   align-items: center;
@@ -650,6 +650,13 @@ button.copper-source-reference {
 }
 .copper-recording > svg[data-live] {
   color: var(--destructive);
+}
+.copper-recording-note {
+  overflow: hidden;
+  max-width: 180px;
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .copper-recording [role="timer"] {
   min-width: 44px;

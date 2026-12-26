@@ -77,7 +77,7 @@ import { takeReview } from "@/features/editor/passage-review";
 import { usePrivateMode } from "@/features/editor/private-mode";
 import { QuietBar } from "@/features/editor/quiet-bar";
 import { useQuietMode } from "@/features/editor/quiet-mode";
-import { RecordingBar } from "@/features/editor/recording-bar";
+import { RecordingTarget } from "@/features/editor/recording-bar";
 import { RewriteCard } from "@/features/editor/rewrite-card";
 import { SelectionBar } from "@/features/editor/selection-bar";
 import { SidePreview, useSidePreview } from "@/features/editor/side-preview";
@@ -950,9 +950,12 @@ export function CopperEditor({
       {view && !reading && fileKind === "markdown" ? (
         <>
           {focused ? <FormulaEditor view={view} /> : null}
-          {focused ? (
-            <RecordingBar vaultId={vaultId} path={path} view={view} />
-          ) : null}
+          <RecordingTarget
+            vaultId={vaultId}
+            path={path}
+            view={view}
+            focused={focused}
+          />
           {focused ? (
             <NoteCheck
               view={view}

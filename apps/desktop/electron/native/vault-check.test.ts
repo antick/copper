@@ -3,7 +3,6 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { cardFacts, parseFactCard } from "../../shared/fact-card";
-import { saveRecording } from "./recordings";
 import { checkVault, foundSettings, hasOtherSettings } from "./vault-check";
 
 let root = "";
@@ -72,20 +71,6 @@ it("reads the settings of another app and leaves out what it can't use", () => {
   );
   put(".obsidian/app.json", "{");
   expect(() => checkVault(root)).not.toThrow();
-});
-
-it("saves recordings only when they are sound", () => {
-  const webm = Buffer.concat([
-    Buffer.from([0x1a, 0x45, 0xdf, 0xa3]),
-    Buffer.alloc(20),
-  ]).toString("base64");
-  expect(saveRecording(root, "attachments", "Recording 1", webm)).toBe(
-    "attachments/Recording 1.webm",
-  );
-  const text = Buffer.from("#!/bin/sh evil").toString("base64");
-  expect(() => saveRecording(root, "a", "x", text)).toThrow(/not a recording/);
-  expect(() => saveRecording(root, "a", "../x", webm)).toThrow(/name/);
-  expect(() => saveRecording(root, "../a", "x", webm)).toThrow();
 });
 
 it("chooses the facts of a card", () => {

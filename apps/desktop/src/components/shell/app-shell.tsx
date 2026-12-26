@@ -36,6 +36,7 @@ import { loadRates } from "@/features/calculations/rates";
 import { CalendarWorkspace } from "@/features/calendar/calendar-workspace";
 import { followMarks } from "@/features/editor/note-marks";
 import { setQuietMode, useQuietMode } from "@/features/editor/quiet-mode";
+import { RecordingBar } from "@/features/editor/recording-bar";
 import { ExportDialogHost } from "@/features/export/export-dialog";
 import { useVaultTree } from "@/features/file-tree/queries";
 import {
@@ -1240,6 +1241,7 @@ export function AppShell({
           setSettingsOpen(true);
         }}
       />
+      {vaultId ? <RecordingBar vaultId={vaultId} /> : null}
       <NoticeBar />
     </div>
   );
