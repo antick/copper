@@ -36,7 +36,8 @@ function copy(event: ClipboardEvent, view: EditorView, cut: boolean) {
     !render ||
     selection.main.empty ||
     selection.ranges.length > 1 ||
-    event.target !== view.contentDOM
+    // The browser names the line that was selected, not the editor.
+    (event.target as Element).closest?.("[contenteditable]") !== view.contentDOM
   )
     return false;
   const { from, to } = selection.main;

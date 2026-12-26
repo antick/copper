@@ -1,5 +1,6 @@
 import type { Box } from "@/features/boards/board-guides";
 import type { Stroke } from "@/features/boards/json-canvas";
+import { withPictureData } from "@/lib/picture-data";
 
 const MARGIN = 40;
 /** Larger pictures can't be drawn or are refused by other apps. */
@@ -76,6 +77,7 @@ export async function boardPicture(
   const viewport = frame.querySelector<HTMLElement>(".react-flow__viewport");
   if (!viewport) throw new Error("The board is not ready yet.");
   const { toBlob, toSvg } = await import("html-to-image");
+  const { missing, restore: restorePictures } = withPictureData(viewport);
   const largest = Math.max(area.width, area.height);
   const scale = format === "png" ? Math.min(2, MAX_SIDE / largest) : 1;
   const options = {
@@ -92,6 +94,7 @@ export async function boardPicture(
       transform: `translate(${-area.x}px, ${-area.y}px) scale(1)`,
     },
     filter: (node: Node) =>
+      !missing.has(node) &&
       !(
         node instanceof Element &&
         HIDDEN.some((name) => node.classList.contains(name))
@@ -109,6 +112,7 @@ export async function boardPicture(
     return new Blob([decodeURIComponent(text)], { type: "image/svg+xml" });
   } finally {
     restore();
+    restorePictures();
   }
 }
 

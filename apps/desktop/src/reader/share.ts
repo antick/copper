@@ -1,3 +1,4 @@
+import { pictureData, withPictureData } from "../lib/picture-data";
 import type { ExportFormat } from "./export-document";
 
 function download(name: string, blob: Blob) {
@@ -21,6 +22,14 @@ export async function share(
   if (action === "Save PDF") return window.print();
   const base = name.replace(/\.(md|markdown)$/i, "");
   const copy = article.cloneNode(true) as HTMLElement;
+  // A copy is not loaded, so its pictures come from the ones on screen.
+  const shown = article.querySelectorAll("img");
+  copy.querySelectorAll("img").forEach((picture, index) => {
+    if (!picture.src.startsWith("blob:")) return;
+    const data = pictureData(shown[index]);
+    if (data) picture.src = data;
+    else picture.removeAttribute("src");
+  });
   for (const answer of copy.querySelectorAll(".calc-answer"))
     answer.replaceWith(` = ${answer.textContent}`);
   for (const extra of copy.querySelectorAll(
@@ -33,15 +42,6 @@ export async function share(
     section.replaceWith(...section.childNodes);
   for (const img of copy.querySelectorAll("img")) {
     img.removeAttribute("data-local");
-    if (img.src.startsWith("blob:")) {
-      const bytes = await (await fetch(img.src)).blob();
-      img.src = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.onerror = reject;
-        reader.readAsDataURL(bytes);
-      });
-    }
   }
   const html = copy.innerHTML;
   const plain = copy.textContent ?? "";
@@ -76,16 +76,18 @@ export async function share(
       return window.print();
     default: {
       const { toBlob } = await import("html-to-image");
+      const { missing, restore } = withPictureData(article);
       const blob = await toBlob(article, {
         backgroundColor:
           getComputedStyle(article).getPropertyValue("--editor-bg"),
         filter: (n) =>
+          !missing.has(n) &&
           (n.nodeName !== "BUTTON" ||
             (n as Element).classList.contains("calc-answer")) &&
           !(n instanceof HTMLElement && n.classList.contains("diagram-tools")),
         pixelRatio: 1,
         skipFonts: true,
-      });
+      }).finally(restore);
       if (!blob) throw Error("Image export failed");
       if (action === "Image")
         return navigator.clipboard.write([

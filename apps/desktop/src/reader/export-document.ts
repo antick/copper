@@ -7,6 +7,7 @@ import {
   embedTarget,
   notePart,
 } from "../features/embeds/note-part";
+import { pictureData } from "../lib/picture-data";
 import { renderDocument } from "./render";
 
 export type ExportFormat = "pdf" | "html";
@@ -36,9 +37,10 @@ async function embeddableImage(url: string | undefined) {
   if (!url) return undefined;
   if (url.startsWith("data:image/")) return url;
   if (!url.startsWith("blob:")) return undefined;
-  const blob = await (await fetch(url)).blob();
-  if (!blob.type.startsWith("image/")) return undefined;
-  return `data:${blob.type};base64,${bytesToBase64(new Uint8Array(await blob.arrayBuffer()))}`;
+  const picture = new Image();
+  picture.src = url;
+  await picture.decode();
+  return pictureData(picture) ?? undefined;
 }
 
 function escapeHtml(text: string) {

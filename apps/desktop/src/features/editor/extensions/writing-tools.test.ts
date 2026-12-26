@@ -48,7 +48,8 @@ it("copies Markdown with formatted text and pastes the Markdown back", async () 
   const editor = edit(source);
   editor.dispatch({ selection: { anchor: 0, head: source.length } });
   const { event, store } = clipboardEvent("copy");
-  editor.contentDOM.dispatchEvent(event);
+  // Browsers send the event to the line where the selection starts.
+  editor.contentDOM.querySelector(".cm-line")?.dispatchEvent(event);
   expect(event.defaultPrevented).toBe(true);
   expect(store.get("text/plain")).toBe(source);
   expect(store.get("text/html")).toMatch(/<h1>Plan<\/h1>/);
