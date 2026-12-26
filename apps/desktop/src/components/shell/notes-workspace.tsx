@@ -19,6 +19,7 @@ import { BoardPane } from "@/features/boards/board-pane";
 import { CopperEditor } from "@/features/editor/copper-editor";
 import { DocumentRecoveryBanner } from "@/features/editor/document-recovery-banner";
 import { ImageViewer } from "@/features/editor/image-viewer";
+import { PinnedPreviews } from "@/features/editor/pinned-previews";
 import type { NoteExportFormat } from "@/features/export/note-export";
 import {
   EXPORT_NOTE_EVENT,
@@ -575,6 +576,13 @@ export function NotesWorkspace({
           ))}
         </div>
       </div>
+      {vaultId && (
+        <PinnedPreviews
+          key={vaultId}
+          vaultId={vaultId}
+          onOpenToSide={(path) => updateSession({ type: "open-to-side", path })}
+        />
+      )}
       {actions.nameDialog}
       {!filled && activeIsMarkdown && !session.rightCollapsed ? (
         <>

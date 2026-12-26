@@ -57,6 +57,9 @@ export async function loadNotePreview(
   if (!fragment.textContent?.trim())
     fragment.replaceChildren("This note is empty.");
   return {
+    vaultId,
+    path,
+    heading,
     title,
     folder: path.split("/").slice(0, -1).join("/"),
     body: fragment,
