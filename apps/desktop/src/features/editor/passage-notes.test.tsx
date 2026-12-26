@@ -403,3 +403,22 @@ it("keeps highlights and suggestions on their sections through reader reorder an
   expect(view.state.field(passages)).toEqual(rows);
   ui.dispose();
 });
+
+it("warns about damaged annotations and keeps valid notes selectable", () => {
+  setAssistantReady(true);
+  const valid = setup("add", "a", "Valid.md");
+  save("Improve this");
+  valid.dispose();
+  localStorage.setItem(passageKey("a", "Broken.md"), "{");
+  localStorage.setItem(passageKey("a", "Invalid.md"), "[{}]");
+  const current = setup("list");
+  const warning = screen.getByRole("alert");
+  expect(warning).toHaveTextContent("Broken.md");
+  expect(warning).toHaveTextContent("Invalid.md");
+  const option = screen.getByLabelText(/Valid.md/);
+  expect(option).not.toBeChecked();
+  fireEvent.click(option);
+  expect(screen.getByText("Review with AI (1)")).toBeEnabled();
+  expect(localStorage.getItem(passageKey("a", "Broken.md"))).toBe("{");
+  current.dispose();
+});

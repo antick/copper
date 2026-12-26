@@ -102,13 +102,24 @@ export function renamePassages(vaultId: string, from: string, to: string) {
 }
 
 export function otherNotes(vaultId: string, current: string) {
-  return annotatedPaths(vaultId)
-    .filter((path) => path !== current)
-    .map((path) => {
-      const key = passageKey(vaultId, path);
+  const others = [];
+  const unreadable: string[] = [];
+  for (const path of annotatedPaths(vaultId)) {
+    if (path === current) continue;
+    const key = passageKey(vaultId, path);
+    try {
       const rows = loadPassages(localStorage.getItem(key));
-      return { path, key, rows };
-    });
+      others.push({ path, key, rows });
+    } catch {
+      unreadable.push(path);
+    }
+  }
+  return {
+    others,
+    warning: unreadable.length
+      ? `Couldn’t read annotations for ${unreadable.join(", ")}.`
+      : "",
+  };
 }
 
 export async function checkedPassages(

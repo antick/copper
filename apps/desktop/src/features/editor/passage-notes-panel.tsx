@@ -73,11 +73,14 @@ function Review({
   const input = useRef<HTMLTextAreaElement>(null);
   const key = passageKey(vaultId, path);
   const [, refresh] = useReducer((value: number) => value + 1, 0);
-  const [others] = useState(() => {
+  const [{ others, warning }] = useState(() => {
     try {
-      return openNote ? otherNotes(vaultId, path) : [];
+      return openNote ? otherNotes(vaultId, path) : { others: [], warning: "" };
     } catch {
-      return [];
+      return {
+        others: [],
+        warning: "Couldn’t list annotations on this device.",
+      };
     }
   });
   const [selected, setSelected] = useState([path]);
@@ -265,6 +268,7 @@ function Review({
           </form>
         ) : (
           <>
+            {warning && <p role="alert">{warning}</p>}
             {!rows.length ? (
               <p>
                 Select a passage and choose Annotate selection from the context
