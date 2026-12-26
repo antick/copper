@@ -99,6 +99,11 @@ Vault search SHALL list the matches of a note with their heading and line, and S
 - **WHEN** a note contains the word on three lines
 - **THEN** three results are shown below the note, and the rest behind a count when there are many
 
+#### Scenario: More matches than fit
+
+- **WHEN** the user chooses the count of a note with very many matches
+- **THEN** its other matches are listed, and a count that opens the note says how many are still left out
+
 ### Requirement: Words on boards
 
 Vault search SHALL find the text of cards, groups and arrows on boards and open the board.
