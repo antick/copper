@@ -125,19 +125,21 @@ it("follows copied ids and exact heading names without matching earlier prefixes
   }
 });
 
-it.each(["## [Budget][price]", "> ## Budget", "Budget\n------"])(
-  "follows both copied IDs after %s",
-  (first) => {
-    const { container } = read(`${first}\n\n## Budget\n\n[price]: prices.md`);
-    const headings = container.querySelectorAll("article h2");
-    expect([...headings].map((h) => h.id)).toEqual(["budget", "budget-1"]);
-    for (const heading of headings) {
-      heading.scrollIntoView = vi.fn();
-      requestNoteHeading("v", "test.md", heading.id);
-      expect(heading.scrollIntoView).toHaveBeenCalledOnce();
-    }
-  },
-);
+it.each([
+  "## Budget:rocket:",
+  "## [Budget][price]",
+  "> ## Budget",
+  "Budget\n------",
+])("follows both copied IDs after %s", (first) => {
+  const { container } = read(`${first}\n\n## Budget\n\n[price]: prices.md`);
+  const headings = container.querySelectorAll("article h2");
+  expect([...headings].map((h) => h.id)).toEqual(["budget", "budget-1"]);
+  for (const heading of headings) {
+    heading.scrollIntoView = vi.fn();
+    requestNoteHeading("v", "test.md", heading.id);
+    expect(heading.scrollIntoView).toHaveBeenCalledOnce();
+  }
+});
 
 it("keeps board columns out of section IDs and named jumps", () => {
   const { container } = read(

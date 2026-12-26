@@ -113,16 +113,17 @@ describe("templates", () => {
 });
 
 describe("headings", () => {
-  it.each(["> ## Budget\n> Previous estimate", "Budget\n======"])(
-    "counts %s before the next section",
-    (first) => {
-      const source = `${first}\n\n## Budget\nCurrent estimate`;
-      const { state } = editor(source);
-      expect(findHeading(state, "budget-1")?.from).toBe(
-        source.lastIndexOf("## Budget"),
-      );
-    },
-  );
+  it.each([
+    "## Budget:rocket:",
+    "> ## Budget\n> Previous estimate",
+    "Budget\n======",
+  ])("counts %s before the next section", (first) => {
+    const source = `${first}\n\n## Budget\nCurrent estimate`;
+    const { state } = editor(source);
+    expect(findHeading(state, "budget-1")?.from).toBe(
+      source.lastIndexOf("## Budget"),
+    );
+  });
   it("counts multiline Setext headings using the rendered line break", () => {
     const { state } = editor("Annual\nBudget\n======\n\n## Annual Budget");
     expect(findHeading(state, "annual-budget-1")?.from).toBe(

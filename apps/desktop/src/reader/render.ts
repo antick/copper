@@ -6,12 +6,9 @@ import { full } from "markdown-it-emoji";
 import footnote from "markdown-it-footnote";
 import { calloutHead } from "../../shared/callout";
 import { wantsDropCap } from "../../shared/drop-cap";
+import { BOARD_COLUMN, parseNote } from "../../shared/heading-blocks";
 import { imageAlt } from "../../shared/image-size";
-import {
-  BOARD_COLUMN,
-  headingId,
-  parseNote,
-} from "../features/editor/heading-resolver";
+import { headingId } from "../features/editor/heading-resolver";
 import { equationLabels, numberEquations } from "./equations";
 import "katex/dist/katex.min.css";
 

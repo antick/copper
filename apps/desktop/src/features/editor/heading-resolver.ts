@@ -1,62 +1,16 @@
 import MarkdownIt from "markdown-it";
-import { findBoards, withoutBoardMarks } from "../../../shared/task-board";
+import { full } from "markdown-it-emoji";
+import { headingBlocks } from "../../../shared/heading-blocks";
 
-const markdown = new MarkdownIt();
-const blocks = new MarkdownIt().disable("inline");
-
-export const BOARD_COLUMN = "data-board-column";
-
-/**
- * Empties the lines of a note's properties, which would read as a heading.
- * The lines stay, so the ones below keep their numbers.
- */
-function withoutProperties(source: string): string {
-  const block = /^---\r?\n[\s\S]*?\r?\n---[ \t]*(?=\r?\n|$)/.exec(source)?.[0];
-  // Without a property inside, the lines are dividers around text.
-  if (!block || !/\n[\w"'-][^\n:]*:(?:\s|$)/.test(block)) return source;
-  return "\n".repeat(block.split("\n").length - 1) + source.slice(block.length);
-}
-
-/** Reads a note. Headings that are columns of a task board are marked. */
-export function parseNote(
-  parser: typeof markdown,
-  source: string,
-  env: Record<string, unknown>,
-) {
-  const text = withoutProperties(source);
-  const boards = findBoards(text.split("\n"));
-  const tokens = parser.parse(withoutBoardMarks(text), env);
-  for (const token of tokens) {
-    const line = token.map?.[0] ?? -1;
-    if (
-      token.type === "heading_open" &&
-      boards.some(({ start, end }) => start < line && line < end)
-    )
-      token.attrSet(BOARD_COLUMN, "");
-  }
-  return tokens;
-}
+const markdown = new MarkdownIt().use(full);
 
 /** Scan blocks once so even later link definitions are available to heading labels. */
 export function markdownHeadings(source: string) {
   const env = {};
-  const tokens = parseNote(blocks, source, env);
   const ids = new Set<string>();
-  return tokens.flatMap((token, index) => {
-    if (token.type !== "heading_open" || !token.map) return [];
-    const text = tokens[index + 1].content;
-    const label = visibleLabel(text, env);
-    const column = token.attrGet(BOARD_COLUMN) !== null;
-    return [
-      {
-        line: token.map[0],
-        level: Number(token.tag[1]),
-        text,
-        label,
-        id: column ? null : headingId(label, ids),
-        title: !column && index === 0 && token.tag === "h1",
-      },
-    ];
+  return headingBlocks(source, env).map(({ column, ...heading }) => {
+    const label = visibleLabel(heading.text, env);
+    return { ...heading, label, id: column ? null : headingId(label, ids) };
   });
 }
 
@@ -66,7 +20,9 @@ function visibleLabel(source: string, env: Record<string, unknown>) {
   return tokens
     .map(({ type, content }) => {
       if (type === "softbreak" || type === "hardbreak") return "\n";
-      return type === "text" || type === "code_inline" ? content : "";
+      return type === "text" || type === "code_inline" || type === "emoji"
+        ? content
+        : "";
     })
     .join("");
 }
