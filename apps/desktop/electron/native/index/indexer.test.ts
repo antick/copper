@@ -269,18 +269,23 @@ describe("createLinkResolver", () => {
     if (!cleaned) return undefined;
     const lower = cleaned.toLowerCase();
     const sorted = [...files].sort((a, b) => a.path.localeCompare(b.path));
-    const candidates = /\.(md|markdown)$/.test(lower)
-      ? [lower]
-      : [`${lower}.md`, `${lower}.markdown`];
-    for (const name of candidates) {
-      const exact = sorted.find((file) => file.path.toLowerCase() === name);
-      if (exact) return exact.path;
-    }
-    for (const name of candidates) {
-      const suffix = sorted.find((file) =>
-        file.path.toLowerCase().endsWith(`/${name}`),
-      );
-      if (suffix) return suffix.path;
+    const candidates = /\.(md|markdown)$/i.test(cleaned)
+      ? [cleaned]
+      : [`${cleaned}.md`, `${cleaned}.markdown`];
+    for (const full of [true, false]) {
+      for (const sensitive of [true, false]) {
+        const normalize = (value: string) =>
+          sensitive ? value : value.toLowerCase();
+        for (const candidate of candidates) {
+          const name = normalize(candidate);
+          const match = sorted.find(({ path }) =>
+            full
+              ? normalize(path) === name
+              : normalize(path).endsWith(`/${name}`),
+          );
+          if (match) return match.path;
+        }
+      }
     }
     return (
       sorted.find(
@@ -288,6 +293,23 @@ describe("createLinkResolver", () => {
       ) ?? sorted.find((file) => file.title.toLowerCase() === lower)
     )?.path;
   }
+
+  it("keeps differently cased paths distinct before falling back", () => {
+    const resolve = createLinkResolver(
+      ["Work/Plan.md", "Work/plan.md", "A/Work/PLAN.md"].map((path) => ({
+        path,
+        title: "Budget",
+      })),
+    );
+    expect(resolve("Work/Plan.md#Budget")).toBe("Work/Plan.md");
+    expect(resolve("Work/plan.md#Budget")).toBe("Work/plan.md");
+    expect(resolve("Work/Plan")).toBe("Work/Plan.md");
+    expect(resolve("Work/plan")).toBe("Work/plan.md");
+    expect(resolve("Plan")).toBe("Work/Plan.md");
+    expect(resolve("plan")).toBe("Work/plan.md");
+    expect(resolve("PLAN")).toBe("A/Work/PLAN.md");
+    expect(resolve("Work/PLAN")).toMatch(/^Work\/[Pp]lan\.md$/);
+  });
 
   it("matches the linear scan for every precedence rule", () => {
     const files = [

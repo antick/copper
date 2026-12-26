@@ -6,7 +6,7 @@ import { backlinksFor } from "./backlinks";
 import { indexVault } from "./index/indexer";
 import { suggestLinks } from "./link-suggestions";
 import { noteRecords } from "./note-records";
-import { previewRename, renameWithLinks } from "./rename";
+import { previewRename, renameWithLinks, undoRename } from "./rename";
 import { notesInFolder, searchNotes } from "./search";
 
 let root: string;
@@ -296,5 +296,38 @@ it.each(["Plan", "Work/Plan"])(
     expect(read("Source.md")).toBe(source.replace("Plan", "Roadmap"));
     expect(backlinksFor(db, next)).toMatchObject([{ targetHeading: "Budget" }]);
     expect(backlinksFor(db, nested)).toEqual([]);
+  },
+);
+
+it.for(["Work/Plan.md", "Work/plan.md"])(
+  "renames and undoes only the references to %s",
+  (from, { skip }) => {
+    const upper = "Work/Plan.md";
+    const lower = "Work/plan.md";
+    const other = from === upper ? lower : upper;
+    fs.mkdirSync(path.join(root, "Work"));
+    fs.writeFileSync(path.join(root, upper), "## Budget\nUpper");
+    if (fs.existsSync(path.join(root, lower)))
+      skip("Requires a case-sensitive filesystem");
+    const citation = (path: string) => `[[${path}#Budget|costs]]`;
+    const original = [citation(upper), citation(lower)].join("\n");
+    write({ [lower]: "## Budget\nLower", "Guide.md": original });
+    const references = (path: string) =>
+      backlinksFor(db, path).map((link) => link.citation);
+    expect(references(from)).toEqual([citation(from)]);
+    expect(references(other)).toEqual([citation(other)]);
+    const to = "Work/Roadmap.md";
+    const preview = previewRename(root, db, from, to);
+    expect(preview.updated).toEqual(["Guide.md"]);
+    const result = renameWithLinks(root, db, from, to, preview.review);
+    expect(result.failed).toBe(0);
+    expect(read("Guide.md")).toBe(original.replace(from, to));
+    expect(references(to)).toEqual([citation(to)]);
+    expect(references(other)).toEqual([citation(other)]);
+    if (!result.undo) throw Error("Missing Undo token");
+    expect(undoRename(root, db, to, from, result.undo).failed).toBe(0);
+    expect(read("Guide.md")).toBe(original);
+    expect(references(from)).toEqual([citation(from)]);
+    expect(references(other)).toEqual([citation(other)]);
   },
 );
