@@ -110,10 +110,13 @@ export function NoteOutline({
                 }}
                 onClick={() => {
                   // A heading can have moved since the list was read.
-                  const at = noteHeadings(view.state).find(
-                    ({ from, text }) =>
-                      from === heading.from || text === heading.text,
-                  );
+                  const currentHeadings = noteHeadings(view.state);
+                  const at =
+                    currentHeadings.find(
+                      ({ from, text }) =>
+                        from === heading.from && text === heading.text,
+                    ) ??
+                    currentHeadings.find(({ text }) => text === heading.text);
                   if (at) {
                     window.dispatchEvent(
                       new CustomEvent(SECTION_JUMP, {

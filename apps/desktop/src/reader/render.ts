@@ -8,6 +8,7 @@ import { calloutHead } from "../../shared/callout";
 import { wantsDropCap } from "../../shared/drop-cap";
 import { imageAlt } from "../../shared/image-size";
 import { findBoards, withoutBoardMarks } from "../../shared/task-board";
+import { headingId } from "../features/editor/heading-resolver";
 import { equationLabels, numberEquations } from "./equations";
 import "katex/dist/katex.min.css";
 
@@ -94,15 +95,7 @@ export function renderDocument(
   const headings = [...fragment.querySelectorAll("h1,h2,h3,h4,h5,h6")].flatMap(
     (node) => {
       const label = node.textContent ?? "";
-      const base =
-        label
-          .toLowerCase()
-          .trim()
-          .replace(/[^\p{L}\p{N}\s_-]/gu, "")
-          .replace(/\s+/g, "-") || "section";
-      let id = base;
-      for (let i = 1; ids.has(id); i++) id = `${base}-${i}`;
-      ids.add(id);
+      const id = headingId(label, ids);
       node.id = id;
       // A board's columns are not sections of the note.
       return node.hasAttribute(BOARD_COLUMN)

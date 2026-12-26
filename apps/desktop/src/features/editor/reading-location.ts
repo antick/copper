@@ -81,8 +81,6 @@ function indexedBlock(
 }
 
 function readerHeading(nodes: HTMLElement[], name: string) {
-  const anchor = nodes.find((node) => node.id === name);
-  if (anchor) return anchor;
   const headings = nodes.map((node) => {
     const text = [...node.childNodes]
       .filter(
@@ -93,7 +91,7 @@ function readerHeading(nodes: HTMLElement[], name: string) {
       )
       .map((child) => child.textContent)
       .join("");
-    return { node, text };
+    return { node, text, id: node.id };
   });
   return headingResolver(headings)(name)?.node;
 }

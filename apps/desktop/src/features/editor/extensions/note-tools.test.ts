@@ -113,6 +113,11 @@ describe("templates", () => {
 });
 
 describe("headings", () => {
+  it("prefers a generated duplicate ID over a later exact heading name", () => {
+    const { state } = editor("## Budget\n## Budget\n## budget-1");
+    expect(findHeading(state, "budget-1")?.from).toBe(state.doc.line(2).from);
+    expect(findHeading(state, "budget-1-1")?.from).toBe(state.doc.line(3).from);
+  });
   const doc =
     "---\n# no: x\n---\n# One\n```\n# code\n```\n## Two *b* ##\n#tag\n";
   it("skips code, properties and tags", () => {
