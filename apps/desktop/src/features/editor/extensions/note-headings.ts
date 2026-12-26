@@ -66,9 +66,16 @@ const plain = (text: string) =>
 
 /** Finds the heading a link such as `[[Note#Heading]]` names. */
 export function findHeading(state: EditorState, name: string) {
-  const headings = noteHeadings(state);
-  return (
-    headings.find((heading) => heading.text === name) ??
-    headings.find((heading) => plain(heading.text) === plain(name))
-  );
+  return headingResolver(noteHeadings(state))(name);
+}
+
+export function headingResolver(headings: NoteHeading[]) {
+  const exact = new Map<string, NoteHeading>();
+  const normalized = new Map<string, NoteHeading>();
+  for (const heading of headings) {
+    const key = plain(heading.text);
+    if (!exact.has(heading.text)) exact.set(heading.text, heading);
+    if (!normalized.has(key)) normalized.set(key, heading);
+  }
+  return (name: string) => exact.get(name) ?? normalized.get(plain(name));
 }

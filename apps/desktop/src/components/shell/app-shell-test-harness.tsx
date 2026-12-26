@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   navigationLayout: "note-list" as "note-list" | "tree",
   emptyTree: false,
   searchHits: [] as import("@/lib/copper/search").SearchHit[],
+  backlinks: [] as import("@/lib/copper/backlinks").Backlink[],
   notePathByTitle: vi.fn(async (): Promise<string | null> => null),
   todos: [] as NoteTodoItem[],
   journalProblems: [] as { path: string; reason: string }[],
@@ -283,7 +284,7 @@ vi.mock("@/lib/copper", () => ({
       move: mocks.moveNote,
     },
     backlinks: {
-      list: async () => [],
+      list: async () => mocks.backlinks,
       mentions: async () => [],
     },
     noteTodos: {
@@ -394,6 +395,7 @@ export function resetAppShellMocks() {
   mocks.navigationLayout = "note-list";
   mocks.emptyTree = false;
   mocks.searchHits = [];
+  mocks.backlinks = [];
   mocks.notePathByTitle.mockReset();
   mocks.journalProblems = [];
   mocks.journalEntries = [];

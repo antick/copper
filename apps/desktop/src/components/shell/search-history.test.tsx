@@ -49,3 +49,21 @@ it("returns to the previous position after a search within the active note", asy
   await user.click(screen.getByRole("button", { name: "Forward" }));
   await waitFor(() => expect(view.scrollDOM.scrollTop).toBe(800));
 });
+
+it("counts formatted headings and hyphenated references at the resolved outline entry", async () => {
+  resetAppShellMocks();
+  const mocks = getAppShellMocks();
+  mocks.noteText = "## Next *Steps*\nTry this";
+  mocks.backlinks = [
+    {
+      sourcePath: "Guide.md",
+      targetRaw: "Copper",
+      targetHeading: "next-steps",
+    },
+  ];
+  renderShell({ realEditor: true });
+  await userEvent.setup().click(await screen.findByText("Copper MVP"));
+  expect(
+    await screen.findByLabelText("1 reference to Next *Steps*"),
+  ).toHaveTextContent("1");
+});

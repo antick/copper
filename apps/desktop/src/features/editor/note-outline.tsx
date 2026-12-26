@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   goToHeading,
   headingAt,
+  headingResolver,
   type NoteHeading,
   noteHeadings,
 } from "@/features/editor/extensions/note-headings";
@@ -32,17 +33,19 @@ export function NoteOutline({
     queryKey: fileKeys.backlinks(vaultId, path),
     queryFn: () => copper.backlinks.list(vaultId, path),
   });
-  const references = new Map<string, NonNullable<typeof links.data>>();
-  for (const link of links.data ?? []) {
-    if (!link.targetHeading) continue;
-    const name = link.targetHeading.toLowerCase();
-    const group = references.get(name) ?? [];
-    group.push(link);
-    references.set(name, group);
-  }
   const [headings, setHeadings] = useState<NoteHeading[]>(() =>
     noteHeadings(view.state),
   );
+  const resolveHeading = headingResolver(headings);
+  const references = new Map<number, NonNullable<typeof links.data>>();
+  for (const link of links.data ?? []) {
+    if (!link.targetHeading) continue;
+    const heading = resolveHeading(link.targetHeading);
+    if (!heading) continue;
+    const group = references.get(heading.from) ?? [];
+    group.push(link);
+    references.set(heading.from, group);
+  }
   const [active, setActive] = useState<number>();
   const list = useRef(headings);
   list.current = headings;
@@ -95,7 +98,7 @@ export function NoteOutline({
       </div>
       <ol className="copper-menu">
         {headings.map((heading) => {
-          const sources = references.get(heading.text.toLowerCase());
+          const sources = references.get(heading.from);
           return (
             <li key={heading.from} style={{ display: "flex" }}>
               <button
@@ -127,7 +130,7 @@ export function NoteOutline({
                 <Popover.Root>
                   <Popover.Trigger
                     className="copper-reference-count"
-                    aria-label={`${sources.length} references to ${heading.text}`}
+                    aria-label={`${sources.length} reference${sources.length === 1 ? "" : "s"} to ${heading.text}`}
                   >
                     {sources.length}
                   </Popover.Trigger>

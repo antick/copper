@@ -73,19 +73,16 @@ function slug(text: string): string {
     .join("");
 }
 
-function extractWikiLinks(line: string): string[] {
-  const out: string[] = [];
-  let rest = line;
-  while (true) {
-    const start = rest.indexOf("[[");
-    if (start < 0) break;
-    rest = rest.slice(start + 2);
-    const end = rest.indexOf("]]");
-    if (end < 0) break;
-    out.push(rest.slice(0, end));
-    rest = rest.slice(end + 2);
+function* extractWikiLinks(line: string) {
+  let cursor = 0;
+  while (cursor < line.length) {
+    const index = line.indexOf("[[", cursor);
+    if (index < 0) return;
+    const end = line.indexOf("]]", index + 2);
+    if (end < 0) return;
+    yield { index, raw: line.slice(index + 2, end) };
+    cursor = end + 2;
   }
-  return out;
 }
 
 function extractTags(line: string): string[] {
@@ -247,9 +244,9 @@ function writeFileIndex(
         ).run(relative, hashes, text, slug(text), lineNo + 1);
       }
     }
-    for (const cap of extractWikiLinks(line)) {
-      const [note, targetHeading] = parseWikiLink(cap);
-      const start = Math.max(0, line.indexOf(cap) - 90);
+    for (const match of extractWikiLinks(line)) {
+      const [note, targetHeading] = parseWikiLink(match.raw);
+      const start = Math.max(0, match.index - 90);
       db.prepare(
         "INSERT INTO links (source_path, target_raw, target_resolved_path,source_line,section,excerpt,target_heading) VALUES (?, ?, NULL, ?, ?, ?, ?)",
       ).run(

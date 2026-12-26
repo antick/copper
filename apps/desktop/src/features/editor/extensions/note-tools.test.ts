@@ -125,6 +125,7 @@ describe("headings", () => {
   });
   it("finds a heading by the name in a link", () => {
     expect(findHeading(editor(doc).state, "two b")?.text).toBe("Two *b*");
+    expect(findHeading(editor(doc).state, "two-b")?.text).toBe("Two *b*");
   });
 });
 
