@@ -72,3 +72,22 @@ it.each([0, 10000])(
     expect(preview.body.textContent).not.toContain("First");
   },
 );
+
+it.each([0, 10000])(
+  "finds visible names and skips equations with %i padding",
+  async (size) => {
+    const prefix = `${"a".repeat(size)}\n\n`;
+    read.mockResolvedValue({
+      values: {},
+      body:
+        prefix +
+        "## [Budget](prices.md)\nFirst\n\n## Budget\nSecond\n\n$$x$$\n---\n\nBefore equation target\n\n## x\nAfter target",
+    });
+    expect(
+      (await loadNotePreview("v", "Plan.md", "Budget")).body.textContent,
+    ).toContain("First");
+    const preview = await loadNotePreview("v", "Plan.md", "x");
+    expect(preview.body.textContent).toContain("After target");
+    expect(preview.body.textContent).not.toContain("Before equation target");
+  },
+);

@@ -200,3 +200,17 @@ it("leaves the Vault search shortcut to the shell while keeping local Find", () 
   fireEvent.keyDown(window, { key: "f", ctrlKey: true });
   expect(screen.getByLabelText("Find in document")).toBeVisible();
 });
+
+it("follows visible labels and skips display math before dividers", () => {
+  const { container } = read(
+    "## [Budget](prices.md)\nFirst\n\n## Budget\nSecond\n\n$$x$$\n---\n\n## x\nDetails",
+  );
+  const headings = [...container.querySelectorAll("article h2")];
+  expect(headings.map((h) => h.id)).toEqual(["budget", "budget-1", "x"]);
+  for (const [i, name] of ["Budget", "budget-1", "x"].entries()) {
+    const target = headings[i];
+    target.scrollIntoView = vi.fn();
+    requestNoteHeading("v", "test.md", name);
+    expect(target.scrollIntoView).toHaveBeenCalledOnce();
+  }
+});

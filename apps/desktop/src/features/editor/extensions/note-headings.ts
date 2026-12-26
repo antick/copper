@@ -7,6 +7,7 @@ import { headingResolver, markdownHeadings } from "../heading-resolver";
 export interface NoteHeading {
   level: number;
   text: string;
+  label: string;
   from: number;
   id: string | null;
 }
@@ -18,11 +19,11 @@ export function noteHeadings(state: EditorState): NoteHeading[] {
   const offset = skip < 0 ? 0 : doc.lineAt(skip).number;
   const boards = drawnBoards(state);
   return markdownHeadings(doc.sliceString(skip + 1)).flatMap(
-    ({ line, level, text, id }) => {
+    ({ line, level, text, label, id }) => {
       const from = doc.line(line + offset + 1).from;
       if (boards.some((board) => from >= board.from && from < board.to))
         return [];
-      return [{ from, level, text, id }];
+      return [{ from, level, text, label, id }];
     },
   );
 }

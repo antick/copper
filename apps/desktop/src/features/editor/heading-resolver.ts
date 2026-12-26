@@ -47,27 +47,41 @@ export function headingId(label: string, ids: Set<string>) {
   return id;
 }
 
-export function headingResolver<T extends { text: string; id: string | null }>(
-  headings: T[],
-) {
+export function headingResolver<
+  T extends { text: string; label?: string; id: string | null },
+>(headings: T[]) {
   const anchors = new Map<string, T>();
   const exact = new Map<string, T>();
+  const raw = new Map<string, T>();
   const normalized = new Map<string, T>();
   for (const heading of headings) {
     if (heading.id === null) continue;
     anchors.set(heading.id, heading);
-    const key = plain(heading.text);
-    if (!exact.has(heading.text)) exact.set(heading.text, heading);
+    const label = heading.label ?? heading.text;
+    const key = plain(label);
+    if (!exact.has(label)) exact.set(label, heading);
+    if (!raw.has(heading.text)) raw.set(heading.text, heading);
     if (!normalized.has(key)) normalized.set(key, heading);
   }
   return (name: string) =>
-    anchors.get(name) ?? exact.get(name) ?? normalized.get(plain(name));
+    anchors.get(name) ??
+    exact.get(name) ??
+    raw.get(name) ??
+    normalized.get(plain(name));
 }
+
+// Keep source names available after folding and math rendering without exporting them.
+export const renderedLabels = new WeakMap<
+  Element,
+  { text: string; label: string }
+>();
 
 export function renderedHeading(nodes: NodeListOf<HTMLElement>, name: string) {
   const headings = [...nodes]
     .filter((node) => !node.hasAttribute("data-board-column"))
     .map((node) => {
+      const names = renderedLabels.get(node);
+      if (names) return { node, ...names, id: node.id };
       const text = [...node.childNodes]
         .filter(
           (child) =>

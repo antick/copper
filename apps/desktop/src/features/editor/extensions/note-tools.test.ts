@@ -240,3 +240,17 @@ it("turns lines into another kind and replaces the old mark", () => {
   turnLinesInto(view, "text");
   expect(view.state.doc.line(1).text).toBe("One");
 });
+
+it("resolves visible names before raw duplicate headings", () => {
+  const { state } = editor(
+    "## [Budget](prices.md)\nFirst\n\n## Budget\nSecond",
+  );
+  for (const name of ["Budget", "BUDGET", "[Budget](prices.md)"])
+    expect(findHeading(state, name)?.from).toBe(0);
+  expect(findHeading(state, "budget-1")?.from).toBe(state.doc.line(4).from);
+});
+it("keeps a display equation and divider out of the outline", () => {
+  const { state } = editor("## Rates\n\n$$x$$\n---\n\n## x");
+  expect(noteHeadings(state).map((h) => h.id)).toEqual(["rates", "x"]);
+  expect(findHeading(state, "x")?.from).toBe(state.doc.line(6).from);
+});

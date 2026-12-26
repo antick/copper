@@ -127,22 +127,26 @@ it("assigns reference-style heading counts using definitions below the headings"
   resetAppShellMocks();
   const mocks = getAppShellMocks();
   mocks.noteText = "## [Budget][price]\n## Budget\n\n[price]: prices.md";
-  mocks.backlinks = ["budget", "budget-1", "budget-1"].map(
-    (targetHeading, i) => ({
-      sourcePath: `Guide${i}.md`,
-      targetRaw: "Copper",
-      targetHeading,
-    }),
-  );
+  mocks.backlinks = [
+    "budget",
+    "Budget",
+    "budget-1",
+    "budget-1",
+    "budget-1",
+  ].map((targetHeading, i) => ({
+    sourcePath: `Guide${i}.md`,
+    targetRaw: "Copper",
+    targetHeading,
+  }));
   renderShell({ realEditor: true });
   await userEvent.setup().click(await screen.findByText("Copper MVP"));
   const outline = await screen.findByRole("navigation", {
     name: "Note outline",
   });
   expect(
-    within(outline).getByLabelText("1 reference to [Budget][price]"),
-  ).toHaveTextContent("1");
-  expect(
-    within(outline).getByLabelText("2 references to Budget"),
+    within(outline).getByLabelText("2 references to [Budget][price]"),
   ).toHaveTextContent("2");
+  expect(
+    within(outline).getByLabelText("3 references to Budget"),
+  ).toHaveTextContent("3");
 });

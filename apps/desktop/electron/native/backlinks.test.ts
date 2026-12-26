@@ -192,3 +192,18 @@ it("attributes citations to Markdown sections across properties, code and boards
     ["Costs", 21],
   ]);
 });
+
+it("keeps citations under the preceding heading after a display equation and divider", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "copper-math-"));
+  temps.push(root);
+  const db = path.join(root, "index.db");
+  fs.writeFileSync(path.join(root, "Plan.md"), "# Plan");
+  fs.writeFileSync(
+    path.join(root, "Log.md"),
+    "## Rates\n\n$$x$$\n---\n\nSee [[Plan#Budget]]",
+  );
+  indexVault(db, root);
+  expect(backlinksFor(db, "Plan.md")).toMatchObject([
+    { line: 6, section: "Rates", targetHeading: "Budget" },
+  ]);
+});

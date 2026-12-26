@@ -1,7 +1,12 @@
+import { tex } from "@mdit/plugin-tex";
 import MarkdownIt from "markdown-it";
 import { findBoards, withoutBoardMarks } from "./task-board";
 
-const blocks = new MarkdownIt().disable("inline");
+// Use the same dollar-delimited blocks as the reader's KaTeX plugin.
+// This parser only scans tokens and never typesets the equations.
+const blocks = new MarkdownIt()
+  .use(tex, { render: (source: string) => source })
+  .disable("inline");
 
 export const BOARD_COLUMN = "data-board-column";
 

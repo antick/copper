@@ -8,7 +8,11 @@ import { calloutHead } from "../../shared/callout";
 import { wantsDropCap } from "../../shared/drop-cap";
 import { BOARD_COLUMN, parseNote } from "../../shared/heading-blocks";
 import { imageAlt } from "../../shared/image-size";
-import { headingId, visibleLabel } from "../features/editor/heading-resolver";
+import {
+  headingId,
+  renderedLabels,
+  visibleLabel,
+} from "../features/editor/heading-resolver";
 import { equationLabels, numberEquations } from "./equations";
 import "katex/dist/katex.min.css";
 
@@ -61,11 +65,11 @@ export function renderDocument(
   }
   // KaTeX renders the same formula as visual text, MathML and source.
   // Number headings from the same inline Markdown labels as the editor.
-  const headingLabels = tokens.flatMap((token, i) =>
-    token.type === "heading_open"
-      ? [visibleLabel(tokens[i + 1].content, env)]
-      : [],
-  );
+  const headingLabels = tokens.flatMap((token, i) => {
+    if (token.type !== "heading_open") return [];
+    const text = tokens[i + 1].content;
+    return [{ text, label: visibleLabel(text, env) }];
+  });
   const labels = equationLabels(tokens);
   const fragment = DOMPurify.sanitize(
     parser.renderer.render(tokens, parser.options, env),
@@ -80,7 +84,8 @@ export function renderDocument(
     (node, index) => {
       // Board columns are not sections and must not consume section IDs.
       if (node.hasAttribute(BOARD_COLUMN)) return [];
-      const label = headingLabels[index];
+      const { label } = headingLabels[index];
+      renderedLabels.set(node, headingLabels[index]);
       const id = headingId(label, ids);
       node.id = id;
       return { label, id, level: Number(node.tagName[1]) };
