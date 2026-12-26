@@ -6,7 +6,7 @@ Hover over a link in the editor. Choose **Pin preview** to keep an excerpt on sc
 
 In Vault search, move with the arrow keys and press Space to preview. Ctrl+Space also works while typing. Enter opens the result. Ctrl+Enter or Cmd+Enter pins the note as a tab. Click a result to leave the list open. Escape dismisses the preview first. For a multiword search, Copper looks for the phrase and then a matching term.
 
-The **Related to** list in Properties shows the source section and excerpt for indexed wiki links. Open the excerpt to visit its source. In the editor outline, a number beside a heading lists references to that section. Use Back and Forward to revisit reading positions, including search matches within the same note. Changes to text or layout can shift those positions.
+The **Related to** list in Properties shows the source section and excerpt for indexed wiki links. Open the excerpt to visit its source. In the editor outline, a number beside a heading lists references to that section. Use Back and Forward to revisit reading positions, including search matches within the same note. Back also remembers which note you visited in a split pane. Changes to text or layout can shift those positions.
 
 ## Organize and read
 
@@ -26,7 +26,7 @@ Hover or focus a reference to inspect the equation. Follow it to reveal the targ
 
 ## Annotate and review
 
-Select text and choose **Annotate selection** from the context menu. Use **Annotations** to edit or remove a comment, or turn it into a task. Converting removes the annotation after creating the task. Annotations stay in local storage on this device and do not travel with Markdown files.
+Select text and choose **Annotate selection** from the context menu. Use **Annotations** to edit or remove a comment, or turn it into a task. Converting removes the annotation after creating the task. When you reorder sections, annotations move with their passages. A selection crossing a moved section boundary is marked stale. Annotations stay in local storage on this device and do not travel with Markdown files.
 
 If the Assistant is configured, choose which additional notes to include before selecting **Review with AI**. Each request sends a note title, a marked passage and its instruction to the configured provider. Check each suggestion, then accept or reject it. Use **Open to review** to accept edits in another note. Accepted changes use the editor's ordinary save and undo. Moving a note or folder to Trash clears its local annotations and suggestions, even if you later restore it. Pending suggestions last only until the window closes. Copper skips changed passages rather than guessing where to apply edits.
 

@@ -259,6 +259,8 @@ plans distinguishable from implementation evidence.
 
 ## Linked reading
 
+- [Split navigation](../apps/desktop/src/components/shell/split-panes-workflow.test.tsx), [section moves and annotations](../apps/desktop/src/features/editor/passage-notes.test.tsx) and [citation offsets](../apps/desktop/electron/native/backlinks.test.ts)
+
 - [User guide](../docs/linked-reading.md)
 - [Same-note search history](../apps/desktop/src/components/shell/search-history.test.tsx), [folded citations](../apps/desktop/src/reader/reader.test.tsx) and [split group behavior](../apps/desktop/src/features/tabs/split-session.test.ts)
 - [Reading positions](../apps/desktop/src/features/editor/reading-location.ts) and [tests](../apps/desktop/src/features/editor/reading-location.test.ts)
