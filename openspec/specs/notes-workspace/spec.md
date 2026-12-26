@@ -464,3 +464,14 @@ Copper SHALL exclude board columns from section ID numbering and resolve pinned 
 #### Scenario: Pin the second section
 - **WHEN** a preview targets the generated ID of a repeated heading
 - **THEN** pinning preserves the excerpt starting at that occurrence and opening to the side targets the same section
+
+### Requirement: Markdown section lookup across the full note
+Copper SHALL count quoted and Setext headings when resolving duplicate section IDs and locate a requested section before limiting the preview excerpt.
+
+#### Scenario: Duplicate after another heading style
+- **WHEN** a quoted or underlined Budget heading precedes a Budget section
+- **THEN** budget-1 selects the later section in the editor and reader
+
+#### Scenario: Late section preview
+- **WHEN** budget-1 occurs beyond the first 9600 characters
+- **THEN** its preview shows the later section and retains the note title

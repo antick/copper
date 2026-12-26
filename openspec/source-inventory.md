@@ -259,6 +259,7 @@ plans distinguishable from implementation evidence.
 
 ## Linked reading
 
+- [Long note section previews](../apps/desktop/src/features/editor/load-note-preview.test.ts)
 - [Board column navigation](../apps/desktop/src/features/editor/task-board-card.test.tsx) and [pinned section previews](../apps/desktop/src/features/editor/pinned-previews.test.tsx)
 - [Heading reference definitions](../apps/desktop/src/features/editor/extensions/note-headings.ts)
 - [Markdown code and table cell handling](../apps/desktop/shared/note-links.ts) and [annotation recovery](../apps/desktop/src/features/editor/passage-review.ts)
