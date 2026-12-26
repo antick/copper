@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import type Database from "better-sqlite3";
+import { excerptStart } from "../../../shared/citation";
 import { headingBlocks } from "../../../shared/heading-blocks";
 import {
   analyzeJournalBody,
@@ -243,13 +244,14 @@ function writeFileIndex(
     }
     for (const match of extractWikiLinks(linkLines[lineNo])) {
       const [note, targetHeading] = parseWikiLink(match.raw);
-      const start = Math.max(0, match.index - 90);
+      const start = excerptStart(match.index);
       db.prepare(
-        "INSERT INTO links (source_path, target_raw, target_resolved_path,source_line,section,excerpt,target_heading) VALUES (?, ?, NULL, ?, ?, ?, ?)",
+        "INSERT INTO links (source_path, target_raw, target_resolved_path,source_line,source_column,section,excerpt,target_heading) VALUES (?, ?, NULL, ?, ?, ?, ?, ?)",
       ).run(
         relative,
         note,
         lineNo + 1,
+        match.index,
         section,
         line.slice(start, start + 260).trimEnd(),
         targetHeading ?? "",

@@ -361,7 +361,7 @@ export function CopperEditor({
       }
       const line = takeNoteLine(vaultId, path);
       if (line?.partial) {
-        showPassage(view, line.raw, line.line, beforeJump);
+        showPassage(view, line.raw, line.line, beforeJump, line.column);
         return;
       }
       const at = line

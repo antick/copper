@@ -39,6 +39,7 @@ describe("backlinks", () => {
         targetRaw: "Product Roadmap",
         line: 1,
         section: "",
+        column: "See [[Plan]] and ".length,
         excerpt: "See [[Plan]] and [[Product Roadmap]]",
         targetHeading: "",
       },
@@ -66,6 +67,7 @@ it("retains distinct source lines, sections and target headings", () => {
       targetHeading: "Ridge",
       section: "Day one",
       line: 2,
+      column: 4,
       excerpt: "See [[Guide#Ridge|walk]]",
     },
     {
@@ -74,6 +76,7 @@ it("retains distinct source lines, sections and target headings", () => {
       targetHeading: "Ridge",
       section: "Return",
       line: 4,
+      column: 8,
       excerpt: "Revisit [[Guide#Ridge]]",
     },
   ]);
@@ -122,6 +125,7 @@ it("excludes literal examples while preserving the real link and its original ex
       line: 11,
       section: "Guide",
       targetHeading: "Budget",
+      column: real.indexOf("[[Plan#Budget"),
       excerpt: real,
     },
   ]);
@@ -206,4 +210,22 @@ it("keeps citations under the preceding heading after a display equation and div
   expect(backlinksFor(db, "Plan.md")).toMatchObject([
     { line: 6, section: "Rates", targetHeading: "Budget" },
   ]);
+});
+
+it("keeps both columns when identical citations share a short line", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "copper-columns-"));
+  temps.push(root);
+  const db = path.join(root, "db");
+  const line = "🌲 [[Guide#Ridge]] and [[Guide#Ridge]]";
+  fs.writeFileSync(path.join(root, "Guide.md"), "## Ridge");
+  fs.writeFileSync(path.join(root, "Plan.md"), line);
+  indexVault(db, root);
+  expect(backlinksFor(db, "Guide.md")).toMatchObject(
+    [line.indexOf("[["), line.lastIndexOf("[[")].map((column) => ({
+      column,
+      line: 1,
+      excerpt: line,
+      targetHeading: "Ridge",
+    })),
+  );
 });

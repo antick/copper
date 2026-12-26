@@ -91,8 +91,8 @@ function passageTarget(
       if (block) {
         const term = source.slice(at, at + length).toLowerCase();
         return (
-          [...block.querySelectorAll<HTMLElement>("th,td")].find((cell) =>
-            cell.textContent?.toLowerCase().includes(term),
+          [...block.querySelectorAll<HTMLElement>("th,td")].find(
+            (cell) => matchPosition(cell.textContent ?? "", term).at >= 0,
           ) ?? block
         );
       }
@@ -110,7 +110,7 @@ function passageTarget(
       for (const button of copy.querySelectorAll("button")) button.remove();
       content = copy.textContent ?? "";
     }
-    if (needle && normalized(content).includes(needle)) return node;
+    if (line && needle && normalized(content).includes(needle)) return node;
     if (!line && !fallback && matchPosition(content, text).at >= 0)
       fallback = node;
   }
@@ -166,13 +166,17 @@ export function showPassage(
   query: string,
   line?: number,
   beforeJump?: () => void,
+  column?: number,
 ) {
   const doc = view.state.doc;
   const expected = line && line <= doc.lines ? doc.line(line) : undefined;
   const { at, length } = line
     ? {
         at: expected?.text.includes(query)
-          ? expected.from + expected.text.indexOf(query)
+          ? expected.from +
+            (column !== undefined && expected.text.startsWith(query, column)
+              ? column
+              : expected.text.indexOf(query))
           : doc.toString().indexOf(query),
         length: query.length,
       }

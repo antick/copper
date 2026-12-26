@@ -558,6 +558,10 @@ button.copper-source-reference {
   font-weight: 560;
   color: var(--text-primary);
 }
+.copper-source-reference mark {
+  background: var(--accent-muted);
+  color: var(--text-primary);
+}
 .copper-source-reference small {
   color: var(--text-tertiary);
 }

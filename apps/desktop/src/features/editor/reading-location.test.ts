@@ -83,3 +83,37 @@ it("excludes Copy buttons and includes table headers when source positions are u
   expect(reveal).toHaveBeenCalledWith(target);
   stop();
 });
+
+it.each([
+  ["choke", "Choke"],
+  ["cafe", "Café"],
+  ["café", "Café"],
+  ["new-york", "New York"],
+])(
+  "locates the indexed prefix %s across preview, editing and reading",
+  (query, word) => {
+    const source = `The artichoke\n\n${word} point`;
+    const view = new EditorView({ doc: source });
+    const root = document.createElement("article");
+    root.innerHTML =
+      '<p data-source-start="1" data-source-end="1">The artichoke</p><p data-source-start="3" data-source-end="3"></p>';
+    const target = root.lastElementChild;
+    if (!target) throw Error("Missing reader paragraph");
+    target.textContent = `${word} point`;
+    target.scrollIntoView = vi.fn();
+    const reveal = vi.fn();
+    const stop = trackReader("v", "a", root, reveal, source);
+    try {
+      expect(passage(source, query).match).toBe(word);
+      showPassage(view, query);
+      const { from, to } = view.state.selection.main;
+      expect(from).toBe(source.indexOf(word));
+      expect(view.state.sliceDoc(from, to)).toBe(word);
+      requestNoteLine("v", "a", { line: 0, raw: query, partial: true });
+      expect(reveal).toHaveBeenCalledWith(target);
+    } finally {
+      stop();
+      view.destroy();
+    }
+  },
+);

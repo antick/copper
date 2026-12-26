@@ -30,6 +30,7 @@ export interface NoteLine {
   /** Text of the line, to find it again after it moved. */
   raw: string;
   partial?: boolean;
+  column?: number;
 }
 const lines = new Map<string, NoteLine>();
 

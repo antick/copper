@@ -4,6 +4,7 @@ export interface Backlink {
   sourcePath: string;
   targetRaw: string;
   line?: number;
+  column?: number;
   section?: string;
   excerpt?: string;
   targetHeading?: string;
