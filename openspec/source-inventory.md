@@ -259,6 +259,7 @@ plans distinguishable from implementation evidence.
 
 ## Linked reading
 
+- [Reader search and math anchors](../apps/desktop/src/reader/reader.test.tsx) and [queued passage checks](../apps/desktop/src/features/editor/passage-notes.test.tsx)
 - [Pin path changes](../apps/desktop/src/features/editor/preview-path.ts) and [split-pane backlink updates](../apps/desktop/src/components/shell/split-panes-workflow.test.tsx)
 - [Markdown heading positions](../apps/desktop/shared/heading-blocks.ts) and [index rebuild tests](../apps/desktop/electron/native/index/db.test.ts)
 - [Long note section previews](../apps/desktop/src/features/editor/load-note-preview.test.ts)

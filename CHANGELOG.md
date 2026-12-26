@@ -75,6 +75,7 @@
 
 ### Fixed
 
+- Reader search finds table headers, ignores Copy buttons and leaves the Vault search shortcut available. Copied heading links now handle inline math consistently. Assistant review skips passages changed or removed while waiting.
 - Pinned previews follow note and folder moves, including undo, and close when their destination goes to Trash. Backlink counts refresh after edits in another pane.
 - Copied section links now handle emoji shortcodes. Backlinks show the correct source section after quoted and underlined headings. Copper rebuilds the local index once to refresh existing links.
 - Linked previews now find sections deep in long notes. The editor counts quoted and underlined headings when following links to repeated section names.
