@@ -564,6 +564,11 @@ The user SHALL be able to edit a table cell without showing the Markdown, move b
 - **WHEN** a row has more cells than the header and the table changes shape
 - **THEN** the extra cells stay in the Markdown
 
+#### Scenario: Clear a cell at the edge
+
+- **WHEN** a table has no outer bars and the user clears its first or last cell
+- **THEN** the cell stays empty in its place and the other cells keep their columns
+
 #### Scenario: Tab in the last cell
 
 - **WHEN** the user presses Tab in the last cell
