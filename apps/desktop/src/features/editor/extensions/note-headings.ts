@@ -1,42 +1,31 @@
 import type { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import {
-  fenceBlocksOf,
-  lineFenceRole,
-} from "@/features/editor/extensions/fence-blocks";
 import { frontmatterEnd } from "@/features/editor/extensions/live-preview-decorations";
 import { drawnBoards } from "@/features/editor/extensions/task-boards";
+import { headingResolver, markdownHeadings } from "../heading-resolver";
 
 export interface NoteHeading {
   level: number;
   text: string;
+  label: string;
   from: number;
+  id: string | null;
 }
 
-const HEADING = /^ {0,3}(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/;
-
-/** Headings of a note in order, without the ones in code or properties. */
+/** Source mode exposes board columns in the outline, but never as section targets. */
 export function noteHeadings(state: EditorState): NoteHeading[] {
   const { doc } = state;
-  const fences = fenceBlocksOf(state);
   const skip = frontmatterEnd(doc);
-  // The columns of a drawn board are not sections of the note.
+  const offset = skip < 0 ? 0 : doc.lineAt(skip).number;
   const boards = drawnBoards(state);
-  const headings: NoteHeading[] = [];
-  for (let number = 1; number <= doc.lines; number += 1) {
-    const line = doc.line(number);
-    if (line.from <= skip) continue;
-    if (boards.some(({ from, to }) => line.from >= from && line.to <= to))
-      continue;
-    const match = HEADING.exec(line.text);
-    if (!match?.[2] || lineFenceRole(fences, number, doc.lines)) continue;
-    headings.push({
-      level: match[1].length,
-      text: match[2],
-      from: line.from,
-    });
-  }
-  return headings;
+  return markdownHeadings(doc.sliceString(skip + 1)).flatMap(
+    ({ line, level, text, label, id }) => {
+      const from = doc.line(line + offset + 1).from;
+      if (boards.some((board) => from >= board.from && from < board.to))
+        return [];
+      return [{ from, level, text, label, id }];
+    },
+  );
 }
 
 /** The heading whose section holds a position. */
@@ -57,18 +46,7 @@ export function goToHeading(view: EditorView, from: number) {
   view.focus();
 }
 
-const plain = (text: string) =>
-  text
-    .toLowerCase()
-    .replace(/[*_`~]/g, "")
-    .replace(/[\s-]+/g, " ")
-    .trim();
-
 /** Finds the heading a link such as `[[Note#Heading]]` names. */
 export function findHeading(state: EditorState, name: string) {
-  const headings = noteHeadings(state);
-  return (
-    headings.find((heading) => heading.text === name) ??
-    headings.find((heading) => plain(heading.text) === plain(name))
-  );
+  return headingResolver(noteHeadings(state))(name);
 }

@@ -18,6 +18,7 @@ import {
 } from "@/features/editor/document-drafts";
 import {
   buildNoteExport,
+  exportFolder,
   exportNote,
   readNoteForExport,
   stripFrontmatter,
@@ -170,4 +171,135 @@ describe("readNoteForExport", () => {
       expect.stringContaining('<h1 class="export-title">My note</h1>'),
     );
   });
+});
+
+it.each(["pdf", "html"] as const)(
+  "combines selected notes in order with navigable contents for %s",
+  async (format) => {
+    files.read
+      .mockResolvedValueOnce(["---\nsecret: top\n---\n# Same\n\n![a](pic.png)"])
+      .mockResolvedValueOnce(["# Same\n\n[link](#same)"]);
+    files.exportNote.mockResolvedValueOnce("saved");
+    await exportFolder(
+      vaultId,
+      "Work",
+      ["Work/One.md", "Work/More/One.md"],
+      format,
+    );
+    expect(flush).toHaveBeenCalledTimes(1);
+    expect(files.read.mock.calls).toEqual([
+      [vaultId, "Work/One.md"],
+      [vaultId, "Work/More/One.md"],
+    ]);
+    expect(files.exportNote).toHaveBeenCalledTimes(1);
+    const [kind, title, html] = files.exportNote.mock.calls[0];
+    expect([kind, title]).toEqual([format, "Work"]);
+    const doc = parse(html);
+    const links = [...doc.querySelectorAll("nav a")];
+    expect(links.map((link) => link.textContent)).toEqual(["One", "More/One"]);
+    expect(
+      links.map(
+        (link) => doc.querySelector(link.getAttribute("href") ?? "")?.tagName,
+      ),
+    ).toEqual(["ARTICLE", "ARTICLE"]);
+    expect(doc.querySelector("#note-2-same")).toBeTruthy();
+    expect(doc.querySelector("article a")?.getAttribute("href")).toBe(
+      "#note-2-same",
+    );
+    expect(doc.body.textContent).not.toContain("secret");
+    expect(files.readBinary).toHaveBeenCalledWith(vaultId, "Work/pic.png");
+  },
+);
+
+it.each(["html", "pdf"] as const)(
+  "resolves visible names and encoded spaces within each %s article",
+  async (format) => {
+    files.read.mockResolvedValue([
+      "[Budget link](#Budget) [Steps](#Next%20Steps) [Second](#budget-1)\n\n## [Budget](prices.md)\n\n## Budget\n\n## Next Steps",
+    ]);
+    await exportFolder(vaultId, "Work", ["Work/A.md", "Work/B.md"], format);
+    const doc = parse(files.exportNote.mock.calls[0][2]);
+    const articles = doc.querySelectorAll("article");
+    expect(articles).toHaveLength(2);
+    for (const article of articles) {
+      const targets = [
+        ...article.querySelectorAll<HTMLAnchorElement>('a[href^="#"]'),
+      ].map((a) => doc.getElementById(decodeURIComponent(a.hash.slice(1))));
+      const headings = article.querySelectorAll("h2");
+      expect(targets).toEqual([headings[0], headings[2], headings[1]]);
+    }
+  },
+);
+
+it("keeps repeated footnote links, return links and equation anchors distinct from headings", async () => {
+  files.read.mockResolvedValue([
+    "See note[^a] twice[^a].\n\n## FN1\n\n## FNREF1\n\n$$x \\label{x}$$\n\nSee \\eqref{x}\n\n[^a]: Details",
+  ]);
+  await exportFolder(vaultId, "Work", ["Work/A.md"], "html");
+  const doc = parse(files.exportNote.mock.calls[0][2]);
+  const target = (a: HTMLAnchorElement) => doc.getElementById(a.hash.slice(1));
+  const refs = [...doc.querySelectorAll<HTMLAnchorElement>(".footnote-ref a")];
+  const back = [
+    ...doc.querySelectorAll<HTMLAnchorElement>(".footnote-backref"),
+  ];
+  const item = doc.querySelector("li.footnote-item");
+  expect(item).toBeTruthy();
+  expect(doc.querySelector(".katex-block")).toBeTruthy();
+  expect(refs).toHaveLength(2);
+  expect(refs.map(target)).toEqual([item, item]);
+  expect(back.map(target)).toEqual(refs);
+  expect(
+    [...doc.querySelectorAll<HTMLAnchorElement>(".equation-ref")].map(target),
+  ).toEqual([doc.querySelector(".katex-block")]);
+  const ids = [...doc.querySelectorAll("[id]")].map((n) => n.id);
+  expect(new Set(ids).size).toBe(ids.length);
+});
+
+it.each(["html", "pdf"] as const)(
+  "keeps wiki heading targets inside each %s article",
+  async (format) => {
+    const source = [
+      "[Alias](#planbudget) [Plain](#budget) [Path](#projectsplan) [Plan](#plan) [Again](#planbudget-1)",
+      "## [[Plan|Budget]]",
+      "## Budget",
+      "## [[Projects/Plan]]",
+      "## Plan",
+      "## [[Plan|Budget]]",
+    ].join("\n\n");
+    files.read.mockResolvedValue([source]);
+    await exportFolder(vaultId, "Work", ["Work/A.md", "Work/B.md"], format);
+    const doc = parse(files.exportNote.mock.calls[0][2]);
+    const articles = doc.querySelectorAll("article");
+    expect(articles).toHaveLength(2);
+    for (const article of articles) {
+      const headings = [...article.querySelectorAll("h2")];
+      expect(headings.map((h) => h.textContent)).toEqual([
+        "Budget",
+        "Budget",
+        "Plan",
+        "Plan",
+        "Budget",
+      ]);
+      const links = [
+        ...article.querySelectorAll<HTMLAnchorElement>('a[href^="#"]'),
+      ];
+      expect(links).toHaveLength(headings.length);
+      for (const [i, link] of links.entries()) {
+        expect(doc.getElementById(link.hash.slice(1))).toBe(headings[i]);
+      }
+    }
+  },
+);
+
+it("keeps visible-name links on the original standalone heading after shortening an alias", async () => {
+  const doc = parse(
+    await buildNoteExport(
+      vaultId,
+      "A.md",
+      "[Go](#Budget)\n\n## [[Plan|Budget]]\n\n## Budget",
+    ),
+  );
+  const href = doc.querySelector("a")?.hash;
+  expect(href).toBe("#budget");
+  expect(doc.getElementById("budget")).toBe(doc.querySelectorAll("h2")[1]);
 });

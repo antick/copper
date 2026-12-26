@@ -19,6 +19,11 @@ export function uniqueNotePathForTest(
 const mocks = vi.hoisted(() => ({
   navigationLayout: "note-list" as "note-list" | "tree",
   emptyTree: false,
+  searchHits: [] as import("@/lib/copper/search").SearchHit[],
+  backlinks: [] as import("@/lib/copper/backlinks").Backlink[],
+  suggestLinks: vi.fn(
+    async (): Promise<import("@/lib/copper/search").LinkSuggestion[]> => [],
+  ),
   notePathByTitle: vi.fn(async (): Promise<string | null> => null),
   todos: [] as NoteTodoItem[],
   journalProblems: [] as { path: string; reason: string }[],
@@ -27,6 +32,13 @@ const mocks = vi.hoisted(() => ({
   noteText: "# Note\n",
   createFile: vi.fn(async () => undefined),
   createFolder: vi.fn(async (path: string) => path),
+  previewRename: vi.fn(
+    async (): Promise<import("@/lib/copper/files").RenamePreview> => ({
+      review: "current",
+      updated: [],
+      failed: 0,
+    }),
+  ),
   renameFile: vi.fn(
     async (
       _vaultId: string,
@@ -59,6 +71,7 @@ const mocks = vi.hoisted(() => ({
   restoreFile: vi.fn(async (_vaultId: string, path: string) =>
     path.replace(/^Archive\//, ""),
   ),
+  indexVault: vi.fn(async () => 0),
   trashFile: vi.fn(async () => undefined),
   stayOnTop: vi.fn(async (on?: boolean) => on ?? false),
   updateProperties: vi.fn(async () => undefined),
@@ -166,6 +179,7 @@ vi.mock("@/lib/copper", () => ({
       }),
       createFile: mocks.createFile,
       createFolder: mocks.createFolder,
+      previewRename: mocks.previewRename,
       rename: mocks.renameFile,
       archive: mocks.archiveFile,
       restore: mocks.restoreFile,
@@ -184,9 +198,10 @@ vi.mock("@/lib/copper", () => ({
       listProblems: async () => mocks.journalProblems,
     },
     search: {
+      suggestLinks: mocks.suggestLinks,
       notePathByTitle: mocks.notePathByTitle,
       rebuild: async () => 2,
-      indexVault: async () => 0,
+      indexVault: mocks.indexVault,
       notes: async (_vaultId: string, scope: string) => {
         const rows = [
           {
@@ -216,7 +231,7 @@ vi.mock("@/lib/copper", () => ({
           (note) => note.path === scope || note.path.startsWith(`${scope}/`),
         );
       },
-      query: async () => [],
+      query: async () => mocks.searchHits,
       records: async () => [
         {
           path: "Trips/Lisbon.md",
@@ -274,7 +289,7 @@ vi.mock("@/lib/copper", () => ({
       move: mocks.moveNote,
     },
     backlinks: {
-      list: async () => [],
+      list: async () => mocks.backlinks,
       mentions: async () => [],
     },
     noteTodos: {
@@ -384,12 +399,16 @@ export function renderShell({
 export function resetAppShellMocks() {
   mocks.navigationLayout = "note-list";
   mocks.emptyTree = false;
+  mocks.searchHits = [];
+  mocks.backlinks = [];
+  mocks.suggestLinks.mockReset();
   mocks.notePathByTitle.mockReset();
   mocks.journalProblems = [];
   mocks.journalEntries = [];
   mocks.gitStatus = { kind: "not_git" };
   mocks.createFile.mockClear();
   mocks.createFolder.mockClear();
+  mocks.previewRename.mockReset();
   mocks.renameFile.mockReset();
   mocks.renameFile.mockImplementation(async (_vaultId, _from, to) => ({
     path: to,
@@ -412,6 +431,7 @@ export function resetAppShellMocks() {
   mocks.saveSession.mockClear();
   mocks.archiveFile.mockClear();
   mocks.restoreFile.mockClear();
+  mocks.indexVault.mockReset();
   mocks.trashFile.mockClear();
   mocks.exportNote.mockReset();
   mocks.exportNote.mockResolvedValue("saved");

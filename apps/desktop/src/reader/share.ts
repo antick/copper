@@ -22,6 +22,8 @@ export async function share(
   const base = name.replace(/\.(md|markdown)$/i, "");
   const copy = article.cloneNode(true) as HTMLElement;
   for (const button of copy.querySelectorAll("button")) button.remove();
+  for (const section of copy.querySelectorAll(".reader-section"))
+    section.replaceWith(...section.childNodes);
   for (const img of copy.querySelectorAll("img")) {
     img.removeAttribute("data-local");
     if (img.src.startsWith("blob:")) {

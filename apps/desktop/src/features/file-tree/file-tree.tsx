@@ -1,5 +1,7 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useMemo, useRef, useState } from "react";
+import { showNotice } from "@/components/shell/notice";
+import { FolderExportDialog } from "@/features/export/folder-export-dialog";
 import { useFileNameDialog } from "@/features/file-tree/file-name-dialog";
 import { childPath, renamedPath } from "@/features/file-tree/file-names";
 import { FileTreeContextMenu } from "@/features/file-tree/file-tree-menu";
@@ -7,13 +9,15 @@ import { FileTreeRow } from "@/features/file-tree/file-tree-row";
 import { flattenVisibleTree } from "@/features/file-tree/flatten-visible-tree";
 import { folderNoteCounts } from "@/features/file-tree/folder-counts";
 import { FolderStyleDialog } from "@/features/file-tree/folder-style-dialog";
-import { useFileMutations } from "@/features/file-tree/mutations";
+import {
+  type FileChangeCallbacks,
+  useFileMutations,
+} from "@/features/file-tree/mutations";
 import {
   type FileTreeNode,
   type VisibleTreeRow,
   withoutHiddenFolders,
 } from "@/features/file-tree/types";
-import type { RenameResult } from "@/lib/copper/files";
 import type { FolderStyle, FolderStyles } from "@/lib/copper/folder-styles";
 
 const VIRTUALIZE_AFTER = 200;
@@ -46,26 +50,30 @@ export function FileTree({
   mode?: "folders" | "tree";
   vaultId?: string;
   onFileCreated?: (path: string) => void;
-  onPathRenamed?: (from: string, to: string) => void;
-  onPathRemoved?: (path: string) => void;
   onBeforeFileOperation?: () => Promise<void>;
   folderStyles?: FolderStyles;
   onFolderStyle?: (path: string, style: FolderStyle) => void;
   hiddenFolders?: readonly string[];
   onHideFolder?: (path: string) => void;
-  /** Called after a rename with the notes whose links changed. */
-  onLinksUpdated?: (from: string, to: string, result: RenameResult) => void;
-}) {
+} & FileChangeCallbacks) {
   const tree = useMemo(
     () => withoutHiddenFolders(fullTree, hiddenFolders ?? []),
     [fullTree, hiddenFolders],
   );
+  const [exporting, setExporting] = useState<{
+    folder: FileTreeNode;
+    returnFocus: () => void;
+  } | null>(null);
   const [styling, setStyling] = useState<{
     path: string;
     returnFocus: () => void;
   } | null>(null);
-  const mutations = useFileMutations(vaultId);
-  const { requestName, nameDialog } = useFileNameDialog();
+  const mutations = useFileMutations(vaultId, {
+    onPathRenamed,
+    onPathRemoved,
+    onLinksUpdated,
+  });
+  const { requestName, nameDialog, reviewRename } = useFileNameDialog();
   const [expanded, setExpanded] = useState<Set<string>>(() => {
     const next = new Set<string>();
     for (const child of tree.children ?? []) {
@@ -178,14 +186,16 @@ export function FileTree({
         });
         if (next === node.path) return;
         await onBeforeFileOperation?.();
-        const result = await mutations.rename.mutateAsync({
+        if (!vaultId) return;
+        const review = await reviewRename(vaultId, node.path, next);
+        if (review === null) return;
+        await mutations.rename.mutateAsync({
+          review,
           from: node.path,
           to: next,
           kind: node.kind,
           fileKind: node.fileKind,
         });
-        onPathRenamed?.(node.path, next);
-        onLinksUpdated?.(node.path, next, result);
       },
     });
   }
@@ -198,7 +208,6 @@ export function FileTree({
     mutations.trash.mutate(
       { path: node.path, kind: node.kind, fileKind: node.fileKind },
       {
-        onSuccess: () => onPathRemoved?.(node.path),
         onError: (error) =>
           window.alert(
             error instanceof Error
@@ -213,7 +222,10 @@ export function FileTree({
     if (!(await prepareFileOperation())) return;
     const mutation = restore ? mutations.restore : mutations.archive;
     mutation.mutate(node.path, {
-      onSuccess: (next) => onPathRenamed?.(node.path, next),
+      onSuccess: (next) => {
+        const warning = onPathRenamed?.(node.path, next);
+        if (warning) showNotice({ text: warning });
+      },
       onError: (error) =>
         window.alert(
           error instanceof Error
@@ -239,6 +251,11 @@ export function FileTree({
         onArchive={() => void requestArchive(row.node)}
         onRestore={() => void requestArchive(row.node, true)}
         onTrash={() => void requestTrash(row.node)}
+        onExport={
+          vaultId
+            ? (returnFocus) => setExporting({ folder: row.node, returnFocus })
+            : undefined
+        }
         onStyle={
           onFolderStyle
             ? (returnFocus) => setStyling({ path: row.node.path, returnFocus })
@@ -300,6 +317,14 @@ export function FileTree({
   return (
     <>
       {nameDialog}
+      {exporting && vaultId && (
+        <FolderExportDialog
+          vaultId={vaultId}
+          folder={exporting.folder}
+          onReturnFocus={exporting.returnFocus}
+          onClose={() => setExporting(null)}
+        />
+      )}
       {styling && onFolderStyle ? (
         <FolderStyleDialog
           name={styling.path.split("/").at(-1) ?? styling.path}

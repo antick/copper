@@ -35,6 +35,7 @@ import {
 } from "@/lib/copper/themes";
 import { normalizeAccelerator } from "../../../shared/accelerator";
 import { isJournalTagPath } from "../../../shared/journal";
+import { groupFields, type TabGroup } from "../../../shared/tab-group";
 
 export type NavigationLayout = "note-list" | "tree";
 
@@ -63,6 +64,7 @@ export interface CopperSettings extends EditorTypography {
 }
 
 export interface SessionTab {
+  group?: TabGroup;
   path: string;
   preview: boolean;
 }
@@ -73,6 +75,7 @@ export type SessionTabInput =
   | {
       path: string;
       preview?: boolean;
+      group?: TabGroup;
     };
 
 export type WorkspaceMode = "notes" | "tasks" | "journal" | "focus";
@@ -258,7 +261,11 @@ export function normalizeSessionTabs(
       typeof rawTab === "string"
         ? { path: rawTab, preview: false }
         : rawTab && typeof rawTab.path === "string"
-          ? { path: rawTab.path, preview: rawTab.preview === true }
+          ? {
+              path: rawTab.path,
+              ...groupFields(rawTab.group),
+              preview: rawTab.preview === true,
+            }
           : undefined;
     if (!tab || tab.path.length === 0 || available?.has(tab.path) === false) {
       continue;

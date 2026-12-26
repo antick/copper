@@ -6,13 +6,27 @@ import {
   serializeCanvas,
 } from "../../src/features/boards/json-canvas";
 import { atomicWrite } from "./atomic-write";
-import { MAX_SUPPORTED_FILE_SIZE, SKIP_DIR_NAMES } from "./constants";
+import { SKIP_DIR_NAMES } from "./constants";
+import { readFile } from "./files/service";
+import type { LinkPreview } from "./note-links";
 
-function boardFiles(directory: string, found: string[] = []): string[] {
-  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+function boardFiles(
+  directory: string,
+  preview?: LinkPreview,
+  found: string[] = [],
+): string[] {
+  let entries: fs.Dirent[];
+  try {
+    entries = fs.readdirSync(directory, { withFileTypes: true });
+  } catch (error) {
+    if (!preview) throw error;
+    preview.unchecked = true;
+    return found;
+  }
+  for (const entry of entries) {
     if (entry.name.startsWith(".") || SKIP_DIR_NAMES.has(entry.name)) continue;
     const absolute = path.join(directory, entry.name);
-    if (entry.isDirectory()) boardFiles(absolute, found);
+    if (entry.isDirectory()) boardFiles(absolute, preview, found);
     else if (entry.isFile() && /\.canvas$/i.test(entry.name))
       found.push(absolute);
   }
@@ -28,22 +42,33 @@ export function followBoardRename(
   root: string,
   from: string,
   to: string,
+  preview?: LinkPreview,
 ): string[] {
   if (from === to) return [];
   const changed: string[] = [];
-  for (const absolute of boardFiles(root)) {
+  for (const absolute of boardFiles(root, preview)) {
     try {
-      if (fs.statSync(absolute).size > MAX_SUPPORTED_FILE_SIZE) continue;
-      const updated = renameInCanvas(
-        parseCanvas(fs.readFileSync(absolute, "utf8")),
-        from,
-        to,
-      );
+      const source = path.relative(root, absolute).split(path.sep).join("/");
+      const [contents, revision] = readFile(root, source);
+      const updated = renameInCanvas(parseCanvas(contents), from, to);
       if (!updated) continue;
-      atomicWrite(absolute, serializeCanvas(updated));
-      changed.push(path.relative(root, absolute).split(path.sep).join("/"));
+      const next = serializeCanvas(updated);
+      if (preview) {
+        const place =
+          source === from || source.startsWith(`${from}/`)
+            ? to + source.slice(from.length)
+            : source;
+        preview.edits.push({
+          source,
+          place,
+          contents,
+          next,
+          hash: revision.hash,
+        });
+      } else atomicWrite(absolute, next);
+      changed.push(source);
     } catch {
-      // A broken board must not block the rename.
+      if (preview) preview.unchecked = true;
     }
   }
   return changed;

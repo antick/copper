@@ -2,11 +2,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { renamePath } from "./files/service";
+import { backlinksFor } from "./backlinks";
 import { indexVault } from "./index/indexer";
 import { suggestLinks } from "./link-suggestions";
-import { followLinkRename } from "./note-links";
 import { noteRecords } from "./note-records";
+import { previewRename, renameWithLinks, undoRename } from "./rename";
 import { notesInFolder, searchNotes } from "./search";
 
 let root: string;
@@ -32,13 +32,42 @@ function write(files: Record<string, string>) {
 }
 const read = (name: string) => fs.readFileSync(path.join(root, name), "utf8");
 function rename(from: string, to: string) {
-  renamePath(root, from, to);
-  const result = followLinkRename(root, db, from, to);
+  const { review } = previewRename(root, db, from, to);
+  const result = renameWithLinks(root, db, from, to, review);
   indexVault(db, root);
   return result;
 }
 
 describe("links after a rename", () => {
+  it("keeps code spans inside their Markdown blocks during indexing and rename", () => {
+    const source = [
+      "One literal `",
+      "",
+      "See [[Plan#Budget]].",
+      "",
+      "Another literal `",
+      "",
+      "- Lone `",
+      "- [[Plan#List]]",
+      "- Lone `",
+      "",
+      "Example `code",
+      "[[Plan#Example]]`",
+    ].join("\r\n");
+    write({ "Plan.md": "# Plan", "Guide.md": source });
+    expect(
+      backlinksFor(db, "Plan.md")
+        .map((link) => link.line)
+        .sort(),
+    ).toEqual([3, 8]);
+    expect(rename("Plan.md", "Roadmap.md").updated).toEqual(["Guide.md"]);
+    expect(read("Guide.md")).toBe(
+      source
+        .replace("Plan#Budget", "Roadmap#Budget")
+        .replace("Plan#List", "Roadmap#List"),
+    );
+  });
+
   it("updates wiki and Markdown links and keeps headings and link text", () => {
     write({
       "Trips/Food.md": "# Food\n",
@@ -206,3 +235,99 @@ it("lists notes with plain properties", () => {
   expect(one?.properties).not.toHaveProperty("deep");
   expect(noteRecords(db, "Other").map(({ path }) => path)).toEqual(["Two.md"]);
 });
+
+it.each([
+  ["escaped backtick", "Literal \\` [[Plan#Real]] and `[[Plan#Example]]`"],
+  [
+    "indented code",
+    "    [[Plan#Example]] [plan](Plan.md)\r\n\r\n[[Plan#Real]]",
+  ],
+  ["tab indentation", "\t[[Plan#Example]]\n\n[[Plan#Real]]"],
+])("preserves examples around %s during indexing and rename", (_, source) => {
+  write({ "Guide.md": source, "Plan.md": "## Real" });
+  expect(backlinksFor(db, "Plan.md").map((link) => link.targetHeading)).toEqual(
+    ["Real"],
+  );
+  expect(rename("Plan.md", "Roadmap.md").updated).toEqual(["Guide.md"]);
+  expect(read("Guide.md")).toBe(source.replace("Plan#Real", "Roadmap#Real"));
+});
+
+it("protects table code per cell and preserves escaped pipes in reviewed renames", () => {
+  const row =
+    "| `[[Plan#Fake\\|sample]]` and `[literal](Plan.md)` | [[Plan#Real\\|label]] | [go](Plan.md) |";
+  const source = [
+    "| `[[Plan#Header]]` | Link | More |",
+    "| --- | --- | --- |",
+    row,
+    "| lone ` | [[Plan#Other]] | lone ` |",
+  ].join("\r\n");
+  write({ "Plan.md": "## Real\n## Other", "Guide.md": source });
+  const links = backlinksFor(db, "Plan.md").sort(
+    (a, b) => (a.line ?? 0) - (b.line ?? 0),
+  );
+  expect(links).toMatchObject([
+    { line: 3, targetHeading: "Real", excerpt: row },
+    { line: 4, targetHeading: "Other" },
+  ]);
+  expect(rename("Plan.md", "Roadmap.md").updated).toEqual(["Guide.md"]);
+  expect(read("Guide.md")).toBe(
+    source
+      .replace("Plan#Real", "Roadmap#Real")
+      .replace("Plan#Other", "Roadmap#Other")
+      .replace("[go](Plan.md)", "[go](Roadmap.md)"),
+  );
+});
+
+it.each(["Plan", "Work/Plan"])(
+  "keeps references and reviewed renames on the exact path %s",
+  (target) => {
+    const exact = `${target}.md`;
+    const nested = `A/${exact}`;
+    const source = `[[${target}#Budget|costs]]`;
+    write({ [exact]: "## Budget", [nested]: "## Budget", "Source.md": source });
+    expect(backlinksFor(db, exact)).toMatchObject([
+      { sourcePath: "Source.md", targetHeading: "Budget" },
+    ]);
+    expect(backlinksFor(db, nested)).toEqual([]);
+    expect(previewRename(root, db, nested, "Other.md").updated).toEqual([]);
+    const next = exact.replace("Plan", "Roadmap");
+    expect(previewRename(root, db, exact, next).updated).toEqual(["Source.md"]);
+    expect(rename(exact, next).updated).toEqual(["Source.md"]);
+    expect(read("Source.md")).toBe(source.replace("Plan", "Roadmap"));
+    expect(backlinksFor(db, next)).toMatchObject([{ targetHeading: "Budget" }]);
+    expect(backlinksFor(db, nested)).toEqual([]);
+  },
+);
+
+it.for(["Work/Plan.md", "Work/plan.md"])(
+  "renames and undoes only the references to %s",
+  (from, { skip }) => {
+    const upper = "Work/Plan.md";
+    const lower = "Work/plan.md";
+    const other = from === upper ? lower : upper;
+    fs.mkdirSync(path.join(root, "Work"));
+    fs.writeFileSync(path.join(root, upper), "## Budget\nUpper");
+    if (fs.existsSync(path.join(root, lower)))
+      skip("Requires a case-sensitive filesystem");
+    const citation = (path: string) => `[[${path}#Budget|costs]]`;
+    const original = [citation(upper), citation(lower)].join("\n");
+    write({ [lower]: "## Budget\nLower", "Guide.md": original });
+    const references = (path: string) =>
+      backlinksFor(db, path).map((link) => link.citation);
+    expect(references(from)).toEqual([citation(from)]);
+    expect(references(other)).toEqual([citation(other)]);
+    const to = "Work/Roadmap.md";
+    const preview = previewRename(root, db, from, to);
+    expect(preview.updated).toEqual(["Guide.md"]);
+    const result = renameWithLinks(root, db, from, to, preview.review);
+    expect(result.failed).toBe(0);
+    expect(read("Guide.md")).toBe(original.replace(from, to));
+    expect(references(to)).toEqual([citation(to)]);
+    expect(references(other)).toEqual([citation(other)]);
+    if (!result.undo) throw Error("Missing Undo token");
+    expect(undoRename(root, db, to, from, result.undo).failed).toBe(0);
+    expect(read("Guide.md")).toBe(original);
+    expect(references(from)).toEqual([citation(from)]);
+    expect(references(other)).toEqual([citation(other)]);
+  },
+);

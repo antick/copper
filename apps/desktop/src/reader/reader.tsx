@@ -5,8 +5,16 @@ import {
   useRef,
   useState,
 } from "react";
+import { renderedHeading } from "../features/editor/heading-resolver";
+import { equationPeeks } from "./equations";
 import type { ExportFormat } from "./export-document";
-import { diagram, moveSection, renderDocument } from "./render";
+import {
+  diagram,
+  moveSection,
+  renderDocument,
+  type SectionSwap,
+} from "./render";
+import { sectionFolds } from "./sections";
 import { share } from "./share";
 import "./reader.css";
 
@@ -32,7 +40,15 @@ export function Reader({
   edit,
   reorder,
   exportDocument,
+  track,
+  beforeJump,
 }: {
+  track?: (
+    scroll: HTMLElement,
+    reveal: (node: HTMLElement) => void,
+    source: string,
+  ) => () => void;
+  beforeJump?: () => void;
   source: string;
   name: string;
   identity: string;
@@ -41,20 +57,20 @@ export function Reader({
   issue: (text: string) => void;
   anchor?: string;
   edit: () => void;
-  reorder: (text: string) => void;
+  reorder: (text: string, swap: SectionSwap) => void;
   /** Save the document as PDF or HTML; resolves to a status message. */
   exportDocument?: (format: ExportFormat) => Promise<string>;
 }) {
+  const folds = useRef<ReturnType<typeof sectionFolds> | null>(null);
   const article = useRef<HTMLElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const [prefs, set] = useState(preferences);
   const drag = useRef<number | null>(null);
   const [organize, organizing] = useState(false);
   function move(from: number, to: number) {
-    const updated = moveSection(source, from, to);
+    const updated = moveSection(source, from, to, reorder);
     if (updated === source)
       return report("Choose headings at the same level within one section.");
-    reorder(updated);
   }
   const [focus, setFocus] = useState(false);
   const [collapsed, fold] = useState<string[]>([]);
@@ -69,19 +85,32 @@ export function Reader({
   const [message, report] = useState("");
   const [query, find] = useState<string>();
   const [zoom, enlarge] = useState("");
-  const callbacks = useRef({ image, link });
-  callbacks.current = { image, link };
-  const jump = useCallback((id: string) => {
-    article.current?.querySelectorAll("[id]").forEach((node) => {
-      if (node.id === id) node.scrollIntoView({ block: "start" });
-    });
+  const callbacks = useRef({ image, link, track, beforeJump });
+  callbacks.current = { image, link, track, beforeJump };
+  const jump = useCallback((id: string, initial = false) => {
+    const root = article.current;
+    if (!root || !id) return;
+    const node =
+      [...root.querySelectorAll("[id]")].find((node) => node.id === id) ??
+      renderedHeading(
+        root.querySelectorAll<HTMLElement>("h1,h2,h3,h4,h5,h6"),
+        id,
+      );
+    if (!node) return;
+    if (!initial) callbacks.current.beforeJump?.();
+    folds.current?.reveal(node);
+    node.scrollIntoView({ block: "start" });
+    if (node instanceof HTMLElement && node.classList.contains("katex-block")) {
+      node.tabIndex = -1;
+      node.focus({ preventScroll: true });
+    }
   }, []);
   useEffect(() => {
     localStorage.setItem("reading", JSON.stringify(prefs));
   }, [prefs]);
   useEffect(() => {
     function keys(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && e.key === "f") {
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key === "f") {
         e.preventDefault();
         e.stopPropagation();
         find("");
@@ -115,14 +144,19 @@ export function Reader({
     const key = `read:${identity}`;
     let live = true;
     const urls: string[] = [];
+    let hidePeek: (() => void) | undefined;
     try {
-      const { fragment, headings } = renderDocument(source);
+      const { fragment, headings } = renderDocument(source, {
+        sourceLines: !!callbacks.current.track,
+      });
       root.replaceChildren(fragment);
       index(headings);
       count({
         words: root.textContent?.match(/\S+/g)?.length ?? 0,
         paragraphs: root.querySelectorAll("p").length,
       });
+      folds.current = sectionFolds(root);
+      hidePeek = equationPeeks(root);
       for (const img of root.querySelectorAll<HTMLImageElement>(
         "img[data-local]",
       )) {
@@ -174,11 +208,19 @@ export function Reader({
       report(String(error));
     }
     scroll.scrollTop = Number(localStorage.getItem(key) ?? 0);
-    if (anchor) jump(anchor);
+    if (anchor) jump(anchor, true);
+    const stop = callbacks.current.track?.(
+      scroll,
+      (node) => folds.current?.reveal(node),
+      source,
+    );
     const update = () => {
+      hidePeek?.();
       const top = scroll.getBoundingClientRect().top;
       let id = "";
       for (const h of root.querySelectorAll("h1,h2,h3,h4,h5,h6")) {
+        if (h.closest("[hidden]") || h.hasAttribute("data-board-column"))
+          continue;
         if (h.getBoundingClientRect().top > top + 50) break;
         id = h.id;
       }
@@ -187,6 +229,9 @@ export function Reader({
     update();
     scroll.addEventListener("scroll", update);
     return () => {
+      hidePeek?.();
+      stop?.();
+      folds.current = null;
       live = false;
       scroll.removeEventListener("scroll", update);
       localStorage.setItem(key, String(scroll.scrollTop));
@@ -326,16 +371,7 @@ export function Reader({
           className="read-tools"
           onSubmit={(e) => {
             e.preventDefault();
-            (
-              window as unknown as Window & {
-                find: (
-                  text: string,
-                  match: boolean,
-                  back: boolean,
-                  wrap: boolean,
-                ) => boolean;
-              }
-            ).find(query, false, false, true);
+            folds.current?.find(query);
           }}
         >
           <input
@@ -355,6 +391,22 @@ export function Reader({
         {outline && (
           <nav aria-label="Document outline">
             <p>{stats.paragraphs} paragraphs</p>
+            {headings.length > 0 && (
+              <>
+                <button type="button" onClick={() => folds.current?.all(true)}>
+                  Fold all
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    folds.current?.all(false);
+                    fold([]);
+                  }}
+                >
+                  Expand all
+                </button>
+              </>
+            )}
             <button
               type="button"
               aria-pressed={organize}

@@ -55,16 +55,20 @@ export function mapOutsideFences(
   return parts.join("\n");
 }
 
-/** Applies `change` to the text around inline code spans. */
+// Consume escapes before looking for an opener. Inside a span, backslashes
+// are literal and the closing run must match the opener's full length.
+const inlineCode = /\\[\\`]|(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|`+/g;
+
 export function mapOutsideInlineCode(
   text: string,
   change: (text: string) => string,
+  code: (span: string) => string = (span) => span,
 ): string {
-  const code = /(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g;
   let result = "";
   let at = 0;
-  for (const match of text.matchAll(code)) {
-    result += change(text.slice(at, match.index)) + match[0];
+  for (const match of text.matchAll(inlineCode)) {
+    if (!match[1]) continue;
+    result += change(text.slice(at, match.index)) + code(match[0]);
     at = match.index + match[0].length;
   }
   return result + change(text.slice(at));

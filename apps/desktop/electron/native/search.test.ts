@@ -69,7 +69,7 @@ describe("search", () => {
     temps.push(dir);
     fs.writeFileSync(
       path.join(dir, "unicode.md"),
-      "# Notes\nThe café 東京駅 are in this body.\n",
+      "# Notes\nThe artichoke café 東京駅 are in this body.\n",
     );
     fs.writeFileSync(path.join(dir, "literal-%_.md"), "# Symbols\n");
     const db = path.join(dir, "index.db");
@@ -80,6 +80,10 @@ describe("search", () => {
     expect(searchNotes(db, "%_").map((hit) => hit.path)).toEqual([
       "literal-%_.md",
     ]);
+    expect(searchNotes(db, "choke")).toEqual([]);
+    expect(searchNotes(db, "cafe").map((hit) => hit.path)).toContain(
+      "unicode.md",
+    );
     expect(searchNotes(db, "café").map((hit) => hit.path)).toContain(
       "unicode.md",
     );

@@ -1,45 +1,217 @@
+import { createHash, randomUUID } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { linkExcerpt } from "../../shared/note-links";
 import { followBoardRename } from "./boards";
-import { renamePath } from "./files/service";
+import { CopperError } from "./errors";
+import { readFile, renamePath, saveFile } from "./files/service";
 import { isIndexReady } from "./index/db";
-import { indexVault } from "./index/indexer";
+import { refreshVaultIndex } from "./index/indexer";
 import { followLibraryRename } from "./library/library";
-import { followLinkRename, type LinkRename } from "./note-links";
+import {
+  followLinkRename,
+  type LinkEdit,
+  type LinkPreview,
+  type LinkRename,
+} from "./note-links";
+import { normalizeRelative, resolveInVault } from "./path";
 
 export interface RenameResult extends LinkRename {
   path: string;
-  /** Links to the old name may be left, because the index could not be read. */
   unchecked: boolean;
+  undo?: string;
 }
 
-/** Renames a file or folder and points every link in the Vault to it. */
+interface Undo {
+  token: string;
+  root: string;
+  from: string;
+  to: string;
+  stamp: string;
+  edits: Pick<LinkEdit, "source" | "place" | "contents" | "hash">[];
+}
+
+// Keep only the last operation, in memory. Never accept replacement text from IPC.
+let last: Undo | undefined;
+
+function stamp(root: string, relative: string) {
+  const digest = createHash("sha256");
+  function visit(file: string) {
+    const stat = fs.lstatSync(file, { bigint: true });
+    digest.update(
+      JSON.stringify([
+        file,
+        String(stat.ino),
+        String(stat.size),
+        String(stat.ctimeNs),
+        String(stat.mtimeNs),
+      ]),
+    );
+    if (stat.isDirectory())
+      for (const name of fs.readdirSync(file).sort())
+        visit(path.join(file, name));
+  }
+  visit(resolveInVault(root, relative));
+  return digest.digest("hex");
+}
+
+function plan(
+  root: string,
+  dbPath: string,
+  from: string,
+  to: string,
+  refresh: boolean,
+) {
+  const preview: LinkPreview = { edits: [], unchecked: false };
+  let failed = 0;
+  try {
+    if (refresh || !isIndexReady(dbPath)) refreshVaultIndex(dbPath, root);
+    failed = followLinkRename(root, dbPath, from, to, (edit) =>
+      preview.edits.push(edit),
+    );
+  } catch {
+    preview.unchecked = true;
+  }
+  try {
+    followLibraryRename(root, dbPath, from, to, preview);
+    followBoardRename(root, from, to, preview);
+  } catch {
+    preview.unchecked = true;
+  }
+  return { ...preview, failed };
+}
+
+function reviewKey(
+  root: string,
+  from: string,
+  to: string,
+  planResult: ReturnType<typeof plan>,
+) {
+  const digest = createHash("sha256");
+  digest.update(
+    JSON.stringify([
+      stamp(root, from),
+      to,
+      planResult.failed,
+      planResult.unchecked,
+    ]),
+  );
+  for (const edit of planResult.edits)
+    digest.update(JSON.stringify([edit.source, edit.hash, edit.next]));
+  return digest.digest("hex");
+}
+
+export function previewRename(
+  root: string,
+  dbPath: string,
+  from: string,
+  to: string,
+) {
+  from = normalizeRelative(from);
+  to = normalizeRelative(to);
+  const changes = plan(root, dbPath, from, to, true);
+  return {
+    review: reviewKey(root, from, to, changes),
+    updated: changes.edits.map((edit) => edit.source),
+    examples: changes.edits.map((edit) =>
+      linkExcerpt(edit.contents, edit.next),
+    ),
+    failed: changes.failed,
+    unchecked: changes.unchecked,
+  };
+}
+
+function finish(root: string, dbPath: string, result: RenameResult) {
+  try {
+    if (result.updated.length) refreshVaultIndex(dbPath, root);
+  } catch {
+    // The next scan repairs the index.
+  }
+  return result;
+}
+
+/** Recompute the reviewed changes before moving anything. */
 export function renameWithLinks(
   root: string,
   dbPath: string,
   from: string,
   to: string,
+  review?: string,
 ): RenameResult {
-  let unchecked = false;
-  // Links are found through the index, so it has to know the old names.
-  if (!isIndexReady(dbPath))
+  from = normalizeRelative(from);
+  to = normalizeRelative(to);
+  const changes = plan(root, dbPath, from, to, review !== undefined);
+  if (review !== undefined && review !== reviewKey(root, from, to, changes))
+    throw CopperError.invalid("The files changed. Review the rename again.");
+  const result: RenameResult = {
+    path: renamePath(root, from, to),
+    updated: [],
+    failed: changes.failed,
+    unchecked: changes.unchecked,
+  };
+  last = undefined;
+  const edits: Undo["edits"] = [];
+  for (const { source, place, contents, next, hash } of changes.edits) {
     try {
-      indexVault(dbPath, root);
+      const saved = saveFile(root, place, next, hash);
+      edits.push({ source, place, contents, hash: saved.hash });
+      result.updated.push(place);
     } catch {
-      unchecked = true;
+      result.failed++;
     }
-  const path = renamePath(root, from, to);
-  let links: LinkRename = { updated: [], failed: 0 };
-  try {
-    // Both read the index from before the rename, so refresh it last.
-    links = followLinkRename(root, dbPath, from, path);
-    followLibraryRename(root, dbPath, from, path);
-  } catch {
-    unchecked = true;
   }
-  try {
-    if (links.updated.length) indexVault(dbPath, root);
-  } catch {
-    // The files are right. The next scan repairs the index.
+  finish(root, dbPath, result);
+  if (review !== undefined) {
+    try {
+      const token = randomUUID();
+      last = { root, from, to, edits, stamp: stamp(root, to), token };
+      // The notice expires after 12 seconds. Allow time for a pending flush,
+      // then release any captured note text even if no other rename follows.
+      setTimeout(() => {
+        if (last?.token === token) last = undefined;
+      }, 60_000).unref();
+      result.undo = token;
+    } catch {
+      // A moved item that cannot be inspected is unsafe to undo.
+    }
   }
-  followBoardRename(root, from, path);
-  return { path, ...links, unchecked };
+  return result;
+}
+
+export function undoRename(
+  root: string,
+  dbPath: string,
+  from: string,
+  to: string,
+  token: string,
+): RenameResult {
+  const undo = last;
+  if (
+    !undo ||
+    undo.token !== token ||
+    undo.root !== root ||
+    undo.from !== to ||
+    undo.to !== from ||
+    stamp(root, from) !== undo.stamp ||
+    undo.edits.some((edit) => readFile(root, edit.place)[1].hash !== edit.hash)
+  )
+    throw CopperError.invalid(
+      "The files changed or Undo expired. No files were moved.",
+    );
+  const result: RenameResult = {
+    path: renamePath(root, from, to),
+    updated: [],
+    failed: 0,
+    unchecked: false,
+  };
+  last = undefined;
+  for (const edit of undo.edits) {
+    try {
+      saveFile(root, edit.source, edit.contents, edit.hash);
+      result.updated.push(edit.source);
+    } catch {
+      result.failed++;
+    }
+  }
+  return finish(root, dbPath, result);
 }

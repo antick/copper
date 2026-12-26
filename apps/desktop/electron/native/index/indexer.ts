@@ -2,6 +2,8 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import type Database from "better-sqlite3";
+import { excerptStart } from "../../../shared/citation";
+import { headingBlocks } from "../../../shared/heading-blocks";
 import {
   analyzeJournalBody,
   isArchivedJournalPath,
@@ -12,9 +14,10 @@ import {
   JOURNAL_TYPE,
   journalIdDate,
 } from "../../../shared/journal";
+import { createNoteResolver } from "../../../shared/link-resolver";
 import { fenceTracker } from "../../../shared/markdown-code";
+import { maskLinkCode } from "../../../shared/note-links";
 import { findTodos } from "../../../shared/note-todos";
-import { findBoards } from "../../../shared/task-board";
 import { ARCHIVE_DIR, COPPER_DIR } from "../../../shared/task-paths";
 import { MAX_SUPPORTED_FILE_SIZE } from "../constants";
 import { CopperError } from "../errors";
@@ -73,19 +76,16 @@ function slug(text: string): string {
     .join("");
 }
 
-function extractWikiLinks(line: string): string[] {
-  const out: string[] = [];
-  let rest = line;
-  while (true) {
-    const start = rest.indexOf("[[");
-    if (start < 0) break;
-    rest = rest.slice(start + 2);
-    const end = rest.indexOf("]]");
-    if (end < 0) break;
-    out.push(rest.slice(0, end));
-    rest = rest.slice(end + 2);
+function* extractWikiLinks(line: string) {
+  let cursor = 0;
+  while (cursor < line.length) {
+    const index = line.indexOf("[[", cursor);
+    if (index < 0) return;
+    const end = line.indexOf("]]", index + 2);
+    if (end < 0) return;
+    yield { index, end: end + 2, raw: line.slice(index + 2, end) };
+    cursor = end + 2;
   }
-  return out;
 }
 
 function extractTags(line: string): string[] {
@@ -222,34 +222,42 @@ function writeFileIndex(
     title,
     parsed.body,
   );
-  const inFence = fenceTracker();
-  const bodyStart = source.length - parsed.body.length;
-  let offset = 0;
+  let section = "";
+  const bodyLine =
+    source.slice(0, source.length - parsed.body.length).split("\n").length - 1;
+  const headings = headingBlocks(parsed.body);
+  let nextHeading = 0;
   const lines = source.split("\n");
-  const boards = findBoards(lines);
+  // A code span may cross lines, but never Markdown blocks.
+  const linkLines = source.includes("[[")
+    ? maskLinkCode(source).split("\n")
+    : lines;
   for (const [lineNo, line] of lines.entries()) {
-    const code = inFence(line);
-    // The columns of a task board are not sections a link can open.
-    const column = boards.some(
-      ({ start, end }) => start < lineNo && lineNo < end,
-    );
-    const inBody = offset >= bodyStart;
-    offset += line.length + 1;
-    const heading = /^ {0,3}(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/.exec(line);
-    if (heading && inBody && !code && !column) {
-      const hashes = heading[1].length;
-      const text = heading[2];
-      if (text) {
+    const heading = headings[nextHeading];
+    if (heading && heading.line + bodyLine === lineNo) {
+      nextHeading++;
+      if (!heading.column && heading.text) {
+        section = heading.text;
         db.prepare(
           "INSERT INTO headings (file_path, level, text, slug, line) VALUES (?, ?, ?, ?, ?)",
-        ).run(relative, hashes, text, slug(text), lineNo + 1);
+        ).run(relative, heading.level, section, slug(section), lineNo + 1);
       }
     }
-    for (const cap of extractWikiLinks(line)) {
-      const [note] = parseWikiLink(cap);
+    for (const match of extractWikiLinks(linkLines[lineNo])) {
+      const [note, targetHeading] = parseWikiLink(match.raw);
+      const start = excerptStart(match.index);
       db.prepare(
-        "INSERT INTO links (source_path, target_raw, target_resolved_path) VALUES (?, ?, NULL)",
-      ).run(relative, note);
+        "INSERT INTO links (source_path, target_raw, target_resolved_path,source_line,source_column,citation,section,excerpt,target_heading) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?)",
+      ).run(
+        relative,
+        note,
+        lineNo + 1,
+        match.index,
+        line.slice(match.index, match.end),
+        section,
+        line.slice(start, start + 260).trimEnd(),
+        targetHeading ?? "",
+      );
     }
     for (const tag of extractTags(line)) {
       db.prepare("INSERT INTO tags (file_path, tag) VALUES (?, ?)").run(
@@ -376,50 +384,11 @@ function upsertTaskRow(
   }
 }
 
-/**
- * Resolves wiki-link targets with the same rules and precedence as a linear
- * scan of the files sorted by path (first matching file wins), but through
- * lookup tables built once, so a pass costs O(files + links) instead of
- * O(files x links).
- */
 export function createLinkResolver(
-  files: ReadonlyArray<{ path: string; title: string }>,
-): (raw: string) => string | undefined {
-  const sorted = [...files].sort((a, b) => a.path.localeCompare(b.path));
-  const exact = new Map<string, number>();
-  const suffix = new Map<string, number>();
-  const stem = new Map<string, number>();
-  const title = new Map<string, number>();
-  const first = (map: Map<string, number>, key: string, index: number) => {
-    if (!map.has(key)) map.set(key, index);
-  };
-  sorted.forEach((file, index) => {
-    first(exact, file.path, index);
-    for (let slash = file.path.indexOf("/"); slash >= 0; ) {
-      first(suffix, file.path.slice(slash + 1), index);
-      slash = file.path.indexOf("/", slash + 1);
-    }
-    first(stem, path.parse(file.path).name.toLowerCase(), index);
-    first(title, file.title.toLowerCase(), index);
-  });
-  return (raw) => {
-    const [note] = parseWikiLink(raw);
-    const cleaned = note.trim().replaceAll("\\", "/");
-    if (!cleaned) return undefined;
-    const withMd =
-      cleaned.endsWith(".md") || cleaned.endsWith(".markdown")
-        ? cleaned
-        : `${cleaned}.md`;
-    const lower = cleaned.toLowerCase();
-    const matches = [
-      exact.get(cleaned),
-      exact.get(withMd),
-      suffix.get(withMd),
-      stem.get(lower),
-      title.get(lower),
-    ].filter((index): index is number => index !== undefined);
-    return matches.length ? sorted[Math.min(...matches)].path : undefined;
-  };
+  files: readonly { path: string; title: string }[],
+) {
+  const resolve = createNoteResolver(files);
+  return (raw: string) => resolve(parseWikiLink(raw)[0]);
 }
 
 function resolveLinks(db: Database.Database): void {
@@ -444,8 +413,8 @@ function resolveLinks(db: Database.Database): void {
     "UPDATE links SET target_resolved_path = ? WHERE rowid = ?",
   );
   for (const link of links) {
-    const resolved = resolve(link.targetRaw);
-    if (resolved && resolved !== link.resolvedPath) {
+    const resolved = resolve(link.targetRaw) ?? null;
+    if (resolved !== link.resolvedPath) {
       update.run(resolved, link.id);
     }
   }
@@ -497,6 +466,11 @@ function indexDir(
 
 export function indexVault(dbPath: string, vaultRoot: string): number {
   migrateTaskStorage(vaultRoot);
+  return refreshVaultIndex(dbPath, vaultRoot);
+}
+
+/** Reconcile the index without migrating any Vault files during a preview. */
+export function refreshVaultIndex(dbPath: string, vaultRoot: string): number {
   const db = openRecovering(dbPath);
   try {
     const run = db.transaction(() => {
@@ -604,6 +578,7 @@ export function removeIndexedPath(dbPath: string, relative: string): void {
   try {
     db.transaction(() => {
       deletePath(db, relative);
+      resolveLinks(db);
     }).immediate();
   } finally {
     db.close();

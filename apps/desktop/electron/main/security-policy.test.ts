@@ -80,6 +80,17 @@ it("accepts a Notes split in saved sessions and rejects malformed ones", () => {
     tasksPinnedProjects: [],
     tasksListColumnWidths: {},
   };
+  const withGroup = (group: unknown) =>
+    validateInvocation("save_session", {
+      vaultId,
+      session: { ...session, tabs: [{ ...session.tabs[0], group }] },
+    });
+  expect(() =>
+    withGroup({ name: "Trip", color: "blue", collapsed: true }),
+  ).not.toThrow();
+  expect(() =>
+    withGroup({ name: "Trip", color: "blue", collapsed: "yes" }),
+  ).toThrow();
   const notesSplit = {
     panes: [{ tabs: [{ path: "b.md", preview: false }], activePath: "b.md" }],
     focusedIndex: 1,

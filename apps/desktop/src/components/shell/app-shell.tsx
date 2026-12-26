@@ -524,6 +524,7 @@ export function AppShell({
     !settingsOpen &&
     Boolean(vaultId && selectedPath && !isTaskSourcePath(selectedPath));
   useAppShellCommands({
+    onActivateTab: noteActions.activateTab,
     session,
     taskTabs,
     workspaceMode,

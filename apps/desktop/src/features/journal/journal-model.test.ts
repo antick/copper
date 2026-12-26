@@ -395,6 +395,19 @@ describe("Journal note helpers", () => {
     { path: "Projects/copper.md", title: "Copper app" },
   ];
 
+  it.each(["Plan", "Work/Plan"])(
+    "prefers the exact %s path even outside the indexed page",
+    (target) => {
+      const exact = `${target}.md`;
+      const nested = `A/${exact}`;
+      const list = journalLinkableNotes(
+        [nested, exact],
+        [{ path: nested, title: "Plan" }],
+      );
+      expect(resolveNoteLink(list, `${target}#Budget`)).toBe(exact);
+    },
+  );
+
   it("resolves nested Markdown paths with exact paths before suffixes and .md before .markdown", () => {
     const paths = [
       "Work/Plan.markdown",
@@ -469,4 +482,13 @@ describe("Journal note helpers", () => {
     );
     expect(journalNotePath("///", new Set())).toBe("Journal note.md");
   });
+});
+
+it("opens each case variant by its written path or suffix", () => {
+  const notes = journalLinkableNotes(["Work/Plan.md", "Work/plan.md"], []);
+  expect(resolveNoteLink(notes, "Work/Plan.md#Budget")).toBe("Work/Plan.md");
+  expect(resolveNoteLink(notes, "Work/plan.md#Budget")).toBe("Work/plan.md");
+  expect(resolveNoteLink(notes, "Plan#Budget")).toBe("Work/Plan.md");
+  expect(resolveNoteLink(notes, "plan#Budget")).toBe("Work/plan.md");
+  expect(resolveNoteLink(notes.slice(0, 1), "work/plan")).toBe("Work/Plan.md");
 });

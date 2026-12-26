@@ -333,3 +333,18 @@ describe("settings", () => {
     });
   });
 });
+
+it("round trips Notes tab groups per Vault", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "copper-tab-groups-"));
+  temps.push(dir);
+  const tabs = [
+    {
+      path: "Note.md",
+      preview: false,
+      group: { name: "Trip", color: "blue" as const, collapsed: true },
+    },
+  ];
+  saveSession(dir, "first", { tabs });
+  expect(loadSession(dir, "first").tabs).toEqual(tabs);
+  expect(loadSession(dir, "second").tabs).toEqual([]);
+});

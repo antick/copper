@@ -3,6 +3,12 @@ import { copperInvoke } from "@/lib/copper/invoke";
 export interface Backlink {
   sourcePath: string;
   targetRaw: string;
+  line?: number;
+  column?: number;
+  citation?: string;
+  section?: string;
+  excerpt?: string;
+  targetHeading?: string;
 }
 
 export function list(vaultId: string, path: string): Promise<Backlink[]> {

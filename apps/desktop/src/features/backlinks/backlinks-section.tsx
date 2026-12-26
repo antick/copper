@@ -6,6 +6,7 @@ import { fileKeys } from "@/features/editor/file-keys";
 import { useNoteList } from "@/features/search/queries";
 import { copper } from "@/lib/copper";
 import { extractWikiLinks } from "@/lib/pills";
+import { BacklinkButton } from "./backlink-button";
 
 export function BacklinksSection({
   vaultId,
@@ -90,14 +91,12 @@ export function BacklinksSection({
       <RelationGroup title="Related to">
         {backlinks.data && backlinks.data.length > 0 ? (
           backlinks.data.map((link) => (
-            <button
-              key={`${link.sourcePath}:${link.targetRaw}`}
-              type="button"
-              onClick={() => onOpen?.(link.sourcePath)}
-            >
-              <FileText size={12} strokeWidth={1.75} />
-              {noteTitle(link.sourcePath)}
-            </button>
+            <BacklinkButton
+              key={JSON.stringify(link)}
+              vaultId={vaultId}
+              link={link}
+              onOpen={onOpen}
+            />
           ))
         ) : (
           <p className="copper-empty">No backlinks yet.</p>
@@ -106,10 +105,6 @@ export function BacklinksSection({
       <MentionsSection vaultId={vaultId} path={path} onOpen={onOpen} />
     </section>
   );
-}
-
-function noteTitle(path: string) {
-  return path.split("/").at(-1)?.replace(/\.md$/i, "") ?? path;
 }
 
 function RelationGroup({

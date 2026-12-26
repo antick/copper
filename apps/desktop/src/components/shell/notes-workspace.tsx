@@ -19,6 +19,7 @@ import { BoardPane } from "@/features/boards/board-pane";
 import { CopperEditor } from "@/features/editor/copper-editor";
 import { DocumentRecoveryBanner } from "@/features/editor/document-recovery-banner";
 import { ImageViewer } from "@/features/editor/image-viewer";
+import { PinnedPreviews } from "@/features/editor/pinned-previews";
 import type { NoteExportFormat } from "@/features/export/note-export";
 import {
   EXPORT_NOTE_EVENT,
@@ -288,7 +289,10 @@ export function NotesWorkspace({
         onTrash={() => void actions.trashActiveFile(path)}
         saveStatus={saveStatus[pane.id] ?? "saved"}
         tabs={pane.tabs}
-        onActivateTab={(tab) => updateSession({ type: "activate", path: tab })}
+        onGroupTab={(path, group, toggle) =>
+          updateSession({ type: "group-tab", path, group, toggle })
+        }
+        onActivateTab={actions.activateTab}
         onPinTab={(tab) => updateSession({ type: "pin", path: tab })}
         onCloseTab={(tab) => updateSession({ type: "close", path: tab })}
         onReorderTab={(from, to) => {
@@ -572,6 +576,18 @@ export function NotesWorkspace({
           ))}
         </div>
       </div>
+      {vaultId && (
+        <PinnedPreviews
+          key={vaultId}
+          vaultId={vaultId}
+          onOpenToSide={(path) => {
+            // A heading jump can already have focused the visible destination.
+            const index = panes.findIndex((pane) => pane.activePath === path);
+            if (index >= 0) updateSession({ type: "focus-pane", index });
+            else updateSession({ type: "open-to-side", path });
+          }}
+        />
+      )}
       {actions.nameDialog}
       {!filled && activeIsMarkdown && !session.rightCollapsed ? (
         <>

@@ -10,6 +10,7 @@ import {
   Link,
   ListPlus,
   type LucideIcon,
+  MessageSquarePlus,
   Scissors,
   Sparkles,
 } from "lucide-react";
@@ -20,6 +21,7 @@ import {
 } from "@/features/assistant/assistant-store";
 import {
   headingAt,
+  type NoteHeading,
   noteHeadings,
 } from "@/features/editor/extensions/note-headings";
 import { startRewrite } from "@/features/editor/extensions/rewrite";
@@ -111,7 +113,7 @@ function Submenu({
 
 interface Target {
   selected: string;
-  heading?: string;
+  heading?: NoteHeading;
   readOnly: boolean;
 }
 
@@ -121,12 +123,14 @@ export function EditorContextMenu({
   path,
   onLinkToHeading,
   onMakeTask,
+  onAnnotations,
   children,
 }: {
   view: () => EditorView | null;
   path: string;
   /** Copies a link to a heading of this note. */
-  onLinkToHeading: (heading: string) => void;
+  onLinkToHeading: (heading: NoteHeading) => void;
+  onAnnotations: (add: boolean) => void;
   onMakeTask: (text: string) => void;
   children: ReactNode;
 }) {
@@ -155,7 +159,7 @@ export function EditorContextMenu({
     const headings = noteHeadings(state);
     setTarget({
       selected: state.sliceDoc(from, to),
-      heading: headingAt(headings, state.doc.lineAt(from).to)?.text,
+      heading: headingAt(headings, state.doc.lineAt(from).to),
       readOnly: state.readOnly,
     });
   }
@@ -244,14 +248,32 @@ export function EditorContextMenu({
               />
             ))}
           </Submenu>
-          {target?.heading ? (
+          {target?.heading?.id ? (
             <Item
               icon={Link}
               label="Copy link to this heading"
-              onSelect={() => onLinkToHeading(target.heading ?? "")}
+              onSelect={() => target.heading && onLinkToHeading(target.heading)}
             />
           ) : null}
           <ContextMenu.Separator className="copper-menu-separator" />
+          {target?.selected.trim() ? (
+            <Item
+              icon={MessageSquarePlus}
+              label="Annotate selection…"
+              onSelect={() => {
+                keepFocus.current = true;
+                onAnnotations(true);
+              }}
+            />
+          ) : null}
+          <Item
+            icon={MessageSquarePlus}
+            label="Annotations…"
+            onSelect={() => {
+              keepFocus.current = true;
+              onAnnotations(false);
+            }}
+          />
           {assistantReady ? (
             <>
               <Item

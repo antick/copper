@@ -1,4 +1,8 @@
-import { type EditorView, hoverTooltip } from "@codemirror/view";
+import {
+  closeHoverTooltips,
+  type EditorView,
+  hoverTooltip,
+} from "@codemirror/view";
 import {
   fenceBlocksOf,
   isPosInFence,
@@ -9,6 +13,9 @@ import {
 } from "@/features/editor/extensions/link-clicks";
 
 export interface LinkPreview {
+  vaultId: string;
+  path: string;
+  heading: string;
   title: string;
   /** Folder of the note, or empty at the Vault root. */
   folder: string;
@@ -17,21 +24,52 @@ export interface LinkPreview {
 
 const HOVER_MS = 450;
 
-function previewDom(preview: LinkPreview) {
+export const PREVIEW_ACTION = "copper:link-preview";
+export interface PreviewAction {
+  preview: LinkPreview;
+  action: "pin" | "side";
+  left: number;
+  top: number;
+}
+
+export function previewDom(preview: LinkPreview, close: () => void) {
   const dom = document.createElement("div");
   dom.className = "copper-link-preview";
+  let folder: HTMLElement | undefined;
   if (preview.folder) {
-    const folder = document.createElement("div");
+    folder = document.createElement("div");
     folder.className = "copper-link-preview-folder";
     folder.textContent = preview.folder;
-    dom.append(folder);
   }
   const title = document.createElement("div");
   title.className = "copper-link-preview-title";
   title.textContent = preview.title;
   const body = document.createElement("div");
   body.className = "copper-link-preview-body";
-  body.append(preview.body);
+  body.append(preview.body.cloneNode(true));
+  const actions = document.createElement("div");
+  actions.className = "copper-preview-actions";
+  for (const [action, label] of [
+    ["pin", "Pin preview"],
+    ["side", "Open to the side"],
+  ] as const) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    button.onmousedown = (event) => event.preventDefault();
+    button.onclick = () => {
+      const { left, top } = dom.getBoundingClientRect();
+      window.dispatchEvent(
+        new CustomEvent<PreviewAction>(PREVIEW_ACTION, {
+          detail: { preview, action, left, top },
+        }),
+      );
+      close();
+    };
+    actions.append(button);
+  }
+  dom.append(actions);
+  if (folder) dom.append(folder);
   dom.append(title, body);
   return dom;
 }
@@ -53,7 +91,11 @@ export function linkPreviews(
       return {
         pos: line.from + found.from,
         end: line.from + found.to,
-        create: () => ({ dom: previewDom(preview) }),
+        create: () => ({
+          dom: previewDom(preview, () =>
+            view.dispatch({ effects: closeHoverTooltips }),
+          ),
+        }),
       };
     },
     { hoverTime: HOVER_MS, hideOnChange: true },

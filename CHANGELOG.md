@@ -4,6 +4,11 @@
 
 ### Added
 
+- [Work across notes](docs/linked-reading.md) with pinned previews, contextual backlinks, Vault search previews, reading positions and colored tab groups.
+- Fold sections and follow numbered equation references in reading mode. Export selected notes in a folder to one HTML document or PDF with linked contents.
+- Save local passage annotations, turn them into tasks and review optional Assistant suggestions across selected notes.
+- Check affected links before a rename or move and undo the latest reviewed rename from its notice.
+
 - Use Focus to run Pomodoro sessions, a stopwatch or a countdown. Start from a note or issue to link the session automatically.
 - Plan time blocks, compare tracked time with task estimates, review weekly totals and optionally include a daily summary in Journal.
 - Enable the global timer shortcut separately for each Vault on each device. Focus history lives in `.copper/focus.json`.
@@ -70,6 +75,31 @@
 
 ### Fixed
 
+- Wiki links with escaped aliases in Markdown tables open and preview the intended note or section.
+- Wiki links to notes that differ only by case keep separate backlinks. Renaming one leaves references to the other intact.
+- Wiki links, backlinks and rename previews prefer an exact Vault path over a nested match. Find in reading mode reveals matching text inside folded sections.
+- HTML and PDF exports preserve heading links when wiki aliases or folder paths display the same name as another section.
+- Reading mode prefers the full search phrase in table cells and reveals folded equations when a search matches their labels.
+- Mixed search queries skip standalone punctuation when matching terms. Long wiki links retain their full selection even when previews are truncated.
+- Vault search jumps to word prefixes and finds accented spellings. The outline counts repeated links on one line separately and opens the selected citation.
+- Folder moves preserve annotations and report conflicts. A failed search refresh after rename, trash or undo leaves tabs and pins in sync with the files.
+- HTML and PDF exports follow local links by heading name, including names with spaces. Headings named FN1 or FNREF1 no longer interfere with footnote links or outline navigation.
+- Copy link to this heading keeps the selected occurrence in the editor. Local Markdown links in reading mode reveal folded destinations by heading name.
+- Heading links now follow the first matching visible name, including linked text. Display equations followed by dividers no longer appear as headings or displace backlink sections.
+- Reader search finds table headers, ignores Copy buttons and leaves the Vault search shortcut available. Copied heading links now handle inline math consistently. Assistant review skips passages changed or removed while waiting.
+- Pinned previews follow note and folder moves, including undo, and close when their destination goes to Trash. Backlink counts refresh after edits in another pane.
+- Copied section links now handle emoji shortcodes. Backlinks show the correct source section after quoted and underlined headings. Copper rebuilds the local index once to refresh existing links.
+- Linked previews now find sections deep in long notes. The editor counts quoted and underlined headings when following links to repeated section names.
+- Task board columns no longer take over links to sections with the same name. Pinned previews now start at the linked occurrence of a repeated heading.
+- Backlinks and renames ignore code examples inside Markdown tables. Copied heading links now reach the same section in the editor and reader when a heading uses a reference-style link.
+- Rename review and backlinks distinguish escaped backticks from code and skip indented examples. Formatted headings share numbering with plain headings. Annotation review identifies unreadable notes and keeps the rest available.
+- Copied links to repeated headings now reach the same section in editing and reading modes. A stray backtick in another paragraph no longer hides links from backlinks or rename review.
+- Backlinks and heading counts ignore wiki links inside code and show resolved links only on the intended note when filenames match.
+- Copied heading links open the intended section in reading mode. Double-clicking a search result pins it with one history entry. Open to review switches the destination pane to editing and shows the suggestion.
+- Section moves preserve passage annotations. Back restores the focused split pane, search highlights stay aligned after Unicode text, and heading counts and citation excerpts follow the same links as the editor.
+- Back returns to the previous position after a search within a note. Backlinks reveal the cited block even when a section is folded or a link has a label.
+- Tab groups stay together when reordered. Unrelated file changes preserve passage marks, and moving notes to Trash clears their annotations and pending suggestions.
+- Rename reviews warn when Copper cannot check a board or PDF companion note.
 - Dates of notes, issues and projects can be typed. Half-typed dates were saved, and removed the date that was there.
 - Visiting the Date property no longer rewrites it. A date with a time, or in words, was shortened or erased.
 - A property is always saved in the note where it was changed, also when another note opens at that moment.

@@ -9,6 +9,7 @@ import {
 import { copper } from "@/lib/copper";
 import { flushOpenDocuments } from "@/lib/copper/events";
 import {
+  buildCollectionDocument,
   buildExportDocument,
   bytesToBase64,
   type ExportFormat,
@@ -34,14 +35,18 @@ async function vaultImageDataUrl(vaultId: string, path: string) {
 
 /** Build a standalone HTML document for a note, with its Vault images embedded. */
 export function buildNoteExport(vaultId: string, path: string, source: string) {
-  return buildExportDocument({
+  return buildExportDocument(exportSource(vaultId, path, source));
+}
+
+function exportSource(vaultId: string, path: string, source: string) {
+  return {
     title: noteTitle(path),
     source,
-    image: (ref) =>
+    image: (ref: string) =>
       loadFirstCandidate(noteImageCandidates(path, ref), (target) =>
         vaultImageDataUrl(vaultId, target),
       ),
-  });
+  };
 }
 
 /**
@@ -49,11 +54,17 @@ export function buildNoteExport(vaultId: string, path: string, source: string) {
  * recovery draft when the save cannot complete.
  */
 export async function readNoteForExport(vaultId: string, path: string) {
+  await flushForExport(vaultId);
+  return readSource(vaultId, path);
+}
+async function flushForExport(vaultId: string) {
   try {
     await flushOpenDocuments(vaultId);
   } catch {
     // A remaining draft is exported below; other notes' drafts do not matter.
   }
+}
+async function readSource(vaultId: string, path: string) {
   const draft = readDocumentDraft(documentDraftKey(vaultId, path));
   if (draft) return draft.contents;
   const [contents] = await copper.files.read(vaultId, path);
@@ -70,4 +81,27 @@ export async function exportNote(
   const source = await readNoteForExport(vaultId, path);
   const html = await buildNoteExport(vaultId, path, source);
   return copper.files.exportNote(format, noteTitle(path), html);
+}
+
+export async function exportFolder(
+  vaultId: string,
+  folder: string,
+  paths: string[],
+  format: NoteExportFormat,
+) {
+  const title = folder.split("/").at(-1) || "Notes";
+  await flushForExport(vaultId);
+  async function* notes() {
+    for (const path of paths) {
+      const source = await readSource(vaultId, path);
+      yield {
+        ...exportSource(vaultId, path, source),
+        label: path
+          .slice(folder ? folder.length + 1 : 0)
+          .replace(/\.(md|markdown)$/i, ""),
+      };
+    }
+  }
+  const html = await buildCollectionDocument(title, notes());
+  return copper.files.exportNote(format, title, html);
 }

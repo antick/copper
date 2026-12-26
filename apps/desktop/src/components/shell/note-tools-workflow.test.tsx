@@ -1,12 +1,15 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import {
   getAppShellMocks,
   renderShell,
   resetAppShellMocks,
 } from "@/components/shell/app-shell-test-harness";
 import { showNotice } from "@/components/shell/notice";
+import { previewDom } from "@/features/editor/extensions/link-previews";
+import { takeNoteHeading } from "@/features/editor/note-heading-requests";
+import { passageKey } from "@/features/editor/passage-review";
 
 const mocks = getAppShellMocks();
 beforeEach(() => {
@@ -31,27 +34,60 @@ const session = (extra: Record<string, unknown>) =>
 
 it("says how many links a rename changed and takes the rename back", async () => {
   const user = userEvent.setup();
+  mocks.previewRename.mockResolvedValueOnce({
+    review: "reviewed",
+    examples: [{ before: "[[copper]]", after: "[[Plan]]" }],
+    updated: ["a.md", "b.md"],
+    failed: 0,
+  });
   mocks.renameFile.mockResolvedValueOnce({
+    undo: "undo-token",
     path: "Inbox/Plan.md",
     updated: ["a.md", "b.md"],
     failed: 0,
   });
   renderShell();
   await user.click(await screen.findByText("Copper MVP"));
+  const tooltip = previewDom(
+    {
+      vaultId: "demo",
+      path: "Inbox/copper.md",
+      title: "Copper",
+      folder: "Inbox",
+      heading: "budget",
+      body: document.createDocumentFragment(),
+    },
+    () => tooltip.remove(),
+  );
+  document.body.append(tooltip);
+  fireEvent.click(within(tooltip).getByText("Pin preview"));
+  const pin = screen.getByLabelText("Pinned preview: Copper");
+  function openPin(path: string) {
+    fireEvent.click(within(pin).getByLabelText("Open to the side"));
+    expect(takeNoteHeading("demo", path)).toBe("budget");
+  }
   await user.click(await screen.findByRole("button", { name: "Rename note" }));
   const title = await screen.findByRole("textbox", { name: "Note title" });
   await user.clear(title);
   await user.type(title, "Plan{Enter}");
+  expect(await screen.findByText("a.md")).toBeVisible();
+  expect(screen.getByText("[[copper]]")).toBeVisible();
+  expect(screen.getByText("[[Plan]]")).toBeVisible();
+  expect(mocks.renameFile).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Confirm changes" }));
   expect(await screen.findByText(/Updated links in 2 notes/)).toBeVisible();
+  openPin("Inbox/Plan.md");
   await user.click(screen.getByRole("button", { name: "Undo" }));
   await waitFor(() =>
     expect(mocks.renameFile).toHaveBeenLastCalledWith(
       "demo",
       "Inbox/Plan.md",
       "Inbox/copper.md",
+      { undo: "undo-token" },
     ),
   );
   expect(await screen.findByText("Renamed back to “copper.md”.")).toBeVisible();
+  openPin("Inbox/copper.md");
 });
 
 it("says when a rename could not look for links", async () => {
@@ -173,3 +209,115 @@ it("gives a folder an icon and color that the session remembers", async () => {
     { timeout: 2000 },
   );
 });
+
+it("cancels a link review before the rename is sent", async () => {
+  const user = userEvent.setup();
+  mocks.previewRename.mockResolvedValueOnce({
+    review: "current",
+    updated: ["a.md"],
+    failed: 0,
+  });
+  renderShell();
+  await user.click(await screen.findByText("Copper MVP"));
+  await user.click(await screen.findByRole("button", { name: "Rename note" }));
+  const title = await screen.findByRole("textbox", { name: "Note title" });
+  await user.clear(title);
+  await user.type(title, "Plan{Enter}");
+  await user.click(await screen.findByRole("button", { name: "Cancel" }));
+  expect(mocks.renameFile).not.toHaveBeenCalled();
+  expect(await screen.findByRole("heading", { name: "copper" })).toBeVisible();
+});
+
+it.each(["rename", "trash"])(
+  "reconciles a folder %s even when search fails",
+  async (operation) => {
+    const user = userEvent.setup();
+    renderShell();
+    await user.click(await screen.findByText("Architecture"));
+    const tooltip = previewDom(
+      {
+        vaultId: "demo",
+        path: "Projects/architecture.md",
+        title: "Pinned",
+        folder: "Projects",
+        heading: "budget",
+        body: document.createDocumentFragment(),
+      },
+      () => tooltip.remove(),
+    );
+    document.body.append(tooltip);
+    fireEvent.click(within(tooltip).getByText("Pin preview"));
+    const pin = screen.getByLabelText("Pinned preview: Pinned");
+    const key = (folder: string) =>
+      passageKey("demo", `${folder}/architecture.md`);
+    const saved = JSON.stringify([
+      { id: "source", quote: "Note", from: 2, instruction: "Check" },
+    ]);
+    localStorage.setItem(key("Projects"), saved);
+    expect(screen.getByRole("tab", { name: /architecture.md/i })).toBeVisible();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const alert = vi.spyOn(window, "alert").mockImplementation(() => {});
+    try {
+      await user.pointer({
+        keys: "[MouseRight]",
+        target: await screen.findByRole("treeitem", { name: "Projects" }),
+      });
+      mocks.indexVault.mockRejectedValueOnce(new Error("index busy"));
+      if (operation === "trash") {
+        await user.click(
+          screen.getByRole("menuitem", { name: "Move to Trash…" }),
+        );
+        expect(await screen.findByText(/search.*refresh/i)).toBeVisible();
+        expect(pin).not.toBeInTheDocument();
+        expect(localStorage.getItem(key("Projects"))).toBeNull();
+        expect(
+          screen.queryByRole("tab", { name: /architecture.md/i }),
+        ).toBeNull();
+      } else {
+        localStorage.setItem(key("Work"), "[]");
+        mocks.renameFile.mockResolvedValueOnce({
+          path: "Work",
+          updated: [],
+          failed: 0,
+          undo: "token",
+        });
+        await user.click(screen.getByRole("menuitem", { name: "Rename" }));
+        const field = await screen.findByRole("textbox", {
+          name: "Folder name",
+        });
+        await user.clear(field);
+        await user.type(field, "Work{Enter}");
+        expect(
+          await screen.findByText(/Renamed to.*annotations.*search.*refresh/i),
+        ).toBeVisible();
+        expect(localStorage.getItem(key("Work"))).toBe(saved);
+        expect(localStorage.getItem(key("Projects"))).toBeNull();
+        fireEvent.click(within(pin).getByLabelText("Open to the side"));
+        expect(takeNoteHeading("demo", "Work/architecture.md")).toBe("budget");
+        mocks.indexVault.mockRejectedValueOnce(new Error("index busy"));
+        await user.click(screen.getByRole("button", { name: "Undo" }));
+        expect(
+          await screen.findByText(/Renamed back.*search.*refresh/i),
+        ).toBeVisible();
+        expect(localStorage.getItem(key("Projects"))).toBe(saved);
+        fireEvent.click(within(pin).getByLabelText("Open to the side"));
+        expect(takeNoteHeading("demo", "Projects/architecture.md")).toBe(
+          "budget",
+        );
+      }
+      expect(alert).not.toHaveBeenCalled();
+    } finally {
+      confirm.mockRestore();
+      alert.mockRestore();
+      localStorage.removeItem(key("Projects"));
+      localStorage.removeItem(key("Work"));
+      for (const backup of Object.keys(localStorage))
+        if (
+          backup.startsWith(
+            'copper:annotation-backup:["demo","Work/architecture.md",',
+          )
+        )
+          localStorage.removeItem(backup);
+    }
+  },
+);

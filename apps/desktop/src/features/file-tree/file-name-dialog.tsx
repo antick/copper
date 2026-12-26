@@ -2,6 +2,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { SuggestInput, type Suggestion } from "@/components/ui/suggest-input";
 import { SettingsButton } from "@/features/settings/settings-controls";
 import { SettingsDialog } from "@/features/settings/settings-dialog";
+import { copper } from "@/lib/copper";
+import type { RenamePreview } from "@/lib/copper/files";
 import "./file-name-dialog.css";
 
 interface NameRequest {
@@ -18,11 +20,81 @@ interface NameRequest {
 
 export function useFileNameDialog() {
   const [request, setRequest] = useState<NameRequest | null>(null);
+  const [impact, setImpact] = useState<{
+    preview: RenamePreview;
+    from: string;
+    to: string;
+    resolve: (ok: boolean) => void;
+  } | null>(null);
+  async function reviewRename(vaultId: string, from: string, to: string) {
+    const preview = await copper.files.previewRename(vaultId, from, to);
+    if (!preview.updated.length && !preview.failed && !preview.unchecked)
+      return preview.review;
+    const accepted = await new Promise<boolean>((resolve) =>
+      setImpact({ preview, from, to, resolve }),
+    );
+    return accepted ? preview.review : null;
+  }
+  function complete(ok: boolean) {
+    setImpact(null);
+    impact?.resolve(ok);
+  }
   return {
     requestName: setRequest,
-    nameDialog: request ? (
-      <FileNameDialog request={request} onClose={() => setRequest(null)} />
-    ) : null,
+    reviewRename,
+    nameDialog: (
+      <>
+        {request ? (
+          <FileNameDialog request={request} onClose={() => setRequest(null)} />
+        ) : null}
+        {impact && (
+          <SettingsDialog
+            open
+            title="Review link updates"
+            description={`“${impact.from}” → “${impact.to}”. Files with link updates: ${impact.preview.updated.length}.`}
+            onOpenChange={(open) => {
+              if (!open) complete(false);
+            }}
+          >
+            <div className="copper-file-name-form">
+              <ul className="copper-file-review">
+                {impact.preview.updated.map((path, index) => {
+                  const example = impact.preview.examples?.[index];
+                  return (
+                    <li key={path}>
+                      <strong>{path}</strong>
+                      {example && (
+                        <>
+                          <del>{example.before}</del>
+                          <ins>{example.after}</ins>
+                        </>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+              {impact.preview.failed || impact.preview.unchecked ? (
+                <p role="alert">
+                  Some notes could not be checked. Their links may break.
+                </p>
+              ) : null}
+              <footer>
+                <button
+                  type="button"
+                  className="copper-text-button"
+                  onClick={() => complete(false)}
+                >
+                  Cancel
+                </button>
+                <SettingsButton onClick={() => complete(true)}>
+                  Confirm changes
+                </SettingsButton>
+              </footer>
+            </div>
+          </SettingsDialog>
+        )}
+      </>
+    ),
   };
 }
 

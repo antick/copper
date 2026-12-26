@@ -78,7 +78,13 @@ const settings = object({
   captureShortcut: optional(text),
   captureCopiedText: optional(boolean),
 });
-const sessionTabs = list(object({ path: text, preview: boolean }));
+const sessionTabs = list(
+  object({
+    path: text,
+    preview: boolean,
+    group: optional(object({ name: text, color: text, collapsed: boolean })),
+  }),
+);
 const session = object({
   tabs: sessionTabs,
   activePath: nullable(text),
@@ -157,7 +163,14 @@ const commands: Record<string, Record<string, Rule>> = {
   save_file: { ...file, contents: text, expectedHash: optional(text) },
   create_file: { ...file, contents: optional(text) },
   create_folder: file,
-  rename_path: { ...vault, from: text, to: text },
+  preview_rename: { ...vault, from: text, to: text },
+  rename_path: {
+    ...vault,
+    from: text,
+    to: text,
+    review: optional(text),
+    undo: optional(text),
+  },
   archive_file: file,
   restore_file: file,
   trash_path: file,

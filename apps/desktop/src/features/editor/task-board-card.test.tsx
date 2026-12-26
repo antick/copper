@@ -13,7 +13,10 @@ import {
   createCopperEditor,
   setCopperEditorReadOnly,
 } from "@/features/editor/create-editor";
-import { noteHeadings } from "@/features/editor/extensions/note-headings";
+import {
+  findHeading,
+  noteHeadings,
+} from "@/features/editor/extensions/note-headings";
 import {
   boardsOf,
   type EditorBoard,
@@ -321,4 +324,12 @@ it("shows a task without its marks", () => {
     note: "Fri",
   });
   expect(taskLabel("snake_case_name *now*").text).toBe("snake_case_name now");
+});
+
+it("resolves a section after a same-named board column even in board source mode", async () => {
+  const user = open(`${DOC}\n## Done\nActual section`);
+  const from = text().lastIndexOf("## Done");
+  expect(findHeading(view.state, "done")?.from).toBe(from);
+  await user.click(screen.getByRole("button", { name: "Edit as Markdown" }));
+  expect(findHeading(view.state, "done")?.from).toBe(from);
 });

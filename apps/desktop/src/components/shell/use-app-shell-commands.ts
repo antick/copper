@@ -42,6 +42,7 @@ export function useAppShellCommands({
   setQuickOpen,
   setVaultSearchOpen,
   setLivePreviewEnabled,
+  onActivateTab,
   onCreateNote,
   onAddPdfToLibrary,
   onNewDrawing,
@@ -66,6 +67,7 @@ export function useAppShellCommands({
   setQuickOpen: Dispatch<SetStateAction<boolean>>;
   setVaultSearchOpen: Dispatch<SetStateAction<boolean>>;
   setLivePreviewEnabled: Dispatch<SetStateAction<boolean>>;
+  onActivateTab: (path: string) => void;
   onCreateNote: () => void;
   onAddPdfToLibrary: () => void;
   onNewDrawing: (kind: "canvas" | "sketch") => void;
@@ -125,7 +127,7 @@ export function useAppShellCommands({
           if (id) dispatchTaskTabs({ type: "activate", id });
         } else if (workspaceMode === "notes") {
           const path = cycleTab(session, 1);
-          if (path) updateSession({ type: "activate", path });
+          if (path) onActivateTab(path);
         }
       }),
       registerCommand("previous-tab", () => {
@@ -134,7 +136,7 @@ export function useAppShellCommands({
           if (id) dispatchTaskTabs({ type: "activate", id });
         } else if (workspaceMode === "notes") {
           const path = cycleTab(session, -1);
-          if (path) updateSession({ type: "activate", path });
+          if (path) onActivateTab(path);
         }
       }),
       registerCommand("toggle-live-preview", () =>

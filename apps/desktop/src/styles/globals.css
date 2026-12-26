@@ -2250,3 +2250,41 @@ textarea,
     border-top: 1px solid var(--border-subtle);
   }
 }
+
+.copper-vault-search-results[data-peek="true"] {
+  display: grid;
+  grid-template-rows: minmax(80px, 1fr) auto;
+}
+.copper-match-preview {
+  padding: 12px 16px;
+  border-top: 1px solid var(--border-subtle);
+  max-height: min(200px, 32vh);
+  overflow: auto;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.copper-match-preview p {
+  margin: 4px 0;
+}
+.copper-match-preview mark {
+  background: var(--accent-muted);
+  color: var(--accent);
+}
+.copper-tab-group {
+  flex: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  padding: 4px 7px;
+  margin: 2px;
+  font-size: 12px;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  -webkit-app-region: no-drag;
+}
+.copper-tab-group[aria-pressed="true"] {
+  outline: 2px solid var(--accent);
+}

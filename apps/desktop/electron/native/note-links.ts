@@ -7,7 +7,7 @@ import {
   resolveVaultPath,
   unarchivedPath,
 } from "../../shared/vault-links";
-import { readFile, saveFile } from "./files/service";
+import { readFile } from "./files/service";
 import { openIndex } from "./index/db";
 import { createLinkResolver } from "./index/indexer";
 import { resolveInVault, toPosix } from "./path";
@@ -54,6 +54,19 @@ export function linkableNotes(dbPath: string): IndexedNote[] {
   }
 }
 
+export interface LinkEdit {
+  source: string;
+  place: string;
+  contents: string;
+  next: string;
+  hash: string;
+}
+
+export interface LinkPreview {
+  edits: LinkEdit[];
+  unchecked: boolean;
+}
+
 export interface LinkRename {
   /** Vault paths of the notes that changed. */
   updated: string[];
@@ -62,7 +75,7 @@ export interface LinkRename {
 }
 
 /**
- * Keeps links working after a file or folder was renamed through Copper: wiki
+ * Plans link edits before Copper moves a file or folder: wiki
  * links and Markdown links in every note, and the relative links of a note
  * that moved itself. Links in code stay as they are. Call it while the index
  * still describes the Vault from before the rename.
@@ -72,10 +85,11 @@ export function followLinkRename(
   dbPath: string,
   fromInput: string,
   to: string,
-): LinkRename {
+  preview: (edit: LinkEdit) => void,
+): number {
   const from = toPosix(fromInput);
-  const result: LinkRename = { updated: [], failed: 0 };
-  if (from === to) return result;
+  let failed = 0;
+  if (from === to) return failed;
   const moved = (value: string) =>
     value === from
       ? to
@@ -146,7 +160,7 @@ export function followLinkRename(
         oldFolder === "." ? "" : oldFolder,
         written,
       );
-      if (target && exists(moved(target))) {
+      if (target && exists(target)) {
         if (source === place && moved(target) === target) return null;
         const next = relativePath(home, moved(target));
         const same = path.posix.normalize(written) === next;
@@ -154,12 +168,12 @@ export function followLinkRename(
       }
       // Images can also be written as a path from the Vault root.
       const rooted = resolveVaultPath("", written);
-      return rooted && moved(rooted) !== rooted && exists(moved(rooted))
+      return rooted && moved(rooted) !== rooted && exists(rooted)
         ? moved(rooted)
         : null;
     };
     try {
-      const [contents, revision] = readFile(root, place);
+      const [contents, revision] = readFile(root, source);
       const next = changeLinks(contents, {
         wiki: (note) => {
           const name = wiki(note);
@@ -170,12 +184,11 @@ export function followLinkRename(
         path: change,
       });
       if (next === contents) continue;
-      saveFile(root, place, next, revision.hash);
-      result.updated.push(place);
+      preview({ source, place, contents, next, hash: revision.hash });
     } catch {
-      // The rename itself worked, so the other notes still get their links.
-      result.failed += 1;
+      // Keep the other edits and report the failed inspection in the review.
+      failed += 1;
     }
   }
-  return result;
+  return failed;
 }

@@ -356,3 +356,228 @@ note list, and the words of the note without Markdown marks.
 
 - **WHEN** a note starts with a heading that says its file name
 - **THEN** the file name above the note is small, and can still be used to rename it
+
+### Requirement: Linked reading
+Notes SHALL support pinnable movable previews with side opening, contextual backlinks, search previews and match navigation, position history, section folding and equation references.
+
+#### Scenario: Follow a reference
+- **WHEN** a reader opens a matching passage and goes back
+- **THEN** the previous reading position is restored
+
+#### Scenario: Inspect a link
+- **WHEN** the reader pins a preview
+- **THEN** the reference remains available while working
+
+### Requirement: Organize and share notes
+Notes SHALL provide named collapsible colored tab groups, combined PDF and HTML export and link impact review with rename undo.
+
+#### Scenario: Export a selection
+- **WHEN** several notes are selected for export
+- **THEN** the combined document includes the selected notes without modifying the originals
+
+#### Scenario: Review a rename
+- **WHEN** a rename affecting links is cancelled
+- **THEN** files remain unchanged
+
+### Requirement: Passage review
+Notes SHALL retain local annotations across reloads, allow task creation and offer explicit batch AI review with per-change decisions.
+
+#### Scenario: Review stale text
+- **WHEN** a marked passage changed before applying a suggestion
+- **THEN** Copper avoids overwriting the changed text and reports the problem
+
+### Requirement: Linked reading continuity
+Notes SHALL preserve unchanged marks during refresh, detach annotations after trash, disclose incomplete link inspection, follow rendered citations, restore same-note jumps and keep grouped tabs together.
+
+#### Scenario: Review file changes
+- **WHEN** a board or PDF companion cannot be checked
+- **THEN** the rename review warns about incomplete inspection
+
+#### Scenario: Return from search
+- **WHEN** a reader jumps within the current note and chooses Back
+- **THEN** the prior reading position returns
+
+#### Scenario: Refresh or replace
+- **WHEN** a note refreshes with unrelated edits
+- **THEN** unchanged passages remain marked and changed passages stay protected
+
+#### Scenario: Reuse a trashed path
+- **WHEN** a new note replaces a trashed one
+- **THEN** the new note has no inherited marks or suggestions
+
+#### Scenario: Follow a citation
+- **WHEN** a backlink points into a folded section
+- **THEN** the reader reveals the referenced block
+
+#### Scenario: Move tabs
+- **WHEN** a tab is reordered across a group boundary
+- **THEN** the group retains one header
+
+### Requirement: Preserve reading targets
+Copper SHALL keep annotations on moved and stationary passages, remember focused panes, and resolve search and link targets against original text.
+
+#### Scenario: Organize a note
+- **WHEN** sections containing identical quotes move
+- **THEN** each mark and pending suggestion stays with its original passage
+
+#### Scenario: Follow a reference from a split
+- **WHEN** a user focuses a pane or opens a side preview and navigates onward
+- **THEN** Back restores that pane's note and position
+
+#### Scenario: Locate matches
+- **WHEN** a search follows Unicode text or a citation follows an earlier mention
+- **THEN** the original match is selected and the excerpt surrounds the citation
+
+#### Scenario: Match headings
+- **WHEN** formatting or hyphens differ in a valid heading link
+- **THEN** the outline counts the reference at the heading navigation resolves
+
+### Requirement: Direct navigation in Notes
+Notes SHALL resolve copied reader anchors, record one jump per search double-click and open suggestions for editing in the target pane.
+
+#### Scenario: Follow a copied anchor
+- **WHEN** a reader follows a heading link
+- **THEN** the generated id takes precedence over exact and normalized heading names
+
+#### Scenario: Pin a search result
+- **WHEN** a user double-clicks a search match
+- **THEN** the tab is pinned and one Back returns to the prior location
+
+#### Scenario: Open a suggestion across panes
+- **WHEN** Open to review targets a pane in reading mode
+- **THEN** it switches to editing and shows the suggestion for acceptance
+
+### Requirement: Partial annotation recovery
+Copper SHALL isolate unreadable records while listing other notes for review.
+
+#### Scenario: Damaged annotation
+- **WHEN** one other note has invalid saved annotations
+- **THEN** Copper names the unreadable note and keeps valid notes available for explicit selection
+
+### Requirement: Consistent preview targets
+Copper SHALL exclude board columns from section ID numbering and resolve pinned excerpts using reader heading IDs before text matches.
+
+#### Scenario: A section shares a board column name
+- **WHEN** a task board column and a later section both say Done
+- **THEN** the done anchor targets the real section in the reader and editor
+
+#### Scenario: Pin the second section
+- **WHEN** a preview targets the generated ID of a repeated heading
+- **THEN** pinning preserves the excerpt starting at that occurrence and opening to the side targets the same section
+
+### Requirement: Markdown section lookup across the full note
+Copper SHALL count quoted and Setext headings when resolving duplicate section IDs and locate a requested section before limiting the preview excerpt.
+
+#### Scenario: Duplicate after another heading style
+- **WHEN** a quoted or underlined Budget heading precedes a Budget section
+- **THEN** budget-1 selects the later section in the editor and reader
+
+#### Scenario: Late section preview
+- **WHEN** budget-1 occurs beyond the first 9600 characters
+- **THEN** its preview shows the later section and retains the note title
+
+### Requirement: Keep linked views current
+Copper SHALL keep pin destinations and open backlink views synchronized with workspace file changes.
+
+#### Scenario: Rename, move and undo with a pinned section
+- **WHEN** a pinned note or its parent folder moves or the move is undone
+- **THEN** the pin keeps its excerpt and opens the original heading at its current path
+
+#### Scenario: Trash a pinned destination
+- **WHEN** a note or parent folder goes to Trash
+- **THEN** pins for that destination close
+
+#### Scenario: Edit a reference beside its target
+- **WHEN** a link is added or removed in another pane and indexing completes
+- **THEN** the open destination updates its heading counts and backlinks without reopening
+
+### Requirement: Resolve passages against current content
+Copper SHALL use Markdown source matches for reader navigation, share heading IDs before math rendering and validate each queued passage immediately before sending it.
+
+#### Scenario: Search a rendered note
+- **WHEN** a Vault search matches a table header or a word also shown by a reader control
+- **THEN** the reader reveals the source match and ignores the control
+
+#### Scenario: Inline math in a heading
+- **WHEN** a heading with inline math precedes an equivalent plain heading
+- **THEN** copied IDs identify the same occurrences in the editor, reader and linked previews
+
+#### Scenario: A queued passage changes
+- **WHEN** another passage changes or its annotation is removed while a previous request runs
+- **THEN** the remaining request for that passage is skipped and Copper reports the skip
+
+### Requirement: Heading link round trips
+Copper SHALL copy the selected section ID in the editor and follow local reader links by exact ID before visible name.
+
+#### Scenario: Copy the second matching heading
+- **WHEN** a user copies a link to the second Budget heading after a linked Budget heading
+- **THEN** the link retains the target note and resolves to budget-1
+
+#### Scenario: Click a visible name inside a note
+- **WHEN** a local Markdown link names a heading inside a folded parent
+- **THEN** the reader reveals and scrolls to that heading while preserving exact equation and footnote anchors
+
+### Requirement: Stable local anchors in exports
+Copper SHALL preserve local heading, footnote and equation navigation in the reader and exported notes.
+
+#### Scenario: Export a visible heading link
+- **WHEN** a collection contains links by visible name or encoded spaces
+- **THEN** each link targets the matching heading in its own article
+
+#### Scenario: Heading and footnote share a name
+- **WHEN** headings have IDs fn1 and fnref1 and a footnote is referenced twice
+- **THEN** the outline selects the headings and both citations and their return links use distinct correct targets
+
+### Requirement: Recover after workspace moves
+Copper SHALL reconcile completed filesystem changes independently of search indexing and preserve local annotations during path conflicts.
+
+#### Scenario: Destination already has local annotations
+- **WHEN** a folder moves to a path with old annotation records
+- **THEN** unrelated annotations follow their notes, displaced records remain separate and the rename notice reports the conflict
+
+#### Scenario: Search fails after rename, trash or undo
+- **WHEN** the filesystem operation succeeds and the following scan fails
+- **THEN** tabs and pins follow the completed operation and Copper warns about search without reporting the file operation as failed
+
+### Requirement: Locate indexed words
+Copper SHALL use word prefixes and preserve original characters in Vault search previews and jumps.
+
+#### Scenario: A suffix precedes the matching word
+- **WHEN** searching for choke in a note containing artichoke before Choke
+- **THEN** the preview, editor and reader locate Choke
+
+#### Scenario: Accent differences
+- **WHEN** searching for cafe in a note containing Café
+- **THEN** Copper locates the original accented text
+
+### Requirement: Ignore punctuation in fallback terms
+Copper SHALL use the indexed search terms when falling back from a phrase.
+
+#### Scenario: A list before a matching term
+- **WHEN** the query is missing - budget and only Budget and a list marker occur
+- **THEN** the preview, editor and reader locate Budget
+
+### Requirement: Reader search destinations
+Reading mode SHALL reveal the matched table cell or display equation when opening a Vault search result.
+
+#### Scenario: Competing table cells
+- **WHEN** Budget precedes Budget plan in the same row and the query is budget plan
+- **THEN** Copper reveals Budget plan before considering partial matches
+
+#### Scenario: Hidden equation label
+- **WHEN** a search matches the label of a display equation in a folded section
+- **THEN** Copper expands the section and scrolls to that equation
+
+### Requirement: Preserve wiki heading destinations
+Copper SHALL preserve the reader's local heading targets when exporting wiki links as display text.
+
+#### Scenario: Aliases and folder paths share display names with other headings
+- **WHEN** a note containing wiki headings followed by plain headings with the same displayed names is exported
+- **THEN** HTML and PDF links target the original occurrences within their own article and headings show short names
+
+### Requirement: Labelled wiki links in table source
+Copper SHALL exclude the escaped alias separator from wiki destinations in Markdown table source.
+
+#### Scenario: Preview a note or repeated heading
+- **WHEN** a table contains `[[Plan\|costs]]` or `[[Plan#budget-1\|costs]]`
+- **THEN** clicking, pinning and opening to the side target Plan or its second Budget heading respectively

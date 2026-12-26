@@ -15,24 +15,27 @@ afterEach(() => {
 });
 
 describe("openIndex", () => {
-  it("rebuilds when user_version does not match", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "copper-db-"));
-    temps.push(dir);
-    const dbPath = path.join(dir, "index.db");
-    const stale = new Database(dbPath);
-    stale.exec("CREATE TABLE leftover (id INTEGER)");
-    stale.pragma("user_version = 1");
-    stale.close();
-    const db = openIndex(dbPath);
-    expect(schemaVersion(db)).toBe(INDEX_SCHEMA_VERSION);
-    const leftover = db
-      .prepare(
-        "SELECT count(*) as n FROM sqlite_master WHERE name = 'leftover'",
-      )
-      .get() as { n: number };
-    expect(leftover.n).toBe(0);
-    db.close();
-  });
+  it.each([1, 15, 16, 17, 18, 19, 20])(
+    "rebuilds an outdated version %i index",
+    (version) => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "copper-db-"));
+      temps.push(dir);
+      const dbPath = path.join(dir, "index.db");
+      const stale = new Database(dbPath);
+      stale.exec("CREATE TABLE leftover (id INTEGER)");
+      stale.pragma(`user_version = ${version}`);
+      stale.close();
+      const db = openIndex(dbPath);
+      expect(schemaVersion(db)).toBe(INDEX_SCHEMA_VERSION);
+      const leftover = db
+        .prepare(
+          "SELECT count(*) as n FROM sqlite_master WHERE name = 'leftover'",
+        )
+        .get() as { n: number };
+      expect(leftover.n).toBe(0);
+      db.close();
+    },
+  );
 
   it("keeps an index that another process uses", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "copper-db-"));
@@ -55,7 +58,7 @@ describe("openIndex", () => {
     db.close();
   });
 
-  it("creates task and Journal tables at schema version 8", () => {
+  it("creates task and Journal tables at schema version 21", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "copper-db-tasks-"));
     temps.push(dir);
     const db = openIndex(path.join(dir, "index.db"));
@@ -66,8 +69,8 @@ describe("openIndex", () => {
         )
         .all() as Array<{ name: string }>
     ).map((row) => row.name);
-    expect(INDEX_SCHEMA_VERSION).toBe(9);
-    expect(schemaVersion(db)).toBe(9);
+    expect(INDEX_SCHEMA_VERSION).toBe(21);
+    expect(schemaVersion(db)).toBe(21);
     expect(names).toEqual(
       expect.arrayContaining([
         "tasks",

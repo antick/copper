@@ -3,6 +3,8 @@ import { Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
+import { requestNoteLine } from "@/features/editor/note-heading-requests";
+import { PassagePreview } from "@/features/search/passage-preview";
 import { useNoteList } from "@/features/search/queries";
 import { SearchResults } from "@/features/search/search-results";
 
@@ -26,13 +28,34 @@ export function VaultSearchDialog({
   initialQuery?: string;
   onSaveSearch?: (query: string) => void;
 }) {
+  const browsing = useRef(false);
+  const [index, setIndex] = useState(0);
+  const [peek, setPeek] = useState(false);
   const [input, setInput] = useState("");
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const results = useNoteList(vaultId, "all", query);
 
+  const notes = results.data ?? [];
+  const current = notes[index] ?? notes[0];
+  function openResult(path: string, pin = false) {
+    if (vaultId && query.trim() && /\.(md|markdown)$/i.test(path))
+      requestNoteLine(vaultId, path, {
+        line: 0,
+        raw: query.trim(),
+        partial: true,
+      });
+    if (pin) onPin(path);
+    else onOpen(path);
+    if (pin) onOpenChange(false);
+  }
   useEffect(() => {
+    if (!open) {
+      setPeek(false);
+      browsing.current = false;
+    }
     if (open && initialQuery !== undefined) {
+      setIndex(0);
       setInput(initialQuery);
       setQuery(initialQuery);
     }
@@ -50,6 +73,52 @@ export function VaultSearchDialog({
         <Dialog.Content
           className="copper-vault-search"
           aria-describedby={undefined}
+          onEscapeKeyDown={(event) => {
+            if (peek) {
+              event.preventDefault();
+              setPeek(false);
+              inputRef.current?.focus();
+            }
+          }}
+          onKeyDown={(event) => {
+            if (!current || input !== query || event.nativeEvent.isComposing)
+              return;
+            const typing = event.target === inputRef.current;
+            if (
+              typing &&
+              (event.key === "ArrowDown" || event.key === "ArrowUp")
+            ) {
+              event.preventDefault();
+              browsing.current = true;
+              setIndex(
+                Math.max(
+                  0,
+                  Math.min(
+                    notes.length - 1,
+                    index + (event.key === "ArrowDown" ? 1 : -1),
+                  ),
+                ),
+              );
+            } else if (typing && event.key === "Enter") {
+              event.preventDefault();
+              openResult(current.path, event.ctrlKey || event.metaKey);
+              onOpenChange(false);
+            } else if (
+              event.key === " " &&
+              ((typing && browsing.current) ||
+                event.ctrlKey ||
+                event.metaKey ||
+                (!typing &&
+                  (event.target as HTMLElement).closest(".copper-note-row")))
+            ) {
+              event.preventDefault();
+              const row = (event.target as HTMLElement).closest<HTMLElement>(
+                ".copper-note-row",
+              );
+              if (row) setIndex(Number(row.dataset.rowIndex));
+              setPeek(!peek);
+            }
+          }}
           onOpenAutoFocus={(event) => {
             event.preventDefault();
             inputRef.current?.focus();
@@ -74,8 +143,23 @@ export function VaultSearchDialog({
               value={input}
               aria-label="Search Vault"
               placeholder="Search titles and note contents…"
-              onChange={(event) => setInput(event.target.value)}
+              onChange={(event) => {
+                browsing.current = false;
+                setIndex(0);
+                setInput(event.target.value);
+              }}
             />
+            {current && (
+              <button
+                className="copper-text-button"
+                type="button"
+                title="Space on a result or Ctrl+Space in search"
+                aria-pressed={peek}
+                onClick={() => setPeek(!peek)}
+              >
+                Preview
+              </button>
+            )}
             {onSaveSearch && input.trim() ? (
               <button
                 type="button"
@@ -86,7 +170,10 @@ export function VaultSearchDialog({
               </button>
             ) : null}
           </div>
-          <div className="copper-vault-search-results">
+          <div
+            className="copper-vault-search-results"
+            data-peek={peek && !!current}
+          >
             {results.isPending ? (
               <p className="copper-empty" role="status">
                 Searching…
@@ -95,15 +182,32 @@ export function VaultSearchDialog({
               <SearchResults
                 vaultId={vaultId}
                 notes={results.data ?? []}
-                selectedPath={selectedPath}
-                onOpen={onOpen}
-                onPin={(path) => {
+                selectedPath={current?.path ?? selectedPath}
+                cursor={index}
+                onOpen={(path) => {
+                  setIndex(notes.findIndex((n) => n.path === path));
+                  openResult(path);
+                }}
+                onPin={(path) => openResult(path, true)}
+                onDoubleClick={(path) => {
+                  // The first click already navigated to this match.
                   onPin(path);
                   onOpenChange(false);
                 }}
                 emptyLabel={
                   query ? "No matching notes." : "Type to search the Vault."
                 }
+              />
+            )}
+            {peek && vaultId && current && (
+              <PassagePreview
+                note={current}
+                vaultId={vaultId}
+                query={query}
+                onOpen={() => {
+                  openResult(current.path);
+                  onOpenChange(false);
+                }}
               />
             )}
           </div>

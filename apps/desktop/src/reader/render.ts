@@ -6,8 +6,18 @@ import { full } from "markdown-it-emoji";
 import footnote from "markdown-it-footnote";
 import { calloutHead } from "../../shared/callout";
 import { wantsDropCap } from "../../shared/drop-cap";
+import {
+  BOARD_COLUMN,
+  headingBlocks,
+  parseNote,
+} from "../../shared/heading-blocks";
 import { imageAlt } from "../../shared/image-size";
-import { findBoards, withoutBoardMarks } from "../../shared/task-board";
+import {
+  headingId,
+  renderedLabels,
+  visibleLabel,
+} from "../features/editor/heading-resolver";
+import { displayEquations, numberEquations } from "./equations";
 import "katex/dist/katex.min.css";
 
 const parser = new MarkdownIt({
@@ -34,42 +44,55 @@ parser.renderer.rules.image = (tokens, i) => {
     '">'
   );
 };
-const BOARD_COLUMN = "data-board-column";
-
-/**
- * Empties the lines of a note's properties, which would read as a heading.
- * The lines stay, so the ones below keep their numbers.
- */
-function withoutProperties(source: string): string {
-  const block = /^---\r?\n[\s\S]*?\r?\n---[ \t]*(?=\r?\n|$)/.exec(source)?.[0];
-  // Without a property inside, the lines are dividers around text.
-  if (!block || !/\n[\w"'-][^\n:]*:(?:\s|$)/.test(block)) return source;
-  return "\n".repeat(block.split("\n").length - 1) + source.slice(block.length);
-}
-
-/** Reads a note. Headings that are columns of a task board are marked. */
-function parseNote(source: string, env: Record<string, unknown>) {
-  const text = withoutProperties(source);
-  const boards = findBoards(text.split("\n"));
-  const tokens = parser.parse(withoutBoardMarks(text), env);
-  for (const token of tokens) {
-    const line = token.map?.[0] ?? -1;
-    if (
-      token.type === "heading_open" &&
-      boards.some(({ start, end }) => start < line && line < end)
-    )
-      token.attrSet(BOARD_COLUMN, "");
-  }
-  return tokens;
-}
-
 export function renderDocument(
   source: string,
-  { dropCap = wantsDropCap(source) }: { dropCap?: boolean } = {},
+  {
+    dropCap = wantsDropCap(source),
+    sourceLines = false,
+    headingSource = source,
+  }: { dropCap?: boolean; sourceLines?: boolean; headingSource?: string } = {},
 ) {
   const env = {};
+  const tokens = parseNote(parser, source, env);
+  if (sourceLines) {
+    for (const token of tokens) {
+      if (
+        token.map &&
+        !token.hidden &&
+        (token.nesting === 1 ||
+          token.type === "fence" ||
+          token.type === "code_block")
+      ) {
+        token.attrSet("data-source-start", String(token.map[0] + 1));
+        token.attrSet("data-source-end", String(token.map[1]));
+      }
+    }
+  }
+  // KaTeX renders the same formula as visual text, MathML and source.
+  // Number headings from the same inline Markdown labels as the editor.
+  // Export shortens wiki links without changing line numbers. Resolve names
+  // and allocate IDs from the original headings before reserving other anchors.
+  const originalEnv = {};
+  const originals =
+    headingSource === source
+      ? undefined
+      : new Map(
+          headingBlocks(headingSource, originalEnv).map(({ line, text }) => [
+            line,
+            text,
+          ]),
+        );
+  const headingLabels = tokens.flatMap((token, i) => {
+    if (token.type !== "heading_open") return [];
+    const original = token.map && originals?.get(token.map[0]);
+    if (original != null)
+      return [{ text: original, label: visibleLabel(original, originalEnv) }];
+    const text = tokens[i + 1].content;
+    return [{ text, label: visibleLabel(text, env) }];
+  });
+  const equations = displayEquations(tokens, sourceLines);
   const fragment = DOMPurify.sanitize(
-    parser.renderer.render(parseNote(source, env), parser.options, env),
+    parser.renderer.render(tokens, parser.options, env),
     {
       RETURN_DOM_FRAGMENT: true,
       FORBID_TAGS: ["style", "iframe", "object"],
@@ -78,24 +101,19 @@ export function renderDocument(
   if (!fragment) throw Error("Cannot render document");
   const ids = new Set<string>();
   const headings = [...fragment.querySelectorAll("h1,h2,h3,h4,h5,h6")].flatMap(
-    (node) => {
-      const label = node.textContent ?? "";
-      const base =
-        label
-          .toLowerCase()
-          .trim()
-          .replace(/[^\p{L}\p{N}\s_-]/gu, "")
-          .replace(/\s+/g, "-") || "section";
-      let id = base;
-      for (let i = 1; ids.has(id); i++) id = `${base}-${i}`;
-      ids.add(id);
+    (node, index) => {
+      // Board columns are not sections and must not consume section IDs.
+      if (node.hasAttribute(BOARD_COLUMN)) return [];
+      const { label } = headingLabels[index];
+      renderedLabels.set(node, headingLabels[index]);
+      const id = headingId(label, ids);
       node.id = id;
-      // A board's columns are not sections of the note.
-      return node.hasAttribute(BOARD_COLUMN)
-        ? []
-        : { label, id, level: Number(node.tagName[1]) };
+      return { label, id, level: Number(node.tagName[1]) };
     },
   );
+  // Keep board anchors available without shifting any real section's ID.
+  for (const column of fragment.querySelectorAll(`[${BOARD_COLUMN}]`))
+    column.id = headingId(column.textContent ?? "", ids);
   for (const paragraph of fragment.querySelectorAll("li > p:first-child,li")) {
     const first = paragraph.firstChild;
     if (
@@ -148,6 +166,20 @@ export function renderDocument(
     quote.dataset.tone = head.tone;
     quote.prepend(title);
   }
+  // Heading slugs never contain colons. Move only conflicting generated
+  // footnotes, keeping existing heading IDs and ordinary local links intact.
+  for (const anchor of fragment.querySelectorAll(
+    ".footnote-item, .footnote-ref a",
+  )) {
+    if (ids.has(anchor.id)) anchor.id = `footnote:${anchor.id}`;
+  }
+  for (const link of fragment.querySelectorAll(
+    ".footnote-ref a, .footnote-backref",
+  )) {
+    const href = link.getAttribute("href");
+    if (href?.startsWith("#") && ids.has(href.slice(1)))
+      link.setAttribute("href", `#footnote:${href.slice(1)}`);
+  }
   for (const ref of fragment.querySelectorAll("sup a")) {
     const href = ref.getAttribute("href");
     if (href?.startsWith("#"))
@@ -156,6 +188,7 @@ export function renderDocument(
         fragment.getElementById(href.slice(1))?.textContent ?? "",
       );
   }
+  numberEquations(fragment, equations, ids);
   return { fragment, headings };
 }
 export async function diagram(code: Element) {
@@ -170,10 +203,22 @@ export async function diagram(code: Element) {
   code.parentElement?.replaceWith(image);
 }
 
+/** Two adjoining ranges of one-based lines, with an exclusive end. */
+export interface SectionSwap {
+  first: number;
+  middle: number;
+  end: number;
+}
+
 // Move complete sibling sections, including any nested headings. The parser
 // excludes heading-like lines in fenced code, task boards stay whole, and leaves text before the first heading in place.
-export function moveSection(source: string, from: number, to: number) {
-  const headings = parseNote(source, {}).filter(
+export function moveSection(
+  source: string,
+  from: number,
+  to: number,
+  apply?: (text: string, swap: SectionSwap) => void,
+) {
+  const headings = parseNote(parser, source, {}).filter(
     (t) => t.type === "heading_open" && t.attrGet(BOARD_COLUMN) === null,
   );
   const start = headings[from],
@@ -192,9 +237,16 @@ export function moveSection(source: string, from: number, to: number) {
   };
   const trailing = lines.at(-1) === "";
   if (trailing) lines.pop();
+  const swap = {
+    first: line(a) + 1,
+    middle: (from < to ? after(from) : line(from)) + 1,
+    end: after(b) + 1,
+  };
   const finish = after(to);
   const chunk = lines.splice(line(from), after(from) - line(from));
   lines.splice(from < to ? finish - chunk.length : line(to), 0, ...chunk);
   if (trailing) lines.push("");
-  return lines.join(source.includes("\r\n") ? "\r\n" : "\n");
+  const text = lines.join(source.includes("\r\n") ? "\r\n" : "\n");
+  if (text !== source) apply?.(text, swap);
+  return text;
 }

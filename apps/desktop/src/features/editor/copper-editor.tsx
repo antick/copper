@@ -29,6 +29,7 @@ import { suggestedLink } from "@/features/editor/extensions/link-completions";
 import {
   findHeading,
   goToHeading,
+  type NoteHeading,
 } from "@/features/editor/extensions/note-headings";
 import {
   type Rewrite,
@@ -53,6 +54,8 @@ import {
   noteImageCandidates,
 } from "@/features/editor/note-image-path";
 import { NoteOutline } from "@/features/editor/note-outline";
+import { PassageNotes } from "@/features/editor/passage-notes-panel";
+import { takeReview } from "@/features/editor/passage-review";
 import { QuietBar } from "@/features/editor/quiet-bar";
 import { useQuietMode } from "@/features/editor/quiet-mode";
 import { RewriteCard } from "@/features/editor/rewrite-card";
@@ -69,7 +72,10 @@ import {
   type FileTreeNode,
   type SupportedFileKind,
 } from "@/features/file-tree/types";
-import { resolveNoteLink } from "@/features/journal/journal-notes";
+import {
+  journalLinkableNotes,
+  resolveNoteLink,
+} from "@/features/journal/journal-notes";
 import {
   pdfPageLink,
   requestPdfPage,
@@ -89,12 +95,19 @@ import {
   DOCUMENT_WRITE_EVENT,
   MISSING_DOCUMENT_MESSAGE,
 } from "../../../shared/document-save";
-
+import { fitsWikiLink } from "../../../shared/note-links";
 import { findTodoLine } from "../../../shared/note-todos";
 import {
   linkTarget,
   relativePath as relativeLink,
 } from "../../../shared/vault-links";
+import { reorderSections } from "./passage-notes";
+import {
+  SECTION_JUMP,
+  showPassage,
+  trackReader,
+  useReadingLocation,
+} from "./reading-location";
 
 const Reader = lazy(() =>
   import("@/reader/reader").then((m) => ({ default: m.Reader })),
@@ -130,6 +143,7 @@ export function CopperEditor({
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const [view, setView] = useState<EditorView | null>(null);
+  const [annotations, setAnnotations] = useState<"add" | "list" | null>(null);
   const [rewrite, setRewrite] = useState<Rewrite | null>(null);
   const [boards, setBoards] = useState<readonly EditorBoard[]>([]);
   const quiet = useQuietMode();
@@ -199,7 +213,15 @@ export function CopperEditor({
       queryClient.getQueryData<SearchHit[]>(vaultKeys.notes(vaultId, "all")) ??
       [];
     return (
-      resolveNoteLink(notes, target) ??
+      resolveNoteLink(
+        journalLinkableNotes(
+          collectSupportedFilePaths(
+            queryClient.getQueryData<FileTreeNode>(vaultKeys.tree(vaultId)),
+          ),
+          notes,
+        ),
+        target,
+      ) ??
       (await copper.search.notePathByTitle(
         vaultId,
         target.split("#")[0]?.trim() ?? target,
@@ -263,22 +285,24 @@ export function CopperEditor({
   const templatesRef = useRef(templates);
   templatesRef.current = templates;
 
-  async function copyHeadingLink(heading: string) {
+  async function copyHeadingLink({ text, id }: NoteHeading) {
+    if (!id) return;
     try {
-      // The index knows if this note's name needs its folder.
+      const name = path.replace(/\.md$/i, "");
+      // The index disambiguates note names. Only the live editor knows the occurrence.
       const found = await copper.search.suggestLinks(
         vaultId,
-        `${path.replace(/\.md$/i, "")}#${heading}`,
+        `${name}#${text}`,
         "",
       );
-      const suggestion = found.find((item) => item.heading === heading) ?? {
-        path,
-        title: fileStem(path),
-        heading,
-        link: null,
-      };
-      // Outside this note, a relative link would lead somewhere else.
-      await navigator.clipboard.writeText(suggestedLink(suggestion, ""));
+      const indexed = found.find(
+        (item) => item.path === path && item.heading === text,
+      );
+      const target = indexed?.link?.split("#")[0] || name;
+      const link = fitsWikiLink(target) ? `${target}#${id}` : null;
+      await navigator.clipboard.writeText(
+        suggestedLink({ path, title: fileStem(path), heading: id, link }, ""),
+      );
       showNotice({ text: "Link to this heading copied." });
     } catch (cause) {
       showNotice({ text: `Couldn’t copy the link: ${messageOf(cause)}` });
@@ -295,7 +319,7 @@ export function CopperEditor({
         )
         .trim()
         .slice(0, 100);
-      if (!title) return;
+      if (!title) return false;
       await copper.tasks.createIssue(vaultId, {
         title,
         ...(text.trim() === line.trim() ? {} : { body: text }),
@@ -304,11 +328,19 @@ export function CopperEditor({
         queryKey: ["vault", vaultId, "tasks"],
       });
       showNotice({ text: `Issue created: ${title}` });
+      return true;
     } catch (cause) {
       showNotice({ text: `Couldn’t create the issue: ${messageOf(cause)}` });
+      return false;
     }
   }
 
+  useReadingLocation(view, vaultId, path, !!reading);
+  useEffect(() => {
+    if (!view || !focused || !takeReview(vaultId, path)) return;
+    if (reading) onEdit?.();
+    setAnnotations("list");
+  }, [view, focused, reading, vaultId, path, onEdit]);
   const quietHere = quiet.on && focused && !reading && fileKind === "markdown";
   useEffect(() => {
     if (!view) return;
@@ -324,17 +356,32 @@ export function CopperEditor({
 
   useEffect(() => {
     if (!view || reading) return;
+    let mounted = false;
     const show = () => {
+      const beforeJump = () => {
+        if (mounted)
+          window.dispatchEvent(
+            new CustomEvent(SECTION_JUMP, { detail: { vault: vaultId, path } }),
+          );
+      };
       const name = takeNoteHeading(vaultId, path);
       const heading = name && findHeading(view.state, name);
-      if (heading) goToHeading(view, heading.from);
+      if (heading) {
+        beforeJump();
+        goToHeading(view, heading.from);
+      }
       const line = takeNoteLine(vaultId, path);
+      if (line?.partial) {
+        showPassage(view, line.raw, line.line, beforeJump, line.column);
+        return;
+      }
       const at = line
         ? findTodoLine(view.state.doc.toJSON(), line.line, line.raw)
         : -1;
       if (at >= 0) goToHeading(view, view.state.doc.line(at + 1).from);
     };
     show();
+    mounted = true;
     window.addEventListener(NOTE_HEADING_EVENT, show);
     return () => window.removeEventListener(NOTE_HEADING_EVENT, show);
   }, [view, reading, vaultId, path]);
@@ -560,6 +607,16 @@ export function CopperEditor({
       {reading && onEdit && (
         <Suspense fallback="Opening reader…">
           <Reader
+            track={(scroll, reveal, source) =>
+              trackReader(vaultId, path, scroll, reveal, source)
+            }
+            beforeJump={() =>
+              window.dispatchEvent(
+                new CustomEvent(SECTION_JUMP, {
+                  detail: { vault: vaultId, path },
+                }),
+              )
+            }
             identity={`${vaultId}:${path}`}
             name={path.split("/").at(-1) ?? path}
             source={document.draft()?.contents ?? document.query.data[0]}
@@ -569,15 +626,13 @@ export function CopperEditor({
                 ? `${format === "pdf" ? "PDF" : "HTML"} export saved`
                 : "Export canceled"
             }
-            reorder={(text) => {
+            reorder={(text, swap) => {
               const view = viewRef.current;
               if (!view || view.state.readOnly || document.conflict)
                 return window.alert(
                   "Resolve pending changes before moving sections.",
                 );
-              view.dispatch({
-                changes: { from: 0, to: view.state.doc.length, insert: text },
-              });
+              reorderSections(view, text, swap);
             }}
             image={(ref) => loadNoteImage(vaultId, path, ref)}
             link={(ref) => {
@@ -587,6 +642,9 @@ export function CopperEditor({
                 const page = pdfPageLink(ref);
                 if (page)
                   requestPdfPage({ vaultId, path: target, page: page.page });
+                const anchor = ref.split("#")[1];
+                if (anchor && isMarkdownPath(target))
+                  requestNoteHeading(vaultId, target, decodeFragment(anchor));
                 onLink?.(target);
               } catch (e) {
                 window.alert(String(e));
@@ -610,6 +668,7 @@ export function CopperEditor({
           view={() => viewRef.current}
           path={path}
           onLinkToHeading={(heading) => void copyHeadingLink(heading)}
+          onAnnotations={(add) => setAnnotations(add ? "add" : "list")}
           onMakeTask={(text) => void makeIssue(text)}
         >
           {host}
@@ -618,7 +677,12 @@ export function CopperEditor({
         host
       )}
       {view && !reading && !quietHere && fileKind === "markdown" ? (
-        <NoteOutline view={view} />
+        <NoteOutline
+          view={view}
+          vaultId={vaultId}
+          path={path}
+          onOpen={onLink}
+        />
       ) : null}
       {view &&
       settings.formatBar &&
@@ -638,6 +702,19 @@ export function CopperEditor({
             />
           ))
         : null}
+      {view && fileKind === "markdown" ? (
+        <PassageNotes
+          key={JSON.stringify([vaultId, path])}
+          vaultId={vaultId}
+          path={path}
+          view={view}
+          mode={annotations}
+          openNote={onLink}
+          close={() => setAnnotations(null)}
+          conflict={document.conflict}
+          makeIssue={makeIssue}
+        />
+      ) : null}
       {view && rewrite ? (
         <RewriteCard
           key={rewrite.original}

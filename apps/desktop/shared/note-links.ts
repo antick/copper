@@ -1,6 +1,7 @@
 /** Changes the links in a note while leaving its code alone. */
 
-import { mapOutsideFences, mapOutsideInlineCode } from "./markdown-code";
+import MarkdownIt from "markdown-it";
+import { mapOutsideInlineCode } from "./markdown-code";
 import { bareDestination, LINK_TARGET, linkTarget } from "./vault-links";
 
 const WIKI_LINK = /\[\[([^[\]\n]+)\]\]/g;
@@ -74,10 +75,64 @@ function changePaths(text: string, change: LinkChanges["path"]): string {
   });
 }
 
-export function changeLinks(markdown: string, changes: LinkChanges): string {
-  return mapOutsideFences(markdown, (part) =>
-    mapOutsideInlineCode(part, (text) =>
-      changePaths(changeWiki(text, changes.wiki), changes.path),
-    ),
+const markdownBlocks = new MarkdownIt().disable("inline");
+
+const unchanged = (text: string) => text;
+
+/** Use parser line ranges so rewrites retain original whitespace and CRLF. */
+function mapLinkBlocks(
+  source: string,
+  change: (text: string) => string,
+  code: (span: string) => string,
+) {
+  if (!/[`~\t]| {4}/.test(source)) return change(source);
+  const lines = source.split("\n");
+  const pieces: string[] = [];
+  let start = 0;
+  function cut(end: number, transform: (part: string) => string) {
+    if (end <= start) return;
+    pieces.push(transform(lines.slice(start, end).join("\n")));
+    start = end;
+  }
+  const inline = (part: string) => mapOutsideInlineCode(part, change, code);
+  // Markdown-it gives rows source ranges but individual cells have none.
+  // Split only on unescaped pipes and keep each cell's backticks independent.
+  const tableRow = (row: string) =>
+    row
+      .split(/(?<!\\)\|/)
+      .map(inline)
+      .join("|");
+  for (const token of markdownBlocks.parse(source, {})) {
+    const literal = token.type === "code_block" || token.type === "fence";
+    const row = token.type === "tr_open";
+    if (!token.map || (!literal && !row && token.type !== "inline")) continue;
+    cut(token.map[0], change);
+    cut(token.map[1], literal ? code : row ? tableRow : inline);
+  }
+  cut(lines.length, change);
+  return pieces.join("\n");
+}
+
+/** Keep offsets intact for excerpts taken from the original note. */
+export function maskLinkCode(source: string) {
+  return mapLinkBlocks(source, unchanged, (span) =>
+    span.replace(/[^\r\n]/g, " "),
   );
+}
+
+export function changeLinks(markdown: string, changes: LinkChanges): string {
+  return mapLinkBlocks(
+    markdown,
+    (text) => changePaths(changeWiki(text, changes.wiki), changes.path),
+    unchanged,
+  );
+}
+
+/** Show the first edited passage without sending whole notes to the dialog. */
+export function linkExcerpt(before: string, after: string) {
+  let offset = 0;
+  while (offset < before.length && before[offset] === after[offset]) offset++;
+  const excerpt = (value: string) =>
+    value.slice(Math.max(0, offset - 48), offset + 90).trim();
+  return { before: excerpt(before), after: excerpt(after) };
 }

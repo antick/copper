@@ -1,6 +1,11 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useReducer } from "react";
 import { describe, expect, it, vi } from "vitest";
+import {
+  normalizeSession,
+  sessionReducer,
+} from "@/features/tabs/session-reducer";
 import { TabStrip, tabDropEdge } from "@/features/tabs/tab-strip";
 
 describe("TabStrip", () => {
@@ -75,6 +80,50 @@ describe("TabStrip", () => {
     await user.click(close);
     expect(onClose).toHaveBeenCalledWith("b.md");
     expect(onPin).not.toHaveBeenCalled();
+  });
+
+  it("keeps one header and keyboard focus when crossing a group", async () => {
+    const user = userEvent.setup();
+    const group = { name: "Trip", color: "blue" as const, collapsed: false };
+    function Strip() {
+      const [session, dispatch] = useReducer(
+        sessionReducer,
+        normalizeSession({
+          tabs: [
+            "x",
+            { path: "a", preview: false, group },
+            { path: "b", preview: false, group },
+          ],
+          activePath: "x",
+        }),
+      );
+      return (
+        <TabStrip
+          tabs={session.tabs.map(({ path, group }) => ({
+            id: path,
+            label: path,
+            group,
+          }))}
+          activeId={session.activePath}
+          onActivate={vi.fn()}
+          onPin={vi.fn()}
+          onClose={vi.fn()}
+          onReorder={(from, to) => dispatch({ type: "reorder", from, to })}
+        />
+      );
+    }
+    render(<Strip />);
+    const [x, a, b] = screen.getAllByRole("tab");
+    fireEvent.dragStart(x);
+    fireEvent.drop(a);
+    expect(screen.getAllByRole("tab")).toEqual([a, b, x]);
+    expect(screen.getByRole("button", { name: /Trip/ })).toBeVisible();
+    x.focus();
+    await user.keyboard("{Alt>}{ArrowLeft}{/Alt}");
+    expect(screen.getAllByRole("tab")).toEqual([x, a, b]);
+    expect(screen.getByRole("button", { name: /Trip/ })).toBeVisible();
+    expect(x).toHaveFocus();
+    expect(x).toHaveAttribute("aria-selected", "true");
   });
 
   it("reorders tabs with pointer drag and Alt+Arrow", async () => {

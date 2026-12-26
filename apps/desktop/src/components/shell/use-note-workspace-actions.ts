@@ -14,6 +14,17 @@ import {
   emptyDrawing,
   uniqueDrawingPath,
 } from "@/features/boards/drawing-files";
+import {
+  renamePassages,
+  trashWithPassages,
+} from "@/features/editor/passage-review";
+import { updatePreviewPath } from "@/features/editor/preview-path";
+import {
+  captureLocation,
+  type Location,
+  restoreLocation,
+  SECTION_JUMP,
+} from "@/features/editor/reading-location";
 import { useFileNameDialog } from "@/features/file-tree/file-name-dialog";
 import {
   childPath,
@@ -42,7 +53,11 @@ import { refreshAfterRename, vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 import { flushOpenDocuments } from "@/lib/copper/events";
 import type { RenameResult } from "@/lib/copper/files";
-import { indexMovedFile, indexSavedFile } from "@/lib/copper/index-saved";
+import {
+  indexMovedFile,
+  indexSavedFile,
+  rescanAfterMove,
+} from "@/lib/copper/index-saved";
 import type { SearchHit } from "@/lib/copper/search";
 import { fileName, fileStem } from "@/lib/paths";
 import { outlineDiagram } from "../../../shared/diagram";
@@ -75,19 +90,41 @@ export function useNoteWorkspaceActions({
 }) {
   const queryClient = useQueryClient();
   const settings = useSettings();
-  const { requestName, nameDialog } = useFileNameDialog();
-  const [history, setHistory] = useState<string[]>([]);
+  const { requestName, nameDialog, reviewRename } = useFileNameDialog();
+  const [history, setHistory] = useState<Location[]>([]);
   const [historyIndex, setHistoryIndex] = useState(-1);
-
-  function recordHistory(path: string, fromHistory = false) {
-    if (fromHistory) return;
-    setHistory((current) => {
-      const trimmed = current.slice(0, historyIndex + 1);
-      if (trimmed.at(-1) === path) return trimmed;
-      const next = [...trimmed, path];
-      setHistoryIndex(next.length - 1);
-      return next;
-    });
+  function remember() {
+    const current = history[historyIndex];
+    if (!current || !vaultId) return history;
+    const next = history.slice();
+    next[historyIndex] = captureLocation(vaultId, current.path);
+    return next;
+  }
+  function recordHistory(path: string, fromHistory = false, section = false) {
+    if (fromHistory || (!section && history[historyIndex]?.path === path))
+      return;
+    const next = remember().slice(0, historyIndex + 1);
+    setHistoryIndex(next.length);
+    setHistory([...next, { path }]);
+  }
+  // Pane focus and side previews can change the active note without opening a tab.
+  const rememberFocus = useEffectEvent((path: string) => recordHistory(path));
+  useEffect(() => {
+    if (session.activePath) rememberFocus(session.activePath);
+  }, [session.activePath]);
+  const sectionJump = useEffectEvent((e: Event) => {
+    const detail = (e as CustomEvent<{ vault: string; path: string }>).detail;
+    if (detail.vault === vaultId && session.activePath === detail.path)
+      recordHistory(detail.path, false, true);
+  });
+  useEffect(() => {
+    const jump = (e: Event) => sectionJump(e);
+    window.addEventListener(SECTION_JUMP, jump);
+    return () => window.removeEventListener(SECTION_JUMP, jump);
+  }, []);
+  function activateTab(path: string) {
+    recordHistory(path);
+    updateSession({ type: "activate", path });
   }
 
   function openPreview(path: string, fromHistory = false) {
@@ -109,14 +146,17 @@ export function useNoteWorkspaceActions({
 
   function goHistory(delta: number) {
     const nextIndex = historyIndex + delta;
-    const path = history[nextIndex];
-    if (!path) return;
+    const target = history[nextIndex];
+    if (!target) return;
+    setHistory(remember());
+    if (vaultId) restoreLocation(vaultId, target);
+    const path = target.path;
     setHistoryIndex(nextIndex);
     openPreview(path, true);
   }
 
   const restoreHistory = useCallback((path?: string) => {
-    setHistory(path ? [path] : []);
+    setHistory(path ? [{ path }] : []);
     setHistoryIndex(path ? 0 : -1);
   }, []);
 
@@ -126,15 +166,29 @@ export function useNoteWorkspaceActions({
         ? `${to}${path.slice(from.length)}`
         : path;
     updateSession({ type: "rename", from, to });
-    setHistory((current) => current.map(rename));
+    setHistory((current) =>
+      current.map((item) => ({ ...item, path: rename(item.path) })),
+    );
     renameAssistantPath(from, to);
-    if (vaultId) renameSavedPages(vaultId, from, to);
+    let warning = "";
+    if (vaultId) {
+      updatePreviewPath({ vaultId, from, to });
+      renameSavedPages(vaultId, from, to);
+      try {
+        warning = renamePassages(vaultId, from, to);
+      } catch {
+        warning = "Couldn’t access local annotations. Check device storage.";
+      }
+    }
     onPathRenamed?.(from, to);
+    return warning;
   }
 
   const followRestored = useEffectEvent((event: Event) => {
     const { detail } = event as CustomEvent<NoteRestored>;
-    if (detail.vaultId === vaultId) renameSessionPaths(detail.from, detail.to);
+    if (detail.vaultId !== vaultId) return;
+    const warning = renameSessionPaths(detail.from, detail.to);
+    if (warning) showNotice({ text: warning });
   });
   useEffect(() => {
     const listener = (event: Event) => followRestored(event);
@@ -143,10 +197,11 @@ export function useNoteWorkspaceActions({
   }, []);
 
   function removeSessionPaths(path: string) {
+    if (vaultId) updatePreviewPath({ vaultId, from: path });
     updateSession({ type: "remove", path });
     setHistory((current) => {
       const next = current.filter(
-        (item) => item !== path && !item.startsWith(`${path}/`),
+        ({ path: item }) => item !== path && !item.startsWith(`${path}/`),
       );
       setHistoryIndex((index) => Math.min(index, next.length - 1));
       return next;
@@ -168,7 +223,8 @@ export function useNoteWorkspaceActions({
       return;
     try {
       await flushActiveDocument();
-      await copper.files.trash(vaultId, path);
+      const warning = await trashWithPassages(vaultId, path);
+      if (warning) showNotice({ text: `Moved to Trash. ${warning}` });
       await indexMovedFile(vaultId, path);
       queryClient.removeQueries({ queryKey: ["file", vaultId, path] });
       removeSessionPaths(path);
@@ -186,23 +242,33 @@ export function useNoteWorkspaceActions({
   async function moveFile(path: string, nextPath: string) {
     if (!vaultId || path === nextPath) return;
     await flushActiveDocument();
-    const result = await copper.files.rename(vaultId, path, nextPath);
+    const review = await reviewRename(vaultId, path, nextPath);
+    if (review === null) return;
+    const result = await copper.files.rename(vaultId, path, nextPath, {
+      review,
+    });
     await indexMovedFile(
       vaultId,
       path,
       isMarkdownPath(nextPath) ? nextPath : undefined,
     );
     queryClient.removeQueries({ queryKey: ["file", vaultId, path] });
-    renameSessionPaths(path, nextPath);
+    const warning = renameSessionPaths(path, nextPath);
     await refreshVaultData();
     await refreshAfterRename(queryClient, vaultId, path);
-    reportLinks(path, nextPath, result);
+    reportLinks(path, nextPath, result, warning);
   }
 
   /** Says when a rename changed other notes, and offers to take it back. */
-  function reportLinks(from: string, to: string, result: RenameResult) {
+  function reportLinks(
+    from: string,
+    to: string,
+    result: RenameResult,
+    warning = "",
+  ) {
     const { updated, failed, unchecked } = result;
-    if (!updated.length && !failed && !unchecked) return;
+    const token = result.undo;
+    if (!updated.length && !failed && !unchecked && !token && !warning) return;
     const count = (notes: number) =>
       `${notes} ${notes === 1 ? "note" : "notes"}`;
     showNotice({
@@ -211,26 +277,40 @@ export function useNoteWorkspaceActions({
         updated.length ? `Updated links in ${count(updated.length)}.` : "",
         failed ? `Couldn’t update ${count(failed)}.` : "",
         unchecked ? UNCHECKED : "",
+        warning,
       ]
         .filter(Boolean)
         .join(" "),
-      action: { label: "Undo", run: () => void undoRename(from, to) },
+      action: token
+        ? { label: "Undo", run: () => void undoRename(from, to, token) }
+        : undefined,
     });
   }
 
   /** Renames back, which also points the links back. */
-  async function undoRename(from: string, to: string) {
+  async function undoRename(from: string, to: string, token: string) {
     if (!vaultId) return;
     try {
       await flushActiveDocument();
-      const { unchecked } = await copper.files.rename(vaultId, to, from);
-      await copper.search.indexVault(vaultId);
+      const { unchecked, failed } = await copper.files.rename(
+        vaultId,
+        to,
+        from,
+        { undo: token },
+      );
       queryClient.removeQueries({ queryKey: ["file", vaultId, to] });
-      renameSessionPaths(to, from);
+      const warning = renameSessionPaths(to, from);
+      const searchWarning = await rescanAfterMove(vaultId);
       await refreshVaultData();
       await refreshAfterRename(queryClient, vaultId, to);
       showNotice({
-        text: `Renamed back to “${fileName(from)}”.${unchecked ? ` ${UNCHECKED}` : ""}`,
+        text: [
+          `Renamed back to “${fileName(from)}”.${failed ? ` Couldn’t restore links in ${failed} notes.` : ""}${unchecked ? ` ${UNCHECKED}` : ""}`,
+          warning,
+          searchWarning,
+        ]
+          .filter(Boolean)
+          .join(" "),
       });
     } catch (error) {
       window.alert(operationError("Couldn’t undo the rename", error));
@@ -269,7 +349,8 @@ export function useNoteWorkspaceActions({
         : await copper.files.archive(vaultId, path);
       await indexMovedFile(vaultId, path, nextPath);
       queryClient.removeQueries({ queryKey: ["file", vaultId, path] });
-      renameSessionPaths(path, nextPath);
+      const warning = renameSessionPaths(path, nextPath);
+      if (warning) showNotice({ text: warning });
       await refreshVaultData();
     } catch (error) {
       window.alert(
@@ -443,6 +524,7 @@ export function useNoteWorkspaceActions({
     nameDialog,
     renameFileTo,
     moveFile,
+    activateTab,
     historyIndex,
     historyLength: history.length,
     restoreHistory,

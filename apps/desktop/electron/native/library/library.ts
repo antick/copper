@@ -11,10 +11,11 @@ import { validateNoteFolder } from "../../../src/lib/copper/attachment-folder";
 import { MAX_PDF_FILE_SIZE } from "../constants";
 import { CopperError } from "../errors";
 import { validatePdfSignature } from "../files/classification";
-import { updateProperties } from "../files/properties";
+import { updateProperties, withProperties } from "../files/properties";
 import { readFile, saveFile } from "../files/service";
 import { openIndex } from "../index/db";
 import { indexFilePath, indexSavedFile } from "../index/indexer";
+import type { LinkPreview } from "../note-links";
 import { resolveInVault, toPosix } from "../path";
 
 export const LIBRARY_ITEM_TYPE = "library-item";
@@ -317,6 +318,7 @@ export function followLibraryRename(
   dbPath: string,
   fromInput: string,
   to: string,
+  preview?: LinkPreview,
 ): void {
   const from = toPosix(fromInput);
   const moved = (value: string) =>
@@ -329,6 +331,7 @@ export function followLibraryRename(
   try {
     rows = libraryNotes(dbPath);
   } catch {
+    if (preview) preview.unchecked = true;
     return;
   }
   for (const row of rows) {
@@ -336,9 +339,31 @@ export function followLibraryRename(
     const pdf = { from: row.source, to: moved(row.source) };
     if (note.from === note.to && pdf.from === pdf.to) continue;
     try {
-      repoint(root, dbPath, note, pdf);
+      if (!preview) {
+        repoint(root, dbPath, note, pdf);
+        continue;
+      }
+      // The ordinary link pass may already have changed this companion note.
+      const previous = preview.edits.find((edit) => edit.source === note.from);
+      const [contents, revision] = readFile(root, note.from);
+      let next = previous?.next ?? contents;
+      if (pdf.from !== pdf.to) next = withProperties(next, { source: pdf.to });
+      next = relinkFile(
+        next,
+        { from: unarchivedPath(note.from), to: unarchivedPath(note.to) },
+        pdf,
+      );
+      if (previous) previous.next = next;
+      else if (next !== contents)
+        preview.edits.push({
+          source: note.from,
+          place: note.to,
+          contents,
+          next,
+          hash: revision.hash,
+        });
     } catch {
-      // Broken frontmatter or a missing note must not block the others.
+      if (preview) preview.unchecked = true;
     }
   }
 }

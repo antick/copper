@@ -45,6 +45,8 @@ type FolderLookProps = Pick<
   | "hiddenFolders"
   | "onHideFolder"
   | "onLinksUpdated"
+  | "onPathRenamed"
+  | "onPathRemoved"
 >;
 
 export function LeftSidebar({
@@ -91,8 +93,6 @@ export function LeftSidebar({
   onOpenLibraryNote?: (path: string) => void;
   onNewDrawing?: (folder: string, kind: "canvas" | "sketch") => void;
   onFileCreated?: (path: string) => void;
-  onPathRenamed?: (from: string, to: string) => void;
-  onPathRemoved?: (path: string) => void;
   onBeforeFileOperation?: () => Promise<void>;
   fileActions?: NoteFileActions;
   savedSearches?: SavedSearchesModel;
@@ -329,8 +329,6 @@ function FolderSection({
   treeMode: "folders" | "tree";
   vaultId?: string;
   onFileCreated?: (path: string) => void;
-  onPathRenamed?: (from: string, to: string) => void;
-  onPathRemoved?: (path: string) => void;
   onBeforeFileOperation?: () => Promise<void>;
 } & FolderLookProps) {
   if (pending) {

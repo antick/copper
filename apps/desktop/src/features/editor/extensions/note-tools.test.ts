@@ -113,6 +113,41 @@ describe("templates", () => {
 });
 
 describe("headings", () => {
+  it.each([
+    "## $Budget$",
+    "## Budget:rocket:",
+    "> ## Budget\n> Previous estimate",
+    "Budget\n======",
+  ])("counts %s before the next section", (first) => {
+    const source = `${first}\n\n## Budget\nCurrent estimate`;
+    const { state } = editor(source);
+    expect(findHeading(state, "budget-1")?.from).toBe(
+      source.lastIndexOf("## Budget"),
+    );
+  });
+  it("counts multiline Setext headings using the rendered line break", () => {
+    const { state } = editor("Annual\nBudget\n======\n\n## Annual Budget");
+    expect(findHeading(state, "annual-budget-1")?.from).toBe(
+      state.doc.line(5).from,
+    );
+  });
+  it("uses definitions from this note when numbering heading links", () => {
+    const source = "## [Budget][price]\n## Budget";
+    const { state } = editor(`${source}\n\n[PRICE]: prices.md`);
+    expect(findHeading(state, "budget")?.from).toBe(0);
+    expect(findHeading(state, "budget-1")?.from).toBe(state.doc.line(2).from);
+    expect(findHeading(editor(source).state, "budget")?.text).toBe("Budget");
+  });
+  it("numbers visible headings across different Markdown styles", () => {
+    const { state } = editor("## _Budget_\n## [Budget](prices.md)\n## Budget");
+    for (const [i, name] of ["budget", "budget-1", "budget-2"].entries())
+      expect(findHeading(state, name)?.from).toBe(state.doc.line(i + 1).from);
+  });
+  it("prefers a generated duplicate ID over a later exact heading name", () => {
+    const { state } = editor("## Budget\n## Budget\n## budget-1");
+    expect(findHeading(state, "budget-1")?.from).toBe(state.doc.line(2).from);
+    expect(findHeading(state, "budget-1-1")?.from).toBe(state.doc.line(3).from);
+  });
   const doc =
     "---\n# no: x\n---\n# One\n```\n# code\n```\n## Two *b* ##\n#tag\n";
   it("skips code, properties and tags", () => {
@@ -125,6 +160,7 @@ describe("headings", () => {
   });
   it("finds a heading by the name in a link", () => {
     expect(findHeading(editor(doc).state, "two b")?.text).toBe("Two *b*");
+    expect(findHeading(editor(doc).state, "two-b")?.text).toBe("Two *b*");
   });
 });
 
@@ -203,4 +239,18 @@ it("turns lines into another kind and replaces the old mark", () => {
   expect(view.state.doc.line(1).text).toBe("## One");
   turnLinesInto(view, "text");
   expect(view.state.doc.line(1).text).toBe("One");
+});
+
+it("resolves visible names before raw duplicate headings", () => {
+  const { state } = editor(
+    "## [Budget](prices.md)\nFirst\n\n## Budget\nSecond",
+  );
+  for (const name of ["Budget", "BUDGET", "[Budget](prices.md)"])
+    expect(findHeading(state, name)?.from).toBe(0);
+  expect(findHeading(state, "budget-1")?.from).toBe(state.doc.line(4).from);
+});
+it("keeps a display equation and divider out of the outline", () => {
+  const { state } = editor("## Rates\n\n$$x$$\n---\n\n## x");
+  expect(noteHeadings(state).map((h) => h.id)).toEqual(["rates", "x"]);
+  expect(findHeading(state, "x")?.from).toBe(state.doc.line(6).from);
 });

@@ -105,3 +105,101 @@ SHALL save a property in the note where it was changed.
 
 - **WHEN** another note opens while a change is being saved
 - **THEN** the change goes to the note where it was made
+
+### Requirement: Accurate heading references
+Backlinks SHALL exclude wiki examples in code and prefer the resolved destination over filename matches.
+
+#### Scenario: Literal links
+- **WHEN** a note mixes fenced or inline examples with a genuine wiki link
+- **THEN** only the genuine link contributes a reference and its excerpt retains the original text
+
+#### Scenario: Duplicate names
+- **WHEN** two notes have the same filename and heading
+- **THEN** a resolved reference appears only on its destination and follows resolution changes after removal
+
+### Requirement: Preserve Markdown link targets
+Copper SHALL respect Markdown block boundaries for inline code and resolve copied heading IDs consistently in the editor and outline.
+
+#### Scenario: Separate paragraphs
+- **WHEN** unmatched backticks in different paragraphs surround a genuine link
+- **THEN** indexing and reviewed renames include the link while ignoring links inside multiline code spans
+
+#### Scenario: Repeated heading
+- **WHEN** a link addresses the second occurrence of a heading by its generated ID
+- **THEN** the editor navigates to that occurrence and the outline counts the reference there
+
+### Requirement: Literal code and rendered labels
+Copper SHALL exclude indented code and respect escaped backticks when indexing and rewriting links. Editor heading IDs SHALL use visible labels for emphasis and links.
+
+#### Scenario: Literal examples
+- **WHEN** a genuine link appears beside an escaped backtick, an inline example or an indented code block
+- **THEN** only the genuine link contributes a backlink and follows a rename
+
+#### Scenario: Formatted duplicate
+- **WHEN** repeated headings use emphasis or Markdown links
+- **THEN** copied IDs select the same occurrence in the editor, outline and reader
+
+### Requirement: Links in table cells and reference headings
+Copper SHALL exclude inline code in Markdown table cells from indexing and renames and use the document’s reference definitions for heading IDs.
+
+#### Scenario: Table with code and a genuine reference
+- **WHEN** a Markdown table contains code examples and real links in neighboring cells
+- **THEN** only the real links contribute backlinks and follow renames, preserving escaped pipes and original line endings
+
+#### Scenario: A heading uses a reference definition
+- **WHEN** a reference-style link in a heading resolves to the same visible label as a later heading
+- **THEN** reader links, editor navigation and outline counts use the same IDs for both occurrences
+
+### Requirement: Emoji heading navigation and backlink sections
+Copper SHALL resolve copied section IDs using expanded emoji and identify backlink source sections from Markdown heading blocks.
+
+#### Scenario: Emoji in a repeated heading
+- **WHEN** Budget:rocket: precedes Budget
+- **THEN** budget-1 targets the second section in the editor, reader and preview
+
+#### Scenario: A backlink follows a quoted or underlined heading
+- **WHEN** a quoted or underlined heading precedes a wiki link
+- **THEN** the backlink shows that section and the original source line, ignoring board columns and code examples
+
+### Requirement: Consistent visible names and display math
+Copper SHALL resolve headings by generated ID before visible name and exclude display equations from section numbering and attribution.
+
+#### Scenario: A linked heading precedes a plain duplicate
+- **WHEN** a link names Budget and both headings display Budget
+- **THEN** the editor, outline, previews and reader select the first occurrence and budget-1 selects the second
+
+#### Scenario: Divider after an equation
+- **WHEN** a display equation is followed immediately by a horizontal rule
+- **THEN** the equation consumes no section ID and subsequent citations retain the preceding section
+
+### Requirement: Distinguish citations on a line
+Copper SHALL count and identify each indexed wiki link separately.
+
+#### Scenario: Two identical references
+- **WHEN** a short line cites the same heading twice
+- **THEN** the outline shows two references and opening the second selects the second link in the editor
+
+### Requirement: Preserve long citations
+Copper SHALL retain the complete citation for navigation independently of preview length.
+
+#### Scenario: Repeated long aliases
+- **WHEN** two identical links on a line extend beyond their previews
+- **THEN** previews stay bounded and opening the second selects that entire link in the editor
+
+### Requirement: Prefer exact Vault paths
+Copper SHALL prefer an exact Vault path over a nested suffix for wiki links.
+
+#### Scenario: A nested path sorts first
+- **WHEN** Plan.md and A/Plan.md exist, or Work/Plan.md and A/Work/Plan.md exist
+- **THEN** navigation, previews, reference counts and reviewed renames for Plan or Work/Plan use the exact path
+
+### Requirement: Case-sensitive wiki destinations
+Copper SHALL prefer the written casing within each path priority before falling back to case-insensitive lookup.
+
+#### Scenario: Two files differ only in case
+- **WHEN** a Vault contains Work/Plan.md and Work/plan.md with separate wiki citations
+- **THEN** each citation opens and counts against its own note, renaming either updates only its references and Undo restores the original links
+
+#### Scenario: No matching spelling
+- **WHEN** only Work/Plan.md exists and a link names work/plan
+- **THEN** the link still resolves to Work/Plan.md
