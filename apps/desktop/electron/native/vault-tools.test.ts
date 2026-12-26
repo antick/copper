@@ -227,6 +227,19 @@ describe("unused images", () => {
     expect(unusedImages(root).map(({ path }) => path)).toEqual(["free.png"]);
   });
 
+  it("reads one very long line about as fast as many short ones", () => {
+    const seconds = (end: string) => {
+      const item = `{"text":"${"word ".repeat(60)}","image":"a/photo.jpg"},${end}`;
+      write({ "free.png": image, "export.json": item.repeat(8_000) });
+      const start = performance.now();
+      expect(unusedImages(root).map(({ path }) => path)).toEqual(["free.png"]);
+      return (performance.now() - start) / 1000;
+    };
+    const lines = seconds("\n");
+    // Going back to the start of the line each time took ten times as long.
+    expect(seconds("")).toBeLessThan(lines * 4 + 0.3);
+  });
+
   it("keeps every image that something names", async () => {
     write({
       "assets/note.png": image,

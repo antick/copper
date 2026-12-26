@@ -42,8 +42,9 @@ function* walk(directory: string, managed = false): Generator<string> {
 function dropMentioned(text: string, names: Set<string>) {
   for (const match of text.matchAll(IMAGE_END)) {
     const end = match.index + match[0].length;
-    const line = text.lastIndexOf("\n", match.index) + 1;
-    const written = text.slice(Math.max(line, end - LONGEST_WRITTEN), end);
+    // Cut first: a whole export can be one line, which is slow to go back in.
+    const before = text.slice(Math.max(0, end - LONGEST_WRITTEN), end);
+    const written = before.slice(before.lastIndexOf("\n") + 1);
     const plain = readJsonLetters(written);
     const once = unescapeAll(plain);
     // Text on a board is Markdown in JSON, so its marks are escaped twice.
