@@ -713,7 +713,12 @@ function BoardCanvas({
     if (cards) insert(cloneCards(cards, { x: 24, y: 24 }));
   };
 
+  /** Menus and dialogs of the board send their events here too. */
+  const isElsewhere = (target: EventTarget) =>
+    !frame.current?.contains(target as Node);
+
   function onCopy(event: React.ClipboardEvent, cut = false) {
+    if (isElsewhere(event.target)) return;
     if (isWriting(event.target) || (cut && readOnly)) return;
     // Marked words in a card are what the user wants.
     if (window.getSelection()?.toString()) return;
@@ -725,6 +730,7 @@ function BoardCanvas({
   }
 
   function onPaste(event: React.ClipboardEvent) {
+    if (isElsewhere(event.target)) return;
     if (isWriting(event.target) || readOnly) return;
     const text = event.clipboardData.getData("text/plain");
     if (!text.trim()) return;
@@ -992,6 +998,7 @@ function BoardCanvas({
 
   const onKeyDown = (event: React.KeyboardEvent) => {
     const target = event.target as HTMLElement;
+    if (isElsewhere(target)) return;
     if (target.closest("input, textarea")) return;
     // Enter on a link in a card follows that link.
     if (event.key === "Enter" && target.closest("a[href]")) return;

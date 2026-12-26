@@ -224,6 +224,7 @@ const commands: Record<string, Record<string, Rule>> = {
     matchCase: optional(boolean),
     wholeWord: optional(boolean),
     pattern: optional(boolean),
+    path: optional(text),
   },
   suggest_links: { ...vault, query: text, path: text },
   suggest_paragraphs: { ...vault, query: text, path: text },

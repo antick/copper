@@ -45,6 +45,7 @@ import { FormatBar } from "@/features/editor/format-bar";
 import { loadNotePreview } from "@/features/editor/load-note-preview";
 import { loadVaultImage } from "@/features/editor/load-vault-image";
 import { usePublishNoteCount } from "@/features/editor/note-count";
+import { noteFinder } from "@/features/editor/note-finder";
 import {
   NOTE_HEADING_EVENT,
   requestNoteHeading,
@@ -75,10 +76,6 @@ import {
   type FileTreeNode,
   type SupportedFileKind,
 } from "@/features/file-tree/types";
-import {
-  journalLinkableNotes,
-  resolveNoteLink,
-} from "@/features/journal/journal-notes";
 import { changeNote } from "@/features/library/change-note";
 import {
   pdfPageLink,
@@ -223,19 +220,12 @@ export function CopperEditor({
 
   /** The note a wiki link leads to. */
   async function wikiTarget(target: string) {
-    const notes =
-      queryClient.getQueryData<SearchHit[]>(vaultKeys.notes(vaultId, "all")) ??
-      [];
+    const find = noteFinder(
+      queryClient.getQueryData<FileTreeNode>(vaultKeys.tree(vaultId)),
+      queryClient.getQueryData<SearchHit[]>(vaultKeys.notes(vaultId, "all")),
+    );
     return (
-      resolveNoteLink(
-        journalLinkableNotes(
-          collectSupportedFilePaths(
-            queryClient.getQueryData<FileTreeNode>(vaultKeys.tree(vaultId)),
-          ),
-          notes,
-        ),
-        target,
-      ) ??
+      find(target) ??
       (await copper.search.notePathByTitle(
         vaultId,
         target.split("#")[0]?.trim() ?? target,

@@ -1,6 +1,8 @@
 import { FileText, SquareKanban } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useNotePassages } from "@/features/search/queries";
 import type { PassageHit } from "@/lib/copper/search";
+import type { SearchOptions } from "../../../shared/find-lines";
 import type { Passage } from "../../../shared/passage-search";
 import "./passage-results.css";
 
@@ -10,8 +12,10 @@ const SHOWN = 3;
 export interface SearchRow {
   hit: PassageHit;
   passage?: Passage;
-  /** Shows the other passages of the note. */
+  /** Passages that are not listed. */
   more?: number;
+  /** The list has all that it can show, so the count opens the note. */
+  full?: boolean;
 }
 
 const rowKey = ({ hit, passage, more }: SearchRow) =>
@@ -21,25 +25,47 @@ const rowKey = ({ hit, passage, more }: SearchRow) =>
 export function searchRows(
   hits: readonly PassageHit[],
   open: ReadonlySet<string>,
+  /** The same notes with all of their passages. */
+  loaded: readonly PassageHit[] = [],
 ): SearchRow[] {
   return hits.flatMap((hit): SearchRow[] => {
-    const passages = hit.passages ?? [];
-    const all = open.has(hit.path);
+    const full = open.has(hit.path);
+    const { passages = [], total = passages.length } =
+      (full && loaded.find(({ path }) => path === hit.path)) || hit;
     // A count of one would take as much room as the passage.
     const shown =
-      all || passages.length <= SHOWN + 1 ? passages : passages.slice(0, SHOWN);
-    const rest = passages.length - shown.length;
+      full || total <= SHOWN + 1 ? passages : passages.slice(0, SHOWN);
+    const more = total - shown.length;
     return [
       { hit },
       ...shown.map((passage) => ({ hit, passage })),
-      ...(rest ? [{ hit, more: (hit.total ?? passages.length) - SHOWN }] : []),
+      ...(more > 0 ? [{ hit, more, ...(full ? { full } : {}) }] : []),
     ];
   });
 }
 
-export function useSearchRows(hits: readonly PassageHit[]) {
+export function useSearchRows(
+  vaultId: string | undefined,
+  query: string,
+  options: SearchOptions,
+  hits: readonly PassageHit[],
+) {
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
-  const rows = useMemo(() => searchRows(hits, open), [hits, open]);
+  const loaded = useNotePassages(
+    vaultId,
+    query,
+    options,
+    hits
+      .filter(
+        ({ path, passages = [], total = 0 }) =>
+          open.has(path) && total > passages.length,
+      )
+      .map(({ path }) => path),
+  );
+  const rows = useMemo(
+    () => searchRows(hits, open, loaded),
+    [hits, open, loaded],
+  );
   return {
     rows,
     expand: (path: string) => setOpen((current) => new Set(current).add(path)),
@@ -92,6 +118,7 @@ export function PassageResults({
                 {more ? (
                   <span className="copper-passage-more">
                     {more} more {more === 1 ? "match" : "matches"}
+                    {row.full ? " in this note" : ""}
                   </span>
                 ) : passage ? (
                   <>

@@ -24,7 +24,7 @@ export interface PassageHit extends SearchHit {
 export function passages(
   vaultId: string,
   text: string,
-  { matchCase, wholeWord, pattern }: PassageOptions = {},
+  { matchCase, wholeWord, pattern, path }: PassageOptions = {},
 ): Promise<PassageHit[]> {
   return copperInvoke<PassageHit[]>("search_passages", {
     vaultId,
@@ -32,6 +32,7 @@ export function passages(
     matchCase,
     wholeWord,
     pattern,
+    path,
   });
 }
 

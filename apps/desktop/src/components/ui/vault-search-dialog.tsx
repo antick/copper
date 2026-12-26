@@ -55,6 +55,9 @@ export function VaultSearchDialog({
   const recent = useNoteList(vaultId, "all", "");
   const found = usePassages(vaultId, query, options);
   const { rows, expand } = useSearchRows(
+    vaultId,
+    query,
+    options,
     searching ? (found.data ?? NO_HITS) : NO_HITS,
   );
   const notes = recent.data ?? [];
@@ -144,7 +147,7 @@ export function VaultSearchDialog({
               );
             } else if (typing && event.key === "Enter") {
               event.preventDefault();
-              if (row?.more) {
+              if (row?.more && !row.full) {
                 expand(row.hit.path);
                 return;
               }
@@ -260,7 +263,7 @@ export function VaultSearchDialog({
                 cursor={Math.min(index, rows.length - 1)}
                 onChoose={(chosen, at) => {
                   setIndex(at);
-                  if (chosen.more) expand(chosen.hit.path);
+                  if (chosen.more && !chosen.full) expand(chosen.hit.path);
                   else
                     openResult(
                       chosen.hit.path,

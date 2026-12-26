@@ -90,9 +90,10 @@ export function dispatchPreviewTool(
         wholeWord: args.wholeWord === true,
         pattern: args.pattern === true,
       };
+      const limit = args.path ? 1_000 : 20;
       const words = searchTerms(query);
       const find = (text: string) => {
-        if (!isExact(options)) return findTermLines(text, words, 20);
+        if (!isExact(options)) return findTermLines(text, words, limit);
         const expression = searchExpression(query, options);
         const matches = text.split("\n").flatMap((line, index) => {
           expression.lastIndex = 0;
@@ -107,10 +108,11 @@ export function dispatchPreviewTool(
               ]
             : [];
         });
-        return { matches: matches.slice(0, 20), total: matches.length };
+        return { matches: matches.slice(0, limit), total: matches.length };
       };
       return [...files].flatMap(([path, contents]) => {
         const board = path.endsWith(".canvas");
+        if (args.path && path !== args.path) return [];
         if (!board && !isNote(path)) return [];
         const cards = board
           ? (JSON.parse(contents).nodes as { id: string; text?: string }[])

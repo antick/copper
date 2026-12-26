@@ -486,3 +486,20 @@ it("selects the card that a search result asks for", async () => {
     expect(flow().nodes?.find(({ selected }) => selected)?.id).toBe("out"),
   );
 });
+
+it("leaves the keys of its menus and dialogs alone", async () => {
+  const user = await setup();
+  change({ type: "select", id: "out", selected: true });
+  await user.click(screen.getByRole("button", { name: "Board as a picture" }));
+  const item = await screen.findByRole("menuitem", { name: "Copy as picture" });
+  fireEvent.keyDown(item, { key: "Tab" });
+  fireEvent.paste(item, { clipboardData: { getData: () => "Text" } });
+  await user.keyboard("{Escape}");
+  await user.click(
+    screen.getByRole("button", { name: "Add a file from the Vault" }),
+  );
+  const file = await screen.findByRole("button", { name: /Trips\.md/ });
+  // False when the key was taken, which would keep the focus on the button.
+  expect(fireEvent.keyDown(file, { key: "Tab" })).toBe(true);
+  expect(ids()).toEqual(["g", "in", "out"]);
+});

@@ -18,7 +18,11 @@ export interface Passage {
 
 export interface PassageOptions extends SearchOptions {
   archive?: boolean;
+  /** Only this note or board, with all of its passages. */
+  path?: string;
 }
 
-/** Passages of one note that are sent to the search window. */
+/** Passages of each note in a list of results. */
 export const PASSAGES = 20;
+/** Passages of a note that is opened up. More would slow the window down. */
+export const ALL_PASSAGES = 1_000;

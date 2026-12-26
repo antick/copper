@@ -14,12 +14,18 @@ beforeAll(() => {
   const files: Record<string, string> = {
     "Trip.md":
       "---\nstatus: open\n---\n\n# Trip\n\nThe Harbor hotel.\n\n## Food\r\n\r\nharbor café one\r\nparty Harbor\n",
+    "Log.md": "entry\n".repeat(1_005),
     "Art.md": "# Art\n\nArt and party.\n",
     "Party.md": "Only a party.",
     "Archive/Old.md": "harbor",
     "Plan.canvas": JSON.stringify({
       nodes: [
         { id: "a", type: "text", text: "Call the\nhotel" },
+        ...Array.from({ length: 25 }, (_, index) => ({
+          id: `c${index}`,
+          type: "text",
+          text: `Step ${index}`,
+        })),
         { id: "g", type: "group", label: "Harbor day" },
       ],
       edges: [{ id: "e", label: "then harbor" }],
@@ -69,6 +75,24 @@ describe("passages", () => {
     expect(await paths("call hotel")).toEqual(["Trip.md", "Plan.canvas"]);
     expect(await paths("call day")).not.toContain("Plan.canvas");
   });
+  it.each([{}, { matchCase: true }])(
+    "sends some passages of each note and all of one with %o",
+    async (options) => {
+      const counts = async (query: string, path?: string) =>
+        (await searchPassages(db, query, { ...options, path })).map((hit) => [
+          hit.path,
+          hit.passages.length,
+          hit.total,
+        ]);
+      expect(await counts("entry")).toEqual([["Log.md", 20, 1005]]);
+      expect(await counts("entry", "Log.md")).toEqual([["Log.md", 1000, 1005]]);
+      expect(await counts("Step")).toEqual([["Plan.canvas", 20, 25]]);
+      expect(await counts("Step", "Plan.canvas")).toEqual([
+        ["Plan.canvas", 25, 25],
+      ]);
+      expect(await counts("Step", "Log.md")).toEqual([]);
+    },
+  );
   it("matches case and whole words", async () => {
     expect(await paths("art", { wholeWord: true })).toEqual(["Art.md"]);
     const [trip] = await searchPassages(db, "Harbor", { matchCase: true });

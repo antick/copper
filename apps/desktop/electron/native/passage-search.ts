@@ -7,6 +7,7 @@ import {
   searchExpression,
 } from "../../shared/find-lines";
 import {
+  ALL_PASSAGES,
   PASSAGES,
   type Passage,
   type PassageOptions,
@@ -87,22 +88,33 @@ const tagsOf = (db: Db, path: string) =>
 const NOTE_COLUMNS = `f.path, f.title, n.body, f.body_line AS bodyLine,
   f.mtime_ns AS mtimeNs FROM files f JOIN fts_notes n ON n.path = f.path`;
 
-function boardRows(db: Db, archive: boolean, hidden: readonly string[]) {
+function boardRows(
+  db: Db,
+  archive: boolean,
+  hidden: readonly string[],
+  path = "",
+) {
   return (
     db
       .prepare(
         `SELECT path, title, texts, mtime_ns AS mtimeNs FROM boards
          WHERE ${archived(archive)}${visibleFolders(hidden)}
+           AND (@path = '' OR path = @path)
          ORDER BY mtime_ns DESC`,
       )
-      .all() as (Omit<BoardRow, "texts"> & { texts: string })[]
+      .all({ path }) as (Omit<BoardRow, "texts"> & { texts: string })[]
   ).map((row): BoardRow => ({ ...row, texts: JSON.parse(row.texts) }));
 }
 
 /** Card text without line breaks, so that a card is one line. */
 const cardLine = ({ text }: BoardText) => text.replace(/\s+/g, " ").trim();
 
-function boardHit(board: BoardRow, found: Passage[]): PassageHit {
+function boardHit(
+  board: BoardRow,
+  found: Passage[],
+  limit: number,
+  total = found.length,
+): PassageHit {
   return {
     path: board.path,
     title: board.title,
@@ -110,8 +122,8 @@ function boardHit(board: BoardRow, found: Passage[]): PassageHit {
     snippet: "",
     tags: [],
     mtimeNs: board.mtimeNs,
-    passages: found.slice(0, PASSAGES),
-    total: found.length,
+    passages: found.slice(0, limit),
+    total,
   };
 }
 
@@ -119,10 +131,13 @@ function boardHit(board: BoardRow, found: Passage[]): PassageHit {
 function searchWords(
   dbPath: string,
   query: string,
-  archive: boolean,
+  { archive = false, path }: PassageOptions,
   hidden: readonly string[],
 ): PassageHit[] {
-  const hits = searchNotes(dbPath, query, archive, hidden);
+  const limit = path ? ALL_PASSAGES : PASSAGES;
+  const hits = searchNotes(dbPath, query, archive, hidden).filter(
+    (hit) => !path || hit.path === path,
+  );
   const terms = searchTerms(query);
   const db = openIndex(dbPath);
   try {
@@ -131,7 +146,7 @@ function searchWords(
       const note = read.get(hit.path) as NoteRow | undefined;
       const found =
         note && terms.length
-          ? findTermLines(note.body, terms, PASSAGES)
+          ? findTermLines(note.body, terms, limit)
           : { matches: [], total: 0 };
       return {
         ...hit,
@@ -142,7 +157,7 @@ function searchWords(
     });
     if (!terms.length) return notes;
     const folded = terms.map(foldText);
-    const boards = boardRows(db, archive, hidden).flatMap((board) => {
+    const boards = boardRows(db, archive, hidden, path).flatMap((board) => {
       const found = board.texts.flatMap((item): Passage[] => {
         const line = cardLine(item);
         const { matches } = findTermLines(line, terms, 1);
@@ -161,7 +176,7 @@ function searchWords(
       const named = folded.every((term) =>
         foldText(board.title).includes(term),
       );
-      return found.length || named ? [boardHit(board, found)] : [];
+      return found.length || named ? [boardHit(board, found, limit)] : [];
     });
     return [...notes, ...boards.slice(0, SEARCH_LIMIT)];
   } finally {
@@ -173,9 +188,10 @@ function searchWords(
 async function searchExact(
   dbPath: string,
   query: string,
-  { archive = false, ...options }: PassageOptions,
+  { archive = false, path = "", ...options }: PassageOptions,
   hidden: readonly string[],
 ): Promise<PassageHit[]> {
+  const limit = path ? ALL_PASSAGES : PASSAGES;
   let expression: RegExp;
   try {
     expression = searchExpression(query, options);
@@ -192,10 +208,11 @@ async function searchExact(
       .prepare(
         `SELECT ${NOTE_COLUMNS}
          WHERE f.${archived(archive)} AND ${visibleNotes("f.path")}${visibleFolders(hidden, "f.path")}
+           AND (@path = '' OR f.path = @path)
          ORDER BY f.mtime_ns DESC`,
       )
-      .all() as NoteRow[];
-    const boards = boardRows(db, archive, hidden);
+      .all({ path }) as NoteRow[];
+    const boards = boardRows(db, archive, hidden, path);
     const found = await scanTexts(
       expression,
       [
@@ -204,7 +221,7 @@ async function searchExact(
         // Names count too, each as a text of its own.
         ...[...notes, ...boards].map(({ title }) => title),
       ],
-      SEARCH_LIMIT,
+      limit,
     );
     const named = (index: number) =>
       found[notes.length + boards.length + index].total > 0;
@@ -220,7 +237,7 @@ async function searchExact(
           tags: tagsOf(db, note.path),
           mtimeNs: note.mtimeNs,
           passages: notePassages(db, note, {
-            matches: matches.slice(0, PASSAGES),
+            matches,
             total,
           }),
           total,
@@ -228,7 +245,7 @@ async function searchExact(
       ];
     });
     const boardHits = boards.flatMap((board, index) => {
-      const { matches } = found[notes.length + index];
+      const { matches, total } = found[notes.length + index];
       if (!matches.length && !named(notes.length + index)) return [];
       return [
         boardHit(
@@ -238,6 +255,8 @@ async function searchExact(
             heading: board.texts[line].kind,
             ...passage(cardLine(board.texts[line]), from, to),
           })),
+          limit,
+          total,
         ),
       ];
     });
@@ -259,5 +278,5 @@ export async function searchPassages(
   if (!query.trim()) return [];
   return isExact(options)
     ? searchExact(dbPath, query, options, hidden)
-    : searchWords(dbPath, query, options.archive ?? false, hidden);
+    : searchWords(dbPath, query, options, hidden);
 }

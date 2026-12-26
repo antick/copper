@@ -29,7 +29,7 @@ const onOpen = vi.fn();
 const onOpenChange = vi.fn();
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.passages.mockResolvedValue([
+  const hits = [
     {
       path: "Trip.md",
       title: "Trip",
@@ -52,7 +52,21 @@ beforeEach(() => {
         { ...passage(1), line: undefined, item: "n1", heading: "Card" },
       ],
     },
-  ]);
+  ];
+  const lines = [
+    3,
+    5,
+    8,
+    13,
+    21,
+    ...Array.from({ length: 17 }, (_, n) => n + 30),
+  ];
+  mocks.passages.mockImplementation(
+    async (_vault: string, _query: string, { path }: { path?: string }) =>
+      path
+        ? [{ ...hits[0], passages: lines.map((line) => passage(line)) }]
+        : hits,
+  );
   render(
     <QueryClientProvider client={new QueryClient()}>
       <TooltipProvider>
@@ -77,7 +91,12 @@ describe("Vault search", () => {
     expect(screen.getAllByText(/^Food · Line/)).toHaveLength(3);
     expect(screen.getByText("Card")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "22 more matches" }));
-    expect(screen.getAllByText(/^Food · Line/)).toHaveLength(5);
+    await waitFor(() =>
+      expect(screen.getAllByText(/^Food · Line/)).toHaveLength(22),
+    );
+    expect(mocks.passages).toHaveBeenLastCalledWith("v", "harbor", {
+      path: "Trip.md",
+    });
     screen.getByRole("textbox").focus();
     // The count was the fifth row, and a passage took its place.
     await user.keyboard("{ArrowDown}{Enter}");
@@ -88,6 +107,12 @@ describe("Vault search", () => {
       column: 4,
       partial: true,
     });
+    // What is still left out can be seen in the note.
+    await user.click(
+      screen.getByRole("button", { name: "3 more matches in this note" }),
+    );
+    expect(onOpen).toHaveBeenLastCalledWith("Trip.md");
+    screen.getByRole("textbox").focus();
     await user.keyboard("{ArrowDown}{ArrowDown}{Enter}");
     expect(onOpen).toHaveBeenLastCalledWith("Plan.canvas");
     expect(takeBoardItem("v", "Plan.canvas")).toBe("n1");

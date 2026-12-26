@@ -1,5 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -197,4 +204,33 @@ it("says when a saved search has more matches than it can count", async () => {
     </QueryClientProvider>,
   );
   expect(await screen.findByText(`${SEARCH_LIMIT}+`)).toBeInTheDocument();
+});
+
+it("renames a property in views and gives back those that did not change", () => {
+  const { result } = renderHook(() =>
+    useSavedSearches({ onOpen: vi.fn(), onDeleted: vi.fn() }),
+  );
+  const view = (id: string, groupBy: string): SavedSearch => ({
+    id,
+    name: id,
+    query: "",
+    view: "board",
+    groupBy,
+  });
+  const groups = () => result.current.searches.map(({ groupBy }) => groupBy);
+  act(() =>
+    result.current.restore(
+      [view("a", "status"), view("b", "status"), view("c", "type")],
+      [],
+    ),
+  );
+  let renamed = { count: 0, undo: () => {} };
+  act(() => {
+    renamed = result.current.renameProperty("status", "state");
+  });
+  expect(renamed.count).toBe(2);
+  expect(groups()).toEqual(["state", "state", "type"]);
+  act(() => result.current.changeView("b", { view: "table", groupBy: "date" }));
+  act(() => renamed.undo());
+  expect(groups()).toEqual(["status", "date", "type"]);
 });

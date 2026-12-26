@@ -416,6 +416,7 @@ export async function handleCommand(
           matchCase: args.matchCase === true,
           wholeWord: args.wholeWord === true,
           pattern: args.pattern === true,
+          path: str("path"),
         },
         hiddenFolders(),
       );

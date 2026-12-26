@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useVaultTree } from "@/features/file-tree/queries";
 import { withoutHiddenFolders } from "@/features/file-tree/types";
@@ -13,29 +13,55 @@ import { vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 import { isExact, type SearchOptions } from "../../../shared/find-lines";
 
-/** Notes and boards with the lines that match a search. */
-export function usePassages(
+/** One search, for the whole Vault or with all passages of one note. */
+function passageQuery(
   vaultId: string | undefined,
   text: string,
   options: SearchOptions,
+  path?: string,
 ) {
   // Spaces can be part of an expression.
   const query = isExact(options) ? text : text.trim();
-  return useQuery({
+  return {
     queryKey: [
       ...vaultKeys.notes(vaultId ?? "", ":passages"),
       query,
       options.matchCase,
       options.wholeWord,
       options.pattern,
+      path,
     ],
-    queryFn: () => copper.search.passages(vaultId ?? "", query, options),
+    queryFn: () =>
+      copper.search.passages(
+        vaultId ?? "",
+        query,
+        path ? { ...options, path } : options,
+      ),
     enabled: Boolean(vaultId && query.trim()),
     staleTime: 0,
     // A wrong expression stays wrong.
     retry: false,
-  });
+  };
 }
+
+/** Notes and boards with the lines that match a search. */
+export const usePassages = (
+  vaultId: string | undefined,
+  text: string,
+  options: SearchOptions,
+) => useQuery(passageQuery(vaultId, text, options));
+
+/** All passages of some notes. Those that are not there yet are left out. */
+export const useNotePassages = (
+  vaultId: string | undefined,
+  text: string,
+  options: SearchOptions,
+  paths: readonly string[],
+) =>
+  useQueries({
+    queries: paths.map((path) => passageQuery(vaultId, text, options, path)),
+    combine: (results) => results.flatMap(({ data }) => data ?? []),
+  });
 
 export function useNoteList(
   vaultId: string | undefined,
