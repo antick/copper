@@ -257,15 +257,11 @@ export function matchNotes(
   const ranking = wanted.map(({ match }) => `(${match})`).join(" OR ");
   const notes = db
     .prepare(
-      `SELECT f.id, f.path, f.title, f.mtime_ns AS mtimeNs, f.image,
+      `${ranking ? "WITH r AS MATERIALIZED (SELECT rowid AS id, bm25(fts_notes, 8.0, 1.0) AS score FROM fts_notes WHERE fts_notes MATCH ?)" : ""}
+       SELECT f.id, f.path, f.title, f.mtime_ns AS mtimeNs, f.image,
               f.name, f.frontmatter_json AS properties
        FROM files f
-       ${
-         ranking
-           ? `LEFT JOIN (SELECT rowid AS id, bm25(fts_notes, 8.0, 1.0) AS score
-                FROM fts_notes WHERE fts_notes MATCH ?) r ON r.id = f.id`
-           : ""
-}
+       ${ranking ? "LEFT JOIN r ON r.id = f.id" : ""}
        WHERE f.path ${archive ? "" : "NOT "}LIKE 'Archive/%'
          AND ${visibleNotes("f.path")}${visibleFolders(hidden, "f.path")}
          ${conditions.map((condition) => `AND ${condition}`).join("\n")}
