@@ -75,6 +75,7 @@
 
 ### Fixed
 
+- Task board columns no longer take over links to sections with the same name. Pinned previews now start at the linked occurrence of a repeated heading.
 - Backlinks and renames ignore code examples inside Markdown tables. Copied heading links now reach the same section in the editor and reader when a heading uses a reference-style link.
 - Rename review and backlinks distinguish escaped backticks from code and skip indented examples. Formatted headings share numbering with plain headings. Annotation review identifies unreadable notes and keeps the rest available.
 - Copied links to repeated headings now reach the same section in editing and reading modes. A stray backtick in another paragraph no longer hides links from backlinks or rename review.
