@@ -5,13 +5,13 @@ export function matchPosition(text: string, query: string) {
       .length ?? 0;
   const term = query.trim();
   const body = text.slice(from);
-  const target = body.toLowerCase();
-  const at = term ? target.indexOf(term.toLowerCase()) : -1;
-  if (at >= 0) return { from, at: from + at, length: term.length };
   const tokens = term.match(/[\p{L}\p{M}\p{N}_-]+/gu) ?? [];
-  for (const token of tokens) {
-    const start = target.indexOf(token.toLowerCase());
-    if (start >= 0) return { from, at: from + start, length: token.length };
+  // Case conversion can expand a character. Keep offsets in the original body.
+  for (const part of new Set([term, ...tokens])) {
+    if (!part) continue;
+    const literal = part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const match = new RegExp(literal, "iu").exec(body);
+    if (match) return { from, at: from + match.index, length: match[0].length };
   }
   return { from, at: -1, length: 0 };
 }

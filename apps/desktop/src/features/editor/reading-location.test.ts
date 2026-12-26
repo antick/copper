@@ -53,3 +53,19 @@ it("reveals folded reader text when a source is opened", () => {
   expect(p.scrollIntoView).toHaveBeenCalled();
   close();
 });
+
+it("uses original Unicode offsets for phrase and fallback matches", () => {
+  const text = "İİİİİ Plan!";
+  const view = new EditorView({ doc: text });
+  try {
+    for (const query of ["Plan", "absent plan", "plan!"]) {
+      showPassage(view, query);
+      const { from, to } = view.state.selection.main;
+      const expected = query.endsWith("!") ? "Plan!" : "Plan";
+      expect(view.state.sliceDoc(from, to)).toBe(expected);
+      expect(passage(text, query).match).toBe(expected);
+    }
+  } finally {
+    view.destroy();
+  }
+});
