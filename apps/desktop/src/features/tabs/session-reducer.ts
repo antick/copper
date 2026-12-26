@@ -133,6 +133,54 @@ function pathIsOpen(tabs: readonly EditorTab[], path: string | undefined) {
   return path != null && tabs.some((tab) => tab.path === path);
 }
 
+/** Keep each named group at its first occurrence, even after merging panes. */
+function tabBlocks(tabs: EditorTab[]) {
+  const blocks: EditorTab[][] = [];
+  const groups = new Map<string, EditorTab[]>();
+  for (const tab of tabs) {
+    const group = tab.group;
+    if (!group) {
+      blocks.push([tab]);
+      continue;
+    }
+    const members = groups.get(group.name);
+    if (members) {
+      // A group may have been collapsed or recolored in just one pane.
+      members.push({ ...tab, group: members[0].group, preview: false });
+    } else {
+      const block = [{ ...tab, preview: false }];
+      groups.set(group.name, block);
+      blocks.push(block);
+    }
+  }
+  return blocks;
+}
+
+function contiguousTabs(tabs: EditorTab[]) {
+  return tabs.some((tab) => tab.group) ? tabBlocks(tabs).flat() : tabs;
+}
+
+/** Cross group boundaries as a unit, but allow members to swap within a group. */
+function reorderTabs(tabs: EditorTab[], from: number, to: number) {
+  if (!tabs[from] || !tabs[to] || from === to) return tabs;
+  if (tabs[from].group?.name === tabs[to].group?.name) {
+    const next = [...tabs];
+    next.splice(from, 1);
+    next.splice(to, 0, tabs[from]);
+    return next;
+  }
+  const blocks = tabBlocks(tabs);
+  const source = blocks.findIndex((block) =>
+    block.some((tab) => tab.path === tabs[from].path),
+  );
+  const target = blocks.findIndex((block) =>
+    block.some((tab) => tab.path === tabs[to].path),
+  );
+  const [moved] = blocks.splice(source, 1);
+  blocks.splice(target, 0, moved);
+  return blocks.flat();
+}
+
 /** All panes in screen order, including the focused one. */
 interface Layout {
   panes: EditorGroup[];
@@ -254,7 +302,7 @@ function withLayout(state: SessionState, layout: Layout): SessionState {
   }
 
   panes = panes.map((pane, index) => ({
-    tabs: pane.tabs,
+    tabs: contiguousTabs(pane.tabs),
     activePath: pathIsOpen(pane.tabs, pane.activePath)
       ? pane.activePath
       : index === focus && !focusLost
@@ -303,7 +351,7 @@ export function normalizeSession(
   const split = session?.split;
   const others = Array.isArray(split?.panes) ? split.panes : [];
   if (!split || typeof split !== "object" || others.length === 0) {
-    return base;
+    return { ...base, tabs: contiguousTabs(tabs) };
   }
   const restored: EditorGroup[] = others
     .filter((pane) => pane && typeof pane === "object")
@@ -456,8 +504,11 @@ function moveTab(
     const from = pane.tabs.findIndex((item) => item.path === path);
     let to = options.index;
     if (to > from) to -= 1;
-    const tabs = pane.tabs.filter((item) => item.path !== path);
-    tabs.splice(Math.min(Math.max(0, to), tabs.length), 0, tab);
+    const tabs = reorderTabs(
+      pane.tabs,
+      from,
+      clampIndex(to, pane.tabs.length - 1),
+    );
     const panes = [...layout.panes];
     panes[source] = { tabs, activePath: path };
     return withLayout(state, { ...layout, panes, focus: source });
@@ -537,7 +588,7 @@ function closeSplit(state: SessionState): SessionState {
   const layout = layoutOf(state);
   return {
     ...singlePane(state, layout.ids[layout.focus] ?? 0),
-    tabs: normalizeSessionTabs([...state.tabs, ...others]),
+    tabs: contiguousTabs(normalizeSessionTabs([...state.tabs, ...others])),
   };
 }
 
@@ -652,21 +703,11 @@ export function sessionReducer(
       }
       return { ...current, tabs };
     }
-    case "reorder": {
-      if (
-        action.from < 0 ||
-        action.from >= current.tabs.length ||
-        action.to < 0 ||
-        action.to >= current.tabs.length
-      ) {
-        return current;
-      }
-      const tabs = [...current.tabs];
-      const [moved] = tabs.splice(action.from, 1);
-      if (!moved) return current;
-      tabs.splice(action.to, 0, moved);
-      return { ...current, tabs };
-    }
+    case "reorder":
+      return {
+        ...current,
+        tabs: reorderTabs(current.tabs, action.from, action.to),
+      };
     case "restore":
       return normalizeSession(
         action.session,

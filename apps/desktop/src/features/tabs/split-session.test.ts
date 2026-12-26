@@ -324,3 +324,53 @@ describe("split editor session", () => {
     expect(state.activePath).toBe("b.md");
   });
 });
+
+describe("tab group ordering", () => {
+  const group = { name: "Trip", color: "blue" as const, collapsed: false };
+  const a = { ...pinned("a"), group };
+  const b = { ...pinned("b"), group };
+  const x = pinned("x");
+
+  it("crosses a group in either direction and reorders members within it", () => {
+    const start = { ...emptySession, tabs: [x, a, b], activePath: "b" };
+    const right = run(start, { type: "reorder", from: 0, to: 1 });
+    expect(right.tabs).toEqual([a, b, x]);
+    expect(right.activePath).toBe("b");
+    expect(run(right, { type: "reorder", from: 2, to: 1 })).toEqual(start);
+    expect(run(right, { type: "reorder", from: 1, to: 2 })).toEqual(start);
+    expect(run(right, { type: "reorder", from: 1, to: 0 }).tabs).toEqual([
+      b,
+      a,
+      x,
+    ]);
+    expect(
+      run(start, { type: "move-tab", path: "x", pane: 0, index: 2 }).tabs,
+    ).toEqual([a, b, x]);
+  });
+
+  it("repairs a fragmented session and reunites members after split moves and merges", () => {
+    const start = run(emptySession, {
+      type: "restore",
+      session: { tabs: [a, x, b], activePath: "b" },
+    });
+    expect(start.tabs).toEqual([a, b, x]);
+    expect(start.activePath).toBe("b");
+    const split = run(start, { type: "open-to-side" });
+    expect(layout(split)).toEqual(["a,x", "*b"]);
+    for (const action of [
+      { type: "close-pane" },
+      { type: "move-tab", path: "b", pane: 0 },
+    ] as const) {
+      const merged = run(split, action);
+      expect(merged.tabs).toEqual(start.tabs);
+      expect(merged.activePath).toBe("b");
+    }
+    const merged = run(
+      split,
+      { type: "focus-pane", index: 0 },
+      { type: "close-split" },
+    );
+    expect(merged.tabs).toEqual(start.tabs);
+    expect(merged.activePath).toBe("x");
+  });
+});
