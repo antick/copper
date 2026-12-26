@@ -105,6 +105,8 @@ interface ExportNote {
   image: (ref: string) => Promise<string | undefined>;
   /** Reads a note that this one shows with `![[Note]]`. */
   note?: (name: string) => Promise<ExportNote | undefined>;
+  /** Titles that a live list shows now, for a file that can't update. */
+  liveList?: (source: string) => Promise<string[]>;
 }
 interface ExportSource extends ExportNote {
   title: string;
@@ -171,6 +173,17 @@ async function fillEmbeds(
     const line = link.parentElement;
     if (line?.tagName === "P") line.replaceWith(quote);
     else link.replaceWith(quote);
+  }
+  for (const code of root.querySelectorAll("pre > code.language-query")) {
+    const names = await from.liveList?.(code.textContent ?? "");
+    if (!names) continue;
+    const list = document.createElement("ul");
+    for (const name of names) {
+      const item = document.createElement("li");
+      item.textContent = name;
+      list.append(item);
+    }
+    code.parentElement?.replaceWith(list);
   }
   // Other notes are not part of the file, so links to them become text.
   for (const link of root.querySelectorAll("a[data-wiki]"))

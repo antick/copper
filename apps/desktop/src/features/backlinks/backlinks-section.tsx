@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { FileText } from "lucide-react";
+import { FilePlus2, FileText } from "lucide-react";
 import type { ReactNode } from "react";
 import { MentionsSection } from "@/features/backlinks/mentions-section";
 import { fileKeys } from "@/features/editor/file-keys";
 import { useNoteList } from "@/features/search/queries";
+import { requestApp } from "@/lib/app-requests";
 import { copper } from "@/lib/copper";
 import { extractWikiLinks } from "@/lib/pills";
 import { BacklinkButton } from "./backlink-button";
@@ -78,10 +79,17 @@ export function BacklinksSection({
                 {link.name}
               </button>
             ) : (
-              <span key={link.name} className="copper-unresolved-link">
-                <FileText size={12} strokeWidth={1.75} />
-                {link.name} (unresolved)
-              </span>
+              <button
+                key={link.name}
+                type="button"
+                className="copper-unresolved-link"
+                aria-label={`Create note ${link.name}`}
+                title="There is no such note yet. Click to create it."
+                onClick={() => requestApp("new-note", { title: link.name })}
+              >
+                <FilePlus2 size={12} strokeWidth={1.75} />
+                {link.name}
+              </button>
             ),
           )
         ) : (

@@ -2,7 +2,7 @@
 - [x] 1 Keep file permissions when saving
 - [x] 2 Keep line endings and byte order mark
 - [x] 3 Rename a file when only letter case changes
-- [ ] 4 Search languages without spaces
+- [x] 4 Search languages without spaces
 - [x] 5 Several cursors, with a count in the status bar
 - [x] 6 Open other text encodings read-only and convert to UTF-8 on request
 - [x] 7 Local version history for every note
@@ -11,18 +11,18 @@
 - [x] 10 Speed checks before a release
 
 ## B. Search and organize
-- [ ] 11 Every word must match, best first, with a way to match any word
-- [ ] 12 Search filters
-- [ ] 13 Filter builder
-- [ ] 14 Word forms and synonyms
-- [ ] 15 Live lists in notes
-- [ ] 16 Views saved as notes
-- [ ] 17 Results as one page
-- [ ] 18 Tag list and clickable tags
-- [ ] 19 Rename a tag everywhere with undo
-- [ ] 20 Links from a note, and creating missing notes
-- [ ] 21 Search settings
-- [ ] 22 Random note
+- [x] 11 Every word must match, best first, with a way to match any word
+- [x] 12 Search filters
+- [x] 13 Filter builder
+- [x] 14 Word forms and synonyms
+- [x] 15 Live lists in notes
+- [x] 16 Views saved as notes
+- [x] 17 Results as one page
+- [x] 18 Tag list and clickable tags
+- [x] 19 Rename a tag everywhere with undo
+- [x] 20 Links from a note, and creating missing notes
+- [x] 21 Search settings
+- [x] 22 Random note
 
 ## C. Files
 - [ ] 23 Show every file

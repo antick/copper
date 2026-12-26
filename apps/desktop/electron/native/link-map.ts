@@ -2,7 +2,7 @@ import type { LinkMap, MapNode } from "../../shared/link-map";
 import { isHiddenPath } from "../../src/lib/copper/attachment-folder";
 import { openIndex } from "./index/db";
 import { createLinkResolver } from "./index/indexer";
-import { visibleNotes } from "./search";
+import { visibleNotes } from "./visible-notes";
 
 /** Every note and board with the links between them, each pair once. */
 export function linkMap(

@@ -1,0 +1,49 @@
+.copper-live-list {
+  margin: 6px 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: var(--elevated-bg);
+  font-family: var(--font-ui, inherit);
+  font-size: 13.5px;
+  line-height: 1.45;
+  white-space: normal;
+}
+.copper-live-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.copper-live-list li {
+  display: flex;
+  min-height: 28px;
+  align-items: baseline;
+  gap: 8px;
+}
+.copper-live-list :is(.copper-live-list-notes, .copper-live-list-todos) button {
+  min-width: 0;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.copper-live-list-notes button:hover,
+.copper-live-list-todos button:hover > span {
+  color: var(--accent);
+}
+.copper-live-list small {
+  margin-inline-start: 8px;
+  color: var(--text-tertiary);
+  font-size: 12px;
+}
+.copper-live-list [data-done] {
+  color: var(--text-tertiary);
+  text-decoration: line-through;
+}
+.copper-live-list-note {
+  margin: 2px 0;
+  color: var(--text-tertiary);
+}
+.copper-live-list .copper-note-view-scroll {
+  max-height: 420px;
+  padding: 0;
+}

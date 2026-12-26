@@ -5,6 +5,38 @@ import {
   onThemeChange,
   themeColors,
 } from "@/features/diagrams/diagram";
+import { tagPlaces } from "../../shared/tags";
+
+/** Turns tags in the text into links. Code and links stay as they are. */
+export function linkTags(root: DocumentFragment | HTMLElement) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const texts: Text[] = [];
+  while (walker.nextNode()) {
+    const text = walker.currentNode as Text;
+    if (
+      text.data.includes("#") &&
+      !text.parentElement?.closest(
+        "a, code, pre, button, .katex, .note-embed, .copper-drawn-view",
+      )
+    )
+      texts.push(text);
+  }
+  for (const text of texts) {
+    const before = text.previousSibling?.textContent?.at(-1) ?? "";
+    for (const { tag, from, to } of tagPlaces(text.data).reverse()) {
+      // A tag never continues a word that ends in the element before it.
+      if (from === 1 && /\S/.test(before)) continue;
+      const rest = text.splitText(to);
+      const link = document.createElement("a");
+      link.className = "reader-tag";
+      link.dataset.tag = tag;
+      link.href = "#";
+      link.textContent = `#${tag}`;
+      text.splitText(from - 1).remove();
+      rest.before(link);
+    }
+  }
+}
 
 function control(label: string, name: string, run: () => void) {
   const button = document.createElement("button");

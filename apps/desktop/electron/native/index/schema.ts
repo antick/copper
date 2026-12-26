@@ -1,12 +1,13 @@
 import type Database from "better-sqlite3";
 
-export const INDEX_SCHEMA_VERSION = 22;
+export const INDEX_SCHEMA_VERSION = 23;
 
 export const INITIAL_SCHEMA = `
 PRAGMA journal_mode = WAL;
 
 CREATE TABLE IF NOT EXISTS files (
-  path TEXT PRIMARY KEY,
+  id INTEGER PRIMARY KEY,
+  path TEXT NOT NULL UNIQUE,
   parent_path TEXT,
   name TEXT NOT NULL,
   extension TEXT,
@@ -59,11 +60,25 @@ CREATE TABLE IF NOT EXISTS tags (
   tag TEXT NOT NULL
 );
 
-CREATE VIRTUAL TABLE IF NOT EXISTS fts_notes USING fts5(
-  path UNINDEXED,
-  title,
-  body
+CREATE INDEX IF NOT EXISTS tags_file ON tags (file_path);
+CREATE INDEX IF NOT EXISTS headings_file ON headings (file_path);
+CREATE INDEX IF NOT EXISTS links_source ON links (source_path);
+CREATE INDEX IF NOT EXISTS links_target ON links (target_resolved_path);
+
+CREATE TABLE IF NOT EXISTS note_texts (
+  id INTEGER PRIMARY KEY,
+  body TEXT NOT NULL
 );
+
+-- Holds words only. Its row ids are those of files and note_texts.
+CREATE VIRTUAL TABLE IF NOT EXISTS fts_notes USING fts5(
+  title,
+  body,
+  content = '',
+  contentless_delete = 1,
+  tokenize = "unicode61 remove_diacritics 2 categories 'L* N* Co M*'"
+);
+CREATE VIRTUAL TABLE IF NOT EXISTS fts_words USING fts5vocab(fts_notes, 'row');
 
 CREATE TABLE IF NOT EXISTS tasks (
   path TEXT PRIMARY KEY,

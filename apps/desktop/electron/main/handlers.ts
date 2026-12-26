@@ -67,6 +67,7 @@ import { suggestLinks } from "../native/link-suggestions";
 import { parseFrontmatter } from "../native/markdown/frontmatter";
 import { linkMentions, unlinkedMentions } from "../native/mentions";
 import { noteRecords } from "../native/note-records";
+import type { NoteSearchOptions } from "../native/note-search";
 import {
   changeNoteTodo,
   listNoteTodos,
@@ -77,7 +78,7 @@ import { suggestParagraphs } from "../native/paragraphs";
 import { searchPassages } from "../native/passage-search";
 import { resolveInVault } from "../native/path";
 import { previewRename, renameWithLinks, undoRename } from "../native/rename";
-import { renameProperty, undoPropertyRename } from "../native/rename-property";
+import { renameProperty } from "../native/rename-property";
 import { notePathByTitle, notesInFolder, searchNotes } from "../native/search";
 import {
   type CopperSettings,
@@ -88,6 +89,7 @@ import {
   type VaultSession,
 } from "../native/settings";
 import { loadSketchLibrary, saveSketchLibrary } from "../native/sketch-library";
+import { readSynonyms, writeSynonyms } from "../native/synonyms";
 import {
   archiveProject,
   createProject,
@@ -117,7 +119,9 @@ import type {
   UpdateProjectInput,
   UpdateProjectWorkflowInput,
 } from "../native/tasks/types";
+import { undoEdits } from "../native/undo-edits";
 import { trashUnusedImages, unusedImages } from "../native/unused-images";
+import { listTags, renameTag } from "../native/vault-tags";
 import { downloadPage } from "../native/web-fetch";
 import { APP_IDENTITY } from "./identity";
 import { mainWindow } from "./security";
@@ -145,6 +149,13 @@ function hiddenFolders(): string[] {
 function templatesFolder(): string {
   return loadSettings(appState.configDir).templatesFolder;
 }
+
+/** What every search of a Vault leaves out, and the words it knows. */
+const searchOptions = (args: Record<string, unknown>): NoteSearchOptions => ({
+  hidden: hiddenFolders(),
+  synonyms: readSynonyms(vaultRoot(String(args.vaultId))),
+  ...(typeof args.self === "string" ? { self: args.self } : {}),
+});
 
 const todoPlace = (args: Record<string, unknown>): TodoPlace => ({
   path: String(args.path),
@@ -430,12 +441,10 @@ export async function handleCommand(
       removeIndexedPath(dbPath(str("vaultId")), str("path"));
       return null;
     case "search_vault":
-      return searchNotes(
-        dbPath(str("vaultId")),
-        str("query"),
-        str("folder") === "Archive",
-        hiddenFolders(),
-      );
+      return searchNotes(dbPath(str("vaultId")), str("query"), {
+        ...searchOptions(args),
+        archive: str("folder") === "Archive",
+      });
     case "search_passages":
       return searchPassages(
         dbPath(str("vaultId")),
@@ -445,9 +454,14 @@ export async function handleCommand(
           wholeWord: args.wholeWord === true,
           pattern: args.pattern === true,
           path: str("path"),
+          any: args.any === true,
         },
-        hiddenFolders(),
+        searchOptions(args),
       );
+    case "load_synonyms":
+      return readSynonyms(vaultRoot(str("vaultId")));
+    case "save_synonyms":
+      return writeSynonyms(vaultRoot(str("vaultId")), args.groups);
     case "suggest_links":
       return suggestLinks(
         dbPath(str("vaultId")),
@@ -475,7 +489,20 @@ export async function handleCommand(
       const result =
         command === "rename_property"
           ? renameProperty(root, index, str("from"), str("to"), hiddenFolders())
-          : undoPropertyRename(root, str("token"));
+          : { taken: [], ...undoEdits(root, str("token")) };
+      indexSavedFiles(index, root, result.changed);
+      return result;
+    }
+    case "list_tags":
+      return listTags(dbPath(str("vaultId")), hiddenFolders());
+    case "rename_tag":
+    case "undo_tag_rename": {
+      const root = vaultRoot(str("vaultId"));
+      const index = dbPath(str("vaultId"));
+      const result =
+        command === "rename_tag"
+          ? renameTag(root, index, str("from"), str("to"), hiddenFolders())
+          : undoEdits(root, str("token"));
       indexSavedFiles(index, root, result.changed);
       return result;
     }
@@ -493,7 +520,11 @@ export async function handleCommand(
         moveToTrash(vaultRoot(str("vaultId"))),
       );
     case "list_note_records":
-      return noteRecords(dbPath(str("vaultId")), str("query"), hiddenFolders());
+      return noteRecords(
+        dbPath(str("vaultId")),
+        str("query"),
+        searchOptions(args),
+      );
     case "note_path_by_title":
       vaultRoot(str("vaultId"));
       return notePathByTitle(dbPath(str("vaultId")), str("title"));

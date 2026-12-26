@@ -17,7 +17,7 @@ import { isExact, type SearchOptions } from "../../../shared/find-lines";
 function passageQuery(
   vaultId: string | undefined,
   text: string,
-  options: SearchOptions,
+  options: SearchOptions & { any?: boolean },
   path?: string,
 ) {
   // Spaces can be part of an expression.
@@ -29,6 +29,7 @@ function passageQuery(
       options.matchCase,
       options.wholeWord,
       options.pattern,
+      options.any,
       path,
     ],
     queryFn: () =>
@@ -48,7 +49,7 @@ function passageQuery(
 export const usePassages = (
   vaultId: string | undefined,
   text: string,
-  options: SearchOptions,
+  options: SearchOptions & { any?: boolean },
 ) => useQuery(passageQuery(vaultId, text, options));
 
 /** All passages of some notes. Those that are not there yet are left out. */

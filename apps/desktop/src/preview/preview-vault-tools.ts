@@ -10,8 +10,9 @@ import type { LinkMap } from "../../shared/link-map";
 import { createNoteResolver } from "../../shared/link-resolver";
 import { noteParagraphs } from "../../shared/note-blocks";
 import { wikiLinkParts } from "../../shared/note-links";
+import { parseNoteQuery, textClauses } from "../../shared/note-query";
 import type { PropertyRename } from "../../shared/property-names";
-import { searchTerms } from "../../shared/search-terms";
+import { tagPlaces } from "../../shared/tags";
 
 export const PREVIEW_TOOL_UNHANDLED = Symbol("unhandled");
 
@@ -83,6 +84,16 @@ export function dispatchPreviewTool(
       });
       return { nodes, links: [...links.values()] } satisfies LinkMap;
     }
+    case "list_tags": {
+      const counts = new Map<string, number>();
+      for (const [, contents] of notes)
+        for (const tag of new Set(tagPlaces(contents).map((item) => item.tag)))
+          counts.set(tag, (counts.get(tag) ?? 0) + 1);
+      return [...counts].map(([tag, count]) => ({ tag, count }));
+    }
+    case "load_synonyms":
+    case "save_synonyms":
+      return args.groups ?? [];
     case "search_passages": {
       const query = String(args.query);
       const options = {
@@ -91,7 +102,9 @@ export function dispatchPreviewTool(
         pattern: args.pattern === true,
       };
       const limit = args.path ? 1_000 : 20;
-      const words = searchTerms(query);
+      const words = textClauses(parseNoteQuery(query))
+        .filter(({ not }) => !not)
+        .map(({ value }) => value);
       const find = (text: string) => {
         if (!isExact(options)) return findTermLines(text, words, limit);
         const expression = searchExpression(query, options);

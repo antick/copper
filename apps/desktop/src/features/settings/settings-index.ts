@@ -1,0 +1,98 @@
+import type { SettingsPath } from "@/features/settings/settings-layout";
+
+export interface SettingEntry {
+  page: SettingsPath;
+  /** The label of the row or section, as the page shows it. */
+  label: string;
+  /** Other words people may type for it. */
+  words?: string;
+}
+
+/**
+ * Settings by name. A test compares this list with the pages, so a new row
+ * can't be forgotten here.
+ */
+export const SETTINGS_INDEX: readonly SettingEntry[] = [
+  { page: "/settings/appearance", label: "Color mode", words: "dark light" },
+  { page: "/settings/appearance", label: "Accent color", words: "highlight" },
+  { page: "/settings/appearance", label: "Light themes", words: "palette" },
+  { page: "/settings/appearance", label: "Dark themes", words: "palette" },
+  { page: "/settings/editor", label: "Font face", words: "typeface family" },
+  { page: "/settings/editor", label: "Font size", words: "text bigger" },
+  { page: "/settings/editor", label: "Line spacing", words: "line height" },
+  { page: "/settings/editor", label: "Tab size", words: "indent spaces" },
+  { page: "/settings/editor", label: "Wrap long lines", words: "word wrap" },
+  { page: "/settings/editor", label: "Format bar", words: "toolbar" },
+  { page: "/settings/editor", label: "Calculations", words: "sums math" },
+  { page: "/settings/editor", label: "Currency rates", words: "money euro" },
+  {
+    page: "/settings/editor",
+    label: "Check spelling",
+    words: "spell check dictionary",
+  },
+  {
+    page: "/settings/files",
+    label: "Attachment folder",
+    words: "images pictures",
+  },
+  { page: "/settings/files", label: "Library folder", words: "pdf" },
+  { page: "/settings/files", label: "Templates folder", words: "template" },
+  {
+    page: "/settings/files",
+    label: "Hide these folders",
+    words: "hidden exclude",
+  },
+  {
+    page: "/settings/workspace",
+    label: "Browse files with",
+    words: "navigation layout tree",
+  },
+  { page: "/settings/workspace", label: "Shortcut", words: "quick capture" },
+  { page: "/settings/workspace", label: "Start with copied text" },
+  { page: "/settings/workspace", label: "Command", words: "terminal cli" },
+  { page: "/settings/workspace", label: "Issue identifier", words: "prefix" },
+  {
+    page: "/settings/search",
+    label: "Words that mean the same",
+    words: "synonyms",
+  },
+  { page: "/settings/search", label: "Rebuild search index" },
+  {
+    page: "/settings/assistant",
+    label: "Assistant",
+    words: "ai chatgpt claude ollama api key model provider recap",
+  },
+  { page: "/settings/hotkeys", label: "Hotkeys", words: "keyboard shortcuts" },
+  {
+    page: "/settings/advanced",
+    label: "About & Diagnostics",
+    words: "update what is new",
+  },
+  { page: "/settings/advanced", label: "Version" },
+  { page: "/settings/advanced", label: "Platform" },
+];
+
+export function findSettings(text: string): SettingEntry[] {
+  const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const starts = (entry: SettingEntry) =>
+    entry.label.toLowerCase().startsWith(words[0]) ? 0 : 1;
+  return SETTINGS_INDEX.filter((entry) => {
+    const said = `${entry.label} ${entry.words ?? ""}`.toLowerCase();
+    return words.every((word) => said.includes(word));
+  }).sort((a, b) => starts(a) - starts(b));
+}
+
+/** Scrolls to a setting once its page shows, and marks it for a moment. */
+export function showSetting(label: string, tries = 20) {
+  const row = document.querySelector<HTMLElement>(
+    `[data-setting="${CSS.escape(label)}"]`,
+  );
+  if (!row) {
+    if (tries) window.setTimeout(() => showSetting(label, tries - 1), 50);
+    return;
+  }
+  row.scrollIntoView({ block: "center" });
+  row.classList.add("copper-setting-found");
+  window.setTimeout(() => row.classList.remove("copper-setting-found"), 1600);
+}

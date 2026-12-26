@@ -33,6 +33,11 @@ const SLASH_ITEMS = [
     type: "diagram",
   },
   { label: "Calculation", block: "```calc\n¦\n```", type: "calculation" },
+  {
+    label: "Live list",
+    block: "```query\n¦\nshow: list\n```",
+    type: "query",
+  },
   { label: "Contents", block: "[toc]\n¦", type: "contents" },
   { label: "Footnote", run: insertFootnote, type: "footnote" },
   { label: "Image", type: "image" },

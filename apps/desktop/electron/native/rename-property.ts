@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import {
   type PropertyRename,
@@ -8,15 +7,8 @@ import { CopperError } from "./errors";
 import { readFile, saveFile } from "./files/service";
 import { openIndex } from "./index/db";
 import { parseFrontmatter } from "./markdown/frontmatter";
-import { visibleFolders, visibleNotes } from "./search";
-
-interface Undo {
-  token: string;
-  root: string;
-  edits: { path: string; contents: string; hash: string }[];
-}
-// Only the last rename, in memory. Text to restore never comes from the page.
-let last: Undo | undefined;
+import { keepUndo, type NoteEdit } from "./undo-edits";
+import { visibleFolders, visibleNotes } from "./visible-notes";
 
 /** Changes the name on its own line, so the rest of the file stays as it is. */
 export function renameInFrontmatter(
@@ -87,7 +79,7 @@ export function renameProperty(
     db.close();
   }
   const result: PropertyRename = { changed: [], taken: [], failed: [] };
-  const edits: Undo["edits"] = [];
+  const edits: NoteEdit[] = [];
   for (const path of paths) {
     try {
       const [contents, revision] = readFile(root, path);
@@ -104,34 +96,7 @@ export function renameProperty(
       result.failed.push(path);
     }
   }
-  if (edits.length) {
-    const token = randomUUID();
-    last = { token, root, edits };
-    setTimeout(() => {
-      if (last?.token === token) last = undefined;
-    }, 60_000).unref();
-    result.undo = token;
-  }
-  return result;
-}
-
-/** Puts back the notes that did not change since the rename. */
-export function undoPropertyRename(
-  root: string,
-  token: string,
-): PropertyRename {
-  if (last?.token !== token || last.root !== root)
-    throw CopperError.invalid("Undo expired. No notes were changed.");
-  const { edits } = last;
-  last = undefined;
-  const result: PropertyRename = { changed: [], taken: [], failed: [] };
-  for (const { path, contents, hash } of edits) {
-    try {
-      saveFile(root, path, contents, hash);
-      result.changed.push(path);
-    } catch {
-      result.failed.push(path);
-    }
-  }
+  const undo = keepUndo(root, edits);
+  if (undo) result.undo = undo;
   return result;
 }

@@ -1,0 +1,58 @@
+.copper-search-page {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  padding: 28px max(28px, calc(50% - 380px)) 80px;
+  background: var(--editor-bg);
+}
+.copper-search-page > header {
+  margin-bottom: 20px;
+}
+.copper-search-page h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.copper-search-page > header p {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 6px 0 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+.copper-search-page article {
+  border-top: 1px solid var(--border-subtle);
+  padding: 18px 0;
+}
+.copper-search-page h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 650;
+}
+.copper-search-page h2 small {
+  color: var(--text-tertiary);
+  font-size: 12px;
+  font-weight: 400;
+}
+.copper-search-page h2 button:hover {
+  text-decoration: underline;
+}
+.copper-search-block {
+  margin: 10px 0;
+  border-inline-start: 2px solid var(--border-strong);
+  padding-inline-start: 14px;
+}
+.copper-search-page > header .copper-text-button {
+  padding: 0;
+}
+.copper-search-block > .copper-text-button {
+  padding: 0;
+  color: var(--text-tertiary);
+  font-size: 12px;
+}

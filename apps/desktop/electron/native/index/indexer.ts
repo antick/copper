@@ -18,6 +18,8 @@ import { createNoteResolver } from "../../../shared/link-resolver";
 import { fenceTracker } from "../../../shared/markdown-code";
 import { maskLinkCode } from "../../../shared/note-links";
 import { findTodos } from "../../../shared/note-todos";
+import { indexText } from "../../../shared/search-text";
+import { propertyTags, tagPlaces } from "../../../shared/tags";
 import { ARCHIVE_DIR, COPPER_DIR } from "../../../shared/task-paths";
 import { MAX_SUPPORTED_FILE_SIZE } from "../constants";
 import { CopperError } from "../errors";
@@ -90,17 +92,6 @@ function* extractWikiLinks(line: string) {
   }
 }
 
-function extractTags(line: string): string[] {
-  return line
-    .split(/\s+/)
-    .filter(
-      (part) =>
-        part.startsWith("#") && part.length > 1 && !part.startsWith("##"),
-    )
-    .map((part) => part.replace(/[^a-zA-Z0-9_-]/g, ""))
-    .filter(Boolean);
-}
-
 const isCopperPath = (relative: string) =>
   relative.startsWith(`${COPPER_DIR}/`) ||
   relative.startsWith(`${ARCHIVE_DIR}/${COPPER_DIR}/`);
@@ -108,12 +99,19 @@ const isCopperPath = (relative: string) =>
 function deletePath(db: Database.Database, relative: string): void {
   deleteBoard(db, relative);
   db.prepare("DELETE FROM journal_read_errors WHERE path = ?").run(relative);
-  db.prepare("DELETE FROM files WHERE path = ?").run(relative);
   db.prepare("DELETE FROM headings WHERE file_path = ?").run(relative);
   db.prepare("DELETE FROM links WHERE source_path = ?").run(relative);
   db.prepare("DELETE FROM tags WHERE file_path = ?").run(relative);
   db.prepare("DELETE FROM note_todos WHERE path = ?").run(relative);
-  db.prepare("DELETE FROM fts_notes WHERE path = ?").run(relative);
+  const id = db
+    .prepare("SELECT id FROM files WHERE path = ?")
+    .pluck()
+    .get(relative);
+  if (id !== undefined) {
+    db.prepare("DELETE FROM fts_notes WHERE rowid = ?").run(id);
+    db.prepare("DELETE FROM note_texts WHERE id = ?").run(id);
+    db.prepare("DELETE FROM files WHERE id = ?").run(id);
+  }
   db.prepare("DELETE FROM tasks WHERE path = ?").run(relative);
   db.prepare("DELETE FROM task_labels WHERE path = ?").run(relative);
   db.prepare("DELETE FROM journal_entries WHERE path = ?").run(relative);
@@ -207,29 +205,35 @@ function writeFileIndex(
   const bodyLine =
     source.slice(0, source.length - parsed.body.length).split("\n").length - 1;
   deletePath(db, relative);
-  db.prepare(
-    `INSERT INTO files (path, parent_path, name, extension, size_bytes, mtime_ns, content_hash, title, frontmatter_json, image, body_line, indexed_at)
+  const { lastInsertRowid: id } = db
+    .prepare(
+      `INSERT INTO files (path, parent_path, name, extension, size_bytes, mtime_ns, content_hash, title, frontmatter_json, image, body_line, indexed_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(
-    relative,
-    parent === "." ? "" : parent,
-    path.basename(relative),
-    path.extname(relative).slice(1) || null,
-    meta.size,
-    mtimeNs(meta),
-    hash,
-    title,
-    frontmatterJson,
-    isCopperPath(relative)
-      ? null
-      : firstImage(vaultRoot, relative, parsed.body),
-    bodyLine,
-    now,
-  );
-  db.prepare("INSERT INTO fts_notes (path, title, body) VALUES (?, ?, ?)").run(
-    relative,
-    title,
+    )
+    .run(
+      relative,
+      parent === "." ? "" : parent,
+      path.basename(relative),
+      path.extname(relative).slice(1) || null,
+      meta.size,
+      mtimeNs(meta),
+      hash,
+      title,
+      frontmatterJson,
+      isCopperPath(relative)
+        ? null
+        : firstImage(vaultRoot, relative, parsed.body),
+      bodyLine,
+      now,
+    );
+  db.prepare("INSERT INTO note_texts (id, body) VALUES (?, ?)").run(
+    id,
     parsed.body,
+  );
+  db.prepare("INSERT INTO fts_notes (rowid, title, body) VALUES (?, ?, ?)").run(
+    id,
+    indexText(title),
+    indexText(parsed.body),
   );
   let section = "";
   const headings = headingBlocks(parsed.body);
@@ -266,24 +270,15 @@ function writeFileIndex(
         targetHeading ?? "",
       );
     }
-    for (const tag of extractTags(line)) {
-      db.prepare("INSERT INTO tags (file_path, tag) VALUES (?, ?)").run(
-        relative,
-        tag,
-      );
-    }
   }
-  const tags = parsed.values.tags;
-  if (Array.isArray(tags)) {
-    for (const tag of tags) {
-      if (typeof tag === "string") {
-        db.prepare("INSERT INTO tags (file_path, tag) VALUES (?, ?)").run(
-          relative,
-          tag,
-        );
-      }
-    }
-  }
+  const insertTag = db.prepare(
+    "INSERT INTO tags (file_path, tag) VALUES (?, ?)",
+  );
+  for (const tag of new Set([
+    ...tagPlaces(parsed.body).map((place) => place.tag),
+    ...propertyTags(parsed.values.tags),
+  ]))
+    insertTag.run(relative, tag);
   if (isJournalStorageFile(relative))
     upsertJournalRow(db, relative, parsed, meta.mtime);
   else upsertTaskRow(db, relative, parsed, title);

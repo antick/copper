@@ -1,0 +1,35 @@
+import { useEffect, useRef } from "react";
+
+/**
+ * Requests that any part of the window can make of the app shell, without
+ * passing a callback through every component in between.
+ */
+interface AppRequests {
+  /** Creates a note called after a name, such as a link without a note. */
+  "new-note": { title: string; contents?: string; folder?: string };
+  "open-note": { path: string };
+  "open-settings": { page: string; row?: string };
+}
+
+const nameOf = (name: keyof AppRequests) => `copper:request-${name}`;
+
+export function requestApp<Name extends keyof AppRequests>(
+  name: Name,
+  detail: AppRequests[Name],
+) {
+  window.dispatchEvent(new CustomEvent(nameOf(name), { detail }));
+}
+
+export function useAppRequest<Name extends keyof AppRequests>(
+  name: Name,
+  run: (detail: AppRequests[Name]) => void,
+) {
+  const latest = useRef(run);
+  latest.current = run;
+  useEffect(() => {
+    const listen = (event: Event) =>
+      latest.current((event as CustomEvent<AppRequests[Name]>).detail);
+    window.addEventListener(nameOf(name), listen);
+    return () => window.removeEventListener(nameOf(name), listen);
+  }, [name]);
+}

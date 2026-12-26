@@ -28,6 +28,7 @@ import { EditorContextMenu } from "@/features/editor/editor-context-menu";
 import { EncodingBanner } from "@/features/editor/encoding-banner";
 import type { EditorLink } from "@/features/editor/extensions/link-clicks";
 import { suggestedLink } from "@/features/editor/extensions/link-completions";
+import type { EmbedKind } from "@/features/editor/extensions/live-blocks";
 import {
   findHeading,
   goToHeading,
@@ -70,6 +71,7 @@ import {
   useEditorDocument,
 } from "@/features/editor/use-editor-document";
 import { noteEmbed } from "@/features/embeds/embed-view";
+import { reactView } from "@/features/embeds/react-view";
 import { exportNote } from "@/features/export/note-export";
 import { isMarkdownPath } from "@/features/file-tree/file-names";
 import {
@@ -82,6 +84,8 @@ import {
   pdfPageLink,
   requestPdfPage,
 } from "@/features/library/pdf-page-requests";
+import { LiveListView } from "@/features/live-lists/live-list";
+import { openVaultSearch, tagQuery } from "@/features/search/open-search";
 import { useSettings } from "@/features/settings/settings-provider";
 import {
   fillTemplate,
@@ -89,6 +93,7 @@ import {
   templatePaths,
 } from "@/features/templates/template";
 import { vaultKeys } from "@/features/vault/queries";
+import { requestApp } from "@/lib/app-requests";
 import { copper } from "@/lib/copper";
 import type { FlushDocumentsDetail } from "@/lib/copper/events";
 import type { SearchHit } from "@/lib/copper/search";
@@ -258,7 +263,22 @@ export function CopperEditor({
     if (target !== path) current.current.onLink?.(target);
   }
 
-  function embed(target: string, resized?: () => void) {
+  function embed(
+    target: string,
+    resized?: () => void,
+    kind: EmbedKind = "embed",
+  ) {
+    if (kind === "query")
+      return reactView(
+        queryClient,
+        <LiveListView
+          vaultId={vaultId}
+          path={path}
+          source={target}
+          onOpen={(note) => current.current.onLink?.(note)}
+        />,
+        resized,
+      );
     return noteEmbed(target, {
       vaultId,
       path,
@@ -276,6 +296,10 @@ export function CopperEditor({
       await window.copperDesktop?.openExternal?.(link.target);
       return;
     }
+    if (link.kind === "tag") {
+      openVaultSearch(tagQuery(link.target));
+      return;
+    }
     if (link.kind === "wiki") {
       const [name = "", ...rest] = link.target.split("#");
       const heading = rest.join("#").trim();
@@ -284,7 +308,16 @@ export function CopperEditor({
         return;
       }
       const target = await wikiTarget(link.target);
-      if (!target) throw new Error(`No note named “${link.target}”.`);
+      if (!target) {
+        showNotice({
+          text: `There is no note named “${name.trim()}”.`,
+          action: {
+            label: "Create it",
+            run: () => requestApp("new-note", { title: name.trim() }),
+          },
+        });
+        return;
+      }
       if (heading) requestNoteHeading(vaultId, target, heading);
       current.current.onLink?.(target);
       return;
@@ -299,6 +332,7 @@ export function CopperEditor({
   }
 
   async function previewEditorLink(link: EditorLink) {
+    if (link.kind === "tag") return null;
     const [name = "", ...rest] = link.target.split("#");
     const target =
       link.kind === "path"
@@ -502,7 +536,7 @@ export function CopperEditor({
             sources: [{ title: "Calculation", path: "", text: above || "-" }],
           })
         ).text,
-      embed: (target, resized) => embedRef.current(target, resized),
+      embed: (target, resized, kind) => embedRef.current(target, resized, kind),
       onDocChanged: (contents) => {
         current.current.onInteraction?.();
         current.current.document.changed(contents);
@@ -747,7 +781,8 @@ export function CopperEditor({
               reorderSections(view, text, swap);
             }}
             image={(ref) => loadImage(ref)}
-            embed={(target) => embed(target)}
+            embed={(target, kind) => embed(target, undefined, kind)}
+            tag={(tag) => openVaultSearch(tagQuery(tag))}
             wiki={(target) =>
               void openEditorLink({ kind: "wiki", target }).catch((cause) =>
                 showNotice({ text: messageOf(cause) }),

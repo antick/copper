@@ -24,7 +24,7 @@ export interface PassageHit extends SearchHit {
 export function passages(
   vaultId: string,
   text: string,
-  { matchCase, wholeWord, pattern, path }: PassageOptions = {},
+  { matchCase, wholeWord, pattern, path, any }: PassageOptions = {},
 ): Promise<PassageHit[]> {
   return copperInvoke<PassageHit[]>("search_passages", {
     vaultId,
@@ -33,6 +33,7 @@ export function passages(
     wholeWord,
     pattern,
     path,
+    any,
   });
 }
 
@@ -105,10 +106,21 @@ export function suggestParagraphs(vaultId: string, text: string, path: string) {
   });
 }
 
-/** Every note, or the ones that match a search. */
-export function records(vaultId: string, text = ""): Promise<NoteRecord[]> {
+/** Groups of words that search treats as the same. */
+export const synonyms = (vaultId: string) =>
+  copperInvoke<string[][]>("load_synonyms", { vaultId });
+export const saveSynonyms = (vaultId: string, groups: string[][]) =>
+  copperInvoke<string[][]>("save_synonyms", { vaultId, groups });
+
+/** Every note, or the ones that match a search. `self` is the open note. */
+export function records(
+  vaultId: string,
+  text = "",
+  self?: string,
+): Promise<NoteRecord[]> {
   return copperInvoke<NoteRecord[]>("list_note_records", {
     vaultId,
     ...(text ? { query: text } : {}),
+    ...(self ? { self } : {}),
   });
 }

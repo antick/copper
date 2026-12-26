@@ -16,6 +16,7 @@ import {
   NOTE_PAGES,
   type NotePage,
   PROPERTIES_NAV,
+  SEARCH_NAV,
 } from "@/components/shell/note-pages";
 import { PropertiesPane } from "@/components/shell/properties-pane";
 import { SplitDivider } from "@/components/shell/split-divider";
@@ -48,6 +49,7 @@ import {
   NoteViewSwitch,
 } from "@/features/note-views/note-view-pane";
 import { PropertiesPage } from "@/features/properties/properties-page";
+import { SearchPage } from "@/features/search/search-page";
 import type { SavedSearchesModel } from "@/features/search/use-saved-searches";
 import { SketchPane } from "@/features/sketch/sketch-pane";
 import {
@@ -519,6 +521,11 @@ export function NotesWorkspace({
             <LinkMapPane
               vaultId={vaultId}
               selectedPath={selectedPath}
+              onOpen={(path) => actions.openPinned(path)}
+            />
+          ) : page === SEARCH_NAV ? (
+            <SearchPage
+              vaultId={vaultId}
               onOpen={(path) => actions.openPinned(path)}
             />
           ) : (

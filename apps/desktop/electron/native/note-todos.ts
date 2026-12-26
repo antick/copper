@@ -13,9 +13,9 @@ import type { DiskRevision } from "./files/revision";
 import { readFile, saveFile } from "./files/service";
 import { openIndex } from "./index/db";
 import { linkableNotes, wikiNamer } from "./note-links";
-import { visibleFolders, visibleNotes } from "./search";
 import { createIssue } from "./tasks/service";
 import type { TaskIssue } from "./tasks/types";
+import { visibleFolders, visibleNotes } from "./visible-notes";
 
 export interface NoteTodoItem extends NoteTodo {
   path: string;

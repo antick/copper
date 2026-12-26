@@ -20,6 +20,7 @@ import {
   type ExportFormat,
   noteTitle,
 } from "@/reader/export-document";
+import { parseLiveList } from "../../../shared/live-list";
 
 export { noteTitle, stripFrontmatter } from "@/reader/export-document";
 
@@ -70,6 +71,23 @@ function exportSource(
       return text === undefined
         ? undefined
         : exportSource(vaultId, target, text, find);
+    },
+    liveList: async (block) => {
+      const { query, show, limit } = parseLiveList(block);
+      const notes = await copper.search.records(vaultId, query, path);
+      const paths = new Map(notes.map((note, at) => [note.path, at]));
+      const lines =
+        show === "todos"
+          ? (await copper.noteTodos.list(vaultId))
+              .filter(
+                (todo) =>
+                  paths.has(todo.path) && todo.done === /has:done/.test(query),
+              )
+              .map((todo) => todo.text)
+          : notes
+              .filter((note) => note.path !== path)
+              .map(({ title }) => title);
+      return lines.slice(0, limit);
     },
     image: (ref: string) =>
       loadFirstCandidate(noteImageCandidates(path, ref), (target) =>

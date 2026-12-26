@@ -1,4 +1,5 @@
 /** Finds lines of text for Vault search. */
+import { startsUnspaced } from "./unspaced";
 
 /** Lower case without accents. Every letter keeps its place. */
 export function foldText(text: string): string {
@@ -73,14 +74,31 @@ export function searchExpression(
   );
 }
 
+/**
+ * One word in any of its forms. Words of languages without spaces can start
+ * anywhere, and the first form may still be the start of a longer word.
+ */
+function wordExpression(forms: readonly string[]): RegExp {
+  return new RegExp(
+    forms
+      .map((form, at) => {
+        const word = escaped(foldText(form).trim()).replace(/\s+/g, "\\s+");
+        if (startsUnspaced(form)) return word;
+        return `${NO_WORD_BEFORE}${word}${at ? NO_WORD_AFTER : ""}`;
+      })
+      .join("|"),
+    "u",
+  );
+}
+
 /** Lines that contain search terms, best ones only when some have them all. */
 export function findTermLines(
   text: string,
-  terms: readonly string[],
+  terms: readonly (string | readonly string[])[],
   limit: number,
 ): FoundLines {
-  const expressions = terms.map(
-    (term) => new RegExp(`${NO_WORD_BEFORE}${escaped(foldText(term))}`, "u"),
+  const expressions = terms.map((term) =>
+    wordExpression(typeof term === "string" ? [term] : term),
   );
   let best = 1;
   let matches: LineMatch[] = [];
@@ -89,13 +107,17 @@ export function findTermLines(
     const folded = foldText(written);
     let first: LineMatch | undefined;
     let count = 0;
-    expressions.forEach((expression, index) => {
-      const at = expression.exec(folded)?.index;
-      if (at === undefined) return;
+    for (const expression of expressions) {
+      const match = expression.exec(folded);
+      if (!match) continue;
       count++;
-      if (!first || at < first.from)
-        first = { line, from: at, to: at + foldText(terms[index]).length };
-    });
+      if (!first || match.index < first.from)
+        first = {
+          line,
+          from: match.index,
+          to: match.index + match[0].length,
+        };
+    }
     if (!first || count < best) return;
     if (count > best) {
       best = count;

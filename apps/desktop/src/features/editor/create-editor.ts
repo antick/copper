@@ -52,7 +52,10 @@ import {
   linkPreviews,
 } from "@/features/editor/extensions/link-previews";
 import { links } from "@/features/editor/extensions/links";
-import { embedLoader } from "@/features/editor/extensions/live-blocks";
+import {
+  type EmbedKind,
+  embedLoader,
+} from "@/features/editor/extensions/live-blocks";
 import { livePreview } from "@/features/editor/extensions/live-preview";
 import { markdownLanguageSupport } from "@/features/editor/extensions/markdown";
 import { performanceMode } from "@/features/editor/extensions/performance-mode";
@@ -110,7 +113,7 @@ export interface CreateCopperEditorOptions {
   /** Turns a question in a calculation into a formula. */
   askFormula?: (question: string, above: string) => Promise<string>;
   /** Shows the note that a line such as `![[Note]]` names. */
-  embed?: (target: string, resized: () => void) => EmbedView;
+  embed?: (target: string, resized: () => void, kind: EmbedKind) => EmbedView;
   onDropPaths?: (paths: string[]) => void;
   /** Images pasted from the clipboard. */
   onPasteImages?: (images: File[]) => void;

@@ -205,13 +205,13 @@ describe("link suggestions", () => {
   });
   it("leaves out hidden folders everywhere", () => {
     expect(links("lisb", ["Trips"])).toEqual([]);
-    expect(searchNotes(db, "Bakeries", false, ["Trips"])).toEqual([]);
+    expect(searchNotes(db, "Bakeries", { hidden: ["Trips"] })).toEqual([]);
     expect(
       notesInFolder(db, "all", ["Trips", "A"])
         .map(({ path }) => path)
         .sort(),
     ).toEqual(["B/Same.md", "Me.md"]);
-    expect(noteRecords(db, "", ["Trips"]).length).toBe(3);
+    expect(noteRecords(db, "", { hidden: ["Trips"] }).length).toBe(3);
   });
 });
 

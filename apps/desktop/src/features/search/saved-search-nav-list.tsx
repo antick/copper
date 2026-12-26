@@ -17,6 +17,7 @@ import { CSS } from "@dnd-kit/utilities";
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import {
   ExternalLink,
+  FileText,
   ListFilter,
   Pencil,
   Pin,
@@ -127,6 +128,12 @@ function SavedSearchRow({
               onSelect={() => onAction("rename", returnFocus)}
             >
               <Pencil size={14} aria-hidden /> Rename
+            </ContextMenu.Item>
+            <ContextMenu.Item
+              className="copper-menu-item copper-menu-item-with-icon"
+              onSelect={() => onAction("to-note", returnFocus)}
+            >
+              <FileText size={14} aria-hidden /> Save as note
             </ContextMenu.Item>
             <ContextMenu.Separator className="copper-menu-separator" />
             <ContextMenu.Item

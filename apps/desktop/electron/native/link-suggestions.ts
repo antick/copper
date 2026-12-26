@@ -4,7 +4,7 @@ import { isHiddenPath } from "../../src/lib/copper/attachment-folder";
 import { openIndex } from "./index/db";
 import { createLinkResolver } from "./index/indexer";
 import { linkableNotes, wikiNamer } from "./note-links";
-import { visibleNotes } from "./search";
+import { visibleNotes } from "./visible-notes";
 
 export interface LinkSuggestion {
   path: string;

@@ -19,7 +19,7 @@ export function suggestParagraphs(
   const paths = [
     from,
     ...(words.length
-      ? searchNotes(dbPath, query, false, hidden)
+      ? searchNotes(dbPath, query, { hidden })
           .map(({ path }) => path)
           .filter((path) => path !== from && /\.(md|markdown)$/i.test(path))
       : []),
@@ -27,7 +27,9 @@ export function suggestParagraphs(
   const nameOf = wikiNamer(linkableNotes(dbPath));
   const db = openIndex(dbPath);
   try {
-    const read = db.prepare("SELECT title, body FROM fts_notes WHERE path = ?");
+    const read = db.prepare(
+      "SELECT f.title, n.body FROM files f JOIN note_texts n ON n.id = f.id WHERE f.path = ?",
+    );
     const found: ParagraphSuggestion[] = [];
     for (const path of paths) {
       const note = read.get(path) as

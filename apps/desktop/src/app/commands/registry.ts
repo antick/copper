@@ -47,6 +47,7 @@ export type CommandId =
   | "open-link-map"
   | "note-map"
   | "open-properties"
+  | "random-note"
   | "unused-images"
   | "export-note-pdf"
   | "export-note-html"
@@ -247,6 +248,11 @@ export const commandDefinitions: CommandDefinition[] = [
   {
     id: "open-properties",
     label: "Open all properties",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "random-note",
+    label: "Open a random note",
     shortcut: { mac: "", default: "" },
   },
   {

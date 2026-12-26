@@ -18,6 +18,8 @@ export interface Passage {
 
 export interface PassageOptions extends SearchOptions {
   archive?: boolean;
+  /** Accept notes with any of the words. */
+  any?: boolean;
   /** Only this note or board, with all of its passages. */
   path?: string;
 }

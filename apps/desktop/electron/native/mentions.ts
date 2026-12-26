@@ -4,12 +4,13 @@ import {
   readMentions,
   replaceMentions,
 } from "../../shared/mentions";
+import { indexQuery } from "../../shared/search-text";
 import { linkTarget, relativePath } from "../../shared/vault-links";
 import { backlinksFor } from "./backlinks";
 import { readFile, saveFile } from "./files/service";
 import { openIndex } from "./index/db";
 import { linkableNotes, wikiNamer } from "./note-links";
-import { visibleFolders, visibleNotes } from "./search";
+import { visibleFolders, visibleNotes } from "./visible-notes";
 
 export interface NoteMention {
   path: string;
@@ -44,7 +45,7 @@ export function unlinkedMentions(
   const names = namesOf(dbPath, notePath);
   const query = names
     .filter((name) => /[\p{L}\p{N}]/u.test(name))
-    .map((name) => `"${name.replaceAll('"', '""')}"`)
+    .map((name) => indexQuery(name, true))
     .join(" OR ");
   if (!query) return [];
   const linked = new Set(
@@ -55,11 +56,11 @@ export function unlinkedMentions(
   try {
     rows = db
       .prepare(
-        `SELECT n.path, n.title FROM fts_notes n
-         JOIN files f ON f.path = n.path
-         WHERE fts_notes MATCH ? AND n.path <> ?
-           AND n.path NOT LIKE 'Archive/%'
-           AND ${visibleNotes("n.path")}${visibleFolders(hidden, "n.path")}
+        `SELECT f.path, f.title FROM fts_notes n
+         JOIN files f ON f.id = n.rowid
+         WHERE fts_notes MATCH ? AND f.path <> ?
+           AND f.path NOT LIKE 'Archive/%'
+           AND ${visibleNotes("f.path")}${visibleFolders(hidden, "f.path")}
          ORDER BY f.mtime_ns DESC
          LIMIT ${CANDIDATE_LIMIT}`,
       )

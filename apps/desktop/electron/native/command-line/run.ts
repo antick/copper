@@ -14,6 +14,7 @@ import { createJournalEntry } from "../journal/service";
 import { normalizeRelative } from "../path";
 import { searchNotes } from "../search";
 import { loadSettings } from "../settings";
+import { readSynonyms } from "../synonyms";
 import type { IssuePriority } from "../tasks/constants";
 import { ISSUE_PRIORITIES } from "../tasks/constants";
 import { listProjects } from "../tasks/project-service";
@@ -219,7 +220,10 @@ export function runCommand(args: readonly string[], io: CommandLine): number {
       if (!Number.isInteger(limit) || limit < 1 || limit > 50)
         throw usage("The limit is a number from 1 to 50");
       refresh(db, root);
-      const results = searchNotes(db, query, false, settings.hiddenFolders)
+      const results = searchNotes(db, query, {
+        hidden: settings.hiddenFolders,
+        synonyms: readSynonyms(root),
+      })
         .slice(0, limit)
         .map(({ path: at, title, snippet, tags }) => ({
           path: at,

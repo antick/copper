@@ -379,9 +379,13 @@ export function useNoteWorkspaceActions({
   }
 
   /** Creates a note called after what the user typed, and opens it. */
-  async function createNamedNote(title: string) {
+  async function createNamedNote(
+    title: string,
+    contents = "",
+    place = nav === "folder" ? folder : "",
+  ) {
     if (!vaultId) return;
-    const targetFolder = nav === "folder" && folder ? `${folder}/` : "";
+    const targetFolder = place ? `${place}/` : "";
     const tree = queryClient.getQueryData<FileTreeNode>(
       vaultKeys.tree(vaultId),
     );
@@ -397,7 +401,7 @@ export function useNoteWorkspaceActions({
       await copper.files.createFile(
         vaultId,
         path,
-        fileStem(path) === title ? "" : `# ${title}\n\n`,
+        fileStem(path) === title ? contents : `# ${title}\n\n${contents}`,
       );
       await indexSavedFile(vaultId, path);
       await refreshVaultData();

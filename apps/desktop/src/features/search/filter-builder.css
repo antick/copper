@@ -1,0 +1,81 @@
+.copper-filter-builder {
+  display: grid;
+  gap: 6px;
+  padding: 0 12px 12px;
+}
+.copper-filter-builder fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+.copper-filter-builder select,
+.copper-filter-builder input:not([type="checkbox"]) {
+  height: 28px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 0 7px;
+  background: var(--elevated-bg);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12.5px;
+}
+.copper-filter-builder fieldset > :is(.copper-suggest, input[type="date"]) {
+  min-width: 120px;
+  flex: 1;
+}
+.copper-filter-builder fieldset > button {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  margin-inline-start: auto;
+  place-items: center;
+  border-radius: 6px;
+  color: var(--text-tertiary);
+}
+.copper-filter-builder fieldset > button:hover {
+  background: var(--row-hover);
+  color: var(--text-primary);
+}
+.copper-filter-either {
+  color: var(--text-secondary);
+  font: 12px var(--font-mono, monospace);
+}
+.copper-filter-phrase,
+.copper-filter-builder footer label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.copper-filter-builder footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+.copper-filter-builder footer button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-inline: 0;
+  white-space: nowrap;
+}
+.copper-filter-builder footer [role="status"] {
+  margin-inline-start: auto;
+  color: var(--text-tertiary);
+  font-size: 12px;
+}
+.copper-search-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 16px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}

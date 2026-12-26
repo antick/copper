@@ -8,8 +8,13 @@ import {
   useRef,
   useState,
 } from "react";
+import { registerCommand } from "@/app/commands/registry";
 import { ActivityRail } from "@/components/shell/activity-rail";
-import { isNotePage, type NotePage } from "@/components/shell/note-pages";
+import {
+  isNotePage,
+  type NotePage,
+  SEARCH_NAV,
+} from "@/components/shell/note-pages";
 import { NotesWorkspace } from "@/components/shell/notes-workspace";
 import { NoticeBar, showNotice } from "@/components/shell/notice";
 import { StatusBar } from "@/components/shell/status-bar";
@@ -55,6 +60,10 @@ import {
   favoriteHits,
   isArchivedPath,
 } from "@/features/search/notes-from-tree";
+import {
+  useSearchPageRequests,
+  useVaultSearchRequests,
+} from "@/features/search/open-search";
 import { useNoteList } from "@/features/search/queries";
 import {
   savedSearchIdOfNav,
@@ -86,10 +95,11 @@ import {
   NewFromTemplateDialog,
   SAMPLE_TEMPLATE,
 } from "@/features/templates/new-from-template-dialog";
-import { templatePaths } from "@/features/templates/template";
+import { templatePaths, withoutTemplates } from "@/features/templates/template";
 import { UnusedImagesDialog } from "@/features/unused-images/unused-images-dialog";
 import { WhatsNewCard } from "@/features/updates/whats-new";
 import { invalidateIndexedViews } from "@/features/vault/queries";
+import { useAppRequest } from "@/lib/app-requests";
 import { copper } from "@/lib/copper";
 import {
   normalizeHiddenFolders,
@@ -250,6 +260,32 @@ export function AppShell({
     setSearchInput("");
     setViewOpen(true);
   }
+
+  useVaultSearchRequests((query) => {
+    setVaultSearchQuery(query);
+    setVaultSearchOpen(true);
+  });
+  useSearchPageRequests(() => openPage(SEARCH_NAV));
+  useAppRequest(
+    "new-note",
+    ({ title, contents, folder: place }) =>
+      void noteActions.createNamedNote(title, contents, place),
+  );
+  // The newest list is read when the command runs, not when it registers.
+  const randomNote = useRef<() => void>(() => undefined);
+  randomNote.current = () => {
+    const others = withoutTemplates(
+      allNotes.data ?? [],
+      settings.templatesFolder,
+    ).filter(({ path }) => path !== selectedPath);
+    const note = others[Math.floor(Math.random() * others.length)];
+    if (note) noteActions.openPreview(note.path);
+  };
+  useEffect(
+    () => registerCommand("random-note", () => randomNote.current()),
+    [],
+  );
+  useAppRequest("open-note", ({ path }) => openLinkedPath(path));
 
   /** Opens an issue file in Tasks, or false when it is not an issue. */
   async function openIssueFile(path: string) {

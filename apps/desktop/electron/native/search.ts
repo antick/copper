@@ -1,23 +1,8 @@
+import { findTermLines, lineExcerpt } from "../../shared/find-lines";
 import { SEARCH_LIMIT } from "../../shared/search-limit";
-import { searchTerms } from "../../shared/search-terms";
-import { ARCHIVE_DIR, COPPER_DIR } from "../../shared/task-paths";
 import { openIndex } from "./index/db";
-
-export const visibleNotes = (column = "path") =>
-  `(${column} NOT GLOB '${COPPER_DIR}/*' AND ${column} NOT GLOB '${ARCHIVE_DIR}/${COPPER_DIR}/*')`;
-
-/** Leaves out notes in folders the user hid from the Vault. */
-export function visibleFolders(
-  folders: readonly string[],
-  column = "path",
-): string {
-  return folders
-    .map((folder) => {
-      const prefix = `${folder}/`;
-      return ` AND substr(${column}, 1, ${[...prefix].length}) <> '${prefix.replaceAll("'", "''")}'`;
-    })
-    .join("");
-}
+import { matchNotes, type NoteSearchOptions } from "./note-search";
+import { visibleFolders, visibleNotes } from "./visible-notes";
 
 export interface SearchHit {
   path: string;
@@ -29,90 +14,39 @@ export interface SearchHit {
   image?: string;
 }
 
-function ftsQuery(query: string): string {
-  return searchTerms(query)
-    .map((term) => `"${term.replaceAll('"', '""')}"*`)
-    .join(" OR ");
-}
+type Db = ReturnType<typeof openIndex>;
 
-function tagsFor(db: ReturnType<typeof openIndex>, filePath: string): string[] {
+export function tagsOf(db: Db, filePath: string): string[] {
   return db
     .prepare("SELECT DISTINCT tag FROM tags WHERE file_path = ?")
-    .all(filePath)
-    .map((row) => (row as { tag: string }).tag);
+    .pluck()
+    .all(filePath) as string[];
+}
+
+/** The line that says most of the search, or the start of the note. */
+export function snippetOf(body: string, words: readonly string[][]): string {
+  const [first] = findTermLines(body, words, 1).matches;
+  if (!first) return body.slice(0, 140);
+  return lineExcerpt(body.split("\n")[first.line] ?? "", first.from, first.to)
+    .text;
 }
 
 export function searchNotes(
   dbPath: string,
   query: string,
-  archiveOnly = false,
-  hidden: readonly string[] = [],
+  options: NoteSearchOptions = {},
 ): SearchHit[] {
-  const trimmed = query.trim();
-  if (!trimmed) {
-    return [];
-  }
+  if (!query.trim()) return [];
   const db = openIndex(dbPath);
   try {
-    const archiveFilter = archiveOnly
-      ? "path LIKE 'Archive/%'"
-      : "path NOT LIKE 'Archive/%'";
-    const parts: Array<[string, string, string]> = [];
-    const fts = ftsQuery(trimmed);
-    if (fts) {
-      const rows = db
-        .prepare(
-          `SELECT path, title, snippet(fts_notes, 2, '', '', '…', 12) AS snippet
-           FROM fts_notes
-           WHERE fts_notes MATCH ?
-             AND ${archiveFilter}
-             AND ${visibleNotes()}${visibleFolders(hidden)}
-           ORDER BY rank
-           LIMIT ${SEARCH_LIMIT}`,
-        )
-        .all(fts) as Array<{ path: string; title: string; snippet: string }>;
-      for (const row of rows) {
-        parts.push([row.path, row.title, row.snippet ?? ""]);
-      }
-    }
-    const escaped = trimmed.replace(/[\\%_]/g, (character) => `\\${character}`);
-    const like = `%${escaped}%`;
-    const fileFilter = archiveOnly
-      ? "path LIKE 'Archive/%'"
-      : "path NOT LIKE 'Archive/%'";
-    const tagFilter = archiveOnly
-      ? "file_path LIKE 'Archive/%'"
-      : "file_path NOT LIKE 'Archive/%'";
-    const extra = db
-      .prepare(
-        `SELECT path, title FROM files
-         WHERE (path LIKE ? ESCAPE '\\' OR title LIKE ? ESCAPE '\\') AND ${fileFilter} AND ${visibleNotes()}${visibleFolders(hidden)}
-         UNION
-         SELECT file_path, file_path FROM tags
-         WHERE tag LIKE ? ESCAPE '\\' AND ${tagFilter} AND ${visibleNotes("file_path")}${visibleFolders(hidden, "file_path")}
-         LIMIT ${SEARCH_LIMIT}`,
-      )
-      .all(like, like, like) as Array<{ path: string; title: string }>;
-    for (const row of extra) {
-      if (!parts.some(([p]) => p === row.path)) {
-        parts.push([row.path, row.title, ""]);
-      }
-    }
-    return parts.map(([filePath, title, snippet]) => {
-      const mtime = db
-        .prepare("SELECT mtime_ns, image FROM files WHERE path = ?")
-        .get(filePath) as
-        | { mtime_ns: number; image: string | null }
-        | undefined;
-      return {
-        path: filePath,
-        title,
-        snippet,
-        tags: tagsFor(db, filePath),
-        mtimeNs: mtime?.mtime_ns ?? 0,
-        ...(mtime?.image ? { image: mtime.image } : {}),
-      };
-    });
+    const { notes, words } = matchNotes(db, query, options);
+    const text = db.prepare("SELECT body FROM note_texts WHERE id = ?").pluck();
+    return notes.slice(0, SEARCH_LIMIT).map(({ id, image, ...note }) => ({
+      ...note,
+      snippet: snippetOf(String(text.get(id) ?? ""), words),
+      tags: tagsOf(db, note.path),
+      ...(image ? { image } : {}),
+    }));
   } finally {
     db.close();
   }
@@ -160,7 +94,7 @@ export function notesInFolder(
       .prepare(
         `SELECT f.path, f.title, COALESCE(substr(n.body, 1, 240), '') as snippet, f.mtime_ns, f.image
          FROM files f
-         LEFT JOIN fts_notes n ON n.path = f.path
+         LEFT JOIN note_texts n ON n.id = f.id
          WHERE ${sql} AND ${visibleNotes("f.path")}${visibleFolders(hidden, "f.path")}
          ORDER BY f.mtime_ns DESC
          LIMIT 500`,
@@ -176,7 +110,7 @@ export function notesInFolder(
       path: row.path,
       title: row.title,
       snippet: row.snippet,
-      tags: tagsFor(db, row.path),
+      tags: tagsOf(db, row.path),
       mtimeNs: row.mtime_ns,
       ...(row.image ? { image: row.image } : {}),
     }));

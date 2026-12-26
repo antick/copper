@@ -95,7 +95,10 @@ try {
 
   await page.reload();
   await page.getByText("Speed", { exact: true }).first().click();
-  await page.getByRole("button", { name: /All Notes/ }).first().waitFor();
+  await page
+    .getByRole("button", { name: /All Notes/ })
+    .first()
+    .waitFor();
   await page.keyboard.press("ControlOrMeta+p");
   await page.keyboard.type("Large.md");
   await page.getByRole("option", { name: /Large/ }).first().waitFor();

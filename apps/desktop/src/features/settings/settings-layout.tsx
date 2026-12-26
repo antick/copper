@@ -11,10 +11,16 @@ import {
   TextCursorInput,
   X,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
+import {
+  findSettings,
+  type SettingEntry,
+  showSetting,
+} from "@/features/settings/settings-index";
 import { guessPlatform } from "@/lib/copper/platform";
+import "./settings-search.css";
 
 export const SETTINGS_NAV = [
   { to: "/settings/appearance", label: "Appearance", icon: Palette },
@@ -43,6 +49,13 @@ export function SettingsLayout({
   onClose?: () => void;
 }) {
   const navigate = useNavigate();
+  const [find, setFind] = useState("");
+  const found = findSettings(find);
+  function go(entry: SettingEntry) {
+    if (overlay) onNavigate?.(entry.page);
+    else void navigate({ to: entry.page });
+    showSetting(entry.label);
+  }
 
   function closeSettings() {
     if (onClose) {
@@ -78,6 +91,36 @@ export function SettingsLayout({
             </IconButton>
           </Tooltip>
         </div>
+        <input
+          type="search"
+          className="copper-settings-find"
+          aria-label="Search settings"
+          placeholder="Search settings"
+          value={find}
+          onChange={(event) => setFind(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && found[0]) go(found[0]);
+            if (event.key === "Escape" && find) {
+              event.stopPropagation();
+              setFind("");
+            }
+          }}
+        />
+        {find.trim() ? (
+          <ul className="copper-settings-found" aria-label="Found settings">
+            {found.map((entry) => (
+              <li key={`${entry.page}${entry.label}`}>
+                <button type="button" onClick={() => go(entry)}>
+                  {entry.label}
+                  <small>
+                    {SETTINGS_NAV.find(({ to }) => to === entry.page)?.label}
+                  </small>
+                </button>
+              </li>
+            ))}
+            {found.length ? null : <li role="status">No setting matches.</li>}
+          </ul>
+        ) : null}
         <nav>
           {SETTINGS_NAV.map((item) => {
             const Icon = item.icon;
