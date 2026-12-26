@@ -171,3 +171,10 @@ Copper SHALL resolve headings by generated ID before visible name and exclude di
 #### Scenario: Divider after an equation
 - **WHEN** a display equation is followed immediately by a horizontal rule
 - **THEN** the equation consumes no section ID and subsequent citations retain the preceding section
+
+### Requirement: Distinguish citations on a line
+Copper SHALL count and identify each indexed wiki link separately.
+
+#### Scenario: Two identical references
+- **WHEN** a short line cites the same heading twice
+- **THEN** the outline shows two references and opening the second selects the second link in the editor
