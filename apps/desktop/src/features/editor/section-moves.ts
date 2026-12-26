@@ -7,6 +7,7 @@ import {
   noteHeadings,
 } from "@/features/editor/extensions/note-headings";
 import { markdownHeadings } from "@/features/editor/heading-resolver";
+import { fileStem } from "@/lib/paths";
 import { changeLinks, fitsWikiLink } from "../../../shared/note-links";
 import { relativePath, resolveVaultPath } from "../../../shared/vault-links";
 
@@ -123,14 +124,26 @@ export function splitParts(
   };
 }
 
-/** Points links to one note at another one. */
-export function relinked(text: string, from: string[], to: string): string {
-  const old = new Set(from.map((name) => name.toLowerCase()));
+/** Points links to one note at another one. `place` is the note with the links. */
+export function relinked(
+  text: string,
+  place: string,
+  from: string,
+  target: string,
+): string {
+  const bare = from.replace(/\.md$/i, "");
+  const old = new Set([bare, fileStem(bare)].map((name) => name.toLowerCase()));
+  const to = fileStem(target);
+  const folder = place.split("/").slice(0, -1).join("/");
   return changeLinks(text, {
     wiki: (note) =>
       old.has(note.replace(/\.md$/i, "").toLowerCase()) && fitsWikiLink(to)
         ? to
         : null,
-    path: () => null,
+    // The extension can be missing from a link too.
+    path: (path) =>
+      [from, bare].includes(resolveVaultPath(folder, path) ?? "")
+        ? relativePath(place, target)
+        : null,
   });
 }

@@ -9,11 +9,16 @@ import {
   useState,
 } from "react";
 import { useDrawingFile } from "@/features/boards/use-drawing-file";
+import {
+  chooseDelimiter,
+  delimiterOf,
+} from "@/features/data-files/csv-delimiter";
 import { DataFileState } from "@/features/data-files/data-file-state";
+import { SettingsSelect } from "@/features/settings/settings-controls";
 import {
   type CsvTable as Csv,
   compareCells,
-  guessDelimiter,
+  DELIMITERS,
   parseCsv,
   withCell,
   withColumn,
@@ -40,6 +45,7 @@ export function CsvTable({ vaultId, path }: { vaultId: string; path: string }) {
         <Sheet
           key={file.generation}
           contents={contents}
+          vaultId={vaultId}
           path={path}
           readOnly={file.state === "conflict"}
           onChange={file.change}
@@ -51,17 +57,19 @@ export function CsvTable({ vaultId, path }: { vaultId: string; path: string }) {
 
 function Sheet({
   contents,
+  vaultId,
   path,
   readOnly,
   onChange,
 }: {
   contents: string;
+  vaultId: string;
   path: string;
   readOnly: boolean;
   onChange: (contents: string) => void;
 }) {
   const [table, setTable] = useState<Csv>(() =>
-    parseCsv(contents, guessDelimiter(contents, path)),
+    parseCsv(contents, delimiterOf(vaultId, path, contents)),
   );
   const undo = useRef<Csv[]>([]);
   const redo = useRef<Csv[]>([]);
@@ -135,6 +143,15 @@ function Sheet({
     to.current.push(table);
     setTable(next);
     onChange(writeCsv(next));
+  }
+  /** Reads the same text in another way. The file stays as it is. */
+  function splitAt(sign: string) {
+    chooseDelimiter(vaultId, path, sign);
+    undo.current = [];
+    redo.current = [];
+    setSort(undefined);
+    setAt({ row: 1, column: 0 });
+    setTable(parseCsv(writeCsv(table), sign));
   }
   /** Runs after each drawing, so that no key press falls between two cells. */
   useLayoutEffect(() => {
@@ -307,6 +324,18 @@ function Sheet({
         >
           <Plus size={13} aria-hidden="true" /> Column
         </button>
+        <SettingsSelect
+          aria-label="Separator"
+          title="What stands between two cells in the file"
+          value={table.delimiter}
+          onChange={({ target }) => splitAt(target.value)}
+        >
+          {DELIMITERS.map(([sign, name]) => (
+            <option key={sign} value={sign}>
+              {name}
+            </option>
+          ))}
+        </SettingsSelect>
         <span role="status">
           {filter.trim()
             ? `${shown.length} of ${body.length} rows`

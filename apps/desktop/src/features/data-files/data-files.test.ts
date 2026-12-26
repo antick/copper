@@ -39,6 +39,21 @@ describe("CSV", () => {
     ])
       expect(writeCsv(read(text))).toBe(text);
   });
+  it("tells the separator from decimal commas", () => {
+    for (const [text, sign] of [
+      ["a;b;c\n1,5;2,5;3,5\n", ";"],
+      ["a;b;c\n1,5;2,5\n1,5;2,5;3,5;4,5\n", ";"],
+      ["1,5;2,5;3,5\n2,5;3,5;4,5", ";"],
+      ["a\tb\n1,5\t2,5", "\t"],
+      ["a,b\nx;y;z,1\n", ","],
+      ['a,b\n"1;2;3;4",5\n', ","],
+      ["just text", ","],
+      ["", ","],
+    ] as const)
+      expect(guessDelimiter(text), text).toBe(sign);
+    // The last line of the sample can be cut off anywhere.
+    expect(guessDelimiter(`a;b\n${"1,5;2,5\n".repeat(800)}`)).toBe(";");
+  });
   it("changes one cell and leaves the quotes of the others", () => {
     const table = read('"a",b\n"1",2\n');
     expect(writeCsv(withCell(table, 1, 1, "x, y"))).toBe('"a",b\n"1","x, y"\n');

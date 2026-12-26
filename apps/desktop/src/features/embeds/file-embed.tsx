@@ -1,6 +1,8 @@
 /** Shows a PDF, a board, a sketch, a table, sound or video inside a note. */
+
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { delimiterOf } from "@/features/data-files/csv-delimiter";
 import { hasDataView } from "@/features/data-files/data-file-pane";
 import { readData } from "@/features/data-files/data-value";
 import { fileKeys } from "@/features/editor/file-keys";
@@ -12,7 +14,7 @@ import { vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 import { messageOf } from "@/lib/message-of";
 import { fileName } from "@/lib/paths";
-import { guessDelimiter, parseCsv } from "../../../shared/csv";
+import { parseCsv } from "../../../shared/csv";
 import { kindOfName } from "../../../shared/file-kinds";
 import "./file-embed.css";
 
@@ -98,14 +100,23 @@ function TextEmbed({ vaultId, path }: { vaultId: string; path: string }) {
   const kind = kindOfName(path);
   if (kind === "canvas") return <BoardDrawing contents={text} />;
   if (kind === "sketch") return <SketchPicture path={path} contents={text} />;
-  if (/\.[ct]sv$/i.test(path)) return <SmallTable path={path} text={text} />;
+  if (/\.[ct]sv$/i.test(path))
+    return <SmallTable vaultId={vaultId} path={path} text={text} />;
   return <SomeText path={path} text={text} />;
 }
 
-function SmallTable({ path, text }: { path: string; text: string }) {
+function SmallTable({
+  vaultId,
+  path,
+  text,
+}: {
+  vaultId: string;
+  path: string;
+  text: string;
+}) {
   const { rows } = useMemo(
-    () => parseCsv(text, guessDelimiter(text, path)),
-    [text, path],
+    () => parseCsv(text, delimiterOf(vaultId, path, text)),
+    [vaultId, text, path],
   );
   const [head = [], ...body] = rows;
   return (

@@ -106,6 +106,8 @@ export function applySettings(
   root.setAttribute("data-theme", effectiveTheme);
   root.setAttribute("data-color-theme", effectiveColorTheme);
   const own = ownThemeOf(settings, effectiveTheme);
+  // An accent is made for the background below it, so the old theme goes first.
+  applyOwnTheme(root, undefined);
   applyAccent(root, own ? "" : settings.accentColor);
   applyOwnTheme(root, own);
   if (own) root.setAttribute("data-accent", Object.values(own).join(" "));

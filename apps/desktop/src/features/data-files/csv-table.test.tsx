@@ -84,6 +84,21 @@ it("sorts and filters what is on screen without touching the file", async () => 
   expect(disk.saved).toEqual([]);
 });
 
+it("splits at another sign on request, and keeps the file as it is", async () => {
+  const user = userEvent.setup();
+  disk.text = "Name;Note\nMina;a,b\n";
+  const { unmount } = show();
+  expect(await screen.findByRole("button", { name: "a,b" })).toBeVisible();
+  const pick = () => screen.getByRole("combobox", { name: "Separator" });
+  expect(pick()).toHaveValue(";");
+  await user.selectOptions(pick(), "Comma");
+  expect(screen.getByRole("button", { name: "Mina;a" })).toBeVisible();
+  unmount();
+  show();
+  expect(await screen.findByRole("button", { name: "Mina;a" })).toBeVisible();
+  expect(disk.saved).toEqual([]);
+});
+
 it("remembers whether a kind of file shows as text", async () => {
   const user = userEvent.setup();
   const { unmount } = show();

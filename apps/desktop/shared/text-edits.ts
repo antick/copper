@@ -61,10 +61,3 @@ export function textEdits(before: string, after: string): TextEdit[] {
   close();
   return edits;
 }
-
-export function applyEdits(text: string, edits: readonly TextEdit[]): string {
-  return edits.reduceRight(
-    (now, { from, to, insert }) => now.slice(0, from) + insert + now.slice(to),
-    text,
-  );
-}

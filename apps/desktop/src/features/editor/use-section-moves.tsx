@@ -231,11 +231,7 @@ export function useSectionMoves({
         let failed = 0;
         for (const place of places)
           await changeNote(queryClient, vaultId, place, (contents) =>
-            relinked(
-              contents,
-              [title, path.replace(/\.md$/i, "")],
-              fileStem(target),
-            ),
+            relinked(contents, place, path, target),
           ).catch(() => {
             failed += 1;
           });

@@ -171,6 +171,18 @@ export function renamePart(contents: string, at: number, text: string): string {
   return lines.join("\n");
 }
 
+/** Changes only the link at the start of a part. */
+export function relinkPart(contents: string, at: number, link: string): string {
+  const part = noteParts(contents)[at];
+  if (!part?.target) return contents;
+  const lines = contents.split("\n");
+  lines[part.line] = (lines[part.line] ?? "").replace(
+    /\[\[[^[\]\n]+\]\]/,
+    () => link,
+  );
+  return lines.join("\n");
+}
+
 export function addPart(contents: string, text: string): string {
   const parts = noteParts(contents);
   const lines = contents.split("\n");

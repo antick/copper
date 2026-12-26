@@ -14,8 +14,14 @@ import {
 } from "@/features/editor/passage-notes";
 import { passageKey } from "@/features/editor/passage-review";
 import { addVersion, putVersion } from "@/features/editor/phrase-versions";
-import { applyEdits, textEdits } from "../../../shared/text-edits";
+import { type TextEdit, textEdits } from "../../../shared/text-edits";
 import { checkWriting } from "../../../shared/writing-checks";
+
+const applyEdits = (text: string, edits: readonly TextEdit[]) =>
+  edits.reduceRight(
+    (now, { from, to, insert }) => now.slice(0, from) + insert + now.slice(to),
+    text,
+  );
 
 const vault = vi.hoisted(() => ({
   marks: new Map<string, string>(),

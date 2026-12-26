@@ -113,6 +113,29 @@ it("moves, plans and creates notes without renaming a file", async () => {
   ]);
 });
 
+it("creates a missing note where its link leads", async () => {
+  files.set(
+    "Books/One.md",
+    "---\ncombined: true\n---\n\n- [[Ideas/Sea: storm]] first\n- [[Calm]]\n",
+  );
+  show("Books/One.md");
+  const create = await screen.findAllByRole("button", {
+    name: "Create the note",
+  });
+  fireEvent.click(create[0] as HTMLElement);
+  await waitFor(() =>
+    expect(files.get("Books/One.md")).toContain(
+      "- [[Ideas/Sea storm|Sea: storm]] first\n",
+    ),
+  );
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Create the note" }),
+  );
+  await waitFor(() => expect(files.has("Books/Calm.md")).toBe(true));
+  expect(files.has("Ideas/Sea storm.md")).toBe(true);
+  expect(files.get("Books/One.md")).toContain("- [[Calm]]\n");
+});
+
 it("keeps notes with the same name apart", () => {
   expect(combinedContents(["A/Plan.md", "B/Plan.md", "Other.md"])).toBe(
     "---\ncombined: true\n---\n\n- [[A/Plan|Plan]]\n- [[B/Plan|Plan]]\n- [[Other]]\n",

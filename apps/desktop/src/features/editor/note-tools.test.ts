@@ -92,8 +92,23 @@ describe("moving parts of notes", () => {
     expect(withPart("", "two")).toBe("two\n");
     expect(withoutProperties("---\na: 1\n---\n\nx")).toBe("x");
     expect(
-      relinked("[[Old|x]] [[Old#H]] [[Other]] `[[Old]]`", ["Old"], "New"),
+      relinked(
+        "[[Old|x]] [[Old#H]] [[Other]] `[[Old]]`",
+        "a.md",
+        "Old.md",
+        "New.md",
+      ),
     ).toBe("[[New|x]] [[New#H]] [[Other]] `[[Old]]`");
+    expect(
+      relinked(
+        "[see](../Work/Old%20plan.md#Goals) [a](Old%20plan.md) ![](<../Work/Old plan.md>) [[Work/Old plan]]",
+        "Daily/today.md",
+        "Work/Old plan.md",
+        "Done/New.md",
+      ),
+    ).toBe(
+      "[see](../Done/New.md#Goals) [a](Old%20plan.md) ![](../Done/New.md) [[New]]",
+    );
     expect(relocated("[a](x.md)", "a/n.md", "a/m.md")).toBe("[a](x.md)");
   });
 });

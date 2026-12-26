@@ -60,6 +60,30 @@ describe("own themes", () => {
     expect(root.style.getPropertyValue("--text-primary")).toBe("");
   });
 
+  it("gives the chosen accent back when it is turned off", () => {
+    root.style.setProperty("--editor-bg", "");
+    const sheet = document.createElement("style");
+    sheet.textContent = ":root { --editor-bg: #1e1e1e; }";
+    document.head.append(sheet);
+    const settings = {
+      ...defaultSettings,
+      theme: "dark" as const,
+      accentColor: "#3b82f6",
+      ownThemes: JSON.stringify([theme]),
+      ownDarkTheme: "",
+    };
+    const accent = () => root.style.getPropertyValue("--accent");
+    applySettings(settings);
+    const before = accent();
+    expect(before).not.toBe("");
+    applySettings({ ...settings, ownDarkTheme: "mine" });
+    expect(accent()).not.toBe(before);
+    applySettings(settings);
+    expect(accent()).toBe(before);
+    expect(root.getAttribute("data-accent")).toBe("#3b82f6");
+    sheet.remove();
+  });
+
   it("ignores damaged themes", () => {
     expect(readOwnThemes("{")).toEqual([]);
     expect(

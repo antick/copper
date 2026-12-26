@@ -39,6 +39,7 @@ import {
   movePart,
   type NotePart,
   noteParts,
+  relinkPart,
   removePart,
   renamePart,
   siblingOf,
@@ -209,11 +210,17 @@ function CombinedPage({
     page.current?.querySelector<HTMLElement>(`[data-section="${part.at}"]`);
 
   async function create(part: Shown) {
-    const folder = path.split("/").slice(0, -1).join("/");
-    const title = part.target?.split("/").at(-1) ?? part.label;
-    const file = title.replace(/[\\/:*?"<>|#^[\]]+/g, " ").trim();
+    // A link can name a folder. Without one, the note goes beside the list.
+    const names = (
+      part.target?.replace(/\.md$/i, "").split("/") ?? [part.label]
+    )
+      .map((name) => name.replace(/[\s\\/:*?"<>|#^[\]]+/g, " ").trim())
+      .filter((name) => name && !/^\.+$/.test(name));
+    const file = names.at(-1);
     if (!file) return;
-    const created = `${folder ? `${folder}/` : ""}${file}.md`;
+    const place = names.join("/");
+    const folder = path.split("/").slice(0, -1).join("/");
+    const created = `${names.length > 1 || !folder ? "" : `${folder}/`}${place}.md`;
     try {
       await copper.files.createFile(vaultId, created, "");
       await indexSavedFile(vaultId, created);
@@ -224,6 +231,11 @@ function CombinedPage({
     }
     if (!part.target)
       await edit((text) => renamePart(text, part.at, `[[${file}]]`));
+    // A file name can’t hold every sign that a link can.
+    else if (part.target.replace(/\.md$/i, "") !== place)
+      await edit((text) =>
+        relinkPart(text, part.at, `[[${place}|${part.label}]]`),
+      );
   }
 
   return (

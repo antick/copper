@@ -13,17 +13,48 @@ export interface CsvTable {
   ended: boolean;
 }
 
-/** The separator that splits the first lines most often. */
+export const DELIMITERS = [
+  ["\t", "Tab"],
+  [";", "Semicolon"],
+  ["|", "Bar"],
+  [",", "Comma"],
+] as const;
+
+/**
+ * The separator that splits each of the first lines alike. A comma also stands
+ * in numbers such as `1,5`, so counting all of them is not enough.
+ */
 export function guessDelimiter(text: string, path = ""): string {
   if (/\.tsv$/i.test(path)) return "\t";
-  const start = text.slice(0, 4096).replace(/"[^"]*"/g, "");
-  let best = ",";
-  let most = 0;
-  for (const sign of [",", ";", "\t", "|"]) {
-    const count = start.split(sign).length - 1;
-    if (count > most) [best, most] = [sign, count];
-  }
-  return best;
+  const lines = text
+    .slice(0, 4096)
+    .replace(/"[^"]*("|$)/g, "")
+    .split("\n")
+    .slice(0, text.length > 4096 ? -1 : undefined)
+    .filter((line) => line.trim());
+  const counts = DELIMITERS.map(([sign]) => ({
+    sign,
+    counts: lines.map((line) => line.split(sign).length - 1),
+  }));
+  const alike = counts.find(
+    ({ counts: [first = 0, ...rest] }) =>
+      first > 0 && rest.every((count) => count === first),
+  );
+  if (alike) return alike.sign;
+  // Lines of different lengths: the names in the first one hold no numbers.
+  const most = (of: (counts: number[]) => number) =>
+    [...counts]
+      .reverse()
+      .reduce<{ sign: string; count: number }>(
+        (best, { sign, counts }) =>
+          of(counts) > best.count ? { sign, count: of(counts) } : best,
+        { sign: "", count: 0 },
+      ).sign;
+  return (
+    most(([first = 0]) => first) ||
+    most((all) => all.reduce((sum, count) => sum + count, 0)) ||
+    ","
+  );
 }
 
 export function parseCsv(text: string, delimiter: string): CsvTable {

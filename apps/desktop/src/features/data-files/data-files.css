@@ -40,6 +40,13 @@
   padding: 4px 0;
   font-size: 12px;
 }
+.copper-file-view-tools select {
+  width: auto;
+  height: 28px;
+  min-height: 0;
+  padding-block: 0;
+  font-size: 12px;
+}
 .copper-file-view-tools > [role="status"] {
   margin-inline-start: auto;
 }
