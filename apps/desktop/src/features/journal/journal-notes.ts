@@ -1,5 +1,6 @@
 /** Helpers for moving between Journal entries and Vault notes. */
 
+import { createNoteResolver } from "../../../shared/link-resolver";
 import { noteFileName } from "../../../shared/note-file-name";
 
 /** A unique note path at the Vault root named after the entry's first line. */
@@ -18,27 +19,7 @@ export function resolveNoteLink(
   notes: ReadonlyArray<{ path: string; title: string }>,
   rawTarget: string,
 ): string | undefined {
-  const target = rawTarget.split("#")[0].trim().replaceAll("\\", "/");
-  if (!target) return undefined;
-  const lower = target.toLowerCase();
-  const candidates = /\.(md|markdown)$/i.test(lower)
-    ? [lower]
-    : [`${lower}.md`, `${lower}.markdown`];
-  const sorted = [...notes].sort((a, b) => a.path.localeCompare(b.path));
-  for (const candidate of candidates) {
-    const exact = sorted.find((note) => note.path.toLowerCase() === candidate);
-    if (exact) return exact.path;
-  }
-  for (const candidate of candidates) {
-    const suffix = sorted.find((note) =>
-      note.path.toLowerCase().endsWith(`/${candidate}`),
-    );
-    if (suffix) return suffix.path;
-  }
-  return (
-    sorted.find((note) => stem(note.path).toLowerCase() === lower) ??
-    sorted.find((note) => note.title.toLowerCase() === lower)
-  )?.path;
+  return createNoteResolver(notes)(rawTarget.split("#")[0]);
 }
 
 /**

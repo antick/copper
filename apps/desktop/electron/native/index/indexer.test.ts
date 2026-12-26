@@ -259,7 +259,7 @@ describe("indexer", () => {
 });
 
 describe("createLinkResolver", () => {
-  // The original linear scan, kept as the reference behavior.
+  // Independent linear scan in editor priority order.
   function reference(
     files: Array<{ path: string; title: string }>,
     raw: string,
@@ -267,20 +267,26 @@ describe("createLinkResolver", () => {
     const [note] = parseWikiLink(raw);
     const cleaned = note.trim().replaceAll("\\", "/");
     if (!cleaned) return undefined;
-    const withMd =
-      cleaned.endsWith(".md") || cleaned.endsWith(".markdown")
-        ? cleaned
-        : `${cleaned}.md`;
-    return [...files]
-      .sort((a, b) => a.path.localeCompare(b.path))
-      .find(
-        (file) =>
-          file.path === cleaned ||
-          file.path === withMd ||
-          file.path.endsWith(`/${withMd}`) ||
-          path.parse(file.path).name.toLowerCase() === cleaned.toLowerCase() ||
-          file.title.toLowerCase() === cleaned.toLowerCase(),
-      )?.path;
+    const lower = cleaned.toLowerCase();
+    const sorted = [...files].sort((a, b) => a.path.localeCompare(b.path));
+    const candidates = /\.(md|markdown)$/.test(lower)
+      ? [lower]
+      : [`${lower}.md`, `${lower}.markdown`];
+    for (const name of candidates) {
+      const exact = sorted.find((file) => file.path.toLowerCase() === name);
+      if (exact) return exact.path;
+    }
+    for (const name of candidates) {
+      const suffix = sorted.find((file) =>
+        file.path.toLowerCase().endsWith(`/${name}`),
+      );
+      if (suffix) return suffix.path;
+    }
+    return (
+      sorted.find(
+        (file) => path.parse(file.path).name.toLowerCase() === lower,
+      ) ?? sorted.find((file) => file.title.toLowerCase() === lower)
+    )?.path;
   }
 
   it("matches the linear scan for every precedence rule", () => {

@@ -72,7 +72,10 @@ import {
   type FileTreeNode,
   type SupportedFileKind,
 } from "@/features/file-tree/types";
-import { resolveNoteLink } from "@/features/journal/journal-notes";
+import {
+  journalLinkableNotes,
+  resolveNoteLink,
+} from "@/features/journal/journal-notes";
 import {
   pdfPageLink,
   requestPdfPage,
@@ -210,7 +213,15 @@ export function CopperEditor({
       queryClient.getQueryData<SearchHit[]>(vaultKeys.notes(vaultId, "all")) ??
       [];
     return (
-      resolveNoteLink(notes, target) ??
+      resolveNoteLink(
+        journalLinkableNotes(
+          collectSupportedFilePaths(
+            queryClient.getQueryData<FileTreeNode>(vaultKeys.tree(vaultId)),
+          ),
+          notes,
+        ),
+        target,
+      ) ??
       (await copper.search.notePathByTitle(
         vaultId,
         target.split("#")[0]?.trim() ?? target,

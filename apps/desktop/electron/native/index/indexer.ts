@@ -14,6 +14,7 @@ import {
   JOURNAL_TYPE,
   journalIdDate,
 } from "../../../shared/journal";
+import { createNoteResolver } from "../../../shared/link-resolver";
 import { fenceTracker } from "../../../shared/markdown-code";
 import { maskLinkCode } from "../../../shared/note-links";
 import { findTodos } from "../../../shared/note-todos";
@@ -383,50 +384,11 @@ function upsertTaskRow(
   }
 }
 
-/**
- * Resolves wiki-link targets with the same rules and precedence as a linear
- * scan of the files sorted by path (first matching file wins), but through
- * lookup tables built once, so a pass costs O(files + links) instead of
- * O(files x links).
- */
 export function createLinkResolver(
-  files: ReadonlyArray<{ path: string; title: string }>,
-): (raw: string) => string | undefined {
-  const sorted = [...files].sort((a, b) => a.path.localeCompare(b.path));
-  const exact = new Map<string, number>();
-  const suffix = new Map<string, number>();
-  const stem = new Map<string, number>();
-  const title = new Map<string, number>();
-  const first = (map: Map<string, number>, key: string, index: number) => {
-    if (!map.has(key)) map.set(key, index);
-  };
-  sorted.forEach((file, index) => {
-    first(exact, file.path, index);
-    for (let slash = file.path.indexOf("/"); slash >= 0; ) {
-      first(suffix, file.path.slice(slash + 1), index);
-      slash = file.path.indexOf("/", slash + 1);
-    }
-    first(stem, path.parse(file.path).name.toLowerCase(), index);
-    first(title, file.title.toLowerCase(), index);
-  });
-  return (raw) => {
-    const [note] = parseWikiLink(raw);
-    const cleaned = note.trim().replaceAll("\\", "/");
-    if (!cleaned) return undefined;
-    const withMd =
-      cleaned.endsWith(".md") || cleaned.endsWith(".markdown")
-        ? cleaned
-        : `${cleaned}.md`;
-    const lower = cleaned.toLowerCase();
-    const matches = [
-      exact.get(cleaned),
-      exact.get(withMd),
-      suffix.get(withMd),
-      stem.get(lower),
-      title.get(lower),
-    ].filter((index): index is number => index !== undefined);
-    return matches.length ? sorted[Math.min(...matches)].path : undefined;
-  };
+  files: readonly { path: string; title: string }[],
+) {
+  const resolve = createNoteResolver(files);
+  return (raw: string) => resolve(parseWikiLink(raw)[0]);
 }
 
 function resolveLinks(db: Database.Database): void {

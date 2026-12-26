@@ -277,3 +277,24 @@ it("protects table code per cell and preserves escaped pipes in reviewed renames
       .replace("[go](Plan.md)", "[go](Roadmap.md)"),
   );
 });
+
+it.each(["Plan", "Work/Plan"])(
+  "keeps references and reviewed renames on the exact path %s",
+  (target) => {
+    const exact = `${target}.md`;
+    const nested = `A/${exact}`;
+    const source = `[[${target}#Budget|costs]]`;
+    write({ [exact]: "## Budget", [nested]: "## Budget", "Source.md": source });
+    expect(backlinksFor(db, exact)).toMatchObject([
+      { sourcePath: "Source.md", targetHeading: "Budget" },
+    ]);
+    expect(backlinksFor(db, nested)).toEqual([]);
+    expect(previewRename(root, db, nested, "Other.md").updated).toEqual([]);
+    const next = exact.replace("Plan", "Roadmap");
+    expect(previewRename(root, db, exact, next).updated).toEqual(["Source.md"]);
+    expect(rename(exact, next).updated).toEqual(["Source.md"]);
+    expect(read("Source.md")).toBe(source.replace("Plan", "Roadmap"));
+    expect(backlinksFor(db, next)).toMatchObject([{ targetHeading: "Budget" }]);
+    expect(backlinksFor(db, nested)).toEqual([]);
+  },
+);

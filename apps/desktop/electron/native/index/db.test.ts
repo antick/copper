@@ -15,7 +15,7 @@ afterEach(() => {
 });
 
 describe("openIndex", () => {
-  it.each([1, 15, 16, 17, 18])(
+  it.each([1, 15, 16, 17, 18, 19])(
     "rebuilds an outdated version %i index",
     (version) => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), "copper-db-"));
@@ -58,7 +58,7 @@ describe("openIndex", () => {
     db.close();
   });
 
-  it("creates task and Journal tables at schema version 19", () => {
+  it("creates task and Journal tables at schema version 20", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "copper-db-tasks-"));
     temps.push(dir);
     const db = openIndex(path.join(dir, "index.db"));
@@ -69,8 +69,8 @@ describe("openIndex", () => {
         )
         .all() as Array<{ name: string }>
     ).map((row) => row.name);
-    expect(INDEX_SCHEMA_VERSION).toBe(19);
-    expect(schemaVersion(db)).toBe(19);
+    expect(INDEX_SCHEMA_VERSION).toBe(20);
+    expect(schemaVersion(db)).toBe(20);
     expect(names).toEqual(
       expect.arrayContaining([
         "tasks",

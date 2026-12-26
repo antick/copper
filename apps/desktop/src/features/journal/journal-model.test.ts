@@ -395,6 +395,19 @@ describe("Journal note helpers", () => {
     { path: "Projects/copper.md", title: "Copper app" },
   ];
 
+  it.each(["Plan", "Work/Plan"])(
+    "prefers the exact %s path even outside the indexed page",
+    (target) => {
+      const exact = `${target}.md`;
+      const nested = `A/${exact}`;
+      const list = journalLinkableNotes(
+        [nested, exact],
+        [{ path: nested, title: "Plan" }],
+      );
+      expect(resolveNoteLink(list, `${target}#Budget`)).toBe(exact);
+    },
+  );
+
   it("resolves nested Markdown paths with exact paths before suffixes and .md before .markdown", () => {
     const paths = [
       "Work/Plan.markdown",
