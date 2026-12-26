@@ -31,7 +31,7 @@ export function WindowNavControls({
   const toggleNavigation = onToggleNoteList ?? onToggleNavigation;
   const navigationLabel = `${visible ? "Hide" : "Show"} ${navigationName}`;
   return (
-    <div className="copper-header-actions">
+    <div className="copper-header-actions" data-window-navigation>
       {toggleNavigation ? (
         <Tooltip content={navigationLabel}>
           <IconButton

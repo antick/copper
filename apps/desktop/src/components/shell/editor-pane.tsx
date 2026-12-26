@@ -210,6 +210,14 @@ export function EditorPane({
     fileKind && !["image", "pdf", "canvas", "sketch"].includes(fileKind),
   );
   const showProperties = Boolean(rightCollapsed && markdown);
+  function focusEditor(event: React.SyntheticEvent) {
+    // Window navigation belongs to the focused pane even when rendered on the left.
+    if (
+      event.target instanceof Element &&
+      !event.target.closest("[data-window-navigation]")
+    )
+      onFocusPane?.();
+  }
 
   return (
     <section
@@ -218,8 +226,8 @@ export function EditorPane({
       data-pane-id={paneId}
       data-split={split || undefined}
       data-focused={split ? String(focused) : undefined}
-      onPointerDownCapture={focused ? undefined : onFocusPane}
-      onFocusCapture={focused ? undefined : onFocusPane}
+      onPointerDownCapture={focused ? undefined : focusEditor}
+      onFocusCapture={focused ? undefined : focusEditor}
     >
       <WorkspaceTopBar
         navigationControls={navigationControls}

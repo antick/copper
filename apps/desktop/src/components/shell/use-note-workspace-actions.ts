@@ -102,6 +102,11 @@ export function useNoteWorkspaceActions({
     setHistoryIndex(next.length);
     setHistory([...next, { path }]);
   }
+  // Pane focus and side previews can change the active note without opening a tab.
+  const rememberFocus = useEffectEvent((path: string) => recordHistory(path));
+  useEffect(() => {
+    if (session.activePath) rememberFocus(session.activePath);
+  }, [session.activePath]);
   const sectionJump = useEffectEvent((e: Event) => {
     const detail = (e as CustomEvent<{ vault: string; path: string }>).detail;
     if (detail.vault === vaultId && session.activePath === detail.path)

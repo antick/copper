@@ -358,3 +358,32 @@ it("starts a new pane out of reading mode when it reuses a closed pane's id", as
     within(again).getByRole("button", { name: "Reading mode" }),
   ).toHaveAttribute("aria-pressed", "false");
 });
+
+it("restores the focused pane position after following another note", async () => {
+  const user = userEvent.setup();
+  const a = "Inbox/quick-thought.md",
+    b = "Projects/architecture.md";
+  restore({
+    tabs: [tab(a)],
+    activePath: a,
+    notesSplit: {
+      panes: [{ tabs: [tab(b)], activePath: b }],
+      focusedIndex: 0,
+      sizes: null,
+    },
+  });
+  renderShell({ realEditor: true });
+  const right = await screen.findByRole("region", { name: "Editor 2 of 2" });
+  await waitFor(() => expect(editorView(right)).toBeTruthy());
+  fireEvent.pointerDown(editorView(right).contentDOM);
+  expect(right).toHaveAttribute("data-focused", "true");
+  editorView(right).scrollDOM.scrollTop = 420;
+  await user.click(await screen.findByText("Copper MVP"));
+  await user.click(screen.getByRole("button", { name: "Back" }));
+  await waitFor(() =>
+    expect(
+      within(right).getByRole("tab", { name: /architecture.md/i }),
+    ).toHaveAttribute("aria-selected", "true"),
+  );
+  await waitFor(() => expect(editorView(right).scrollDOM.scrollTop).toBe(420));
+});
