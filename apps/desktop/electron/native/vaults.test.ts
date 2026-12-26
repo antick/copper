@@ -87,3 +87,25 @@ it("captures into the Vault on screen, or the last one used", () => {
   expect(restarted.isShown(first.id)).toBe(false);
   expect(() => restarted.get(second.id)).toThrow();
 });
+
+it("reminds about a Vault without opening it, and not once it is closed", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "copper-vault-remind-"));
+  temps.push(root);
+  const config = path.join(root, "config");
+  const manager = new VaultManager(config);
+  expect(manager.toRemind()).toBeNull();
+  fs.mkdirSync(path.join(root, "one"));
+  manager.grantSelection(path.join(root, "one"));
+  const vault = manager.openVault(path.join(root, "one"));
+  expect(manager.toRemind()?.id).toBe(vault.id);
+  manager.close(vault.id);
+  expect(manager.toRemind()).toBeNull();
+  expect(() => manager.get(vault.id)).toThrow();
+  manager.openVault(vault.path);
+  expect(manager.toRemind()?.id).toBe(vault.id);
+
+  // Copper started without a window yet.
+  const restarted = new VaultManager(config);
+  expect(restarted.toRemind()?.id).toBe(vault.id);
+  expect(() => restarted.get(vault.id)).toThrow();
+});

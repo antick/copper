@@ -146,6 +146,37 @@ it("leaves out what AI must not read and files that are not notes", () => {
     expect(use("read_note", { path: at }), at).toMatchObject({ error: true });
 });
 
+it("keeps folders that Copper hides out of every tool", () => {
+  saveSettings(dataDir, {
+    ...defaultSettings,
+    mcpAccess: "write",
+    hiddenFolders: ["Private"],
+  });
+  const { use } = connect();
+  expect(use("search_notes", { query: "secret" }).text).toBe("[]");
+  expect(use("list_notes", { folder: "Private" }).text).toBe("[]");
+  for (const at of [
+    "Private/diary.md",
+    "private/diary.md",
+    "Other/../Private/diary.md",
+  ])
+    for (const [tool, args] of [
+      ["read_note", {}],
+      ["append_to_note", { text: "x" }],
+      ["replace_in_note", { old_text: "secret", new_text: "x" }],
+      ["create_note", { text: "x" }],
+    ] as const)
+      expect(use(tool, { path: at, ...args }), `${tool} ${at}`).toEqual({
+        text: expect.stringMatching(/hides|leaves|Invalid|inside/i),
+        error: true,
+      });
+  expect(use("create_note", { path: "Private/new.md", text: "x" }).error).toBe(
+    true,
+  );
+  expect(read("Private/diary.md")).toBe("secret hotel");
+  expect(fs.readdirSync(path.join(root, "Private"))).toEqual(["diary.md"]);
+});
+
 it("changes notes only when allowed and keeps the version from before", () => {
   allow("write");
   const { use } = connect();

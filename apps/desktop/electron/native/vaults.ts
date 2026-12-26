@@ -25,6 +25,9 @@ export class VaultManager {
   /** The Vault the window shows: the one opened last. */
   private shown: string | null = null;
 
+  /** Vaults that the user closed, until they open them again. */
+  private readonly closed = new Set<string>();
+
   constructor(private readonly configDir: string) {}
 
   grantSelection(dir: string): string {
@@ -46,7 +49,7 @@ export class VaultManager {
       name: path.basename(canonical) || "Vault",
       path: canonical,
     };
-    this.open.set(info.id, info);
+    this.enter(info);
     this.shown = info.id;
     this.pushRecent(info);
     return info;
@@ -60,8 +63,23 @@ export class VaultManager {
     const shown = this.shown ? this.open.get(this.shown) : undefined;
     const info = shown ?? this.listRecent()[0];
     if (!info) return null;
-    this.open.set(info.id, info);
+    this.enter(info);
     return info;
+  }
+
+  /**
+   * The Vault that reminders are about: the one on screen, or the last one used
+   * while no window is open. Asking never opens a Vault.
+   */
+  toRemind(): VaultInfo | null {
+    const shown = this.shown ? this.open.get(this.shown) : undefined;
+    const info = shown ?? this.listRecent()[0];
+    return info && !this.closed.has(info.id) ? info : null;
+  }
+
+  private enter(info: VaultInfo): void {
+    this.open.set(info.id, info);
+    this.closed.delete(info.id);
   }
 
   /** Opens a known Vault for a small window, without showing it. */
@@ -69,7 +87,7 @@ export class VaultManager {
     const info =
       this.findByPath(folder) ??
       this.listRecent().find((item) => item.path === folder);
-    if (info) this.open.set(info.id, info);
+    if (info) this.enter(info);
     return info ?? null;
   }
 
@@ -77,6 +95,7 @@ export class VaultManager {
     const info = this.open.get(vaultId);
     if (info) this.grants.delete(info.path);
     this.open.delete(vaultId);
+    this.closed.add(vaultId);
     if (this.shown === vaultId) this.shown = null;
   }
 

@@ -14,6 +14,7 @@ import { createFile, readFile, saveFile } from "../files/service";
 import { indexPathFor, isIndexReady } from "../index/db";
 import { indexSavedFiles, indexVault } from "../index/indexer";
 import { keepVersion, versionsPathFor } from "../note-versions";
+import { normalizeRelative, toPosix } from "../path";
 import { notesInFolder, searchNotes } from "../search";
 import { loadSettings } from "../settings";
 import { readSynonyms } from "../synonyms";
@@ -133,18 +134,28 @@ export function createMcpServer(place: McpPlace) {
     const str = (key: string) => {
       const value = args[key];
       if (typeof value !== "string") throw new Error(`“${key}” must be text.`);
-      // Copper's own files are not notes.
-      if (
-        key === "path" &&
-        value.split(/[\\/]/).some((part) => part.startsWith("."))
-      )
-        throw new Error("Hidden files are not notes.");
       return value;
+    };
+    /** Each tool gets its path here, so that none forgets what is off limits. */
+    const notePath = () => {
+      const path = toPosix(normalizeRelative(str("path")));
+      // Copper's own files are not notes.
+      if (path.split("/").some((part) => part.startsWith(".")))
+        throw new Error("Hidden files are not notes.");
+      const at = `${path.toLowerCase()}/`;
+      if (
+        settings.hiddenFolders.some((folder) =>
+          at.startsWith(`${folder.toLowerCase()}/`),
+        )
+      )
+        throw new Error("This note is in a folder that Copper hides.");
+      assertAllowed(root, [path], rules);
+      return path;
     };
     const allowed = <T extends { path: string }>(notes: T[]) =>
       notes.filter((note) => !excludedBy(root, note.path, rules));
-    const change = (path: string, next: (now: string) => string) => {
-      assertAllowed(root, [path], rules);
+    const change = (next: (now: string) => string) => {
+      const path = notePath();
       assertWritable(root, path, rules);
       const [now, { hash }] = readFile(root, path);
       const changed = next(now);
@@ -194,18 +205,15 @@ export function createMcpServer(place: McpPlace) {
         );
       }
       case "read_note": {
-        const path = str("path");
-        assertAllowed(root, [path], rules);
-        const [contents] = readFile(root, path);
+        const [contents] = readFile(root, notePath());
         return contents.length > MOST_CHARACTERS
           ? `${contents.slice(0, MOST_CHARACTERS)}\n\n[The rest of this note was left out.]`
           : contents;
       }
       case "create_note": {
-        const path = str("path");
+        const path = notePath();
         if (!/\.md$/i.test(path))
           throw new Error("Use a path that ends in .md.");
-        assertAllowed(root, [path], rules);
         assertWritable(root, path, rules);
         createFile(root, path, str("text"));
         if (isIndexReady(db)) indexSavedFiles(db, root, [path]);
@@ -213,12 +221,11 @@ export function createMcpServer(place: McpPlace) {
       }
       case "append_to_note":
         return change(
-          str("path"),
           (now) =>
             `${now.trimEnd()}${now.trim() ? "\n\n" : ""}${str("text").trim()}\n`,
         );
       case "replace_in_note":
-        return change(str("path"), (now) => {
+        return change((now) => {
           const old = str("old_text");
           const at = old ? now.indexOf(old) : -1;
           if (at < 0) throw new Error("The note does not hold this text.");

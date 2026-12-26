@@ -22,7 +22,10 @@ const CHECK_MS = 30_000;
 /** The longest reminder is a week before an event. */
 const AHEAD_DAYS = 8;
 
-function openWork(dbPath: string): DueWork[] {
+function openWork(
+  dbPath: string,
+  { hiddenFolders, templatesFolder }: ReturnType<typeof loadSettings>,
+): DueWork[] {
   const projects = new Map(listProjects(dbPath).map((item) => [item.id, item]));
   const issues = listIssues(dbPath).flatMap(
     ({ title, due, status, project }) => {
@@ -35,7 +38,10 @@ function openWork(dbPath: string): DueWork[] {
         : [];
     },
   );
-  const todos = listNoteTodos(dbPath).flatMap(({ text, due, done }) =>
+  const todos = listNoteTodos(dbPath, [
+    ...hiddenFolders,
+    templatesFolder,
+  ]).flatMap(({ text, due, done }) =>
     due && !done ? [{ title: text, due }] : [],
   );
   return [...issues, ...todos];
@@ -65,7 +71,7 @@ export function remindersBetween(
       ),
     );
   if (passed(settings.remindWorkAt, since, now)) {
-    const work = workReminder(openWork(dbPath), today);
+    const work = workReminder(openWork(dbPath, settings), today);
     if (work) found.push(work);
   }
   return found;
@@ -77,8 +83,7 @@ export function installReminders(openToday: (root: string) => void): void {
     const now = Date.now();
     const settings = loadSettings(appState.configDir);
     if (!Notification.isSupported()) return;
-    // The Vault on screen, or the one used last while no window is open.
-    const vault = appState.vaults?.forCapture();
+    const vault = appState.vaults?.toRemind();
     if (vault)
       try {
         for (const { title, body } of remindersBetween(
