@@ -2,6 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { normalizeAccelerator } from "../../shared/accelerator";
 import { normalizeAccent } from "../../shared/accent-color";
+import {
+  defaultPreferences,
+  normalizePreferences,
+  type Preferences,
+} from "../../shared/preferences";
 import { groupFields, type TabGroup } from "../../shared/tab-group";
 import {
   DEFAULT_ATTACHMENT_FOLDER,
@@ -41,7 +46,7 @@ import { CopperError } from "./errors";
 const LIGHT_THEMES = new Set<string>(LIGHT_THEME_IDS);
 const DARK_THEMES = new Set<string>(DARK_THEME_IDS);
 
-export interface CopperSettings extends EditorTypography {
+export interface CopperSettings extends EditorTypography, Preferences {
   theme: string;
   lightTheme: string;
   darkTheme: string;
@@ -144,6 +149,7 @@ export const defaultSettings: CopperSettings = {
   issueIdPrefix: DEFAULT_ISSUE_ID_PREFIX,
   captureShortcut: "",
   captureCopiedText: false,
+  ...defaultPreferences,
 };
 
 export function normalizeSettings(
@@ -155,6 +161,7 @@ export function normalizeSettings(
   return {
     ...merged,
     ...normalizeEditorTypography(merged),
+    ...normalizePreferences(merged),
     formatBar: merged.formatBar !== false,
     calculations: merged.calculations !== false,
     spellCheck: merged.spellCheck !== false,

@@ -8,6 +8,10 @@ interface AppRequests {
   /** Creates a note called after a name, such as a link without a note. */
   "new-note": { title: string; contents?: string; folder?: string };
   "open-note": { path: string };
+  /** Asks for a folder and moves files or folders there. */
+  "move-files": { paths: string[] };
+  "duplicate-file": { path: string };
+  "remove-files": { paths: string[]; to: "trash" | "archive" };
   "open-settings": { page: string; row?: string };
 }
 

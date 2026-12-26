@@ -36,6 +36,7 @@ import {
   openAssistant,
   useAssistantReady,
 } from "@/features/assistant/assistant-store";
+import { attachmentPlace } from "@/features/editor/attachment-place";
 import { fileKeys } from "@/features/editor/file-keys";
 import { useVaultImage } from "@/features/editor/use-vault-image";
 import { changeNote } from "@/features/library/change-note";
@@ -732,7 +733,7 @@ export function PdfReader({
         if (!document) return;
         const picture = await copper.files.savePastedImage(
           vaultId,
-          attachmentFolder,
+          attachmentPlace(attachmentFolder, target),
           await areaPicture(document, pending.page, pending.area),
         );
         highlight = {

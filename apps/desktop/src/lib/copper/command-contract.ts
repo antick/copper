@@ -1,3 +1,5 @@
+import { defaultPreferences } from "../../../shared/preferences";
+
 // The bridge accepts data, never executable callbacks or renderer trust flags.
 type Rule = (value: unknown) => boolean;
 const text: Rule = (value) => typeof value === "string";
@@ -58,6 +60,12 @@ const projectFields = {
   workflow: optional(workflow),
   body: optional(text),
 };
+const preferences = Object.fromEntries(
+  Object.entries(defaultPreferences).map(([name, value]) => [
+    name,
+    optional(typeof value === "boolean" ? boolean : text),
+  ]),
+);
 const settings = object({
   theme: text,
   lightTheme: text,
@@ -80,6 +88,7 @@ const settings = object({
   issueIdPrefix: text,
   captureShortcut: optional(text),
   captureCopiedText: optional(boolean),
+  ...preferences,
 });
 const sessionTabs = list(
   object({
@@ -182,6 +191,10 @@ const commands: Record<string, Record<string, Rule>> = {
   archive_file: file,
   restore_file: file,
   trash_path: file,
+  duplicate_file: file,
+  file_facts: file,
+  show_in_folder: file,
+  open_in_app: file,
   import_attachment: { ...vault, sourcePath: text, attachmentFolder: text },
   save_pasted_image: {
     ...vault,

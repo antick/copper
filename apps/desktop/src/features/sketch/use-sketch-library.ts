@@ -11,6 +11,11 @@ const open = new Set<Api>();
 /** Sketches that are taking over a change made in another one. */
 const following = new Set<Api>();
 
+/** The library that every open sketch has. */
+let shared = "";
+const signOf = (items: Items) =>
+  JSON.stringify(items.map(({ id, status, name }) => [id, status, name]));
+
 /**
  * Loads the shape library into a sketch and stores its changes. Excalidraw
  * forgets the library when a sketch closes.
@@ -24,6 +29,7 @@ export function useSketchLibrary() {
       copper.sketchLibrary.load().then(
         (items) => {
           loaded.current = true;
+          shared = signOf(items as Items);
           return items as Items;
         },
         (cause: unknown): Items => {
@@ -51,6 +57,11 @@ export function useSketchLibrary() {
     onLibraryChange: (items: Items) => {
       const own = api.current;
       if (!loaded.current || !own || following.has(own)) return;
+      // Sketches hear of their own updates later, and would answer each other
+      // without end.
+      const sign = signOf(items);
+      if (sign === shared) return;
+      shared = sign;
       for (const other of open) {
         if (other === own) continue;
         following.add(other);

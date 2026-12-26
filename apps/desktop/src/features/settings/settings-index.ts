@@ -35,6 +35,14 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     label: "Attachment folder",
     words: "images pictures",
   },
+  {
+    page: "/settings/files",
+    label: "Make large pictures smaller",
+    words: "compress resize images webp",
+  },
+  { page: "/settings/files", label: "Show every file", words: "all types" },
+  { page: "/settings/files", label: "Show file extensions", words: "md names" },
+  { page: "/settings/files", label: "Follow .gitignore", words: "git ignore" },
   { page: "/settings/files", label: "Library folder", words: "pdf" },
   { page: "/settings/files", label: "Templates folder", words: "template" },
   {

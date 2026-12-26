@@ -4,6 +4,12 @@ import { showNotice } from "@/components/shell/notice";
 import { FolderExportDialog } from "@/features/export/folder-export-dialog";
 import { useFileNameDialog } from "@/features/file-tree/file-name-dialog";
 import { childPath, renamedPath } from "@/features/file-tree/file-names";
+import { FilePeek } from "@/features/file-tree/file-peek";
+import { placeItems } from "@/features/file-tree/file-place-items";
+import {
+  FileSelectionBar,
+  useFileSelection,
+} from "@/features/file-tree/file-selection";
 import { FileTreeContextMenu } from "@/features/file-tree/file-tree-menu";
 import { FileTreeRow } from "@/features/file-tree/file-tree-row";
 import { flattenVisibleTree } from "@/features/file-tree/flatten-visible-tree";
@@ -96,6 +102,14 @@ export function FileTree({
     [tree, expanded, mode],
   );
 
+  const selection = useFileSelection(
+    useMemo(
+      () =>
+        rows.flatMap(({ node }) => (node.kind === "file" ? [node.path] : [])),
+      [rows],
+    ),
+    selectedPath,
+  );
   const noteCounts = useMemo(() => folderNoteCounts(tree), [tree]);
 
   const virtualizer = useVirtualizer({
@@ -243,6 +257,11 @@ export function FileTree({
         isRoot={row.node.path === ""}
         fileKind={row.node.fileKind}
         archived={row.node.path.startsWith("Archive/")}
+        places={
+          vaultId
+            ? placeItems(vaultId, row.node.path, row.node.kind === "directory")
+            : undefined
+        }
         onNewNote={(returnFocus) => requestNewNote(row.node.path, returnFocus)}
         onNewFolder={(returnFocus) =>
           requestNewFolder(row.node.path, returnFocus)
@@ -277,6 +296,8 @@ export function FileTree({
           row={row}
           selected={selectedPath === row.node.path}
           focused={focusedPath === row.node.path}
+          chosen={selection.chosen.has(row.node.path)}
+          onPick={(event) => selection.pick(event, row.node.path)}
           onSelect={() => {
             setFocusedPath(row.node.path);
             onSelect?.(row.node.path, row.node.kind);
@@ -343,7 +364,10 @@ export function FileTree({
         className="copper-file-tree"
         tabIndex={0}
         onKeyDown={(event) => {
-          if (event.key === "ArrowDown") {
+          if (event.key === "Escape" && selection.chosen.size) {
+            event.preventDefault();
+            selection.clear();
+          } else if (event.key === "ArrowDown") {
             event.preventDefault();
             move(1);
           } else if (event.key === "ArrowUp") {
@@ -412,7 +436,9 @@ export function FileTree({
         ) : (
           rendered
         )}
+        <FileSelectionBar {...selection} />
       </div>
+      {vaultId ? <FilePeek vaultId={vaultId} tree={parentRef} /> : null}
     </>
   );
 }

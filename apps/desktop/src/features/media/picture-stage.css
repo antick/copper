@@ -1,0 +1,44 @@
+.copper-picture {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+}
+.copper-picture .copper-image-stage {
+  min-height: 0;
+}
+.copper-picture .copper-image-stage[data-zoomed] {
+  cursor: grab;
+}
+.copper-picture .copper-image-stage[data-zoomed]:active {
+  cursor: grabbing;
+}
+.copper-picture-tools {
+  position: absolute;
+  right: 0;
+  bottom: 14px;
+  left: 0;
+  display: flex;
+  width: max-content;
+  align-items: center;
+  gap: 2px;
+  margin: 0 auto;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  padding: 3px;
+  background: var(--elevated-bg);
+  box-shadow: 0 6px 20px rgba(28, 27, 25, 0.16);
+}
+.copper-picture-tools .copper-text-button {
+  min-width: 48px;
+  padding: 4px 6px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.copper-picture-overlay {
+  position: fixed;
+  z-index: 80;
+  inset: 0;
+  display: grid;
+  background: var(--editor-bg);
+}

@@ -3,10 +3,14 @@ import { FilePlus2, FileText } from "lucide-react";
 import type { ReactNode } from "react";
 import { MentionsSection } from "@/features/backlinks/mentions-section";
 import { fileKeys } from "@/features/editor/file-keys";
+import { findVaultFile } from "@/features/embeds/find-vault-file";
+import { useVaultTree } from "@/features/file-tree/queries";
+import { collectSupportedFilePaths } from "@/features/file-tree/types";
 import { useNoteList } from "@/features/search/queries";
 import { requestApp } from "@/lib/app-requests";
 import { copper } from "@/lib/copper";
 import { extractWikiLinks } from "@/lib/pills";
+import { kindOfName } from "../../../shared/file-kinds";
 import { BacklinkButton } from "./backlink-button";
 
 export function BacklinksSection({
@@ -19,6 +23,7 @@ export function BacklinksSection({
   onOpen?: (path: string) => void;
 }) {
   const notes = useNoteList(vaultId, "all", "");
+  const tree = useVaultTree(vaultId);
   const properties = useQuery({
     queryKey:
       vaultId && path
@@ -40,6 +45,16 @@ export function BacklinksSection({
     ? path.slice(0, path.lastIndexOf("/"))
     : "";
   const outgoing = extractWikiLinks(properties.data?.body ?? "").map((name) => {
+    if ((kindOfName(name) ?? "markdown") !== "markdown")
+      return {
+        name,
+        path: findVaultFile(
+          collectSupportedFilePaths(tree.data),
+          path ?? "",
+          name,
+        ),
+        file: true,
+      };
     const match = (notes.data ?? []).find(
       (note) =>
         note.title.toLowerCase() === name.toLowerCase() ||
@@ -78,6 +93,10 @@ export function BacklinksSection({
                 <FileText size={12} strokeWidth={1.75} />
                 {link.name}
               </button>
+            ) : "file" in link ? (
+              <p key={link.name} className="copper-empty">
+                {link.name} is not in this Vault.
+              </p>
             ) : (
               <button
                 key={link.name}

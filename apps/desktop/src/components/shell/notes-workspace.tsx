@@ -24,6 +24,10 @@ import type { NoteWorkspaceActions } from "@/components/shell/use-note-workspace
 import { WorkspaceTopBar } from "@/components/shell/workspace-top-bar";
 import { PaneResizer } from "@/components/ui/pane-resizer";
 import { BoardPane } from "@/features/boards/board-pane";
+import {
+  DataFilePane,
+  hasDataView,
+} from "@/features/data-files/data-file-pane";
 import { CopperEditor } from "@/features/editor/copper-editor";
 import { DocumentRecoveryBanner } from "@/features/editor/document-recovery-banner";
 import { ImageViewer } from "@/features/editor/image-viewer";
@@ -34,7 +38,11 @@ import {
   useNoteExport,
 } from "@/features/export/use-note-export";
 import type { NoteFileActions } from "@/features/file-tree/note-context-menu";
-import type { SupportedFileKind } from "@/features/file-tree/types";
+import { useVaultTree } from "@/features/file-tree/queries";
+import {
+  collectSupportedFilePaths,
+  type SupportedFileKind,
+} from "@/features/file-tree/types";
 import { PdfReaderPane } from "@/features/library/pdf-reader-pane";
 import { LinkMapPane } from "@/features/link-map/link-map-pane";
 import {
@@ -42,6 +50,8 @@ import {
   setNoteMap,
   useNoteMapOpen,
 } from "@/features/link-map/note-map";
+import { MediaPlayer } from "@/features/media/media-player";
+import { OtherFilePane } from "@/features/media/other-file-pane";
 import { TODOS_NAV } from "@/features/note-todos/queries";
 import { TodosPane } from "@/features/note-todos/todos-pane";
 import {
@@ -63,6 +73,7 @@ import type { SavedSearch } from "@/lib/copper/saved-searches";
 import type { SearchHit } from "@/lib/copper/search";
 import type { CopperSettings } from "@/lib/copper/settings";
 import { isMacPlatform } from "@/lib/platform";
+import { kindOfName } from "../../../shared/file-kinds";
 import { isJournalSourcePath } from "../../../shared/journal";
 import type { PropertyScalar } from "../../../shared/moved-value";
 
@@ -226,7 +237,16 @@ export function NotesWorkspace({
     window.addEventListener(EXPORT_NOTE_EVENT, onExport);
     return () => window.removeEventListener(EXPORT_NOTE_EVENT, onExport);
   }, [exportPath, runExport]);
+  const tree = useVaultTree(vaultId);
+  const picturesBeside = (path: string) => {
+    const folderOf = (file: string) => file.slice(0, file.lastIndexOf("/") + 1);
+    return collectSupportedFilePaths(tree.data).filter(
+      (file) =>
+        kindOfName(file) === "image" && folderOf(file) === folderOf(path),
+    );
+  };
   const fileActions: NoteFileActions = {
+    vaultId,
     onRename: (path, returnFocus) =>
       actions.renameActiveFile(path, returnFocus),
     onArchive: (path) => void actions.moveActiveArchive(false, path),
@@ -358,7 +378,16 @@ export function NotesWorkspace({
         {children ??
           (vaultId && path && file.kind ? (
             file.kind === "image" ? (
-              <ImageViewer key={path} vaultId={vaultId} path={path} />
+              <ImageViewer
+                vaultId={vaultId}
+                path={path}
+                pictures={picturesBeside(path)}
+                onOpen={actions.openPreview}
+              />
+            ) : file.kind === "audio" || file.kind === "video" ? (
+              <MediaPlayer key={path} vaultId={vaultId} path={path} />
+            ) : file.kind === "other" ? (
+              <OtherFilePane key={path} vaultId={vaultId} path={path} />
             ) : file.kind === "canvas" ? (
               <BoardPane
                 key={path}
@@ -382,25 +411,29 @@ export function NotesWorkspace({
                 }
               />
             ) : (
-              <CopperEditor
-                reading={paneReading}
-                focused={focused}
-                onEdit={() => setPaneReading(false)}
-                onLink={onOpenLink ?? actions.openPinned}
-                key={`${vaultId}:${path}:${file.kind}`}
-                vaultId={vaultId}
-                path={path}
-                fileKind={file.kind}
-                livePreviewEnabled={livePreviewEnabled}
-                onSaveStatus={(status) =>
-                  setSaveStatus((current) =>
-                    (current[pane.id] ?? "saved") === status
-                      ? current
-                      : { ...current, [pane.id]: status },
-                  )
-                }
-                onInteraction={focused ? actions.pinActive : undefined}
-              />
+              withDataView(
+                path,
+                vaultId,
+                <CopperEditor
+                  reading={paneReading}
+                  focused={focused}
+                  onEdit={() => setPaneReading(false)}
+                  onLink={onOpenLink ?? actions.openPinned}
+                  key={`${vaultId}:${path}:${file.kind}`}
+                  vaultId={vaultId}
+                  path={path}
+                  fileKind={file.kind}
+                  livePreviewEnabled={livePreviewEnabled}
+                  onSaveStatus={(status) =>
+                    setSaveStatus((current) =>
+                      (current[pane.id] ?? "saved") === status
+                        ? current
+                        : { ...current, [pane.id]: status },
+                    )
+                  }
+                  onInteraction={focused ? actions.pinActive : undefined}
+                />,
+              )
             )
           ) : null)}
       </EditorPane>
@@ -653,5 +686,14 @@ export function NotesWorkspace({
         </>
       ) : null}
     </div>
+  );
+}
+
+/** Tables and trees for data files. Other files get the editor alone. */
+function withDataView(path: string, vaultId: string, editor: ReactNode) {
+  return hasDataView(path) ? (
+    <DataFilePane key={path} vaultId={vaultId} path={path} editor={editor} />
+  ) : (
+    editor
   );
 }

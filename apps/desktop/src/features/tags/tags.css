@@ -27,7 +27,7 @@
   color: var(--text-tertiary);
 }
 .copper-tag-row:hover {
-  background: var(--row-hover);
+  background: var(--hover-bg);
 }
 .copper-tag-row > svg {
   flex: none;

@@ -14,6 +14,7 @@ import { captureNote } from "../native/capture-note";
 import { currencyRates } from "../native/currency-rates";
 import { CopperError } from "../native/errors";
 import { importAttachment, savePastedImage } from "../native/files/attachments";
+import { fileFacts, runsAsProgram } from "../native/files/other-apps";
 import { moveProperty, updateProperties } from "../native/files/properties";
 import {
   archiveFile,
@@ -21,6 +22,7 @@ import {
   convertToUtf8,
   createFile,
   createFolder,
+  duplicateFile,
   readBinaryFile,
   readFile,
   readText,
@@ -131,7 +133,7 @@ import { moveToTrash } from "./vault-trash";
 import { followVersions, listNoteVersions, noteVersionText } from "./versions";
 import { stopVaultWatcher, watchVault } from "./watch";
 
-function vaultRoot(vaultId: string): string {
+export function vaultRoot(vaultId: string): string {
   if (!appState.vaults) {
     throw CopperError.notFound("Vault is not open");
   }
@@ -245,7 +247,10 @@ export async function handleCommand(
       return appState.vaults.grantSelection(result.filePaths[0]);
     }
     case "vault_tree":
-      return scanTree(vaultRoot(str("vaultId")));
+      return scanTree(vaultRoot(str("vaultId")), {
+        everyFile: loadSettings(appState.configDir).showEveryFile,
+        gitignore: loadSettings(appState.configDir).useGitignore,
+      });
     case "resolve_path":
       return resolveInVault(vaultRoot(str("vaultId")), str("path"));
     case "read_file":
@@ -336,6 +341,28 @@ export async function handleCommand(
     case "trash_path": {
       const root = vaultRoot(str("vaultId"));
       await trashPath(root, str("path"), moveToTrash(root));
+      return null;
+    }
+    case "duplicate_file":
+      return duplicateFile(vaultRoot(str("vaultId")), str("path"));
+    case "file_facts":
+      return fileFacts(vaultRoot(str("vaultId")), str("path"));
+    case "show_in_folder":
+      shell.showItemInFolder(
+        resolveInVault(vaultRoot(str("vaultId")), str("path")),
+      );
+      return null;
+    case "open_in_app": {
+      const absolute = resolveInVault(vaultRoot(str("vaultId")), str("path"));
+      // A shared Vault can hold a program that looks like a document.
+      if (runsAsProgram(absolute)) {
+        shell.showItemInFolder(absolute);
+        throw CopperError.invalid(
+          "Copper does not start programs. The file is shown in its folder.",
+        );
+      }
+      const problem = await shell.openPath(absolute);
+      if (problem) throw CopperError.io(problem);
       return null;
     }
     case "import_attachment": {

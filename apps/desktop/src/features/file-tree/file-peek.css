@@ -1,0 +1,31 @@
+.copper-file-peek {
+  position: fixed;
+  z-index: 60;
+  overflow: hidden;
+  width: 340px;
+  max-height: 46vh;
+  box-sizing: border-box;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--elevated-bg);
+  box-shadow: 0 14px 40px rgba(28, 27, 25, 0.2);
+  color: var(--text-primary);
+  pointer-events: none;
+}
+.copper-file-peek:has(> div:empty) {
+  display: none;
+}
+.copper-file-peek > img {
+  display: block;
+  width: 100%;
+  max-height: 46vh;
+  object-fit: contain;
+}
+.copper-file-peek .copper-preview-actions,
+.copper-file-peek .note-embed-source {
+  display: none;
+}
+.copper-file-peek .copper-file-embed {
+  margin: 0;
+  border: 0;
+}

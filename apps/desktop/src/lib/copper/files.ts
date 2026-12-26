@@ -8,6 +8,13 @@ import {
 import type { TextEncodingId } from "../../../shared/text-encoding";
 import type { UnusedImage } from "../../../shared/unused-image";
 
+export interface FileFacts {
+  size: number;
+  mtimeMs: number;
+  /** Where the file is on this computer. */
+  absolute: string;
+}
+
 export interface DiskRevision {
   path: string;
   size: number;
@@ -158,6 +165,23 @@ export function restore(vaultId: string, path: string): Promise<string> {
 
 export function trash(vaultId: string, path: string): Promise<void> {
   return copperInvoke<void>("trash_path", { vaultId, path });
+}
+
+/** Copies a file beside itself and returns the new Vault path. */
+export function duplicate(vaultId: string, path: string): Promise<string> {
+  return copperInvoke<string>("duplicate_file", { vaultId, path });
+}
+
+export function facts(vaultId: string, path: string): Promise<FileFacts> {
+  return copperInvoke<FileFacts>("file_facts", { vaultId, path });
+}
+
+export function showInFolder(vaultId: string, path: string): Promise<void> {
+  return copperInvoke<void>("show_in_folder", { vaultId, path });
+}
+
+export function openInApp(vaultId: string, path: string): Promise<void> {
+  return copperInvoke<void>("open_in_app", { vaultId, path });
 }
 
 export function importAttachment(

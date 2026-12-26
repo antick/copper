@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { kindOfName } from "../../shared/file-kinds";
 import { JOURNAL_DIR } from "../../shared/journal";
 import { changeLinks, fitsWikiLink } from "../../shared/note-links";
 import {
@@ -109,8 +110,15 @@ export function followLinkRename(
   const resolveAfter = createLinkResolver(after);
   const nameOf = wikiNamer(after);
 
+  /** The new name of a file that is not a note, or null when it stays. */
+  const file = (name: string) => {
+    if (moved(name) !== name) return moved(name);
+    const last = path.posix.basename(to);
+    return name === path.posix.basename(from) && name !== last ? last : null;
+  };
   /** The new target of a wiki link, or null when it still leads there. */
   const wiki = (note: string) => {
+    if ((kindOfName(note) ?? "markdown") !== "markdown") return file(note);
     const target = resolveBefore(note);
     if (!target) return null;
     const wanted = moved(target);

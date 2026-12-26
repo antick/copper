@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { showNotice } from "@/components/shell/notice";
+import { useFilePlaceActions } from "@/components/shell/use-file-place-actions";
 import { renameAssistantPath } from "@/features/assistant/assistant-store";
 import { createDiagramBoard } from "@/features/boards/create-diagram-board";
 import {
@@ -207,6 +208,14 @@ export function useNoteWorkspaceActions({
       return next;
     });
   }
+
+  useFilePlaceActions({
+    vaultId,
+    requestName,
+    onRenamed: renameSessionPaths,
+    onRemoved: removeSessionPaths,
+    onOpen: (path) => openPinned(path),
+  });
 
   async function refreshVaultData() {
     if (vaultId)

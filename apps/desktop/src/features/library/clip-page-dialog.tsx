@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { attachmentPlace } from "@/features/editor/attachment-place";
 import { SettingsButton } from "@/features/settings/settings-controls";
 import { SettingsDialog } from "@/features/settings/settings-dialog";
 import { useSettings } from "@/features/settings/settings-provider";
@@ -65,7 +66,7 @@ export function ClipPageDialog({
         ...note,
         pictures: pictures ? note.pictures : [],
         folder: libraryFolder,
-        attachmentFolder,
+        attachmentFolder: attachmentPlace(attachmentFolder, "Web pages.md"),
       });
       // It was too late to cancel, so show what was saved.
       request.current = null;

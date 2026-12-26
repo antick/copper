@@ -36,11 +36,16 @@ import {
 import { normalizeAccelerator } from "../../../shared/accelerator";
 import { normalizeAccent } from "../../../shared/accent-color";
 import { isJournalTagPath } from "../../../shared/journal";
+import {
+  defaultPreferences,
+  normalizePreferences,
+  type Preferences,
+} from "../../../shared/preferences";
 import { groupFields, type TabGroup } from "../../../shared/tab-group";
 
 export type NavigationLayout = "note-list" | "tree";
 
-export interface CopperSettings extends EditorTypography {
+export interface CopperSettings extends EditorTypography, Preferences {
   theme: "light" | "dark" | "system";
   lightTheme: LightThemeId;
   darkTheme: DarkThemeId;
@@ -224,6 +229,7 @@ export const defaultSettings: CopperSettings = {
   issueIdPrefix: DEFAULT_ISSUE_ID_PREFIX,
   captureShortcut: "",
   captureCopiedText: false,
+  ...defaultPreferences,
 };
 
 export function normalizeSettings(
@@ -233,6 +239,7 @@ export function normalizeSettings(
   return {
     ...merged,
     ...normalizeEditorTypography(merged),
+    ...normalizePreferences(merged),
     formatBar: merged.formatBar !== false,
     calculations: merged.calculations !== false,
     spellCheck: merged.spellCheck !== false,

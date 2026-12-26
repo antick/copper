@@ -25,18 +25,18 @@
 - [x] 22 Random note
 
 ## C. Files
-- [ ] 23 Show every file
-- [ ] 24 CSV tables
-- [ ] 25 JSON and YAML trees
-- [ ] 26 Audio and video
-- [ ] 27 PDFs, boards and media inside notes
-- [ ] 28 Duplicate, move, copy path, show in folder, open in another app
-- [ ] 29 Select several files
-- [ ] 30 File previews in the tree
-- [ ] 31 SVG pictures and a picture viewer
-- [ ] 32 Picture folder by note name, no duplicates, smaller pictures
-- [ ] 33 `.excalidraw.md` drawings
-- [ ] 34 File extensions and `.gitignore` options
+- [x] 23 Show every file
+- [x] 24 CSV tables
+- [x] 25 JSON and YAML trees
+- [x] 26 Audio and video
+- [x] 27 PDFs, boards and media inside notes
+- [x] 28 Duplicate, move, copy path, show in folder, open in another app
+- [x] 29 Select several files
+- [x] 30 File previews in the tree
+- [x] 31 SVG pictures and a picture viewer
+- [x] 32 Picture folder by note name, no duplicates, smaller pictures
+- [x] 33 `.excalidraw.md` drawings
+- [x] 34 File extensions and `.gitignore` options
 
 ## D. Writing and editing
 - [ ] 35 Custom shortcuts and a shortcut sheet

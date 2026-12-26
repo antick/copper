@@ -1,0 +1,79 @@
+import { showNotice } from "@/components/shell/notice";
+import { isMarkdownPath } from "@/features/file-tree/file-names";
+import { requestApp } from "@/lib/app-requests";
+import { copper } from "@/lib/copper";
+import { guessPlatform } from "@/lib/copper/platform";
+import { messageOf } from "@/lib/message-of";
+import { fileStem } from "@/lib/paths";
+
+export interface PlaceItem {
+  label: string;
+  run: () => void;
+}
+
+const say = (work: Promise<unknown>) =>
+  void work.catch((cause: unknown) => showNotice({ text: messageOf(cause) }));
+
+function copy(text: string, what: string) {
+  say(
+    navigator.clipboard
+      .writeText(text)
+      .then(() => showNotice({ text: `Copied the ${what}.` })),
+  );
+}
+
+/** What the user can do with the place of a file or folder in every menu. */
+export function placeItems(
+  vaultId: string,
+  path: string,
+  isFolder = false,
+): PlaceItem[] {
+  const folders = {
+    macos: "Show in Finder",
+    windows: "Show in File Explorer",
+  } as Record<string, string>;
+  return [
+    ...(isFolder
+      ? []
+      : [
+          {
+            label: "Duplicate",
+            run: () => requestApp("duplicate-file", { path }),
+          },
+        ]),
+    {
+      label: "Move to…",
+      run: () => requestApp("move-files", { paths: [path] }),
+    },
+    ...(isMarkdownPath(path)
+      ? [
+          {
+            label: "Copy link",
+            run: () => copy(`[[${fileStem(path)}]]`, "link"),
+          },
+        ]
+      : []),
+    { label: "Copy path", run: () => copy(path, "path") },
+    {
+      label: "Copy full path",
+      run: () =>
+        say(
+          copper.files
+            .facts(vaultId, path)
+            .then(({ absolute }) => copy(absolute, "full path")),
+        ),
+    },
+    {
+      label: folders[guessPlatform() ?? ""] ?? "Show in folder",
+      run: () => say(copper.files.showInFolder(vaultId, path)),
+    },
+    ...(isFolder
+      ? []
+      : [
+          {
+            label: "Open in another app",
+            run: () => say(copper.files.openInApp(vaultId, path)),
+          },
+        ]),
+  ];
+}

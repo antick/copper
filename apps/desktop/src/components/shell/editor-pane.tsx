@@ -3,11 +3,13 @@ import {
   Archive,
   ArchiveRestore,
   BookOpen,
+  ChevronRight,
   Circle,
   Code2,
   Columns2,
   FileCode2,
   FileDown,
+  FolderInput,
   History,
   LoaderCircle,
   MoreHorizontal,
@@ -41,6 +43,7 @@ import { setQuietMode } from "@/features/editor/quiet-mode";
 import { useTitleInNote } from "@/features/editor/use-title-in-note";
 import type { NoteExportFormat } from "@/features/export/note-export";
 import type { NoteExportMessage } from "@/features/export/use-note-export";
+import { placeItems } from "@/features/file-tree/file-place-items";
 import type { SupportedFileKind } from "@/features/file-tree/types";
 import { FocusLink } from "@/features/focus/links";
 import { showNoteHistory } from "@/features/git/note-history-dialog";
@@ -49,6 +52,7 @@ import { SettingsDialog } from "@/features/settings/settings-dialog";
 import { tabFolders } from "@/features/tabs/tab-folders";
 import type { EditorTab } from "@/features/tabs/types";
 import type { FolderStyles } from "@/lib/copper/folder-styles";
+import { isEditorKind } from "../../../shared/file-kinds";
 import { isTaskSourcePath } from "../../../shared/task-paths";
 
 /** Drag data type that carries a note tab's path between editor panes. */
@@ -210,9 +214,7 @@ export function EditorPane({
         event.dataTransfer?.types?.includes(NOTE_TAB_DRAG_TYPE),
     );
   const titleButton = useRef<HTMLButtonElement>(null);
-  const editable = Boolean(
-    fileKind && !["image", "pdf", "canvas", "sketch"].includes(fileKind),
-  );
+  const editable = isEditorKind(fileKind);
   const showProperties = Boolean(rightCollapsed && markdown);
   function focusEditor(event: React.SyntheticEvent) {
     // Window navigation belongs to the focused pane even when rendered on the left.
@@ -354,6 +356,31 @@ export function EditorPane({
                       <Columns2 size={14} strokeWidth={1.75} />
                       Open to the side
                     </DropdownMenu.Item>
+                  ) : null}
+                  {vaultId && path && !isTaskSourcePath(path) ? (
+                    <DropdownMenu.Sub>
+                      <DropdownMenu.SubTrigger className="copper-menu-item copper-menu-item-with-icon">
+                        <FolderInput size={14} strokeWidth={1.75} />
+                        Move, copy or open
+                        <ChevronRight
+                          className="copper-menu-chevron"
+                          size={13}
+                        />
+                      </DropdownMenu.SubTrigger>
+                      <DropdownMenu.Portal>
+                        <DropdownMenu.SubContent className="copper-menu">
+                          {placeItems(vaultId, path).map(({ label, run }) => (
+                            <DropdownMenu.Item
+                              key={label}
+                              className="copper-menu-item"
+                              onSelect={run}
+                            >
+                              {label}
+                            </DropdownMenu.Item>
+                          ))}
+                        </DropdownMenu.SubContent>
+                      </DropdownMenu.Portal>
+                    </DropdownMenu.Sub>
                   ) : null}
                   {split && onClosePane ? (
                     <DropdownMenu.Item

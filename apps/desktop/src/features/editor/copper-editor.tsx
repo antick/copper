@@ -11,6 +11,10 @@ import {
 } from "react";
 import { showNotice } from "@/components/shell/notice";
 import {
+  attachmentPlace,
+  savePicture,
+} from "@/features/editor/attachment-place";
+import {
   createCopperEditor,
   reconfigureCopperEditor,
   setCopperEditorCalculations,
@@ -103,6 +107,7 @@ import {
   DOCUMENT_WRITE_EVENT,
   MISSING_DOCUMENT_MESSAGE,
 } from "../../../shared/document-save";
+import { kindOfName } from "../../../shared/file-kinds";
 import { noteParagraphs, withBlockId } from "../../../shared/note-blocks";
 import { fitsWikiLink } from "../../../shared/note-links";
 import { findTodoLine } from "../../../shared/note-todos";
@@ -259,7 +264,9 @@ export function CopperEditor({
   }
 
   function openAt(target: string, part: string) {
-    if (part) requestNoteHeading(vaultId, target, part);
+    const page = /^page=(\d+)$/.exec(part)?.[1];
+    if (page) requestPdfPage({ vaultId, path: target, page: Number(page) });
+    else if (part) requestNoteHeading(vaultId, target, part);
     if (target !== path) current.current.onLink?.(target);
   }
 
@@ -544,9 +551,10 @@ export function CopperEditor({
       onPasteImages: (images) => {
         void (async () => {
           for (const image of images) {
-            const saved = await copper.files.savePastedImage(
+            const saved = await savePicture(
               vaultId,
-              current.current.settings.attachmentFolder,
+              current.current.settings,
+              path,
               image,
             );
             await waitForDocumentWrite(vaultId, path);
@@ -606,14 +614,20 @@ export function CopperEditor({
                   const relative = await copper.files.importAttachment(
                     vaultId,
                     source,
-                    current.current.settings.attachmentFolder,
+                    attachmentPlace(
+                      current.current.settings.attachmentFolder,
+                      path,
+                    ),
                   );
                   await waitForDocumentWrite(vaultId, path);
                   if (viewRef.current !== view) return;
                   const name = relative.split("/").at(-1) ?? relative;
+                  const kind = kindOfName(relative);
                   const insert = IMAGE_EXT.test(relative)
                     ? `![${name}](${linkTarget(relative)})`
-                    : `[${name}](${linkTarget(relativeLink(path, relative))})`;
+                    : kind === "audio" || kind === "video"
+                      ? `![[${relative}]]`
+                      : `[${name}](${linkTarget(relativeLink(path, relative))})`;
                   view.dispatch({
                     changes: {
                       from: view.state.selection.main.head,

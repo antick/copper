@@ -98,7 +98,7 @@ import {
 import { templatePaths, withoutTemplates } from "@/features/templates/template";
 import { UnusedImagesDialog } from "@/features/unused-images/unused-images-dialog";
 import { WhatsNewCard } from "@/features/updates/whats-new";
-import { invalidateIndexedViews } from "@/features/vault/queries";
+import { invalidateIndexedViews, vaultKeys } from "@/features/vault/queries";
 import { useAppRequest } from "@/lib/app-requests";
 import { copper } from "@/lib/copper";
 import {
@@ -116,6 +116,7 @@ import { guessPlatform } from "@/lib/copper/platform";
 import type { SavedSearch } from "@/lib/copper/saved-searches";
 import type { WorkspaceMode } from "@/lib/copper/settings";
 import type { IssueColumnId } from "@/lib/copper/task-settings";
+import { kindOfName } from "../../../shared/file-kinds";
 import {
   isArchivedJournalPath,
   isJournalSourcePath,
@@ -373,7 +374,11 @@ export function AppShell({
     if (quiet.on && !canWriteQuietly) setQuietMode(false);
   }, [quiet.on, canWriteQuietly]);
   // The main process leaves hidden folders out, so ask it again.
-  const hiddenKey = (settings.hiddenFolders ?? []).join("\n");
+  const hiddenKey = [
+    ...(settings.hiddenFolders ?? []),
+    settings.showEveryFile,
+    settings.useGitignore,
+  ].join("\n");
   const lastHidden = useRef(hiddenKey);
   useEffect(() => {
     if (lastHidden.current === hiddenKey) return;
@@ -381,6 +386,8 @@ export function AppShell({
     void queryClient.invalidateQueries({
       queryKey: ["vault", vaultId, "notes"],
     });
+    if (vaultId)
+      void queryClient.invalidateQueries({ queryKey: vaultKeys.tree(vaultId) });
   }, [hiddenKey, queryClient, vaultId]);
   useEffect(() => {
     // The main process decides when to download. Asking often only matters
@@ -1122,12 +1129,6 @@ function fileKindForPath(
   path: string | undefined,
   classified: SupportedFileKind | undefined,
 ): SupportedFileKind | undefined {
-  if (classified) return classified;
-  if (!path) return undefined;
-  // New files open before the tree refreshes, so fall back to the extension.
-  if (/\.(md|markdown)$/i.test(path)) return "markdown";
-  if (/\.canvas$/i.test(path)) return "canvas";
-  if (/\.excalidraw$/i.test(path)) return "sketch";
-  if (/\.pdf$/i.test(path)) return "pdf";
-  return undefined;
+  // New files open before the tree refreshes, so fall back to the name.
+  return classified ?? (path ? kindOfName(path) : undefined);
 }

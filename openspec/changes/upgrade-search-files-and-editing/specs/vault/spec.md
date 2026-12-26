@@ -50,3 +50,40 @@ When the system Trash refuses an item, the system SHALL offer to move it to `.tr
 
 - **WHEN** the user trashes a note on a drive without a Trash and agrees
 - **THEN** the note is in `.trash` at its old path, and an item with the same name there is kept
+
+### Requirement: Every file in the list
+
+The file tree SHALL list every file of the Vault unless the user turns that off, SHALL leave out hidden files, and SHALL leave out what `.gitignore` files name when the user asks for that. A file that Copper cannot show SHALL open a page with its size and age, a button for another app and a button for its folder. Copper SHALL NOT start programs.
+
+#### Scenario: Unknown file
+
+- **WHEN** the user opens `report.docx`
+- **THEN** Copper shows its facts and offers to open it in another app
+
+#### Scenario: Program
+
+- **WHEN** the user picks "Open in another app" for a file that the system would run
+- **THEN** Copper shows the file in its folder and does not start it
+
+### Requirement: File actions
+
+The menus of a file SHALL offer to duplicate it, move it, copy its link and paths, show it in its folder and open it in another app. The user SHALL be able to select several files and move, archive or trash them together. Links SHALL follow moved files, also in embeds, and a move SHALL offer undo.
+
+#### Scenario: Move several files
+
+- **WHEN** the user selects three notes and moves them to a folder
+- **THEN** the notes are there, links to them still work and one undo takes them back
+
+#### Scenario: Embedded file moves
+
+- **WHEN** a sound file that a note shows gets a new name
+- **THEN** the note names the new file
+
+### Requirement: Attachment places
+
+The attachment folder SHALL accept the name and folder of the note. Copper SHALL use a file that is already in that folder with the same contents, and SHALL make large pasted pictures smaller when the user asks for that.
+
+#### Scenario: Same picture twice
+
+- **WHEN** the user pastes the same picture two times
+- **THEN** the folder holds it once and both places show it

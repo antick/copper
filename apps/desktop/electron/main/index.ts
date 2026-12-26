@@ -20,8 +20,9 @@ import {
 } from "./capture";
 import { answerCommand } from "./command-line";
 import { focusDesktop, miniAction } from "./focus";
-import { handleCommand } from "./handlers";
+import { handleCommand, vaultRoot } from "./handlers";
 import { APP_IDENTITY, userDataPath } from "./identity";
+import { allowMedia, serveMedia } from "./media";
 import { installApplicationMenu } from "./menu";
 import { exportNote, type NoteExportFormat } from "./note-export";
 import { passwordStore } from "./password-store";
@@ -46,6 +47,7 @@ app.setPath(
 );
 const exitCode = answerCommand(app.getPath("userData"));
 if (exitCode !== null) app.exit(exitCode);
+allowMedia();
 const keyring = passwordStore(
   process.platform,
   process.env.XDG_CURRENT_DESKTOP,
@@ -62,6 +64,7 @@ function readyPaths(): void {
   appState.configDir = userData;
   appState.vaults = new VaultManager(userData);
   startKeepingVersions();
+  serveMedia(vaultRoot);
 }
 
 ipcMain.handle(

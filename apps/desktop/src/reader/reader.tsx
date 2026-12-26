@@ -9,6 +9,7 @@ import {
 import { renderedHeading } from "../features/editor/heading-resolver";
 import { embedLinks } from "../features/embeds/embed-content";
 import type { EmbedView } from "../features/embeds/embed-view";
+import { PictureStage } from "../features/media/picture-stage";
 import {
   calcControls,
   codeControls,
@@ -799,14 +800,17 @@ export function Reader({
         </div>
       )}
       {zoom && (
-        <button
-          type="button"
-          className="read-zoom"
-          aria-label="Close image"
-          onClick={() => enlarge("")}
+        <div
+          className="copper-picture-overlay"
+          role="dialog"
+          aria-label="Image"
         >
-          <img src={zoom} alt="Enlarged preview" />
-        </button>
+          <PictureStage
+            url={zoom}
+            label="Enlarged preview"
+            onClose={() => enlarge("")}
+          />
+        </div>
       )}
     </section>
   );

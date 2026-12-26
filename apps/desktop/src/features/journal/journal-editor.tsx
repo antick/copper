@@ -1,6 +1,7 @@
 import type { EditorView } from "@codemirror/view";
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import { showNotice } from "@/components/shell/notice";
+import { savePicture } from "@/features/editor/attachment-place";
 import {
   createCopperEditor,
   setCopperEditorCalculations,
@@ -40,9 +41,20 @@ export const JournalEditor = forwardRef<
   const { vaultId, value, label, placeholder, readOnly } = props;
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
-  const { attachmentFolder, calculations, spellCheck } = useSettings();
-  const latest = useRef({ ...props, attachmentFolder, calculations });
-  latest.current = { ...props, attachmentFolder, calculations };
+  const { attachmentFolder, smallerPictures, calculations, spellCheck } =
+    useSettings();
+  const latest = useRef({
+    ...props,
+    attachmentFolder,
+    smallerPictures,
+    calculations,
+  });
+  latest.current = {
+    ...props,
+    attachmentFolder,
+    smallerPictures,
+    calculations,
+  };
 
   useEffect(() => {
     if (!host.current) return;
@@ -63,9 +75,10 @@ export const JournalEditor = forwardRef<
       onPasteImages: (images) => {
         void (async () => {
           for (const image of images) {
-            const saved = await copper.files.savePastedImage(
+            const saved = await savePicture(
               vaultId,
-              latest.current.attachmentFolder,
+              latest.current,
+              "Journal.md",
               image,
             );
             if (view.current !== editor || editor.state.readOnly) return;

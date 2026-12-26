@@ -282,6 +282,34 @@ function isSameEntry(from: string, to: string): boolean {
   );
 }
 
+/** Copies a file beside itself under a free name. */
+export function duplicateFile(root: string, relativeInput: string): string {
+  const relative = normalizeRelative(relativeInput);
+  const absolute = resolveInVault(root, relative);
+  if (!fs.statSync(absolute, { throwIfNoEntry: false })?.isFile())
+    throw CopperError.notFound("Vault file does not exist");
+  const folder = path.posix.dirname(relative);
+  const name = path.posix.basename(relative);
+  const extension = /(\.excalidraw)?\.[^.]+$/i.exec(name)?.[0] ?? "";
+  const stem = name.slice(0, name.length - extension.length);
+  for (let n = 1; ; n += 1) {
+    const copy = path.posix.join(
+      folder,
+      `${stem} copy${n === 1 ? "" : ` ${n}`}${extension}`,
+    );
+    try {
+      fs.copyFileSync(
+        absolute,
+        resolveInVault(root, copy),
+        fs.constants.COPYFILE_EXCL,
+      );
+      return copy;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    }
+  }
+}
+
 export function renamePath(root: string, from: string, to: string): string {
   const fromRel = normalizeRelative(from);
   const toRel = normalizeRelative(to);

@@ -4,10 +4,10 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NoticeBar } from "@/components/shell/notice";
 import {
-  fileSize,
   showUnusedImages,
   UnusedImagesDialog,
 } from "@/features/unused-images/unused-images-dialog";
+import { fileSize } from "../../../shared/file-size";
 
 const files = vi.hoisted(() => ({
   unusedImages: vi.fn(),

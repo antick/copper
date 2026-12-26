@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { loadVaultImage } from "@/features/editor/load-vault-image";
+import { PictureStage } from "@/features/media/picture-stage";
 
 interface ImageState {
   url?: string;
@@ -10,10 +11,16 @@ interface ImageState {
 export function ImageViewer({
   vaultId,
   path,
+  pictures = [],
+  onOpen,
 }: {
   vaultId: string;
   path: string;
+  /** Pictures in the same folder, in order. */
+  pictures?: readonly string[];
+  onOpen?: (path: string) => void;
 }) {
+  const at = pictures.indexOf(path);
   const [state, setState] = useState<ImageState>({});
   const [dimensions, setDimensions] = useState<string>();
   const filename = path.split("/").at(-1) ?? path;
@@ -65,16 +72,19 @@ export function ImageViewer({
   }
   return (
     <figure className="copper-image-viewer">
-      <div className="copper-image-stage">
-        <img
-          src={state.url}
-          alt={filename}
-          onLoad={(event) => {
-            const image = event.currentTarget;
-            setDimensions(`${image.naturalWidth} × ${image.naturalHeight}`);
-          }}
-        />
-      </div>
+      <PictureStage
+        url={state.url}
+        label={filename}
+        onSize={(width, height) => setDimensions(`${width} × ${height}`)}
+        onPrevious={
+          onOpen && at > 0 ? () => onOpen(pictures[at - 1]) : undefined
+        }
+        onNext={
+          onOpen && at >= 0 && at < pictures.length - 1
+            ? () => onOpen(pictures[at + 1])
+            : undefined
+        }
+      />
       <figcaption>
         <strong>{filename}</strong>
         <span>{dimensions ?? state.mimeType}</span>

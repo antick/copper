@@ -86,6 +86,28 @@ export const PREVIEW_VAULT_TREE = {
       ],
     },
     {
+      name: "Data",
+      path: "Data",
+      kind: "directory",
+      children: (
+        [
+          ["embeds.md", "markdown", "MD"],
+          ["people.csv", "text", "CSV"],
+          ["plan.yaml", "data", "YAML"],
+          ["badge.svg", "image", "SVG"],
+          ["tone.wav", "audio", "WAV"],
+          ["report.docx", "other", "DOCX"],
+          ["Flow.excalidraw.md", "sketch", "MD"],
+        ] as const
+      ).map(([name, fileKind, typeLabel]) => ({
+        name,
+        path: `Data/${name}`,
+        kind: "file",
+        fileKind,
+        typeLabel,
+      })),
+    },
+    {
       name: "notes",
       path: "notes",
       kind: "directory",

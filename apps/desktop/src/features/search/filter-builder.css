@@ -37,7 +37,7 @@
   color: var(--text-tertiary);
 }
 .copper-filter-builder fieldset > button:hover {
-  background: var(--row-hover);
+  background: var(--hover-bg);
   color: var(--text-primary);
 }
 .copper-filter-either {

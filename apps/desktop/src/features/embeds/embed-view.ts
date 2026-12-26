@@ -9,6 +9,7 @@ import {
 import { copper } from "@/lib/copper";
 import { messageOf } from "@/lib/message-of";
 import { fileStem } from "@/lib/paths";
+import { kindOfName } from "../../../shared/file-kinds";
 import "./embed.css";
 
 export interface EmbedContext {
@@ -44,12 +45,60 @@ const say = (host: HTMLElement, text: string) => {
   host.replaceChildren(line);
 };
 
+/** Shows a file that is not a note. Its module brings the viewers with it. */
+function fileEmbed(
+  name: string,
+  part: string,
+  context: EmbedContext,
+  from: string,
+): EmbedView {
+  const dom = document.createElement("div");
+  let inner: EmbedView | undefined;
+  let live = true;
+  void Promise.all([
+    import("@/features/embeds/file-embed"),
+    import("@/features/embeds/react-view"),
+    import("react"),
+  ]).then(
+    ([{ FileEmbed }, { reactView }, { createElement }]) => {
+      if (!live) return;
+      inner = reactView(
+        context.client,
+        createElement(FileEmbed, {
+          vaultId: context.vaultId,
+          from,
+          name,
+          part,
+          onOpen: (path, page) =>
+            context.open(path, page ? `page=${page}` : ""),
+        }),
+        context.resized,
+      );
+      dom.replaceChildren(inner.dom);
+      context.resized?.();
+    },
+    (cause: unknown) => {
+      if (live) say(dom, messageOf(cause));
+    },
+  );
+  return {
+    dom,
+    destroy() {
+      live = false;
+      inner?.destroy();
+    },
+  };
+}
+
 export function noteEmbed(
   target: string,
   context: EmbedContext,
   trail: readonly string[] = [context.path],
 ): EmbedView {
   const { note, part } = embedTarget(target);
+  const kind = note ? kindOfName(note) : undefined;
+  if (kind && kind !== "markdown")
+    return fileEmbed(note, part, context, trail.at(-1) ?? context.path);
   const dom = document.createElement("section");
   dom.className = "note-embed";
   dom.dataset.target = target;
