@@ -28,6 +28,7 @@ import { parseFrontmatter } from "../markdown/frontmatter";
 import { parseWikiLink } from "../markdown/links";
 import { firstImage } from "../note-image";
 import { isInsideRoot, resolveInVault, toPosix } from "../path";
+import { readExtras } from "../tasks/fields";
 import { migrateTaskStorage } from "../tasks/storage";
 import { fallbackTaskId } from "../tasks/task-identity";
 import { plainForm } from "../text-form";
@@ -358,8 +359,8 @@ function upsertTaskRow(
   const updated =
     typeof parsed.values.updated === "string" ? parsed.values.updated : null;
   db.prepare(
-    `INSERT INTO tasks (path, kind, id, status, priority, project_id, due, rank, title, created, updated)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO tasks (path, kind, id, status, priority, project_id, due, rank, title, created, updated, extra)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     relative,
     type,
@@ -372,6 +373,7 @@ function upsertTaskRow(
     title,
     created,
     updated,
+    type === "issue" ? JSON.stringify(readExtras(parsed.values)) : null,
   );
   const labels = parsed.values.labels;
   if (Array.isArray(labels)) {

@@ -1,7 +1,9 @@
 /** Checkboxes that people write in notes, with their due date and priority. */
 
+import { localDay } from "./local-day";
 import { bodyStart, fenceTracker } from "./markdown-code";
 import { BLOCK_ID } from "./note-syntax";
+import { nextRepeat, parseRepeat, repeatText } from "./repeat";
 import { findBoards } from "./task-board";
 
 export const TODO_PRIORITIES = ["urgent", "high", "medium", "low"] as const;
@@ -18,6 +20,8 @@ export interface NoteTodo {
   /** `YYYY-MM-DD`. */
   due: string | null;
   priority: TodoPriority | null;
+  /** The rule as written, also when Copper does not know it. */
+  repeat?: string;
   tags: string[];
 }
 
@@ -26,6 +30,7 @@ const TODO =
 const DUE_FIELD = /[ \t]*\[due::[ \t]*([^\]]*)\]/i;
 const DUE_MARK = /[ \t]*📅[ \t]*(\d{4}-\d{2}-\d{2})/u;
 const PRIORITY_FIELD = /[ \t]*\[priority::[ \t]*([^\]]*)\]/i;
+const REPEAT_FIELD = /[ \t]*\[repeat::[ \t]*([^\]]*)\]/i;
 const TAG = /(?:^|[\s(])#([\p{L}\p{N}_][\p{L}\p{N}_/-]*)/gu;
 
 /** A block id only counts at the end of its line, so it always stays there. */
@@ -52,8 +57,10 @@ export function parseTodo(raw: string, line: number): NoteTodo | null {
     .replace(DUE_FIELD, "")
     .replace(DUE_MARK, "")
     .replace(PRIORITY_FIELD, "")
+    .replace(REPEAT_FIELD, "")
     .trim();
   if (!text) return null;
+  const repeat = REPEAT_FIELD.exec(written)?.[1]?.trim();
   return {
     line,
     raw,
@@ -61,6 +68,7 @@ export function parseTodo(raw: string, line: number): NoteTodo | null {
     done: match[2] !== " ",
     due: due && isDay(due) ? due : null,
     priority: TODO_PRIORITIES.find((item) => item === priority) ?? null,
+    ...(repeat ? { repeat } : {}),
     tags: [...text.matchAll(TAG)].flatMap((tag) => tag[1] ?? []),
   };
 }
@@ -86,6 +94,10 @@ export interface TodoChange {
   /** Null removes the date. */
   due?: string | null;
   priority?: TodoPriority | null;
+  /** Null removes the rule. */
+  repeat?: string | null;
+  /** Takes back the to-do that a repeat added above this one. */
+  undo?: { raw: string; next: string };
 }
 
 /** Leaves out every match. One that stays would count before a new value. */
@@ -106,6 +118,10 @@ export function changeTodoLine(raw: string, change: TodoChange): string {
     text = without(text, PRIORITY_FIELD).trimEnd();
     if (change.priority) text += ` [priority:: ${change.priority}]`;
   }
+  if (change.repeat !== undefined) {
+    text = without(text, REPEAT_FIELD).trimEnd();
+    if (change.repeat) text += ` [repeat:: ${change.repeat}]`;
+  }
   if (id) text += ` ${id}`;
   const mark =
     change.done === undefined || change.done === (box !== " ")
@@ -114,6 +130,56 @@ export function changeTodoLine(raw: string, change: TodoChange): string {
         ? "x"
         : " ";
   return `${open}${mark}${close}${text}${end}`;
+}
+
+/**
+ * Finishes a to-do. A repeat goes on in a new line above it and leaves the
+ * finished one, so that it can never add a second. The block id stays below.
+ */
+export function finishTodo(
+  raw: string,
+  today: string = localDay(),
+): { next?: string; done: string } {
+  const todo = parseTodo(raw, 1);
+  const rule = todo && !todo.done ? parseRepeat(todo.repeat) : null;
+  if (!todo || !rule) return { done: changeTodoLine(raw, { done: true }) };
+  const { day, rule: kept } = nextRepeat(rule, todo.due, today);
+  const match = TODO.exec(raw);
+  const [words] = splitBlockId(match?.[4] ?? "");
+  return {
+    next: changeTodoLine(
+      `${match?.[1]}${match?.[2]}${match?.[3]}${words}${match?.[5] ?? ""}`,
+      { due: day, repeat: repeatText(kept) },
+    ),
+    done: changeTodoLine(raw, { done: true, repeat: null }),
+  };
+}
+
+/** Changes a to-do in the lines of its note. */
+export function changeTodoAt(
+  lines: string[],
+  at: number,
+  change: TodoChange,
+  today?: string,
+): void {
+  const raw = lines[at] ?? "";
+  if (change.undo) {
+    const { raw: before, next } = change.undo;
+    const [above, start] = lines[at - 1] === next ? [2, at - 1] : [1, at];
+    // Only the same to-do can come back, never other text.
+    if (finishTodo(before, today).done === raw)
+      lines.splice(start, above, before);
+    return;
+  }
+  const { next, done } = change.done
+    ? finishTodo(raw, today)
+    : { next: undefined, done: raw };
+  lines.splice(
+    at,
+    1,
+    ...(next === undefined ? [] : [next]),
+    changeTodoLine(done, change),
+  );
 }
 
 /** Swaps the checkbox and its words for other text. A block id stays. */

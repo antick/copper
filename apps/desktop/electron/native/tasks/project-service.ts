@@ -1,5 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
+import { isDay } from "../../../shared/note-todos";
+import { parseRepeat } from "../../../shared/repeat";
 import { isArchivedTaskPath } from "../../../shared/task-paths";
 import { ARCHIVE_DIR } from "../constants";
 import { CopperError } from "../errors";
@@ -92,11 +94,41 @@ function projectFromParsed(
     target: asOptionalString(parsed.values[FRONTMATTER_KEYS.target]),
     icon: projectIcon(parsed.values[FRONTMATTER_KEYS.icon]),
     workflow: parseWorkflow(id, parsed.values[FRONTMATTER_KEYS.workflow]),
+    ...reviewOf(parsed.values),
     archived:
       isArchivedTaskPath(relative) || relative.startsWith(`${ARCHIVE_DIR}/`),
     counts,
     body: parsed.body,
   };
+}
+
+/** How often to look at a project, and when that was last done. */
+function reviewOf(values: Record<string, unknown>) {
+  const review = asOptionalString(values[FRONTMATTER_KEYS.review]);
+  const reviewed = asOptionalString(values[FRONTMATTER_KEYS.reviewed]);
+  return {
+    ...(review ? { review } : {}),
+    ...(reviewed && isDay(reviewed) ? { reviewed } : {}),
+  };
+}
+
+function withReview(
+  values: Record<string, unknown>,
+  { review, reviewed }: UpdateProjectInput,
+) {
+  if (review && !parseRepeat(review))
+    throw CopperError.invalid(`Copper does not know the interval “${review}”`);
+  if (reviewed && !isDay(reviewed))
+    throw CopperError.invalid("The day of a review looks like 2026-12-31");
+  const next = { ...values };
+  for (const [key, value] of [
+    [FRONTMATTER_KEYS.review, review],
+    [FRONTMATTER_KEYS.reviewed, reviewed],
+  ] as const) {
+    if (value) next[key] = value;
+    else if (value === null) delete next[key];
+  }
+  return next;
 }
 
 function writeProjectValues(
@@ -184,6 +216,7 @@ export function listProjects(dbPath: string): TaskProject[] {
         target: asOptionalString(values.target),
         icon: projectIcon(values.icon),
         workflow: parseWorkflow(row.id, values.workflow),
+        ...reviewOf(values),
         archived:
           isArchivedTaskPath(row.path) ||
           row.path.startsWith(`${ARCHIVE_DIR}/`),
@@ -308,7 +341,7 @@ function updateProjectInternal(
   ) {
     throw CopperError.invalid("Project workflow is invalid");
   }
-  const values = writeProjectValues(parsed.values, {
+  const values = writeProjectValues(withReview(parsed.values, input), {
     id,
     status: input.status ?? current.status,
     labels: input.labels ?? current.labels,

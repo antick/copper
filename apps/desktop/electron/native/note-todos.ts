@@ -1,13 +1,14 @@
 import path from "node:path";
 import { wikiNamer } from "../../shared/link-namer";
 import {
-  changeTodoLine,
+  changeTodoAt,
   findTodoLine,
   type NoteTodo,
   parseTodo,
   replaceTodo,
   type TodoChange,
 } from "../../shared/note-todos";
+import { parseRepeat } from "../../shared/repeat";
 import { linkTarget, relativePath } from "../../shared/vault-links";
 import { CopperError } from "./errors";
 import type { DiskRevision } from "./files/revision";
@@ -56,7 +57,7 @@ export interface TodoPlace {
 function editLine(
   root: string,
   place: TodoPlace,
-  change: (raw: string) => string,
+  change: (lines: string[], at: number) => void,
 ): [string, DiskRevision] {
   const [contents, revision] = readFile(root, place.path);
   const lines = contents.split("\n");
@@ -65,7 +66,7 @@ function editLine(
     throw CopperError.invalid(
       "This to-do changed in its note. Open the note to see it.",
     );
-  lines[at] = change(place.raw);
+  change(lines, at);
   const next = lines.join("\n");
   if (next === contents) return [contents, revision];
   return [next, saveFile(root, place.path, next, revision.hash)];
@@ -77,7 +78,7 @@ export function changeNoteTodo(
   place: TodoPlace,
   change: TodoChange,
 ): [string, DiskRevision] {
-  return editLine(root, place, (raw) => changeTodoLine(raw, change));
+  return editLine(root, place, (lines, at) => changeTodoAt(lines, at, change));
 }
 
 /**
@@ -92,7 +93,7 @@ export function todoToIssue(
 ): { issue: TaskIssue; note: [string, DiskRevision] } {
   const todo = parseTodo(place.raw, place.line);
   // Find the line first, so a to-do that is gone never leaves an issue.
-  editLine(root, place, (raw) => raw);
+  editLine(root, place, () => {});
   if (!todo) throw CopperError.invalid("This line is not a to-do");
   const name = wikiNamer(linkableNotes(dbPath))(place.path);
   const label = path.posix.parse(place.path).name;
@@ -103,6 +104,7 @@ export function todoToIssue(
       title: todo.text,
       due: todo.due,
       ...(todo.priority ? { priority: todo.priority } : {}),
+      ...(parseRepeat(todo.repeat) ? { repeat: todo.repeat } : {}),
       labels: [...new Set(todo.tags)],
       body: name
         ? `From [[${name}]]`
@@ -114,9 +116,9 @@ export function todoToIssue(
   try {
     return {
       issue,
-      note: editLine(root, place, (raw) =>
-        replaceTodo(raw, `${todo.text} (${link})`),
-      ),
+      note: editLine(root, place, (lines, at) => {
+        lines[at] = replaceTodo(place.raw, `${todo.text} (${link})`);
+      }),
     };
   } catch (error) {
     throw CopperError.io(

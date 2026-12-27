@@ -26,6 +26,29 @@ export const taskKeys = {
     ["vault", vaultId, "tasks", "project", id] as const,
 };
 
+/** Shows a change before it is saved. Null takes a field out. */
+function withInput(issue: TaskIssue, input: UpdateIssueInput): TaskIssue {
+  const { parent, planned, repeat, estimate, ...rest } = input;
+  return {
+    ...issue,
+    ...rest,
+    ...(parent === undefined ? {} : { parent: parent ?? undefined }),
+    ...(planned === undefined ? {} : { planned: planned ?? undefined }),
+    ...(repeat === undefined ? {} : { repeat: repeat ?? undefined }),
+    ...(estimate === undefined ? {} : { estimate: estimate ?? undefined }),
+  };
+}
+
+const withProjectInput = (
+  project: TaskProject,
+  { review, reviewed, ...rest }: UpdateProjectInput,
+): TaskProject => ({
+  ...project,
+  ...rest,
+  ...(review === undefined ? {} : { review: review ?? undefined }),
+  ...(reviewed === undefined ? {} : { reviewed: reviewed ?? undefined }),
+});
+
 export function useTaskIssues(vaultId: string | undefined) {
   return useQuery({
     queryKey: taskKeys.issues(vaultId ?? ""),
@@ -93,12 +116,12 @@ export function useUpdateIssue(vaultId: string | undefined) {
       );
       queryClient.setQueryData<TaskIssue[]>(taskKeys.issues(vaultId), (rows) =>
         rows?.map((issue) =>
-          issue.id === id ? { ...issue, ...input } : issue,
+          issue.id === id ? withInput(issue, input) : issue,
         ),
       );
       queryClient.setQueryData<TaskIssue>(
         taskKeys.issue(vaultId, id),
-        (current) => (current ? { ...current, ...input } : current),
+        (current) => (current ? withInput(current, input) : current),
       );
       return { previous, previousIssue };
     },
@@ -251,12 +274,12 @@ export function useUpdateProject(vaultId: string | undefined) {
         taskKeys.projects(vaultId),
         (rows) =>
           rows?.map((project) =>
-            project.id === id ? { ...project, ...input } : project,
+            project.id === id ? withProjectInput(project, input) : project,
           ),
       );
       queryClient.setQueryData<TaskProject>(
         taskKeys.project(vaultId, id),
-        (project) => (project ? { ...project, ...input } : project),
+        (project) => (project ? withProjectInput(project, input) : project),
       );
       return { previous, previousProject };
     },

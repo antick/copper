@@ -71,3 +71,60 @@ describe("typed shortcuts", () => {
     });
   });
 });
+
+describe("more values in a title", () => {
+  const projects = [
+    { id: "garden-plan", title: "Garden plan" },
+    { id: "plan", title: "Plan" },
+  ];
+  const all = (title: string, kept?: string[]) => {
+    const { found, ...issue } = parseQuickIssue(title, now, kept, projects);
+    return { ...issue, kinds: found.map(({ kind }) => kind) };
+  };
+
+  it("reads a project, estimate and repeat with the rest", () =>
+    expect(
+      all("Order paper ::Garden plan due friday ~45m every 2 weeks !!"),
+    ).toEqual({
+      title: "Order paper",
+      project: "garden-plan",
+      due: "2027-01-01",
+      estimate: 45,
+      repeat: "every 2 weeks",
+      priority: "medium",
+      labels: [],
+      kinds: ["project", "due", "estimate", "repeat", "priority"],
+    }));
+
+  it("keeps an unknown project in the title", () =>
+    expect(all("Order paper ::Garden")).toMatchObject({
+      title: "Order paper ::Garden",
+      project: undefined,
+    }));
+
+  it("reads a planned day beside a due date", () =>
+    expect(all("Write plan monday due Jan 5")).toMatchObject({
+      title: "Write",
+      planned: "2026-12-28",
+      due: "2027-01-05",
+    }));
+
+  it("gives a repeat its first day", () => {
+    expect(all("Water the plants every monday")).toMatchObject({
+      title: "Water the plants",
+      repeat: "every week on monday",
+      due: "2026-12-28",
+    });
+    expect(all("Water the plants every 2 days")).toMatchObject({ due: null });
+  });
+
+  it("keeps words that the user wants", () =>
+    expect(all("Check it every day", ["every day"])).toMatchObject({
+      title: "Check it every day",
+      repeat: undefined,
+    }));
+
+  it.each(["~0m", "~", "~9999m", "~about"])("leaves %s as text", (word) =>
+    expect(all(`Call ${word}`).title).toBe(`Call ${word}`),
+  );
+});

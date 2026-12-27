@@ -33,8 +33,28 @@ export interface TaskWorkflowColumn {
 export interface TaskComment {
   id: string;
   body: string;
+  /** The program that wrote it. Empty for the user. */
+  by?: string;
   created: string;
   updated: string;
+}
+
+/** What a program hands to the user. */
+export interface IssueWaiting {
+  kind: "question" | "review";
+  text: string;
+  options?: string[];
+  by: string;
+  at: string;
+}
+
+/** One change of an issue. `by` is empty for the user. */
+export interface IssueChange {
+  at: string;
+  by?: string;
+  field: string;
+  from?: unknown;
+  to?: unknown;
 }
 
 export interface TaskIssue {
@@ -49,8 +69,24 @@ export interface TaskIssue {
   rank: string;
   created: string;
   updated: string;
+  /** The issue that this one is part of. */
+  parent?: string;
+  /** Issues that have to be done first. */
+  blockedBy?: string[];
+  /** The day the user means to work on it. */
+  planned?: string;
+  /** Words such as "every 2 weeks". See shared/repeat.ts. */
+  repeat?: string;
+  /** Minutes. */
+  estimate?: number;
+  /** The program that works on it. */
+  claimedBy?: string;
+  claimedAt?: string;
+  waiting?: IssueWaiting;
   comments?: TaskComment[];
   body?: string;
+  /** The issue that a repeat added when this one was finished. */
+  next?: { id: string; due: string | null; planned?: string };
 }
 
 export interface ListIssuesOptions {
@@ -78,6 +114,10 @@ export interface TaskProject {
   icon?: string;
   workflow?: TaskWorkflowColumn[];
   archived?: boolean;
+  /** How often to look at the project, such as "every 2 weeks". */
+  review?: string;
+  /** The day of the last look. */
+  reviewed?: string;
   counts: TaskProjectCounts;
   body?: string;
 }
@@ -90,6 +130,12 @@ export interface CreateIssueInput {
   priority?: IssuePriority;
   labels?: string[];
   due?: string | null;
+  parent?: string | null;
+  blockedBy?: string[];
+  planned?: string | null;
+  repeat?: string | null;
+  /** Minutes. */
+  estimate?: number | null;
   body?: string;
   afterId?: string | null;
 }
@@ -101,6 +147,12 @@ export interface UpdateIssueInput {
   project?: string | null;
   labels?: string[];
   due?: string | null;
+  parent?: string | null;
+  blockedBy?: string[];
+  planned?: string | null;
+  repeat?: string | null;
+  /** Minutes. */
+  estimate?: number | null;
   rank?: string;
   body?: string;
 }
@@ -129,6 +181,8 @@ export interface UpdateProjectInput {
   target?: string | null;
   icon?: string;
   workflow?: TaskWorkflowColumn[];
+  review?: string | null;
+  reviewed?: string | null;
   body?: string;
 }
 
@@ -208,6 +262,27 @@ export function deleteIssueComment(
     id,
     commentId,
   });
+}
+
+export function issueActivity(
+  vaultId: string,
+  id: string,
+): Promise<IssueChange[]> {
+  return copperInvoke<IssueChange[]>("issue_activity", { vaultId, id });
+}
+
+/** Takes the issue back from the program that claimed it. */
+export function releaseIssue(vaultId: string, id: string): Promise<TaskIssue> {
+  return copperInvoke<TaskIssue>("release_issue", { vaultId, id });
+}
+
+export function answerIssue(
+  vaultId: string,
+  id: string,
+  action: "answer" | "approve" | "changes",
+  text?: string,
+): Promise<TaskIssue> {
+  return copperInvoke<TaskIssue>("answer_issue", { vaultId, id, action, text });
 }
 
 export function listProjects(vaultId: string): Promise<TaskProject[]> {

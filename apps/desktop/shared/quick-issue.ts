@@ -1,20 +1,42 @@
-/** Reads a due date, priority and labels typed at the end of a title. */
+/**
+ * Reads values typed at the end of a title: dates, priority, labels, a project,
+ * an estimate and a repeat.
+ */
 
 import { localDay } from "./local-day";
 import { isDay, type TodoPriority } from "./note-todos";
+import { firstRepeat, parseRepeat, repeatText } from "./repeat";
 
-export type QuickKind = "due" | "priority" | "label";
+export type QuickKind =
+  | "due"
+  | "planned"
+  | "priority"
+  | "label"
+  | "project"
+  | "estimate"
+  | "repeat";
 export interface QuickValue {
   kind: QuickKind;
   /** The words as typed. */
   text: string;
   value: string;
+  /** What to show when the value is an id. */
+  label?: string;
+}
+export interface QuickProject {
+  id: string;
+  title: string;
 }
 export interface QuickIssue {
   title: string;
   due: string | null;
   priority: TodoPriority | null;
   labels: string[];
+  planned?: string;
+  project?: string;
+  /** Minutes. */
+  estimate?: number;
+  repeat?: string;
   /** What was read, in the order it was typed. */
   found: QuickValue[];
 }
@@ -45,6 +67,24 @@ const MONTHS = [
 const FULL_MONTHS =
   /^(january|february|march|april|may|june|july|august|september|october|november|december)$/;
 const PRIORITIES: readonly TodoPriority[] = ["low", "medium", "high", "urgent"];
+
+/** Minutes in `~45m`, `~2h` or `~1h30m`, up to one day. */
+function minutesOf(word: string): number | null {
+  const [, hours, minutes] = /^~(?:(\d+)h)?(?:(\d+)m?)?$/i.exec(word) ?? [];
+  const total = Number(hours ?? 0) * 60 + Number(minutes ?? 0);
+  return total > 0 && total <= 1440 ? total : null;
+}
+
+/** The longest end of the title that is a repeat, as a number of words. */
+function repeatWords(words: readonly string[]): number {
+  for (let at = 1; at < words.length; at += 1)
+    if (
+      words[at].toLowerCase() === "every" &&
+      parseRepeat(words.slice(at).join(" "))
+    )
+      return words.length - at;
+  return 0;
+}
 
 const weekday = (word: string, short: boolean) =>
   WEEKDAYS.findIndex(
@@ -98,17 +138,23 @@ export function parseQuickIssue(
   input: string,
   now: Date = new Date(),
   kept: readonly string[] = [],
+  projects: readonly QuickProject[] = [],
 ): QuickIssue {
   const words = input.trim().split(/\s+/).filter(Boolean);
   const found: QuickValue[] = [];
   const has = (kind: QuickKind) => found.some((item) => item.kind === kind);
-  const take = (count: number, kind: QuickKind, value: string) => {
+  const take = (
+    count: number,
+    kind: QuickKind,
+    value: string,
+    label?: string,
+  ) => {
     // A title needs at least one word of its own.
     if (words.length <= count) return false;
     const text = words.slice(-count).join(" ");
     if (kept.includes(text)) return false;
     words.splice(-count);
-    found.unshift({ kind, text, value });
+    found.unshift({ kind, text, value, ...(label ? { label } : {}) });
     return true;
   };
   for (;;) {
@@ -122,19 +168,62 @@ export function parseQuickIssue(
       if (take(1, "priority", PRIORITIES[last.length - 1])) continue;
       break;
     }
-    if (has("due")) break;
+    const minutes = has("estimate") ? null : minutesOf(last);
+    if (minutes) {
+      if (take(1, "estimate", String(minutes))) continue;
+      break;
+    }
+    // Before a date, because "every friday" ends with one.
+    const repeats = has("repeat") ? 0 : repeatWords(words);
+    if (repeats) {
+      const rule = parseRepeat(words.slice(-repeats).join(" "));
+      if (rule && take(repeats, "repeat", repeatText(rule))) continue;
+      break;
+    }
+    if (!has("project")) {
+      const back = [...words]
+        .reverse()
+        .findIndex((word) => word.startsWith("::"));
+      const at = back < 0 ? -1 : words.length - 1 - back;
+      const name = words.slice(at).join(" ").slice(2).toLowerCase();
+      const project =
+        at > 0 &&
+        projects.find(
+          ({ id, title }) => title.toLowerCase() === name || id === name,
+        );
+      if (project) {
+        const count = words.length - at;
+        if (take(count, "project", project.id, project.title)) continue;
+        break;
+      }
+    }
     const pair = words.length > 1 ? dayOf(words.slice(-2), now) : null;
     const day = pair ?? dayOf(words.slice(-1), now);
-    if (!day || !take(pair ? 2 : 1, "due", day)) break;
+    if (!day) break;
+    const size = pair ? 2 : 1;
+    if (/^plan(?:ned)?$/i.test(words.at(-size - 1) ?? "")) {
+      if (!has("planned") && take(size + 1, "planned", day)) continue;
+      break;
+    }
+    if (has("due") || !take(size, "due", day)) break;
     // "Call Sam by Friday" becomes "Call Sam".
     if (words.length > 1 && /^(by|due|on)$/i.test(words.at(-1) ?? ""))
       words.pop();
   }
   const readValue = (kind: QuickKind) =>
     found.find((item) => item.kind === kind)?.value ?? null;
+  const repeat = readValue("repeat") ?? undefined;
+  const rule = parseRepeat(repeat);
   return {
     title: found.length ? words.join(" ") : input.trim(),
-    due: readValue("due"),
+    // "Every Friday" has its first day next Friday.
+    due:
+      readValue("due") ??
+      (rule && !has("planned") ? firstRepeat(rule, localDay(now)) : null),
+    planned: readValue("planned") ?? undefined,
+    project: readValue("project") ?? undefined,
+    estimate: Number(readValue("estimate")) || undefined,
+    repeat,
     priority: readValue("priority") as TodoPriority | null,
     labels: [
       ...new Set(

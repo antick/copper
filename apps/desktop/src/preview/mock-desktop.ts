@@ -35,7 +35,7 @@ import { readMentions, replaceMentions } from "../../shared/mentions";
 import { movedValue, type PropertyScalar } from "../../shared/moved-value";
 import { changeLinks, linkExcerpt } from "../../shared/note-links";
 import {
-  changeTodoLine,
+  changeTodoAt,
   findTodoLine,
   findTodos,
   parseTodo,
@@ -878,9 +878,12 @@ function dispatch(cmd: string, args?: Record<string, unknown>): unknown {
               labels: todo.tags,
             }) as { id: string; path: string })
           : null;
-      lines[at] = issue
-        ? replaceTodo(todo.raw, `${todo.text} ([${issue.id}](${issue.path}))`)
-        : changeTodoLine(todo.raw, payload.change as TodoChange);
+      if (issue)
+        lines[at] = replaceTodo(
+          todo.raw,
+          `${todo.text} ([${issue.id}](${issue.path}))`,
+        );
+      else changeTodoAt(lines, at, payload.change as TodoChange);
       dispatch("save_file", { path, contents: lines.join("\n") });
       const note = dispatch("read_file", { path });
       return issue ? { issue, note } : note;

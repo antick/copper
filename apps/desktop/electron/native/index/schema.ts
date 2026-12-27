@@ -1,6 +1,6 @@
 import type Database from "better-sqlite3";
 
-export const INDEX_SCHEMA_VERSION = 23;
+export const INDEX_SCHEMA_VERSION = 24;
 
 export const INITIAL_SCHEMA = `
 PRAGMA journal_mode = WAL;
@@ -91,7 +91,9 @@ CREATE TABLE IF NOT EXISTS tasks (
   rank TEXT,
   title TEXT,
   created TEXT,
-  updated TEXT
+  updated TEXT,
+  -- Fields that few issues have, as JSON.
+  extra TEXT
 );
 
 CREATE TABLE IF NOT EXISTS task_labels (

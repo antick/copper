@@ -5,7 +5,7 @@ Files in the Vault are the source of truth, the SQLite index is disposable, and 
 ## Decisions
 
 ### Issue fields
-New frontmatter keys are written only when they have a value, so an issue that uses none of them stays byte for byte the same: `parent` (an id), `blocked_by` (ids), `planned` (a day), `repeat` (text), `estimate` stays in Focus, `claimed_by`, `claimed_at` and `waiting`. The index keeps them in one JSON column. A loop of parents or blocks is refused in the main process, which reads the files and not only the index.
+New frontmatter keys are written only when they have a value, so an issue that uses none of them stays byte for byte the same: `parent` (an id), `blocked_by` (ids), `planned` (a day), `repeat` (text), `estimate` (minutes), `claimed_by`, `claimed_at` and `waiting`. The index keeps them in one JSON column. A loop of parents or blocks is refused in the main process. Another program can still write one into a file, so every reader ends a search at an issue it has seen. An estimate used to live only in `.copper/focus.json`. It moves to the issue when it is changed, and an old one still shows.
 
 ### One grammar for repeats
 `shared/repeat.ts` reads and writes `every 2 weeks`, `every weekday`, `every month on the last day` and `every week on monday, thursday`, with `when done` at the end to count from the day of completion. Issues, to-dos (`[repeat:: every week]`) and project reviews use it. The text is readable in any editor. Copper keeps text it does not understand and says so.

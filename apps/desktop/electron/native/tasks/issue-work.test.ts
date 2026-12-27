@@ -1,0 +1,341 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { changeNoteTodo } from "../note-todos";
+import { readActivity } from "./activity";
+import {
+  answerIssue,
+  claimIssue,
+  handToUser,
+  releaseIssue,
+} from "./issue-work";
+import { createProject, listProjects, updateProject } from "./project-service";
+import {
+  createIssue,
+  getIssue,
+  listIssues,
+  moveIssue,
+  updateIssue,
+} from "./service";
+
+let parent = "";
+let root = "";
+let db = "";
+beforeEach(() => {
+  vi.useFakeTimers({ now: new Date(2026, 11, 28, 9), toFake: ["Date"] });
+  parent = fs.mkdtempSync(path.join(os.tmpdir(), "copper-work-"));
+  root = path.join(parent, "Vault");
+  fs.mkdirSync(root);
+  db = path.join(parent, "index.db");
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  fs.rmSync(parent, { recursive: true, force: true });
+});
+const add = (title: string, input = {}) =>
+  createIssue(root, db, { title, ...input });
+const source = (id: string) =>
+  fs.readFileSync(path.join(root, getIssue(root, id).path), "utf8");
+
+describe("issue fields", () => {
+  it("writes no new keys for an issue without them", () => {
+    const issue = add("Plain");
+    updateIssue(root, db, issue.id, { title: "Plain two" });
+    expect(source(issue.id)).not.toMatch(
+      /parent|blocked_by|planned|repeat|estimate|claimed|waiting/,
+    );
+  });
+
+  it("saves, lists and removes them", () => {
+    const top = add("Top");
+    const one = add("One", {
+      parent: top.id,
+      planned: "2026-12-29",
+      estimate: 45,
+      repeat: "every week",
+    });
+    const fields = {
+      parent: top.id,
+      planned: "2026-12-29",
+      estimate: 45,
+      repeat: "every week",
+    };
+    expect(one).toMatchObject(fields);
+    expect(listIssues(db).find(({ id }) => id === one.id)).toMatchObject(
+      fields,
+    );
+    updateIssue(root, db, one.id, {
+      parent: null,
+      planned: null,
+      repeat: null,
+    });
+    expect(source(one.id)).not.toMatch(/parent|planned|repeat/);
+  });
+
+  it.each([
+    [{ planned: "tomorrow" }, "planned day"],
+    [{ repeat: "every full moon" }, "does not know the repeat"],
+    [{ estimate: 0 }, "1 to 1440"],
+    [{ parent: "ISSUE-99" }, "ISSUE-99 was not found"],
+  ])("refuses %j and changes no file", (input, message) => {
+    const issue = add("Task");
+    const before = source(issue.id);
+    expect(() => updateIssue(root, db, issue.id, input)).toThrow(message);
+    expect(source(issue.id)).toBe(before);
+  });
+
+  it("refuses loops of parents and of blockers", () => {
+    const [a, b, c] = [add("A"), add("B"), add("C")].map(({ id }) => id);
+    updateIssue(root, db, b, { parent: a, blockedBy: [a] });
+    updateIssue(root, db, c, { parent: b, blockedBy: [b] });
+    expect(() => updateIssue(root, db, a, { parent: c })).toThrow("part of it");
+    expect(() => updateIssue(root, db, a, { parent: a })).toThrow("part of it");
+    expect(() => updateIssue(root, db, a, { blockedBy: [c] })).toThrow(
+      "waits for it",
+    );
+    expect(getIssue(root, a).blockedBy).toBeUndefined();
+  });
+
+  it("keeps a blocker that is gone", () => {
+    const [a, b] = [add("A"), add("B")];
+    updateIssue(root, db, b.id, { blockedBy: [a.id] });
+    const file = path.join(root, getIssue(root, b.id).path);
+    fs.writeFileSync(
+      file,
+      fs.readFileSync(file, "utf8").replace(`- ${a.id}`, "- GONE-1"),
+    );
+    updateIssue(root, db, b.id, { blockedBy: ["GONE-1"], title: "B two" });
+    expect(getIssue(root, b.id).blockedBy).toEqual(["GONE-1"]);
+  });
+});
+
+describe("repeating issues", () => {
+  const monthly = () =>
+    add("Send the newsletter", {
+      due: "2026-12-31",
+      planned: "2026-12-29",
+      repeat: "every month on the last day",
+      labels: ["mail"],
+      estimate: 30,
+      body: "- [x] Choose stories\n- [ ] Send\n\n```\n- [x] code\n```",
+    });
+
+  it("adds the next issue once", () => {
+    const issue = monthly();
+    const done = updateIssue(root, db, issue.id, { status: "done" });
+    expect(done.next).toMatchObject({ due: "2027-01-31" });
+    const next = getIssue(root, done.next?.id ?? "");
+    expect(next).toMatchObject({
+      title: "Send the newsletter",
+      status: "todo",
+      due: "2027-01-31",
+      planned: "2027-01-29",
+      repeat: "every month on the last day",
+      labels: ["mail"],
+      estimate: 30,
+    });
+    expect(next.body).toContain("- [ ] Choose stories");
+    expect(next.body).toContain("```\n- [x] code\n```");
+    expect(getIssue(root, issue.id).repeat).toBeUndefined();
+    updateIssue(root, db, issue.id, { status: "todo" });
+    updateIssue(root, db, issue.id, { status: "done" });
+    expect(listIssues(db)).toHaveLength(2);
+  });
+
+  it("adds it after a move on the board, with the same id prefix", () => {
+    const issue = createIssue(
+      root,
+      db,
+      { title: "Water", repeat: "every 3 days when done" },
+      "GRD",
+    );
+    const { next } = moveIssue(root, db, issue.id, { status: "done" });
+    expect(next).toMatchObject({ id: "GRD-2", due: "2026-12-31" });
+  });
+
+  it("knows a finished column of a project", () => {
+    const project = createProject(root, db, { name: "Site" });
+    updateProject(root, db, project.id, {
+      workflow: [
+        ...project.workflow,
+        { id: "site--live", label: "Live", category: "completed" },
+      ],
+    });
+    const issue = add("Publish", { project: project.id, repeat: "every week" });
+    expect(
+      updateIssue(root, db, issue.id, { status: "site--live" }).next,
+    ).toBeDefined();
+  });
+
+  it("adds nothing when the issue is canceled", () => {
+    const issue = monthly();
+    const canceled = updateIssue(root, db, issue.id, { status: "canceled" });
+    expect(canceled.next).toBeUndefined();
+    expect(canceled.repeat).toBeDefined();
+  });
+
+  it("takes the change back when the next issue can’t be saved", () => {
+    const issue = monthly();
+    for (const name of ["openSync", "writeFileSync", "linkSync"] as const) {
+      const original = fs[name] as (...args: unknown[]) => unknown;
+      vi.spyOn(fs, name).mockImplementation(((...args: unknown[]) => {
+        if (args.some((arg) => String(arg).includes("ISSUE-2-")))
+          throw new Error("Disk full");
+        return original(...args);
+      }) as never);
+    }
+    expect(() => updateIssue(root, db, issue.id, { status: "done" })).toThrow(
+      "Disk full",
+    );
+    vi.restoreAllMocks();
+    expect(getIssue(root, issue.id)).toMatchObject({
+      status: "todo",
+      repeat: "every month on the last day",
+    });
+    expect(listIssues(db)).toHaveLength(1);
+  });
+});
+
+describe("activity", () => {
+  it("names who changed what", () => {
+    const issue = add("Task");
+    updateIssue(root, db, issue.id, { priority: "high" }, "Robot");
+    updateIssue(root, db, issue.id, { due: "2026-12-31" });
+    expect(readActivity(root, issue.id)).toMatchObject([
+      { field: "created" },
+      { field: "priority", from: "none", to: "high", by: "Robot" },
+      { field: "due", to: "2026-12-31" },
+    ]);
+  });
+
+  it("never stops a change, and leaves out damaged lines", () => {
+    const issue = add("Task");
+    const file = path.join(root, `.copper/tasks/activity/${issue.id}.jsonl`);
+    fs.appendFileSync(file, "{broken\n");
+    expect(readActivity(root, issue.id)).toHaveLength(1);
+    fs.rmSync(file);
+    fs.mkdirSync(file);
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(updateIssue(root, db, issue.id, { priority: "low" }).priority).toBe(
+      "low",
+    );
+  });
+});
+
+describe("claims and answers", () => {
+  it("gives an issue to one program", () => {
+    const { id } = add("Task");
+    expect(claimIssue(root, db, id, "One")).toMatchObject({
+      claimedBy: "One",
+      status: "in_progress",
+    });
+    expect(() => claimIssue(root, db, id, "Two")).toThrow("claimed by One");
+    expect(() => claimIssue(root, db, id, "One")).toThrow("claimed by One");
+    expect(() => releaseIssue(root, db, id, "Two")).toThrow("claimed by One");
+    expect(releaseIssue(root, db, id).claimedBy).toBeUndefined();
+    expect(claimIssue(root, db, id, "Two").claimedBy).toBe("Two");
+  });
+
+  it("refuses finished work and frees it at the end", () => {
+    const { id } = add("Task");
+    claimIssue(root, db, id, "One");
+    expect(
+      updateIssue(root, db, id, { status: "done" }).claimedBy,
+    ).toBeUndefined();
+    expect(() => claimIssue(root, db, id, "One")).toThrow("is finished");
+  });
+
+  it("turns an answer into a comment and gives the issue back", () => {
+    const { id } = add("Task");
+    claimIssue(root, db, id, "One");
+    handToUser(root, db, id, {
+      kind: "question",
+      text: "Which photo?",
+      options: ["Coast", "Harbor", "Coast"],
+      by: "One",
+    });
+    expect(listIssues(db)[0].waiting).toMatchObject({
+      text: "Which photo?",
+      options: ["Coast", "Harbor"],
+    });
+    expect(() => answerIssue(root, db, id, "approve")).toThrow("does not fit");
+    expect(() => answerIssue(root, db, id, "answer", " ")).toThrow("answer");
+    const answered = answerIssue(root, db, id, "answer", "Coast");
+    expect(answered.waiting).toBeUndefined();
+    expect(answered.claimedBy).toBe("One");
+    expect(answered.comments?.[0].body).toBe("> Which photo?\n\nCoast");
+    expect(() => answerIssue(root, db, id, "answer", "x")).toThrow("no longer");
+  });
+
+  it("approves work or sends it back", () => {
+    const { id } = add("Task");
+    const hand = () =>
+      handToUser(root, db, id, { kind: "review", text: "Ready", by: "One" });
+    claimIssue(root, db, id, "One");
+    expect(hand()).toMatchObject({ status: "in_review" });
+    expect(getIssue(root, id).claimedBy).toBeUndefined();
+    expect(() => claimIssue(root, db, id, "Two")).toThrow(
+      "waits for an answer",
+    );
+    expect(() => answerIssue(root, db, id, "changes")).toThrow("should change");
+    expect(answerIssue(root, db, id, "changes", "Shorter")).toMatchObject({
+      status: "in_progress",
+    });
+    hand();
+    const approved = answerIssue(root, db, id, "approve");
+    expect(approved.status).toBe("done");
+    expect(approved.waiting).toBeUndefined();
+  });
+});
+
+describe("project review", () => {
+  it("saves the interval and the day", () => {
+    const { id } = createProject(root, db, { name: "Site" });
+    updateProject(root, db, id, {
+      review: "every 2 weeks",
+      reviewed: "2026-12-28",
+    });
+    expect(listProjects(db)[0]).toMatchObject({
+      review: "every 2 weeks",
+      reviewed: "2026-12-28",
+    });
+    expect(() => updateProject(root, db, id, { review: "sometimes" })).toThrow(
+      "interval",
+    );
+    updateProject(root, db, id, { review: null });
+    expect(listProjects(db)[0].review).toBeUndefined();
+  });
+});
+
+describe("repeating to-dos", () => {
+  const raw =
+    "- [ ] Water the plants [due:: 2026-12-28] [repeat:: every week] ^abc";
+  const next =
+    "- [ ] Water the plants [due:: 2027-01-04] [repeat:: every week]";
+  const done = "- [x] Water the plants [due:: 2026-12-28] ^abc";
+  const file = () => path.join(root, "Garden.md");
+  const place = { path: "Garden.md", line: 2, raw };
+
+  it("adds the next one above and can take it back", () => {
+    fs.writeFileSync(file(), `# Garden\r\n${raw}\r\nEnd\r\n`);
+    changeNoteTodo(root, place, { done: true });
+    expect(fs.readFileSync(file(), "utf8")).toBe(
+      `# Garden\r\n${next}\r\n${done}\r\nEnd\r\n`,
+    );
+    changeNoteTodo(root, { ...place, raw: done }, { undo: { raw, next } });
+    expect(fs.readFileSync(file(), "utf8")).toBe(
+      `# Garden\r\n${raw}\r\nEnd\r\n`,
+    );
+  });
+
+  it("only finishes a to-do with a rule that Copper does not know", () => {
+    const odd = "- [ ] Rest [repeat:: at full moon]";
+    fs.writeFileSync(file(), odd);
+    changeNoteTodo(root, { ...place, line: 1, raw: odd }, { done: true });
+    expect(fs.readFileSync(file(), "utf8")).toBe(
+      "- [x] Rest [repeat:: at full moon]",
+    );
+  });
+});

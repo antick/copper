@@ -1,3 +1,4 @@
+import { isDay } from "../../../shared/note-todos";
 import {
   DEFAULT_ISSUE_PRIORITY,
   DEFAULT_ISSUE_STATUS,
@@ -9,7 +10,7 @@ import {
   PROJECT_STATUSES,
   type ProjectStatus,
 } from "./constants";
-import type { TaskComment } from "./types";
+import type { IssueWaiting, TaskComment, TaskIssue } from "./types";
 
 export function asIssueStatus(value: unknown): IssueStatus {
   return typeof value === "string" && value.trim()
@@ -51,9 +52,93 @@ export function asTaskComments(value: unknown): TaskComment[] {
       typeof comment.updated === "string" ? comment.updated.trim() : "";
     if (!id || ids.has(id) || !body.trim() || !created || !updated) continue;
     ids.add(id);
-    comments.push({ id, body, created, updated });
+    const by = asText(comment.by);
+    comments.push({ id, body, ...(by ? { by } : {}), created, updated });
   }
   return comments;
+}
+
+const asText = (value: unknown) =>
+  typeof value === "string" && value.trim() ? value.trim() : undefined;
+
+function asWaiting(value: unknown): IssueWaiting | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return;
+  const item = value as Record<string, unknown>;
+  const [text, by, at] = [item.text, item.by, item.at].map(asText);
+  if (item.kind !== "question" && item.kind !== "review") return;
+  if (!text) return;
+  const options = asStringList(item.options);
+  return {
+    kind: item.kind,
+    text,
+    ...(options.length ? { options } : {}),
+    by: by ?? "",
+    at: at ?? "",
+  };
+}
+
+/** Fields that most issues do not have. An empty one is left out. */
+export type IssueExtras = Pick<
+  TaskIssue,
+  | "parent"
+  | "blockedBy"
+  | "planned"
+  | "repeat"
+  | "estimate"
+  | "claimedBy"
+  | "claimedAt"
+  | "waiting"
+>;
+
+export function readExtras(values: Record<string, unknown>): IssueExtras {
+  const planned = asText(values[FRONTMATTER_KEYS.planned]);
+  const estimate = values[FRONTMATTER_KEYS.estimate];
+  const blockedBy = [
+    ...new Set(asStringList(values[FRONTMATTER_KEYS.blockedBy])),
+  ].filter(Boolean);
+  const extras: IssueExtras = {
+    parent: asText(values[FRONTMATTER_KEYS.parent]),
+    blockedBy: blockedBy.length ? blockedBy : undefined,
+    planned: planned && isDay(planned) ? planned : undefined,
+    repeat: asText(values[FRONTMATTER_KEYS.repeat]),
+    estimate:
+      typeof estimate === "number" && estimate > 0 ? estimate : undefined,
+    claimedBy: asText(values[FRONTMATTER_KEYS.claimedBy]),
+    claimedAt: asText(values[FRONTMATTER_KEYS.claimedAt]),
+    waiting: asWaiting(values[FRONTMATTER_KEYS.waiting]),
+  };
+  return Object.fromEntries(
+    Object.entries(extras).filter(([, value]) => value !== undefined),
+  );
+}
+
+/** A change of these fields. Null or an empty list takes the field out. */
+export type ExtrasChange = {
+  [Key in keyof IssueExtras]?: IssueExtras[Key] | null;
+};
+
+export function writeExtras(
+  values: Record<string, unknown>,
+  change: ExtrasChange,
+): Record<string, unknown> {
+  const next = { ...values };
+  for (const key of [
+    "parent",
+    "blockedBy",
+    "planned",
+    "repeat",
+    "estimate",
+    "claimedBy",
+    "claimedAt",
+    "waiting",
+  ] as const) {
+    const value = change[key];
+    if (value === undefined) continue;
+    if (value === null || (Array.isArray(value) && !value.length))
+      delete next[FRONTMATTER_KEYS[key]];
+    else next[FRONTMATTER_KEYS[key]] = value;
+  }
+  return next;
 }
 
 export function asOptionalString(value: unknown): string | null {

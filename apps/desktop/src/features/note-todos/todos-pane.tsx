@@ -5,6 +5,7 @@ import {
   Check,
   FileText,
   MoreHorizontal,
+  Repeat,
   Search,
   SquareKanban,
 } from "lucide-react";
@@ -30,9 +31,12 @@ import { messageOf } from "@/lib/message-of";
 import { localDay } from "../../../shared/local-day";
 import {
   changeTodoLine,
+  finishTodo,
+  parseTodo,
   TODO_PRIORITIES,
   type TodoChange,
 } from "../../../shared/note-todos";
+import { parseRepeat } from "../../../shared/repeat";
 import "./todos.css";
 
 const VIEW_LABELS: Record<TodoView, string> = {
@@ -110,7 +114,25 @@ export function TodosPane({
 
   const toggle = (todo: NoteTodoItem) =>
     run(async () => {
+      const { next, done } = finishTodo(todo.raw, today);
       const changed = await change(todo, { done: !todo.done });
+      if (!todo.done && next) {
+        const due = parseTodo(next, 1)?.due;
+        showNotice({
+          text: `To-do done. It comes back ${due ? dayLabel(due, today) : "later"}.`,
+          action: {
+            label: "Undo",
+            run: () =>
+              void run(async () => {
+                await change(
+                  { ...todo, raw: done },
+                  { undo: { raw: todo.raw, next } },
+                );
+              }),
+          },
+        });
+        return;
+      }
       showNotice({
         text: todo.done ? "To-do reopened." : "To-do done.",
         action: {
@@ -295,6 +317,17 @@ export function TodosPane({
   );
 }
 
+const REPEATS = ["every day", "every weekday", "every week", "every month"];
+
+/** The usual rules, and the one the to-do has when it is another. */
+const repeatChoices = (now: string | undefined) => [
+  { value: null, label: "Never" },
+  ...[...new Set([...REPEATS, ...(now ? [now] : [])])].map((value) => ({
+    value,
+    label: value[0].toUpperCase() + value.slice(1),
+  })),
+];
+
 function TodoText({ text }: { text: string }) {
   const host = useRef<HTMLSpanElement>(null);
   useEffect(() => host.current?.replaceChildren(inlineMarkdown(text)), [text]);
@@ -342,6 +375,28 @@ function TodoRow({
         >
           <TaskPriorityIcon value={todo.priority} />
           <span className="sr-only">{todo.priority} priority</span>
+        </span>
+      ) : null}
+      {todo.repeat ? (
+        <span
+          className="copper-todo-priority"
+          title={
+            parseRepeat(todo.repeat)
+              ? `Repeats ${todo.repeat}`
+              : `Copper does not know the repeat “${todo.repeat}”`
+          }
+        >
+          <Repeat
+            size={13}
+            strokeWidth={1.75}
+            aria-hidden
+            opacity={parseRepeat(todo.repeat) ? 1 : 0.4}
+          />
+          <span className="sr-only">
+            {parseRepeat(todo.repeat)
+              ? `repeats ${todo.repeat}`
+              : "unknown repeat"}
+          </span>
         </span>
       ) : null}
       <span
@@ -402,6 +457,28 @@ function TodoRow({
                 </DropdownMenu.ItemIndicator>
               </DropdownMenu.CheckboxItem>
             ))}
+            {todo.done ? null : (
+              <>
+                <DropdownMenu.Separator className="copper-menu-separator" />
+                <DropdownMenu.Label className="copper-menu-label">
+                  Repeat
+                </DropdownMenu.Label>
+                {repeatChoices(todo.repeat).map(({ value, label }) => (
+                  <DropdownMenu.CheckboxItem
+                    key={label}
+                    className="copper-menu-item copper-menu-item-with-icon"
+                    checked={(todo.repeat ?? null) === value}
+                    onCheckedChange={() => onChange({ repeat: value })}
+                  >
+                    <Repeat size={14} strokeWidth={1.75} />
+                    {label}
+                    <DropdownMenu.ItemIndicator className="copper-menu-hint">
+                      <Check size={13} aria-hidden />
+                    </DropdownMenu.ItemIndicator>
+                  </DropdownMenu.CheckboxItem>
+                ))}
+              </>
+            )}
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>

@@ -9,6 +9,7 @@ import {
   type TodoChange,
 } from "../../shared/note-todos";
 import { calendarFolderOf } from "../../shared/preferences";
+import { parseRepeat } from "../../shared/repeat";
 import { isTextEncoding } from "../../shared/text-encoding";
 import type { WebClip } from "../../shared/web-clip";
 import { followRecapFolders } from "../native/assistant/config";
@@ -118,6 +119,12 @@ import {
 import { readSettingsFile, settingsFile } from "../native/settings-transfer";
 import { loadSketchLibrary, saveSketchLibrary } from "../native/sketch-library";
 import { readSynonyms, writeSynonyms } from "../native/synonyms";
+import { readActivity } from "../native/tasks/activity";
+import {
+  answerIssue,
+  type IssueAnswer,
+  releaseIssue,
+} from "../native/tasks/issue-work";
 import {
   archiveProject,
   createProject,
@@ -693,6 +700,8 @@ export async function handleCommand(
         throw CopperError.invalid("Invalid due date");
       if (change.priority && !TODO_PRIORITIES.includes(change.priority))
         throw CopperError.invalid("Invalid priority");
+      if (change.repeat && !parseRepeat(change.repeat))
+        throw CopperError.invalid("Invalid repeat");
       const saved = changeNoteTodo(root, todoPlace(args), change);
       indexSavedFile(dbPath(str("vaultId")), root, str("path"));
       return saved;
@@ -897,6 +906,22 @@ export async function handleCommand(
         dbPath(str("vaultId")),
         str("id"),
         str("commentId"),
+      );
+    case "issue_activity":
+      return readActivity(vaultRoot(str("vaultId")), str("id"));
+    case "release_issue":
+      return releaseIssue(
+        vaultRoot(str("vaultId")),
+        dbPath(str("vaultId")),
+        str("id"),
+      );
+    case "answer_issue":
+      return answerIssue(
+        vaultRoot(str("vaultId")),
+        dbPath(str("vaultId")),
+        str("id"),
+        str("action") as IssueAnswer,
+        typeof args.text === "string" ? args.text : "",
       );
     case "list_projects":
       vaultRoot(str("vaultId"));

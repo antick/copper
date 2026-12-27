@@ -56,6 +56,11 @@ const issueFields = {
   project: optional(nullable(text)),
   labels: optional(strings),
   due: optional(nullable(text)),
+  parent: optional(nullable(text)),
+  blockedBy: optional(strings),
+  planned: optional(nullable(text)),
+  repeat: optional(nullable(text)),
+  estimate: optional(nullable(number)),
   rank: optional(text),
   body: optional(text),
 };
@@ -67,6 +72,8 @@ const projectFields = {
   target: optional(nullable(text)),
   icon: optional(text),
   workflow: optional(workflow),
+  review: optional(nullable(text)),
+  reviewed: optional(nullable(text)),
   body: optional(text),
 };
 const preferences = Object.fromEntries(
@@ -349,6 +356,8 @@ const commands: Record<string, Record<string, Rule>> = {
       done: optional(boolean),
       due: optional(nullable(text)),
       priority: optional(nullable(text)),
+      repeat: optional(nullable(text)),
+      undo: optional(object({ raw: text, next: text })),
     }),
   },
   calendar_events: { ...vault, from: text, to: text },
@@ -423,6 +432,14 @@ const commands: Record<string, Record<string, Rule>> = {
   add_issue_comment: { ...entity, body: text },
   update_issue_comment: { ...entity, commentId: text, body: text },
   delete_issue_comment: { ...entity, commentId: text },
+  issue_activity: entity,
+  release_issue: entity,
+  answer_issue: {
+    ...entity,
+    action: (value) =>
+      ["answer", "approve", "changes"].includes(value as string),
+    text: optional(text),
+  },
   list_projects: vault,
   get_project: entity,
   create_project: { ...vault, ...projectFields, name: text },

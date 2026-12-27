@@ -1,0 +1,94 @@
+import fs from "node:fs";
+import path from "node:path";
+import { TASKS_DIR } from "../../../shared/task-paths";
+import { resolveInVault } from "../path";
+import type { IssueChange, TaskIssue } from "./types";
+
+const ACTIVITY_DIR = `${TASKS_DIR}/activity`;
+const MOST_SHOWN = 200;
+
+const FIELDS = [
+  "title",
+  "status",
+  "priority",
+  "project",
+  "labels",
+  "due",
+  "planned",
+  "parent",
+  "blockedBy",
+  "repeat",
+  "estimate",
+  "claimedBy",
+] as const satisfies readonly (keyof TaskIssue)[];
+
+function activityPath(root: string, id: string): string {
+  const name = id.replace(/[^\p{L}\p{N}#_-]/gu, "_");
+  return resolveInVault(root, `${ACTIVITY_DIR}/${name}.jsonl`);
+}
+
+/** Adds lines to the history. A failure never stops the change itself. */
+export function recordChanges(
+  root: string,
+  id: string,
+  changes: readonly Omit<IssueChange, "at" | "by">[],
+  by?: string,
+  at = new Date().toISOString(),
+): void {
+  if (!changes.length) return;
+  try {
+    const file = activityPath(root, id);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.appendFileSync(
+      file,
+      changes
+        .map(
+          (change) =>
+            `${JSON.stringify({ at, ...(by ? { by } : {}), ...change })}\n`,
+        )
+        .join(""),
+    );
+  } catch (error) {
+    console.warn("The history of an issue could not be written", error);
+  }
+}
+
+/** Which of the shown fields are different after a change. */
+export function changedFields(before: TaskIssue, after: TaskIssue) {
+  return FIELDS.flatMap((field) => {
+    const [from, to] = [before[field], after[field]];
+    // An empty list and no list are the same.
+    const same = (value: unknown) =>
+      JSON.stringify(
+        value === undefined || (Array.isArray(value) && !value.length)
+          ? null
+          : value,
+      );
+    return same(from) === same(to) ? [] : [{ field, from, to }];
+  });
+}
+
+/** The history of an issue, oldest first. Lines that are damaged are left out. */
+export function readActivity(root: string, id: string): IssueChange[] {
+  let source: string;
+  try {
+    source = fs.readFileSync(activityPath(root, id), "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw error;
+  }
+  return source
+    .split("\n")
+    .flatMap((line) => {
+      try {
+        const change = JSON.parse(line) as IssueChange;
+        return typeof change?.at === "string" &&
+          typeof change.field === "string"
+          ? [change]
+          : [];
+      } catch {
+        return [];
+      }
+    })
+    .slice(-MOST_SHOWN);
+}

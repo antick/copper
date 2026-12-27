@@ -11,6 +11,7 @@ import {
   lineFenceRole,
 } from "@/features/editor/extensions/fence-blocks";
 import { frontmatterEnd } from "@/features/editor/extensions/live-preview-decorations";
+import { finishTodo } from "../../../../shared/note-todos";
 
 class CheckboxWidget extends WidgetType {
   constructor(
@@ -34,9 +35,12 @@ class CheckboxWidget extends WidgetType {
       if (view.state.readOnly) return;
       const pos = view.posAtDOM(input);
       const line = view.state.doc.lineAt(pos);
+      const { next: again, done } = finishTodo(line.text);
       const next = this.checked
         ? line.text.replace("[x]", "[ ]").replace("[X]", "[ ]")
-        : line.text.replace("[ ]", "[x]");
+        : again
+          ? `${again}\n${done}`
+          : line.text.replace("[ ]", "[x]");
       view.dispatch({
         changes: { from: line.from, to: line.to, insert: next },
       });

@@ -2,6 +2,15 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { isJournalSourcePath } from "../../../shared/journal";
+import { fenceTracker } from "../../../shared/markdown-code";
+import { isDay } from "../../../shared/note-todos";
+import {
+  addDays,
+  daysBetween,
+  nextRepeat,
+  parseRepeat,
+  repeatText,
+} from "../../../shared/repeat";
 import {
   compareTaskOrder,
   firstRank,
@@ -18,6 +27,7 @@ import {
   writeFrontmatter,
 } from "../markdown/frontmatter";
 import { toPosix } from "../path";
+import { changedFields, recordChanges } from "./activity";
 import {
   activeTaskArchivePatterns,
   isArchivedTaskSourcePath,
@@ -38,11 +48,17 @@ import {
   asOptionalString,
   asStringList,
   asTaskComments,
+  type ExtrasChange,
   fileStemTitle,
   headingTitle,
+  type IssueExtras,
+  readExtras,
   replaceHeading,
+  writeExtras,
 } from "./fields";
 import { allocateIssueId, slugifyTitle } from "./ids";
+import { checkIssueLinks } from "./issue-links";
+import { isFinished } from "./issue-status";
 import { migrateTaskStorage } from "./storage";
 import { discoverTaskIdentities } from "./task-discovery";
 import { fallbackTaskId } from "./task-identity";
@@ -104,6 +120,7 @@ function issueFromParsed(relative: string, parsed: Frontmatter): TaskIssue {
         : firstRank(),
     created: asOptionalString(parsed.values[FRONTMATTER_KEYS.created]) ?? "",
     updated: asOptionalString(parsed.values[FRONTMATTER_KEYS.updated]) ?? "",
+    ...readExtras(parsed.values),
     comments: asTaskComments(parsed.values[FRONTMATTER_KEYS.comments]),
     body: parsed.body,
   };
@@ -111,10 +128,11 @@ function issueFromParsed(relative: string, parsed: Frontmatter): TaskIssue {
 
 function writeIssueValues(
   values: Record<string, unknown>,
-  issue: Omit<TaskIssue, "path" | "body" | "title"> & { title?: string },
+  issue: Omit<TaskIssue, "path" | "body" | "title" | keyof IssueExtras> &
+    ExtrasChange & { title?: string },
 ): Record<string, unknown> {
   return {
-    ...values,
+    ...writeExtras(values, issue),
     [FRONTMATTER_KEYS.type]: TYPE_ISSUE,
     [FRONTMATTER_KEYS.id]: issue.id,
     [FRONTMATTER_KEYS.status]: issue.status,
@@ -146,9 +164,9 @@ export function listIssues(
   try {
     const archivePatterns = activeTaskArchivePatterns();
     const sql = options.includeArchived
-      ? `SELECT path, id, status, priority, project_id, due, rank, title, created, updated
+      ? `SELECT path, id, status, priority, project_id, due, rank, title, created, updated, extra
          FROM tasks WHERE kind = ? ORDER BY rank ASC, id ASC`
-      : `SELECT path, id, status, priority, project_id, due, rank, title, created, updated
+      : `SELECT path, id, status, priority, project_id, due, rank, title, created, updated, extra
          FROM tasks
          WHERE kind = ? AND path NOT LIKE ? AND path NOT LIKE ?
          ORDER BY rank ASC, id ASC`;
@@ -168,6 +186,7 @@ export function listIssues(
       title: string;
       created: string | null;
       updated: string | null;
+      extra: string | null;
     }>;
     return rows
       .filter(
@@ -185,6 +204,7 @@ export function listIssues(
         rank: row.rank,
         created: row.created ?? "",
         updated: row.updated ?? "",
+        ...(row.extra ? (JSON.parse(row.extra) as IssueExtras) : {}),
       }));
   } finally {
     db.close();
@@ -209,18 +229,57 @@ export function createIssue(
   dbPath: string,
   input: CreateIssueInput,
   issueIdPrefix?: string,
+  by?: string,
 ): TaskIssue {
   return withCreationLock(dbPath, () =>
-    addIssue(root, dbPath, input, issueIdPrefix),
+    addIssue(root, dbPath, input, issueIdPrefix, by),
   );
 }
+
+/** Values from a form or another program, before they reach a file. */
+function checkExtras(
+  input: Pick<UpdateIssueInput, keyof ExtrasChange & keyof UpdateIssueInput>,
+) {
+  if (input.planned && !isDay(input.planned))
+    throw CopperError.invalid("The planned day looks like 2026-12-31");
+  if (input.repeat && !parseRepeat(input.repeat))
+    throw CopperError.invalid(
+      `Copper does not know the repeat “${input.repeat}”. Try “every 2 weeks”.`,
+    );
+  if (
+    input.estimate != null &&
+    !(
+      Number.isInteger(input.estimate) &&
+      input.estimate > 0 &&
+      input.estimate <= 1440
+    )
+  )
+    throw CopperError.invalid("The estimate is 1 to 1440 minutes");
+}
+
+/** The fields of a change that most issues do not have. */
+const extrasOf = ({
+  parent,
+  blockedBy,
+  planned,
+  repeat,
+  estimate,
+}: UpdateIssueInput): ExtrasChange => ({
+  parent,
+  blockedBy,
+  planned,
+  repeat,
+  estimate,
+});
 
 function addIssue(
   root: string,
   dbPath: string,
   input: CreateIssueInput,
   issueIdPrefix?: string,
+  by?: string,
 ): TaskIssue {
+  checkExtras(input);
   const source = input.journalSource;
   if (source !== undefined) {
     const [path, hash, extra] = source.split("@");
@@ -247,6 +306,7 @@ function addIssue(
     }
   }
   const id = allocateIssueId(root, issueIdPrefix, tasks);
+  checkIssueLinks(dbPath, id, input);
   const title = input.title.trim() || "Untitled";
   const created = nowIso();
   const status = input.status ?? DEFAULT_ISSUE_STATUS;
@@ -282,12 +342,14 @@ function addIssue(
           rank,
           created,
           updated: created,
+          ...extrasOf(input),
         }),
       };
       const contents = writeFrontmatter(parsed, "");
       const createdPath = createFile(root, relative, contents);
       creations.push(snapshotTaskCreation(createdPath, contents));
       indexFilePath(dbPath, root, createdPath);
+      recordChanges(root, id, [{ field: "created" }], by);
       return readIssueAt(root, createdPath);
     },
     creations,
@@ -298,13 +360,15 @@ function updateIssueInternal(
   root: string,
   dbPath: string,
   id: string,
-  input: UpdateIssueInput,
+  input: UpdateIssueInput & ExtrasChange,
   onWrite?: (snapshot: TaskWriteSnapshot) => void,
+  by?: string,
 ): TaskIssue {
   const relative = findIssuePath(root, id);
   const [source, revision] = readFile(root, relative);
   const parsed = parseFrontmatter(source);
   const current = issueFromParsed(relative, parsed);
+  checkIssueLinks(dbPath, current.id, input, current);
   const title = input.title?.trim() ?? current.title;
   const body =
     input.body !== undefined
@@ -324,6 +388,10 @@ function updateIssueInternal(
     rank: input.rank ?? current.rank,
     created: current.created || nowIso(),
     updated: nowIso(),
+    ...extrasOf(input),
+    claimedBy: input.claimedBy,
+    claimedAt: input.claimedAt,
+    waiting: input.waiting,
   });
   const next = writeFrontmatter(
     { ...parsed, values: nextValues, body },
@@ -335,16 +403,146 @@ function updateIssueInternal(
   }
   // A caller that follows the writes takes them back after an error.
   (onWrite ? indexFilePath : indexSavedFile)(dbPath, root, relative);
-  return getIssue(root, id);
+  const changed = getIssue(root, id);
+  recordChanges(root, current.id, changedFields(current, changed), by);
+  return changed;
+}
+
+/** The text of an issue for its next round: nothing is ticked. */
+function freshBody(body: string): string {
+  const inFence = fenceTracker();
+  return body
+    .replace(/^\s*#\s+[^\r\n]+(?:\r?\n)*/, "")
+    .split("\n")
+    .map((line) =>
+      inFence(line)
+        ? line
+        : line.replace(
+            /^((?:[ \t]|>)*(?:[-*+]|\d{1,9}[.)])[ \t]+\[)[xX](\][ \t])/,
+            "$1 $2",
+          ),
+    )
+    .join("\n");
+}
+
+/** Adds the issue after this one. The dates keep their distance. */
+function addNextIssue(
+  root: string,
+  dbPath: string,
+  done: TaskIssue,
+  issueIdPrefix?: string,
+  by?: string,
+): TaskIssue | undefined {
+  const rule = parseRepeat(done.repeat);
+  if (!rule) return;
+  const anchor = done.due ?? done.planned ?? null;
+  const next = nextRepeat(rule, anchor && isDay(anchor) ? anchor : null);
+  const plannedBefore =
+    done.planned && done.due && isDay(done.due)
+      ? daysBetween(done.due, done.planned)
+      : 0;
+  return addIssue(
+    root,
+    dbPath,
+    {
+      title: done.title,
+      project: done.project,
+      priority: done.priority,
+      labels: done.labels,
+      due: done.due || !done.planned ? next.day : null,
+      planned: done.planned ? addDays(next.day, plannedBefore) : null,
+      parent: done.parent,
+      estimate: done.estimate,
+      repeat: repeatText(next.rule),
+      body: freshBody(done.body ?? ""),
+    },
+    issueIdPrefix ?? done.id.replace(/-?\d+$/, ""),
+    by,
+  );
+}
+
+/**
+ * Work that ends here is no longer claimed or waiting. A repeat goes on in a
+ * new issue, and leaves this one so that it can never add a second.
+ */
+function finishing(
+  dbPath: string,
+  before: TaskIssue,
+  input: UpdateIssueInput,
+): (UpdateIssueInput & ExtrasChange) | undefined {
+  if (input.status === undefined) return;
+  const after = {
+    status: input.status,
+    project: input.project === undefined ? before.project : input.project,
+  };
+  if (isFinished(dbPath, before) || !isFinished(dbPath, after)) return;
+  const repeats =
+    after.status !== "canceled" && isFinished(dbPath, after, "completed");
+  return {
+    claimedBy: null,
+    claimedAt: null,
+    waiting: null,
+    ...(repeats && parseRepeat(input.repeat ?? before.repeat)
+      ? { repeat: null }
+      : {}),
+  };
 }
 
 export function updateIssue(
   root: string,
   dbPath: string,
   id: string,
-  input: UpdateIssueInput,
+  input: UpdateIssueInput & ExtrasChange,
+  by?: string,
 ): TaskIssue {
-  return updateIssueInternal(root, dbPath, id, input);
+  checkExtras(input);
+  const before = getIssue(root, id);
+  const end = finishing(dbPath, before, input);
+  if (end?.repeat !== null)
+    return updateIssueInternal(
+      root,
+      dbPath,
+      id,
+      { ...input, ...end },
+      undefined,
+      by,
+    );
+  return withCreationLock(dbPath, () => {
+    const writes: TaskWriteSnapshot[] = [];
+    try {
+      const done = updateIssueInternal(
+        root,
+        dbPath,
+        id,
+        { ...input, ...end },
+        (snapshot) => writes.push(snapshot),
+        by,
+      );
+      return withNext(
+        root,
+        dbPath,
+        { ...done, repeat: input.repeat ?? before.repeat },
+        by,
+      );
+    } catch (error) {
+      rollbackTaskWrites(root, dbPath, writes);
+      throw error;
+    }
+  });
+}
+
+/** `done` still names its repeat here, although the file no longer does. */
+function withNext(
+  root: string,
+  dbPath: string,
+  done: TaskIssue,
+  by?: string,
+): TaskIssue {
+  const next = addNextIssue(root, dbPath, done, undefined, by);
+  const { repeat: _repeat, ...rest } = done;
+  return next
+    ? { ...rest, next: { id: next.id, due: next.due, planned: next.planned } }
+    : rest;
 }
 
 export function updateIssueForTransaction(
@@ -393,6 +591,7 @@ export function addIssueComment(
   dbPath: string,
   id: string,
   body: string,
+  by?: string,
 ): TaskIssue {
   const commentBodyValue = commentBody(body);
   return mutateIssueComments(root, dbPath, id, (comments, updated) => [
@@ -400,6 +599,7 @@ export function addIssueComment(
     {
       id: randomUUID(),
       body: commentBodyValue,
+      ...(by ? { by } : {}),
       created: updated,
       updated,
     },
@@ -455,6 +655,8 @@ export function moveIssue(
     throw CopperError.notFound(`Issue ${id} was not found`);
   }
   const status = input.status ?? current.status;
+  const before = getIssue(root, id);
+  const end = finishing(dbPath, before, input);
   const column = issues
     .filter(
       (issue) =>
@@ -466,8 +668,20 @@ export function moveIssue(
     dbPath,
     column,
     issueInsertionIndex(column, input),
-    (rank, onWrite) =>
-      updateIssueInternal(root, dbPath, id, { status, rank }, onWrite),
+    (rank, onWrite) => {
+      const moved = updateIssueInternal(
+        root,
+        dbPath,
+        id,
+        { status, rank, ...end },
+        onWrite,
+      );
+      return end?.repeat === null
+        ? withCreationLock(dbPath, () =>
+            withNext(root, dbPath, { ...moved, repeat: before.repeat }),
+          )
+        : moved;
+    },
   );
 }
 
