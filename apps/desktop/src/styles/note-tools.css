@@ -605,9 +605,26 @@ button.copper-source-reference {
   .copper-side-preview,
   .copper-margin-notes,
   .copper-match-preview,
-  .copper-file-peek
+  .copper-file-peek,
+  .copper-search-page article > *,
+  .copper-passage,
+  .copper-passage-note,
+  .copper-note-check li,
+  .copper-combined > nav li span,
+  .copper-combined-page h2
 ) {
   filter: blur(5px);
+}
+[data-private]
+  :is(
+    .copper-search-page article > *,
+    .copper-passage,
+    .copper-passage-note,
+    .copper-note-check li,
+    .copper-combined > nav li span,
+    .copper-combined-page h2
+  ):hover {
+  filter: none;
 }
 [data-private]
   :is(.copper-note-row, .copper-tree-row):is(:hover, :focus-visible)

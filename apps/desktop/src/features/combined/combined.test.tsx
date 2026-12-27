@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -77,6 +78,24 @@ it("shows the listed notes as one page, and the list on request", async () => {
   );
   fireEvent.click(screen.getByRole("button", { name: "List" }));
   expect(screen.getByText("Plain editor")).toBeVisible();
+});
+
+it("blurs the names on the page in private mode", async () => {
+  const sheet = document.createElement("style");
+  sheet.textContent = fs.readFileSync("src/styles/note-tools.css", "utf8");
+  document.head.append(sheet);
+  try {
+    show();
+    const names = await screen.findAllByText("Start");
+    expect(names).toHaveLength(2);
+    const filters = () => names.map((name) => getComputedStyle(name).filter);
+    expect(filters().join()).not.toContain("blur");
+    document.documentElement.setAttribute("data-private", "");
+    expect(filters()).toEqual(["blur(5px)", "blur(5px)"]);
+  } finally {
+    document.documentElement.removeAttribute("data-private");
+    sheet.remove();
+  }
 });
 
 it("leaves other notes alone", async () => {
