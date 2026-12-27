@@ -76,6 +76,43 @@ const withoutCode = (text: string) =>
     " ".repeat(all.length),
   );
 
+/**
+ * Marks such as `** bold **`. Marks that format text are taken in pairs first,
+ * so the space between two of them is not mistaken for one inside.
+ */
+function spacedMarks(text: string) {
+  const found: { from: number; to: number; mark: string }[] = [];
+  for (const mark of ["**", "~~", "=="]) {
+    const sign = mark[0] === "*" ? "\\*" : mark[0];
+    const places = [
+      ...text.matchAll(new RegExp(`(?<!${sign})${sign}{2}(?!${sign})`, "g")),
+    ].map(({ index }) => index);
+    const opens = (at: number) => /\S/.test(text[at + 2] ?? "");
+    const closes = (at: number) => /\S/.test(text[at - 1] ?? "");
+    for (let index = 0; index < places.length - 1; index += 1) {
+      const from = places[index];
+      if (opens(from)) {
+        const end = places.findIndex(
+          (at, other) => other > index && closes(at),
+        );
+        if (end > 0) index = end;
+        continue;
+      }
+      const to = places[index + 1];
+      const inner = text.slice(from + 2, to);
+      if (
+        !/^\s+[^*~=]*[^*~=\s]\s+$/.test(inner) ||
+        // The second mark starts formatted text of its own.
+        /[\p{L}\p{N}]/u.test(text[to + 2] ?? "")
+      )
+        continue;
+      found.push({ from, to: to + 2, mark });
+      index += 1;
+    }
+  }
+  return found;
+}
+
 export function checkNote(source: string): NoteProblem[] {
   const { lines, problems } = readLines(source);
   const add = (
@@ -152,13 +189,13 @@ export function checkNote(source: string): NoteProblem[] {
           "The brackets of this link are the wrong way round.",
           `[${match[1]}](${match[2]})`,
         );
-    for (const match of text.matchAll(/(\*\*|~~|==)\s+([^*~=\n]+?)\s+\1/g))
+    for (const { from, to, mark } of spacedMarks(text))
       add(
         line,
-        match.index,
-        match[0].length,
+        from,
+        to - from,
         "Marks with spaces inside do not format the text.",
-        `${match[1]}${line.text.substr(match.index + match[1].length, match[0].length - match[1].length * 2).trim()}${match[1]}`,
+        `${mark}${line.text.slice(from + mark.length, to - mark.length).trim()}${mark}`,
       );
     const links = new RegExp(
       String.raw`(!?)\[([^\]]*)\]\((${LINK_DESTINATION})?(?:\s+"[^"]*")?\)`,

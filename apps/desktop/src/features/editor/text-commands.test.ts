@@ -1,3 +1,8 @@
+import {
+  deleteCharBackward,
+  deleteCharForward,
+  deleteGroupBackward,
+} from "@codemirror/commands";
 import { foldedRanges } from "@codemirror/language";
 import type { EditorView } from "@codemirror/view";
 import { afterEach, describe, expect, it } from "vitest";
@@ -186,6 +191,26 @@ describe("parts of a note", () => {
     view.dispatch({ selection: { anchor: view.state.doc.length } });
     expect(range()).toBeNull();
     expect(view.state.selection.main.head).toBe(view.state.doc.length);
+  });
+  it("leaves hidden text alone when something is deleted at the edges", () => {
+    const start = () => range()?.from ?? 0;
+    edit(NOTE.replace("inside", "ins|ide"));
+    zoomIn(view);
+    view.dispatch({ selection: { anchor: start() } });
+    deleteCharBackward(view);
+    deleteGroupBackward(view);
+    view.dispatch({ selection: { anchor: range()?.to ?? 0 } });
+    deleteCharForward(view);
+    expect(view.state.doc.toString()).toBe(NOTE);
+    // A block takes the blank lines below it, but only those on screen.
+    deleteBlock(view);
+    expect(view.state.doc.toString()).toBe(NOTE.replace("inside", ""));
+    deleteCharBackward(view);
+    expect(view.state.doc.toString()).toBe(NOTE.replace("\ninside", ""));
+    showWholeNote(view);
+    view.dispatch({ selection: { anchor: 4 } });
+    deleteCharBackward(view);
+    expect(view.state.doc.toString()).toMatch(/^# A\nstart/);
   });
   it("folds by level and remembers the folds of a note", async () => {
     const folds = () => {

@@ -24,7 +24,7 @@ describe("note check", () => {
   it("finds nothing wrong with ordinary text", () => {
     expect(
       checkNote(
-        "---\ntitle: a [b]()\n---\n\n# A\n\n## B\n\n- [ ] do\n- [x] done\n- a [link](https://a.b) and [^1]\n\n[^1]: text\n\n```js\n- []\n[[x]]\n```\n\n$$\n** a **\n$$\n\n`[]()` a ** b ** c? 2 * 3 * 4\n\n| a | b |\n| - | - |\n| 1 |\n".replace(
+        "---\ntitle: a [b]()\n---\n\n# A\n\n## B\n\n- [ ] do\n- [x] done\n- a [link](https://a.b) and [^1]\n\n[^1]: text\n\n```js\n- []\n[[x]]\n```\n\n$$\n** a **\n$$\n\n`[]()` **x** and **y**, ~~x~~ or ~~y~~, ==x== or ==y== a ** b ** c? 2 * 3 * 4\n\n| a | b |\n| - | - |\n| 1 |\n".replace(
           "a ** b ** c? ",
           "",
         ),

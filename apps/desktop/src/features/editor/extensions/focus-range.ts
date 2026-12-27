@@ -5,6 +5,7 @@ import {
   type Extension,
   StateEffect,
   StateField,
+  type Text,
 } from "@codemirror/state";
 import {
   Decoration,
@@ -90,6 +91,38 @@ const staysInside = EditorState.transactionFilter.of((transaction) => {
       sequential: true,
     },
   ];
+});
+
+/**
+ * Deleting and moving lines can reach past the part on screen. Nobody sees
+ * that text change, so it stays. Moving a section away takes all of it.
+ */
+const keepsHidden = EditorState.transactionFilter.of((transaction) => {
+  const range = transaction.startState.field(focusRange, false);
+  if (!range || !transaction.docChanged) return transaction;
+  const deletes =
+    transaction.isUserEvent("delete") &&
+    !transaction.isUserEvent("delete.move");
+  if (!deletes && !transaction.isUserEvent("move")) return transaction;
+  const { from: first, to: last } = range;
+  const kept: { from: number; to: number; insert: Text }[] = [];
+  let reaches = false;
+  transaction.changes.iterChanges((from, to, _from, _to, insert) => {
+    if (from < first || to > last) reaches = true;
+    const start = Math.max(first, from);
+    const end = Math.min(last, to);
+    if (start < end || (start === end && from === to))
+      kept.push({ from: start, to: end, insert });
+  });
+  if (!reaches) return transaction;
+  if (!deletes || !kept.length) return [];
+  const changes = transaction.startState.changes(kept);
+  return {
+    changes,
+    selection: transaction.startState.selection.map(changes),
+    scrollIntoView: true,
+    userEvent: "delete",
+  };
 });
 
 function show(view: EditorView, range: FocusRange | null) {
@@ -223,4 +256,9 @@ const theme = EditorView.baseTheme({
   },
 });
 
-export const partOfNote: Extension = [focusRange, staysInside, theme];
+export const partOfNote: Extension = [
+  focusRange,
+  staysInside,
+  keepsHidden,
+  theme,
+];
