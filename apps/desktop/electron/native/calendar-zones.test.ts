@@ -109,6 +109,54 @@ describe("zones that a file describes", () => {
   });
 });
 
+describe("series whose time stays", () => {
+  const change = (source: string, next: Partial<EventDraft>) => {
+    const [event] = eventsBetween(source, "a.ics", "2027-01-01", "2027-12-31");
+    if (!event) throw new Error("no event");
+    return changeEvent(source, event, { ...event, ...next }, false);
+  };
+  const all = (source: string) => starts(source, "2027-01-01", "2027-12-31");
+  const utc = `BEGIN:VCALENDAR
+BEGIN:VEVENT
+UID:a
+SUMMARY:Call
+DTSTART:20270315T150000Z
+DTEND:20270315T160000Z
+RRULE:FREQ=WEEKLY;COUNT=4
+EXDATE:20270322T150000Z
+END:VEVENT
+END:VCALENDAR
+`;
+
+  it("keeps UTC until the user sets another time", () => {
+    vi.stubEnv("TZ", "Europe/Berlin");
+    const before = ["2027-03-15T16:00", "2027-03-29T17:00", "2027-04-05T17:00"];
+    expect(all(utc)).toEqual(before);
+    expect(all(change(utc, { title: "Talk", remind: 5 }))).toEqual(before);
+    expect(all(change(utc, { end: "2027-03-15T18:00" }))).toEqual(before);
+    expect(
+      all(change(utc, { start: "2027-03-15T18:00", end: "2027-03-15T19:00" })),
+    ).toEqual(["2027-03-15T18:00", "2027-03-29T18:00", "2027-04-05T18:00"]);
+  });
+
+  it("leaves the times in the file as they are written", () => {
+    const odd = file("Nobody Knows", "20270315", "RRULE:FREQ=WEEKLY;COUNT=2\n");
+    expect(change(odd, { title: "Talk" })).toContain(
+      "DTSTART;TZID=Nobody Knows:20270315T090000",
+    );
+  });
+
+  it("uses the own zone for a single event that starts to repeat", () => {
+    vi.stubEnv("TZ", "Europe/Berlin");
+    const once = utc.replace(/RRULE.*\n|EXDATE.*\n/g, "");
+    expect(all(change(once, { repeat: "FREQ=WEEKLY;COUNT=3" }))).toEqual([
+      "2027-03-15T16:00",
+      "2027-03-22T16:00",
+      "2027-03-29T16:00",
+    ]);
+  });
+});
+
 describe("zones that Copper writes", () => {
   it.each([
     "America/New_York",

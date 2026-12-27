@@ -779,8 +779,13 @@ export function changeEvent(
   const hasDates = extraDates(series).length > 0;
   /** Only the end of a rule ends a series. One of single dates has none. */
   const goesOn = shifted !== null || (oldRule === null && hasDates);
+  const wasSeries = oldRule !== null || hasDates;
+  const sameStart = sameKind && start === firstTime;
   const zone = goesOn
-    ? began.whole || began.zone === UTC || began.zone?.unknown
+    ? began.whole ||
+      began.zone?.unknown ||
+      // Moving a series in UTC to a zone changes its times after a clock change.
+      (began.zone === UTC && !(wasSeries && sameStart))
       ? localZone()
       : began.zone
     : undefined;
@@ -794,6 +799,13 @@ export function changeEvent(
     whole,
   );
   if (rule !== oldRule && !hasDates) assertHappens(rule, begins);
+  const length = lengthOf(series, began);
+  /** Times that did not change stay as the file has them, with their zone. */
+  const sameTimes =
+    sameStart &&
+    wasSeries === goesOn &&
+    minutesBetween(start, end) ===
+      Math.max(0, whole ? length - DAY_MS : length) / 60_000;
   const shift = (property: Property, block: Block) => {
     const times = property.value.split(",").flatMap((value) => {
       const moment = readMoment(startOf(value), property.params, block.zones);
@@ -813,6 +825,7 @@ export function changeEvent(
   };
   const changes = blocks.map((block): readonly [Block, string[]] => {
     const id = first(block, "RECURRENCE-ID");
+    if (id && sameStart) return [block, lines.slice(block.from, block.to + 1)];
     if (id)
       return [
         block,
@@ -832,6 +845,12 @@ export function changeEvent(
           : null,
       };
     };
+    const {
+      DTSTART: _start,
+      DTEND: _end,
+      DURATION: _length,
+      ...words
+    } = linesFor({ ...draft, start, end }, zone);
     return [
       block,
       rewrite(
@@ -839,10 +858,11 @@ export function changeEvent(
         block,
         {
           ...stampFields(block, now),
-          ...linesFor({ ...draft, start, end }, zone),
+          ...(sameTimes ? words : linesFor({ ...draft, start, end }, zone)),
           RRULE: rule ? `RRULE:${rule}` : null,
-          ...dates("EXDATE"),
-          ...dates("RDATE"),
+          ...(sameStart && goesOn
+            ? {}
+            : { ...dates("EXDATE"), ...dates("RDATE") }),
         },
         remindFor(block),
       ),
