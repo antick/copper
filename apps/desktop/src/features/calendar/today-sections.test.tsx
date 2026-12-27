@@ -4,6 +4,7 @@ import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { registerCommand } from "@/app/commands/registry";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import type { CalendarItem } from "@/features/calendar/items";
 import { TodayPage } from "@/features/calendar/today-page";
 import { TODAY_SECTIONS } from "@/features/calendar/today-sections";
 import { validateInvocation } from "@/lib/copper/command-contract";
@@ -81,10 +82,12 @@ describe("Today", () => {
   let issues: object[] = [];
   let projects: object[] = [];
   const onOpenIssue = vi.fn();
+  let items: CalendarItem[] = [];
   beforeEach(() => {
     vi.clearAllMocks();
     notes = [];
     issues = [];
+    items = [];
     projects = [];
     window.copperDesktop = {
       on: () => () => undefined,
@@ -105,7 +108,7 @@ describe("Today", () => {
       <TodayPage
         vaultId="v"
         today="2026-12-28"
-        items={[]}
+        items={items}
         recent={[]}
         layout={layout}
         onLayout={(next) => {
@@ -186,6 +189,23 @@ describe("Today", () => {
     expect(titles()).not.toContain("To review");
   });
 
+  it("shows planned work that no other section shows", async () => {
+    issues = [
+      {
+        id: "A-1",
+        title: "Due too",
+        status: "todo",
+        project: null,
+        due: "2026-12-28",
+        planned: "2026-12-28",
+      },
+    ];
+    // Issues are off in the calendar, so Due does not have it.
+    show();
+    const planned = await screen.findByRole("region", { name: "Planned" });
+    expect(planned).toHaveTextContent("Due too");
+  });
+
   it("shows planned work, questions and projects that need the user", async () => {
     const issue = (id: string, more: object) => ({
       id,
@@ -206,6 +226,16 @@ describe("Today", () => {
         waiting: { kind: "question", text: "Which?", at: "" },
       }),
     ];
+    items = [
+      {
+        kind: "issue",
+        key: "A-5",
+        title: "Issue A-5",
+        start: "2026-12-28",
+        end: "2026-12-28",
+        issue: { id: "A-5" },
+      },
+    ] as unknown as CalendarItem[];
     const project = { status: "started", labels: [], review: "every week" };
     projects = [
       { ...project, id: "p1", title: "Garden", reviewed: "2026-12-01" },

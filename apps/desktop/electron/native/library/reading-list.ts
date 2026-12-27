@@ -45,6 +45,12 @@ export function readingItems(
       pages: number | null;
     }[];
     const byPath = new Map(pdfs.map((pdf) => [pdf.path, pdf]));
+    /** Names that only one PDF has. */
+    const byName = new Map<string, (typeof pdfs)[number] | undefined>();
+    for (const pdf of pdfs) {
+      const name = nameOf(pdf.path);
+      byName.set(name, byName.has(name) ? undefined : pdf);
+    }
     const taken = new Set<string>();
     const body = db.prepare("SELECT body FROM note_texts WHERE id = ?").pluck();
     return rows.flatMap((row): ReadingItem[] => {
@@ -71,11 +77,7 @@ export function readingItems(
       }
       const source = String(values.source ?? "");
       // Another program can have moved the PDF. Its reader repairs the note.
-      const sameName = pdfs.filter(
-        (one) => nameOf(one.path) === nameOf(source),
-      );
-      const pdf =
-        byPath.get(source) ?? (sameName.length === 1 ? sameName[0] : undefined);
+      const pdf = byPath.get(source) ?? byName.get(nameOf(source));
       if (!pdf || taken.has(pdf.path)) return [];
       taken.add(pdf.path);
       return [

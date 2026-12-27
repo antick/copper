@@ -544,6 +544,8 @@ export async function handleCommand(
     case "reading_list":
       return readingItems(dbPath(str("vaultId")), hiddenFolders());
     case "rebuild_vault_index":
+      // The new index has none of the pages that were read so far.
+      stopPdfTexts();
       return thenReadPdfs(
         str("vaultId"),
         rebuildIndex(dbPath(str("vaultId")), vaultRoot(str("vaultId"))),
@@ -578,8 +580,9 @@ export async function handleCommand(
         ...searchOptions(args),
         archive: str("folder") === "Archive",
       });
-    case "search_passages":
-      return searchPassages(
+    case "search_passages": {
+      let leftOut = false;
+      const hits = await searchPassages(
         dbPath(str("vaultId")),
         str("query"),
         {
@@ -590,7 +593,12 @@ export async function handleCommand(
           any: args.any === true,
         },
         searchOptions(args),
+        () => {
+          leftOut = true;
+        },
       );
+      return { hits, leftOut };
+    }
     case "load_vault_assistant":
       return readVaultAssistant(vaultRoot(str("vaultId")));
     case "save_vault_assistant":

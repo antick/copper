@@ -48,13 +48,17 @@ function otherForms(db: Database.Database, word: string): string[] {
   const stem = wordStem(own);
   if (!/^[a-z]{4,}$/.test(own)) return [];
   const start = stem.slice(0, Math.max(3, stem.length - 1));
-  const terms = db
-    .prepare(
-      "SELECT term FROM fts_words WHERE term >= ? AND term < ? LIMIT 3000",
-    )
-    .pluck()
-    .all(start, `${start}\u{10FFFF}`) as string[];
-  return terms.filter(
+  // Words of notes and of PDFs.
+  const terms = ["fts_words", "fts_pdf_words"].flatMap(
+    (table) =>
+      db
+        .prepare(
+          `SELECT term FROM ${table} WHERE term >= ? AND term < ? LIMIT 3000`,
+        )
+        .pluck()
+        .all(start, `${start}\u{10FFFF}`) as string[],
+  );
+  return [...new Set(terms)].filter(
     (term) => !term.startsWith(own) && wordStem(term) === stem,
   );
 }

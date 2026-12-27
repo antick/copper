@@ -52,7 +52,8 @@ rely on Claude Code, use an Anthropic API key.
   text or the entries in view. Properties are left out. Suggestions also send your folder names
   and existing tags, but no names of hidden folders and none that you keep from AI. A question in a calculation sends only
   that question, the lines above it in its block and the values of the names in the note. A rewrite
-  sends only the selected text, the note's name and your instruction.
+  sends only the selected text, the note's name and your instruction. If you turn on questions in
+  **To review**, the text of each due note is sent when its card opens. This is off at first.
 - **Where it goes:** straight from your computer to the provider you chose. Copper has no server in
   between. The provider's own terms and retention apply.
 - **Keys and sign-ins** are encrypted with your system's secure storage, outside your Vaults, and

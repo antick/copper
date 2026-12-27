@@ -7,6 +7,7 @@ import {
   indexFilePath,
   indexSavedFile,
   indexVault,
+  rebuildIndex,
   removeIndexedPath,
 } from "./index/indexer";
 import { readWaitingPdfs } from "./index/pdf-index";
@@ -255,6 +256,60 @@ describe("text of PDFs", () => {
     });
     expect(kept).toBe(false);
     expect(await paths("stale")).toEqual([]);
+  });
+
+  it("adds nothing to another file when the index is built again meanwhile", async () => {
+    write("Library/other.pdf", testPdf([["other harbors"]]));
+    indexVault(db, root);
+    removeIndexedPath(db, "Library/other.pdf");
+    let once = false;
+    await readWaitingPdfs(db, root, {
+      stop: () => undefined,
+      read: async (_file, _opened, onPages) => {
+        if (once) return true;
+        once = true;
+        expect(onPages([{ page: 1, text: "early words" }])).toBe(true);
+        // The numbers of the files start again, and the first page is gone.
+        rebuildIndex(db, root);
+        expect(onPages([{ page: 2, text: "late words" }])).toBe(false);
+        return true;
+      },
+    });
+    expect(await paths("late")).toEqual([]);
+  });
+
+  it("knows forms of a word that only a PDF has", async () => {
+    write("Library/guide.pdf", testPdf([["A long study of tides"]]));
+    indexVault(db, root);
+    await read();
+    expect(await paths("studies")).toEqual(["Library/guide.pdf"]);
+  });
+
+  it("says when an exact search did not look at every PDF", async () => {
+    indexVault(db, root);
+    await read();
+    const leftOut = vi.fn();
+    await searchPassages(db, "haze", { pattern: true }, {}, leftOut);
+    expect(leftOut).not.toHaveBeenCalled();
+    const index = openIndex(db);
+    index
+      .prepare("UPDATE pdf_pages SET body = ? WHERE page = 1")
+      .run("x".repeat(20_000_001));
+    index.close();
+    await searchPassages(db, "haze", { pattern: true }, {}, leftOut);
+    expect(leftOut).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not collect listeners on the worker", async () => {
+    const warned = vi.fn();
+    process.on("warning", warned);
+    for (let count = 0; count < 12; count += 1)
+      write(`Many/${count}.pdf`, testPdf([[`word${count}`]]));
+    indexVault(db, root);
+    await read();
+    await new Promise((resolve) => setImmediate(resolve));
+    process.off("warning", warned);
+    expect(warned).not.toHaveBeenCalled();
   });
 
   it("starts a PDF again when Copper ended in the middle of it", async () => {

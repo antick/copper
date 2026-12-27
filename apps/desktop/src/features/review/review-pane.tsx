@@ -94,9 +94,20 @@ export function ReviewPane({
     if (!current || !revealed || busy.current) return;
     busy.current = true;
     try {
-      const next = await change((now) =>
-        answerReview(now, current.path, value, today),
-      );
+      let stale = false;
+      const next = await change((now) => {
+        // The answer fits the days on the buttons, not those of a newer file.
+        const held = reviewOf(now, current.path);
+        stale = held?.due !== current.due || held.days !== current.days;
+        return stale ? now : answerReview(now, current.path, value, today);
+      });
+      if (stale) {
+        showNotice({
+          text: "This note was answered somewhere else, so nothing changed here.",
+        });
+        setShown(undefined);
+        return;
+      }
       const after = reviewOf(next, current.path);
       setLast(after && { before: current, after });
       setAnswered((done) => done + 1);

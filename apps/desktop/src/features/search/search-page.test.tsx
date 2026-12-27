@@ -14,27 +14,29 @@ vi.mock("@/lib/copper", () => ({
   copper: {
     files: { read },
     search: {
-      passages: async () => [
-        {
-          path: "Library/guide.pdf",
-          title: "guide",
-          kind: "pdf",
-          snippet: "",
-          tags: [],
-          mtimeNs: 0,
-          total: 1,
-          passages: [
-            {
-              page: 8,
-              text: "hidden by haze",
-              from: 10,
-              to: 14,
-              match: "haze",
-              column: 10,
-            },
-          ],
-        },
-      ],
+      findPassages: async () => ({
+        hits: [
+          {
+            path: "Library/guide.pdf",
+            title: "guide",
+            kind: "pdf",
+            snippet: "",
+            tags: [],
+            mtimeNs: 0,
+            total: 1,
+            passages: [
+              {
+                page: 8,
+                text: "hidden by haze",
+                from: 10,
+                to: 14,
+                match: "haze",
+                column: 10,
+              },
+            ],
+          },
+        ],
+      }),
     },
   },
 }));

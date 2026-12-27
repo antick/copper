@@ -11,10 +11,16 @@ import {
   takePdfWords,
 } from "@/features/library/pdf-page-requests";
 
-const mocks = vi.hoisted(() => ({ passages: vi.fn() }));
+const mocks = vi.hoisted(() => ({ passages: vi.fn(), leftOut: false }));
 vi.mock("@/lib/copper", () => ({
   copper: {
-    search: { passages: mocks.passages, notes: async () => [] },
+    search: {
+      findPassages: async (...search: unknown[]) => ({
+        hits: await mocks.passages(...search),
+        leftOut: mocks.leftOut,
+      }),
+      notes: async () => [],
+    },
     files: { tree: async () => undefined },
     noteTodos: { list: async () => [] },
   },
@@ -180,6 +186,11 @@ describe("Vault search", () => {
       "harbors",
     ]);
     expect(takePdfWords("v", "Library/guide.pdf")).toBeUndefined();
+    expect(screen.queryByText(/not all of them were/)).toBeNull();
+    mocks.leftOut = true;
+    await user.type(screen.getByRole("textbox"), " more");
+    expect(await screen.findByText(/not all of them were/)).toBeVisible();
+    mocks.leftOut = false;
 
     await user.click(screen.getByRole("button", { name: "PDFs 1" }));
     expect(screen.queryByText("Trip")).toBeNull();

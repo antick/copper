@@ -22,7 +22,6 @@ import { togglePrivateMode } from "@/features/editor/private-mode";
 import { toggleQuietMode } from "@/features/editor/quiet-mode";
 import { requestRecording } from "@/features/editor/recording";
 import { requestNoteExport } from "@/features/export/use-note-export";
-import { isMarkdownPath } from "@/features/file-tree/file-names";
 import { showNoteHistory } from "@/features/git/note-history-dialog";
 import { READING_NAV } from "@/features/library/reading-list";
 import { toggleNoteMap } from "@/features/link-map/note-map";
@@ -47,7 +46,6 @@ import { requestApp } from "@/lib/app-requests";
 import { copper } from "@/lib/copper";
 import type { WorkspaceMode } from "@/lib/copper/settings";
 import { messageOf } from "@/lib/message-of";
-import { isTaskSourcePath } from "../../../shared/task-paths";
 
 function dispatchTaskEvent(name: string) {
   window.dispatchEvent(new Event(name));
@@ -82,7 +80,10 @@ export function useAppShellCommands({
   vaultId,
   onDailyNote,
   lock,
+  reviewPath,
 }: {
+  /** The note on screen, when it can be in review. */
+  reviewPath?: string;
   session: SessionState;
   taskTabs: TaskTabsState;
   workspaceMode: WorkspaceMode;
@@ -263,14 +264,8 @@ export function useAppShellCommands({
       ),
       registerCommand("open-review", () => onOpenPage(REVIEW_NAV)),
       registerCommand("toggle-review", () => {
-        if (
-          vaultId &&
-          workspaceMode === "notes" &&
-          session.activePath &&
-          isMarkdownPath(session.activePath) &&
-          !isTaskSourcePath(session.activePath)
-        )
-          void toggleReview(queryClient, vaultId, session.activePath);
+        if (vaultId && reviewPath)
+          void toggleReview(queryClient, vaultId, reviewPath);
       }),
       registerCommand("daily-week", () => onOpenPage(WEEK_NAV)),
       registerCommand("read-aloud", () => {

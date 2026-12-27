@@ -64,6 +64,9 @@ export function notePdf(
 interface Waiting {
   id: number;
   path: string;
+  mtime: number;
+  /** Pages that were added so far. */
+  added: number;
 }
 
 /** Opens the index for a moment, so nothing holds it while a PDF is read. */
@@ -76,15 +79,28 @@ function withIndex<T>(dbPath: string, run: (db: Database.Database) => T): T {
   }
 }
 
+/**
+ * Whether a row is still the PDF that is being read, with the pages that were
+ * added. It can change or go away, and an index that was built again has other
+ * numbers and none of the pages.
+ */
+const isStill = (db: Database.Database, { id, path, mtime, added }: Waiting) =>
+  db
+    .prepare(
+      `SELECT 1 FROM pdf_files WHERE id = ? AND path = ? AND mtime_ns = ? AND state = 'waiting'
+         AND (SELECT count(*) FROM pdf_pages WHERE file_id = pdf_files.id) = ?`,
+    )
+    .get(id, path, mtime, added) !== undefined;
+
 /** Adds pages, unless the PDF changed or went away while it was read. */
 function addPages(
   dbPath: string,
-  id: number,
+  file: Waiting,
   pages: readonly PdfPageText[],
 ): boolean {
+  const { id } = file;
   return withIndex(dbPath, (db) => {
-    if (!db.prepare("SELECT 1 FROM pdf_files WHERE id = ?").get(id))
-      return false;
+    if (!isStill(db, file)) return false;
     const page = db.prepare(
       "INSERT INTO pdf_pages (file_id, page, body) VALUES (?, ?, ?)",
     );
@@ -93,6 +109,7 @@ function addPages(
     );
     for (const { page: number, text } of pages)
       words.run(page.run(id, number, text).lastInsertRowid, indexText(text));
+    file.added += pages.length;
     return true;
   });
 }
@@ -115,30 +132,30 @@ export async function readWaitingPdfs(
       const next = withIndex(dbPath, (db) => {
         const row = db
           .prepare(
-            `SELECT id, path FROM pdf_files WHERE state = 'waiting'
+            `SELECT id, path, mtime_ns AS mtime FROM pdf_files WHERE state = 'waiting'
              ORDER BY mtime_ns DESC, id LIMIT 1`,
           )
-          .get() as Waiting | undefined;
+          .get() as Omit<Waiting, "added"> | undefined;
         // Copper can have ended in the middle of it.
         if (row) deletePages(db, row.id);
-        return row;
+        return row && { ...row, added: 0 };
       });
       if (!next) return true;
-      const { id } = next;
       let count: number | null = null;
       const readable = await reader.read(
         resolveInVault(vaultRoot, next.path),
         (pages) => {
           count = pages;
         },
-        (pages) => !signal?.aborted && addPages(dbPath, id, pages),
+        (pages) => !signal?.aborted && addPages(dbPath, next, pages),
       );
       if (signal?.aborted) return false;
-      withIndex(dbPath, (db) =>
-        db
-          .prepare("UPDATE pdf_files SET state = ?, pages = ? WHERE id = ?")
-          .run(readable ? "read" : "unreadable", count, id),
-      );
+      withIndex(dbPath, (db) => {
+        if (isStill(db, next))
+          db.prepare(
+            "UPDATE pdf_files SET state = ?, pages = ? WHERE id = ?",
+          ).run(readable ? "read" : "unreadable", count, next.id);
+      });
     } catch (error) {
       if (isIndexBusy(error)) return false;
       throw error;

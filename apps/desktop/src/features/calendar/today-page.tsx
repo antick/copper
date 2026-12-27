@@ -97,7 +97,7 @@ export function TodayPage({
       {shown.length ? (
         <div className="copper-today-columns">
           {shown.map(({ id, View }) => (
-            <View key={id} {...context} />
+            <View key={id} {...context} hidden={layout.hidden} />
           ))}
         </div>
       ) : (

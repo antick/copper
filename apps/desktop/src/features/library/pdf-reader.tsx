@@ -285,12 +285,18 @@ export function PdfReader({
     return () => window.clearTimeout(timer);
   }, [status]);
 
+  function openSecond(start: PdfTarget | PdfPlace) {
+    // The pane kept its last place when it closed.
+    kept.second.current = null;
+    setSecond({ start });
+  }
+
   function openBeside(from: Side, target: PdfTarget) {
     const other = from === "main" ? "second" : "main";
     if (panes[other].current) {
       panes[other].current.goToTarget(target);
       panes[other].current.focus();
-    } else setSecond({ start: target });
+    } else openSecond(target);
   }
 
   // A second place that a link opened takes the focus from the link.
@@ -301,7 +307,6 @@ export function PdfReader({
 
   function closeSecond() {
     setSecond(null);
-    kept.second.current = null;
     setActive("main");
     panes.main.current?.focus();
   }
@@ -498,8 +503,7 @@ export function PdfReader({
                 onClick={() => {
                   if (second) return closeSecond();
                   const start = panes.main.current?.place();
-                  if (start)
-                    setSecond({ start: { ...start, scale: undefined } });
+                  if (start) openSecond({ ...start, scale: undefined });
                 }}
               >
                 <Columns2 size={14} aria-hidden="true" />

@@ -348,6 +348,12 @@ export function VaultSearchDialog({
               ))}
             </fieldset>
           ) : null}
+          {searching && found.leftOut ? (
+            <p className="copper-search-hint" role="status">
+              There is too much text in your PDFs, so not all of them were
+              searched. Search without an option to look in all.
+            </p>
+          ) : null}
           <div
             className="copper-vault-search-results"
             data-peek={peek && !!current}

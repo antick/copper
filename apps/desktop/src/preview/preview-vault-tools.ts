@@ -377,7 +377,7 @@ export function dispatchPreviewTool(
           },
         ];
       });
-      return [...texts, ...pdfs];
+      return { hits: [...texts, ...pdfs], leftOut: false };
     }
     case "rename_property": {
       const from = String(args.from);

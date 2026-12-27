@@ -39,6 +39,8 @@ export interface TodayContext {
   onOpenNote: (path: string) => void;
   onReview?: () => void;
   onOpenIssue?: (id: string) => void;
+  /** Sections that the user took off the page. */
+  hidden?: readonly string[];
 }
 
 /**
@@ -268,15 +270,31 @@ function Waiting({ vaultId }: TodayContext) {
 }
 
 /** Issues planned for today or before. Each issue shows once on Today. */
-function Planned({ vaultId, today, onOpenIssue }: TodayContext) {
+function Planned({
+  vaultId,
+  today,
+  items,
+  hidden = [],
+  onOpenIssue,
+}: TodayContext) {
+  // The user can hide the other places, so look at what they really show.
+  const due = new Set(
+    hidden.includes("due")
+      ? []
+      : items.flatMap((item) =>
+          item.kind === "issue" && dayOf(item.start) <= today
+            ? [item.issue.id]
+            : [],
+        ),
+  );
   const projects = useTaskProjects(vaultId).data ?? [];
   const planned = (useTaskIssues(vaultId).data ?? [])
     .filter(
       (issue) =>
         issue.planned &&
         issue.planned <= today &&
-        !issue.waiting &&
-        !(issue.due && issue.due <= today) &&
+        !(issue.waiting && !hidden.includes("waiting")) &&
+        !due.has(issue.id) &&
         !isFinishedIssue(issue, projects),
     )
     .sort((a, b) => (a.planned ?? "").localeCompare(b.planned ?? ""));

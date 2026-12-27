@@ -137,7 +137,7 @@ export async function writeAsText(
     const lock = lockAround(note, await copper.files.locks(vaultId));
     if (stopped()) return;
     if (lock !== undefined) throw new Error(lockedMessage(note, lock));
-    if (hasTranscript(contents, recording)) {
+    if (hasTranscript(contents, note, recording)) {
       show(OFF);
       showNotice({
         text: "The text is in the note already. Remove it to write it again.",

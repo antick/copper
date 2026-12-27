@@ -214,6 +214,7 @@ async function searchExact(
   query: string,
   { archive = false, path = "", ...options }: PassageOptions,
   hidden: readonly string[],
+  onLeftOut?: () => void,
 ): Promise<PassageHit[]> {
   const limit = path ? ALL_PASSAGES : PASSAGES;
   let expression: RegExp;
@@ -292,6 +293,7 @@ async function searchExact(
         options,
         { archive, hidden, path },
         limit,
+        onLeftOut,
       )),
       ...boardHits.slice(0, SEARCH_LIMIT),
     ];
@@ -305,9 +307,11 @@ export async function searchPassages(
   query: string,
   options: PassageOptions = {},
   search: NoteSearchOptions = {},
+  /** Called when there is too much text in PDFs to look at all of it. */
+  onLeftOut?: () => void,
 ): Promise<PassageHit[]> {
   if (!query.trim()) return [];
   return isExact(options)
-    ? searchExact(dbPath, query, options, search.hidden ?? [])
+    ? searchExact(dbPath, query, options, search.hidden ?? [], onLeftOut)
     : searchWords(dbPath, query, options, search);
 }

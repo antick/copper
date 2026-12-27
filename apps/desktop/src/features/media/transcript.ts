@@ -1,7 +1,12 @@
 /** The text of a recording as it stands in a note. */
 
 import type { SpokenPart } from "../../../shared/speech";
-import { linkTarget, relativePath } from "../../../shared/vault-links";
+import {
+  linkedPath,
+  linkTarget,
+  relativePath,
+  resolveVaultPath,
+} from "../../../shared/vault-links";
 
 /** A part goes on until a sentence ends after this many seconds. */
 const SHORT = 8;
@@ -68,11 +73,20 @@ const decoded = (text: string) => {
   }
 };
 
-/** Whether the note already has the text of this recording. */
-export function hasTranscript(contents: string, recording: string): boolean {
-  const name = nameOf(recording);
-  return [...contents.matchAll(/\]\(<?([^)>]*)#t=\d+>?\)/g)].some(
-    ([, file]) => nameOf(decoded(file)) === name,
+/**
+ * Whether the note already has the text of this recording. Only lines as
+ * `transcriptOf` writes them count, not a link of the user to a time.
+ */
+export function hasTranscript(
+  contents: string,
+  note: string,
+  recording: string,
+): boolean {
+  const folder = note.split("/").slice(0, -1).join("/");
+  return [
+    ...contents.matchAll(/^\[\d+(?::\d\d){1,2}\]\(<?([^)>]*)#t=\d+>?\) \S/gm),
+  ].some(
+    ([, file]) => resolveVaultPath(folder, linkedPath(file)) === recording,
   );
 }
 

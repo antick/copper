@@ -193,6 +193,28 @@ describe("the review page", () => {
     await screen.findByRole("heading", { name: "other" });
   });
 
+  it("keeps an answer that another computer gave first", async () => {
+    put(note("other.md"));
+    show();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Show the note" }),
+    );
+    const theirs = note("other.md", {
+      days: 25,
+      due: moveDay(today, 25),
+      last: today,
+    });
+    put(theirs);
+    press("3");
+    await waitFor(() =>
+      expect(notice).toHaveBeenCalledWith({
+        text: expect.stringContaining("answered somewhere else"),
+      }),
+    );
+    expect(saved("other.md")).toEqual(theirs);
+    expect(sent("save_review")).toHaveLength(0);
+  });
+
   it("does not take keys from a field", async () => {
     put(note("other.md"));
     show();

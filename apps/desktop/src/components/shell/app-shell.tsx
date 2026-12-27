@@ -689,7 +689,18 @@ export function AppShell({
     workspaceMode === "notes" &&
     !settingsOpen &&
     Boolean(vaultId && selectedPath && !isTaskSourcePath(selectedPath));
+  // As in the menu of the note. A page or a view hides the note of the tab.
+  const reviewPath =
+    workspaceMode === "notes" &&
+    !viewOpen &&
+    activeIsMarkdown &&
+    session.activePath &&
+    !isTaskSourcePath(session.activePath) &&
+    !isArchivedPath(session.activePath)
+      ? session.activePath
+      : undefined;
   useAppShellCommands({
+    reviewPath,
     onActivateTab: noteActions.activateTab,
     session,
     taskTabs,
@@ -1118,13 +1129,13 @@ export function AppShell({
       <CommandMenu
         canRenameFile={canRenameFile}
         unavailableCommands={[
+          ...(reviewPath ? [] : (["toggle-review"] as const)),
           ...(canRenameFile && !lock ? [] : (["lock-file"] as const)),
           ...(canRenameFile && lock ? [] : (["unlock-file"] as const)),
           ...(workspaceMode === "notes" && activeIsMarkdown
             ? []
             : ([
                 "open-note-window",
-                "toggle-review",
                 "float-note",
                 "record-sound",
                 "note-history",

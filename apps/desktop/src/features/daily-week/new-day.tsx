@@ -14,11 +14,55 @@ import { indexSavedFile } from "@/lib/copper/index-saved";
 import { messageOf } from "@/lib/message-of";
 import { DOCUMENT_NOT_FOUND_CODE } from "../../../shared/document-save";
 
-/** Text of days whose note could not be made, for when the page comes back. */
-const unsaved = new Map<string, string>();
-const keyOf = (vaultId: string, path: string) => `${vaultId}:${path}`;
+/** Text of days that could not be saved. It stays until it is in a note. */
+const PREFIX = "copper:unsaved-day:";
+const keyOf = (vaultId: string, path: string) => `${PREFIX}${vaultId}:${path}`;
+/** For when the browser storage is full or turned off. */
+const memory = new Map<string, string>();
+function unsavedText(key: string): string {
+  try {
+    return memory.get(key) ?? localStorage.getItem(key) ?? "";
+  } catch {
+    return "";
+  }
+}
+/** Keeps the text. Blank text is nothing to keep. */
+function keepText(key: string, text: string) {
+  memory.delete(key);
+  try {
+    if (text.trim()) localStorage.setItem(key, text);
+    else localStorage.removeItem(key);
+  } catch {
+    memory.set(key, text.trim() ? text : "");
+  }
+}
 export const hasUnsavedDay = (vaultId: string, path: string) =>
-  unsaved.has(keyOf(vaultId, path));
+  unsavedText(keyOf(vaultId, path)) !== "";
+
+const notSaved = (path: string) =>
+  new Error(
+    `“${path}” is not saved yet. Open the week of daily notes, and save or clear it.`,
+  );
+
+// As for other notes, Copper does not close or restart over unsaved text.
+window.addEventListener("copper:flush-documents", (event) => {
+  const { detail } = event as CustomEvent<FlushDocumentsDetail>;
+  const start = `${PREFIX}${detail.vaultId === undefined ? "" : `${detail.vaultId}:`}`;
+  let keys = [...memory.keys()];
+  try {
+    keys = keys.concat(Object.keys(localStorage));
+  } catch {
+    // Only the memory holds text then.
+  }
+  const left = keys.find((key) => key.startsWith(start) && unsavedText(key));
+  if (left)
+    detail.enqueue(
+      Promise.reject(
+        notSaved(left.slice(left.indexOf(":", PREFIX.length) + 1)),
+      ),
+    );
+});
+
 const NOT_YET = "The note is not saved yet.";
 
 /** The same day, at the time of now, for the times in a template. */
@@ -61,7 +105,7 @@ export function NewDay({
   const settings = useSettings();
   const field = useRef<HTMLTextAreaElement>(null);
   const key = keyOf(vaultId, path);
-  const [value, setValue] = useState(unsaved.get(key) ?? "");
+  const [value, setValue] = useState(() => unsavedText(key));
   const [made, setMade] = useState(false);
   const [ready, setReady] = useState(false);
   const [problem, setProblem] = useState(value ? NOT_YET : "");
@@ -121,7 +165,7 @@ export function NewDay({
     }
     // The editor saves what comes from now on. Without a page there is none.
     if (!created.current || !live.current) await saveField();
-    unsaved.delete(key);
+    keepText(key, "");
     client.setQueryData(fileKeys.detail(vaultId, path), written.current);
     setMade(true);
     await indexSavedFile(vaultId, path);
@@ -134,7 +178,7 @@ export function NewDay({
     onStart();
     work.current = make().catch((cause: unknown) => {
       work.current = undefined;
-      unsaved.set(key, typed.current);
+      keepText(key, typed.current);
       const text =
         cause instanceof TemplateCanceled
           ? NOT_YET
@@ -149,9 +193,8 @@ export function NewDay({
     const view = editor.current;
     const input = field.current;
     if (!view || !input || composing.current) return;
-    editor.current = undefined;
-    written.current = undefined;
-    const text = whole();
+    // The editor counts every line ending as one letter.
+    const text = whole().replace(/\r\n?/g, "\n");
     const at = text.length - typed.current.length + input.selectionEnd;
     view.dispatch({
       ...(view.state.doc.toString() === text
@@ -159,15 +202,18 @@ export function NewDay({
         : { changes: { from: 0, to: view.state.doc.length, insert: text } }),
       selection: { anchor: Math.min(at, text.length) },
     });
+    editor.current = undefined;
+    written.current = undefined;
     if (document.activeElement === input) view.focus();
     setReady(true);
   }
 
   const leave = useEffectEvent(() => {
     // The page closes before the editor has the text.
-    void saveField().catch((cause: unknown) =>
-      showNotice({ text: `Couldn’t save the note: ${messageOf(cause)}` }),
-    );
+    void saveField().catch((cause: unknown) => {
+      keepText(key, typed.current);
+      showNotice({ text: `Couldn’t save the note: ${messageOf(cause)}` });
+    });
   });
   useEffect(() => {
     live.current = true;
@@ -177,7 +223,11 @@ export function NewDay({
         work.current &&
         (detail.vaultId === undefined || detail.vaultId === vaultId)
       )
-        detail.enqueue(work.current);
+        detail.enqueue(
+          work.current.then(() => {
+            if (hasUnsavedDay(vaultId, path)) throw notSaved(path);
+          }),
+        );
     };
     window.addEventListener("copper:flush-documents", flush);
     return () => {
@@ -185,7 +235,7 @@ export function NewDay({
       leave();
       window.removeEventListener("copper:flush-documents", flush);
     };
-  }, [vaultId]);
+  }, [vaultId, path]);
 
   return (
     <>
@@ -209,7 +259,7 @@ export function NewDay({
           onChange={(event) => {
             typed.current = event.target.value;
             setValue(event.target.value);
-            if (problem) unsaved.set(key, event.target.value);
+            if (problem) keepText(key, event.target.value);
             // A note that failed waits for the button.
             if (typed.current.trim() && !composing.current && !problem) begin();
           }}

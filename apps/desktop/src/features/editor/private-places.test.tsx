@@ -31,7 +31,7 @@ const hit = {
 };
 vi.mock("@/lib/copper", () => ({
   copper: {
-    search: { passages: async () => [hit] },
+    search: { findPassages: async () => ({ hits: [hit] }) },
     files: {
       read: async () => ["Secret words\n", { hash: "h" }],
       saveMarks: async () => undefined,

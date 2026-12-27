@@ -185,7 +185,7 @@ export function matchPdfs(
     });
 }
 
-/** Pages that match exactly. A slow expression leaves the PDFs out. */
+/** Pages that match exactly. `onLeftOut` hears when some PDFs were not read. */
 export async function exactPdfs(
   db: Database.Database,
   query: string,
@@ -196,6 +196,7 @@ export async function exactPdfs(
     path,
   }: { archive: boolean; hidden: readonly string[]; path: string },
   limit: number,
+  onLeftOut: () => void = () => undefined,
 ): Promise<PassageHit[]> {
   const expression = searchExpression(query, options);
   const where = `${place(archive, hidden)} AND (@path = '' OR f.path = @path)`;
@@ -223,7 +224,10 @@ export async function exactPdfs(
     }) as Iterable<(typeof pages)[number]>;
   for (const row of rows) {
     letters += row.body.length;
-    if (letters > EXPRESSION_LETTERS) break;
+    if (letters > EXPRESSION_LETTERS) {
+      onLeftOut();
+      break;
+    }
     pages.push(row);
   }
   let found: FoundLines[];
@@ -235,6 +239,7 @@ export async function exactPdfs(
     );
   } catch {
     // The notes were quick enough, so their results still show.
+    onLeftOut();
     return [];
   }
   const byFile = new Map<number, Passage[]>();

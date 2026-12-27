@@ -575,6 +575,21 @@ describe("link previews", () => {
     await waitFor(() => expect(button("Back in this PDF", 1)).toBeDisabled());
   });
 
+  it("opens at the link again after the second place was closed", async () => {
+    const { user } = await setup();
+    await user.click(button("Second place"));
+    await waitFor(() => expect(mocks.viewers).toHaveLength(2));
+    await user.clear(pageField(1));
+    await user.type(pageField(1), "4{Enter}");
+    await user.click(button("Close second place"));
+    await user.hover(addLink("a", "#results"));
+    await user.click(
+      await screen.findByRole("button", { name: "Open beside" }),
+    );
+    await waitFor(() => expect(mocks.viewers).toHaveLength(3));
+    await waitFor(() => expect(viewer(2).currentPageNumber).toBe(2));
+  });
+
   it("works from the keyboard: Tab to the actions, Escape to the link", async () => {
     const { user } = await setup();
     const link = addLink("a", "#results");

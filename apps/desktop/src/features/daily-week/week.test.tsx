@@ -249,6 +249,95 @@ it("keeps the text when the note can’t be made, and tries again", async () => 
   );
 });
 
+it("keeps every letter with a template from Windows", async () => {
+  settings.dailyTemplate = "Templates/Day.md";
+  files.set("Templates/Day.md", "# Day\r\n\r\n## Notes\r\n");
+  hold = true;
+  show();
+  const field = await fieldOf("Thursday, December 31");
+  field.focus();
+  write(field, "H");
+  await waitFor(() => expect(release).toBeDefined());
+  write(field, "Hello world");
+  hold = false;
+  act(() => release?.());
+  await waitFor(() => expect(field).not.toBeInTheDocument());
+  await act(() => flushOpenDocuments(vaultId));
+  expect(files.get("Daily/2026-12-31.md")?.replaceAll("\r", "")).toBe(
+    "# Day\n\n## Notes\nHello world",
+  );
+});
+
+it("keeps the text of a failed save over a restart, and says so", async () => {
+  broken = "The disk is full";
+  const { unmount } = show();
+  write(await fieldOf("Thursday, December 31"), "Important words");
+  await screen.findByRole("alert");
+  await expect(flushOpenDocuments(vaultId)).rejects.toThrow(
+    "“Daily/2026-12-31.md” is not saved yet",
+  );
+  await expect(flushOpenDocuments("b".repeat(64))).resolves.toBeUndefined();
+  unmount();
+  expect(Object.values({ ...localStorage })).toContain("Important words");
+});
+
+it("keeps the text when the last save on leaving fails", async () => {
+  reads = 1;
+  const { unmount } = show();
+  const field = await fieldOf("Thursday, December 31");
+  write(field, "H");
+  await waitFor(() => expect(reads).toBeLessThan(0));
+  write(field, "Hello world");
+  files.set("Daily/2026-12-31.md", "H from my phone");
+  unmount();
+  await waitFor(() =>
+    expect(Object.values({ ...localStorage })).toContain("Hello world"),
+  );
+  reads = Number.POSITIVE_INFINITY;
+  show();
+  expect(await fieldOf("Thursday, December 31")).toHaveValue("Hello world");
+  expect(files.get("Daily/2026-12-31.md")).toBe("H from my phone");
+});
+
+it("shows a note that came after the text was cleared", async () => {
+  broken = "The disk is full";
+  const { unmount } = show();
+  const field = await fieldOf("Thursday, December 31");
+  write(field, "Hello");
+  await screen.findByRole("alert");
+  write(field, "");
+  unmount();
+  files.set("Daily/2026-12-31.md", "Real note");
+  show();
+  expect(await screen.findByText("Real note")).toBeVisible();
+  await expect(flushOpenDocuments(vaultId)).resolves.toBeUndefined();
+});
+
+it("waits with the editor until composed letters are whole", async () => {
+  hold = true;
+  show();
+  const field = await fieldOf("Thursday, December 31");
+  field.focus();
+  write(field, "日");
+  await waitFor(() => expect(release).toBeDefined());
+  fireEvent.compositionStart(field);
+  write(field, "日ほ");
+  hold = false;
+  act(() => release?.());
+  await waitFor(() =>
+    expect(
+      dayOf("Thursday, December 31").querySelector(".cm-content"),
+    ).not.toBeNull(),
+  );
+  // The field stays while the word is not finished.
+  expect(field).toBeInTheDocument();
+  write(field, "日本");
+  fireEvent.compositionEnd(field);
+  await waitFor(() => expect(field).not.toBeInTheDocument());
+  await act(() => flushOpenDocuments(vaultId));
+  expect(files.get("Daily/2026-12-31.md")).toBe("日本");
+});
+
 it("keeps the text when the questions of the template are closed", async () => {
   settings.dailyTemplate = "Templates/Day.md";
   files.set("Templates/Day.md", "{{ask:Mood}}\n");

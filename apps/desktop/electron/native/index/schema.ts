@@ -1,6 +1,6 @@
 import type Database from "better-sqlite3";
 
-export const INDEX_SCHEMA_VERSION = 24;
+export const INDEX_SCHEMA_VERSION = 25;
 
 export const INITIAL_SCHEMA = `
 PRAGMA journal_mode = WAL;
@@ -109,6 +109,7 @@ CREATE VIRTUAL TABLE IF NOT EXISTS fts_pdf_pages USING fts5(
   contentless_delete = 1,
   tokenize = "unicode61 remove_diacritics 2 categories 'L* N* Co M*'"
 );
+CREATE VIRTUAL TABLE IF NOT EXISTS fts_pdf_words USING fts5vocab(fts_pdf_pages, 'row');
 
 CREATE TABLE IF NOT EXISTS tasks (
   path TEXT PRIMARY KEY,

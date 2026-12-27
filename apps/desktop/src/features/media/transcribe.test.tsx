@@ -295,8 +295,16 @@ it("joins pieces to sentences and starts again after a pause", () => {
 it("finds the recording in either kind of link, or adds the text at the end", () => {
   const file = "a/My talk.webm";
   const text = transcriptOf("Note.md", file, [{ from: 0, to: 1, text: "Hi" }]);
-  expect(hasTranscript(text, file)).toBe(true);
-  expect(hasTranscript(text, "a/Other.webm")).toBe(false);
+  expect(hasTranscript(text, "Note.md", file)).toBe(true);
+  expect(hasTranscript(text, "Note.md", "a/Other.webm")).toBe(false);
+  // The same name in another folder, and a link that the user wrote.
+  expect(hasTranscript(text, "Note.md", "b/My talk.webm")).toBe(false);
+  for (const own of [
+    "[the part on soil](a/My%20talk.webm#t=41)",
+    "See [0:41](a/My%20talk.webm#t=41) again",
+    "[0:41](a/My%20talk.webm#t=41)",
+  ])
+    expect(hasTranscript(own, "Note.md", file), own).toBe(false);
   expect(withTranscript("![x](a/My%20talk.webm)\n\nMine\n", file, "T")).toBe(
     "![x](a/My%20talk.webm)\n\nT\n\nMine\n",
   );

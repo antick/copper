@@ -85,3 +85,18 @@ it("keeps the sections of Today in the session of the Vault", async () => {
     ),
   );
 });
+
+it("changes the review only for the note on screen", async () => {
+  mocks.loadSession.mockResolvedValueOnce({
+    tabs: [{ path: "Inbox/copper.md", preview: false }],
+    activePath: "Inbox/copper.md",
+    favorites: [],
+  });
+  renderShell();
+  await waitFor(() => expect(mocks.saveSession).toHaveBeenCalled());
+  act(() => runCommand("daily-week"));
+  await screen.findByRole("button", { name: "Next week" });
+  await act(async () => runCommand("toggle-review"));
+  // The week hides the note of the tab.
+  expect(mocks.review.notes).toEqual([]);
+});

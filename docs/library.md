@@ -52,7 +52,7 @@ open and never saves it.
 
 Vault search also finds words inside PDFs. A result names the page, and opening it marks the words there. Use the type filter in the search window to see only notes, PDFs or boards.
 
-Copper reads the text of PDFs in the background after your notes, so a new PDF can take a moment. Scanned pages have no text to find. A damaged or protected PDF is found by its name only. Searches from the command line and from other AI apps don't look inside PDFs.
+Copper reads the text of PDFs in the background after your notes, so a new PDF can take a moment. Scanned pages have no text to find. A damaged or protected PDF is found by its name only. A search for an expression or for exact letters looks through a limited amount of PDF text. Copper says so when some PDFs were left out. Searches from the command line and from other AI apps don't look inside PDFs.
 
 ## Keep a reading list
 
