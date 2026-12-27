@@ -1,13 +1,70 @@
-import { parse as parseYaml } from "yaml";
+import { parseDocument, visit } from "yaml";
 import { fileExtension } from "../../../shared/file-kinds";
+
+/** A number as the file has it, because a number in the page is not exact. */
+interface WrittenNumber {
+  rawJSON: string;
+}
+const { rawJSON, isRawJSON } = JSON as unknown as {
+  rawJSON?: (text: string) => WrittenNumber;
+  isRawJSON?: (value: unknown) => value is WrittenNumber;
+};
+const isWritten = (value: unknown): value is WrittenNumber =>
+  isRawJSON?.(value) ?? false;
+
+const DECIMAL = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i;
+/** The digits that make up the amount, without zeros at either end. */
+const digitsOf = (text: string) =>
+  text
+    .replace(/e.*$/i, "")
+    .replace(/\D/g, "")
+    .replace(/^0+|0+$/g, "");
+
+/** The number, or its text when the number would show other digits. */
+function exact(value: number, source: string | undefined) {
+  if (
+    !source ||
+    !DECIMAL.test(source) ||
+    digitsOf(source) === digitsOf(String(value))
+  )
+    return value;
+  try {
+    return rawJSON?.(source.replace(/^\+/, "")) ?? value;
+  } catch {
+    // YAML has ways to write a number that JSON has not.
+    return source;
+  }
+}
+
+function readYaml(text: string): unknown {
+  const file = parseDocument(text);
+  const [problem] = file.errors;
+  if (problem) throw problem;
+  visit(file, {
+    Scalar(place, node) {
+      if (typeof node.value !== "number") return;
+      const value = exact(node.value, node.source);
+      if (value !== node.value)
+        // A key is text in any case.
+        node.value = place === "key" ? node.source : value;
+    },
+  });
+  return file.toJS({ maxAliasCount: 100 });
+}
 
 /** Reads JSON, JSON with comments and YAML. Throws with a reason. */
 export function readData(path: string, text: string): unknown {
   const kind = fileExtension(path);
-  if (kind === "yaml" || kind === "yml")
-    return parseYaml(text, { maxAliasCount: 100 });
+  if (kind === "yaml" || kind === "yml") return readYaml(text);
   if (!text.trim()) return null;
-  return JSON.parse(kind === "jsonc" ? withoutComments(text) : text);
+  return JSON.parse(
+    kind === "jsonc" ? withoutComments(text) : text,
+    // Only long numbers need a second look, and large files are slow with it.
+    /[\d.]{16}/.test(text)
+      ? (_key, value: unknown, written?: { source?: string }) =>
+          typeof value === "number" ? exact(value, written?.source) : value
+      : undefined,
+  );
 }
 
 /** Blanks comments and commas before a closing bracket, outside strings. */
@@ -29,7 +86,20 @@ export interface DataEntry {
 }
 
 export const isBranch = (value: unknown): value is object =>
-  typeof value === "object" && value !== null && !(value instanceof Date);
+  typeof value === "object" &&
+  value !== null &&
+  !(value instanceof Date) &&
+  !isWritten(value);
+
+/** What the styles call the kind of a value. */
+export const kindOfValue = (value: unknown) =>
+  value === null
+    ? "null"
+    : isWritten(value)
+      ? "number"
+      : isBranch(value)
+        ? "branch"
+        : typeof value;
 
 export function entriesOf(value: object, place: string): DataEntry[] {
   if (Array.isArray(value))
@@ -50,6 +120,7 @@ export function entriesOf(value: object, place: string): DataEntry[] {
 }
 
 export function shortValue(value: unknown): string {
+  if (isWritten(value)) return value.rawJSON;
   if (Array.isArray(value))
     return `${value.length} ${value.length === 1 ? "item" : "items"}`;
   if (isBranch(value)) {

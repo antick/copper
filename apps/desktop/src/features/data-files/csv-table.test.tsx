@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { DataFilePane } from "@/features/data-files/data-file-pane";
@@ -97,6 +103,26 @@ it("sorts and filters what is on screen without touching the file", async () => 
   expect(column()).toEqual(["Mina"]);
   unmount();
   expect(disk.saved).toEqual([]);
+});
+
+it("reaches a cell with Tab when the filter hides the current one", async () => {
+  const user = userEvent.setup();
+  show();
+  await user.click(await screen.findByRole("button", { name: "9" }));
+  const stops = () =>
+    [...document.querySelectorAll<HTMLElement>("[data-cell]")]
+      .filter(({ tabIndex }) => tabIndex === 0)
+      .map(({ textContent }) => textContent);
+  expect(stops()).toEqual(["9"]);
+  const filter = screen.getByRole("searchbox", { name: "Filter rows" });
+  await user.type(filter, "sam");
+  expect(stops()).toEqual(["10"]);
+  act(() => screen.getByRole("button", { name: "10" }).focus());
+  await user.keyboard("{ArrowLeft}");
+  expect(screen.getByRole("button", { name: "Sam" })).toHaveFocus();
+  // The names of the columns are there even without rows.
+  await user.type(filter, " nobody");
+  expect(stops()).toEqual(["Name"]);
 });
 
 it("splits at another sign on request, and keeps the file as it is", async () => {

@@ -7,6 +7,7 @@ import {
   type DataEntry,
   entriesOf,
   isBranch,
+  kindOfValue,
   matchingPlaces,
   readData,
   shortValue,
@@ -159,10 +160,7 @@ function Entry({ entry, ...rest }: { entry: DataEntry } & BranchProps) {
         ) : (
           <span className="copper-data-key">{key}</span>
         )}
-        <span
-          className="copper-data-value"
-          data-type={value === null ? "null" : branch ? "branch" : typeof value}
-        >
+        <span className="copper-data-value" data-type={kindOfValue(value)}>
           {shortValue(value)}
         </span>
         <button

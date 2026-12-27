@@ -228,6 +228,12 @@ function Sheet({
     }
   }
 
+  /** The row that Tab reaches: the current one, or else the first in sight. */
+  const reached =
+    at.row === 0 || items.some(({ index }) => shown[index] === at.row)
+      ? at.row
+      : (shown[virtualizer.range?.startIndex ?? items[0]?.index ?? 0] ?? 0);
+
   function cell(row: number, column: number) {
     const value = table.rows[row]?.[column]?.value ?? "";
     const here = at.row === row && at.column === column;
@@ -275,7 +281,7 @@ function Sheet({
         type="button"
         className="copper-csv-cell"
         data-cell={`${row}:${column}`}
-        tabIndex={here ? 0 : -1}
+        tabIndex={row === reached && column === at.column ? 0 : -1}
         title={value.length > 40 ? value : undefined}
         onFocus={() => setAt({ row, column })}
         onDoubleClick={() => {

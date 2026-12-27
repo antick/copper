@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   entriesOf,
+  kindOfValue,
   matchingPlaces,
   readData,
+  shortValue,
   withoutComments,
 } from "@/features/data-files/data-value";
 import { attachmentPlace } from "@/features/editor/attachment-place";
@@ -92,6 +94,27 @@ describe("data trees", () => {
       ),
     ).toEqual({ u: "http://x,]", b: [1, 2] });
     expect(() => readData("a.json", "{")).toThrow();
+  });
+  it("shows long numbers with the digits of the file", () => {
+    const long = "1234567890123456789";
+    for (const [path, text] of [
+      ["a.json", `{"id":${long},"n":0.98765432109876543211,"k":100.0}`],
+      ["a.jsonc", `{"id":${long},"n":0.98765432109876543211,"k":100.0,}`],
+      ["a.yaml", `id: ${long}\nn: 0.98765432109876543211\nk: 100.0\n`],
+    ]) {
+      const value = readData(path, text) as Record<string, unknown>;
+      expect(shortValue(value.id), path).toBe(long);
+      expect(shortValue(value.n), path).toBe("0.98765432109876543211");
+      expect(value.k, path).toBe(100);
+      expect(kindOfValue(value.id), path).toBe("number");
+      expect([...matchingPlaces(value, long)], path).toEqual(["id"]);
+      expect(JSON.stringify(value), path).toContain(long);
+    }
+    expect(readData("a.yaml", `${long}: x\nb: 0x10\n`)).toEqual({
+      [long]: "x",
+      b: 16,
+    });
+    expect(() => readData("a.yaml", "a: [1")).toThrow();
   });
   it("addresses values and finds them", () => {
     const value = { list: [{ "a b": "Tea" }], n: null };

@@ -65,6 +65,33 @@ describe("Word", () => {
       "https://example.com",
     );
   });
+
+  it("starts numbered lists at the number in the note", async () => {
+    const source = "1. a\n\ntext\n\n5. b\n\n   3. c\n6. d\n\ntext\n\n5. e\n";
+    const files = unzipSync(
+      await buildDocx("Steps", [await render(source, "Steps")]),
+    );
+    const read = (name: string) =>
+      new DOMParser().parseFromString(text(files, name), "application/xml");
+    const value = (from: Element | null | undefined, name: string) =>
+      from?.getElementsByTagName(name)[0]?.getAttribute("w:val");
+    const numbering = read("word/numbering.xml");
+    const starts = [
+      ...read("word/document.xml").getElementsByTagName("w:numPr"),
+    ].map((place) => {
+      const list = [...numbering.getElementsByTagName("w:num")].find(
+        (item) => item.getAttribute("w:numId") === value(place, "w:numId"),
+      );
+      const level = [
+        ...(list?.getElementsByTagName("w:lvlOverride") ?? []),
+      ].find((item) => item.getAttribute("w:ilvl") === value(place, "w:ilvl"));
+      return [value(place, "w:numId"), value(level, "w:startOverride")];
+    });
+    expect(starts.map(([, start]) => start)).toEqual(["1", "5", "3", "5", "5"]);
+    // One list goes on, and the next one with the same number is its own.
+    expect(starts[1]?.[0]).toBe(starts[3]?.[0]);
+    expect(starts[1]?.[0]).not.toBe(starts[4]?.[0]);
+  });
 });
 
 describe("ePub", () => {

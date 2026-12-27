@@ -69,6 +69,8 @@ export async function buildDocx(
   look: ExportLook = "page",
 ): Promise<Uint8Array> {
   let lists = 0;
+  /** Numbered lists that start at another number, by the name of their form. */
+  const starts = new Map<string, { level: number; start: number }>();
   const form = LOOKS[look];
   const plain = (place: Place): Partial<IParagraphOptions> => ({
     ...(place.list ? { numbering: place.list } : {}),
@@ -243,11 +245,17 @@ export async function buildDocx(
         );
       } else if (node.tagName === "UL" || node.tagName === "OL") {
         lists += 1;
-        const list = {
-          reference: node.tagName,
-          instance: lists,
-          level: Math.min(LEVELS - 1, place.list ? place.list.level + 1 : 0),
-        };
+        const level = Math.min(
+          LEVELS - 1,
+          place.list ? place.list.level + 1 : 0,
+        );
+        const start = Number(node.getAttribute("start") ?? 1);
+        let reference = node.tagName;
+        if (reference === "OL" && start !== 1 && start >= 0) {
+          reference = `OL-${level}-${start}`;
+          starts.set(reference, { level, start });
+        }
+        const list = { reference, instance: lists, level };
         for (const item of node.children)
           found.push(...(await blocks(item, { ...place, list })));
       } else if (node.tagName === "PRE") {
@@ -321,9 +329,10 @@ export async function buildDocx(
     if (at) children.push(new Paragraph({ children: [new PageBreak()] }));
     children.push(...(await blocks(article)));
   }
-  const levels = (ordered: boolean) =>
+  const levels = (ordered: boolean, from?: { level: number; start: number }) =>
     Array.from({ length: LEVELS }, (_, level) => ({
       level,
+      ...(from?.level === level ? { start: from.start } : {}),
       format: ordered ? LevelFormat.DECIMAL : LevelFormat.BULLET,
       text: ordered ? `%${level + 1}.` : ["•", "◦", "▪"][level % 3],
       alignment: AlignmentType.LEFT,
@@ -338,6 +347,10 @@ export async function buildDocx(
       config: [
         { reference: "UL", levels: levels(false) },
         { reference: "OL", levels: levels(true) },
+        ...[...starts].map(([reference, from]) => ({
+          reference,
+          levels: levels(true, from),
+        })),
       ],
     },
     styles: {
