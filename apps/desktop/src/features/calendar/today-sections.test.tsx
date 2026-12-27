@@ -201,7 +201,10 @@ describe("Today", () => {
       issue("A-3", { planned: "2026-12-29" }),
       issue("A-4", { planned: "2026-12-28", status: "done" }),
       issue("A-5", { planned: "2026-12-28", due: "2026-12-28" }),
-      issue("A-6", { waiting: { kind: "question", text: "Which?", at: "" } }),
+      issue("A-6", {
+        planned: "2026-12-28",
+        waiting: { kind: "question", text: "Which?", at: "" },
+      }),
     ];
     const project = { status: "started", labels: [], review: "every week" };
     projects = [

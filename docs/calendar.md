@@ -9,7 +9,7 @@
 Some sections show up only when they have something for you:
 
 - **Waiting on you**: questions and finished work from AI tools.
-- **Planned**: issues you planned for today or for a day that passed. An issue that is also due stays under **Due**.
+- **Planned**: issues you planned for today or for a day that passed. An issue that is also due, or waits on you, shows only there.
 - **To review**: notes that come back today. See [writing.md](writing.md#review-notes).
 - **Projects to review**: projects whose next look is due.
 

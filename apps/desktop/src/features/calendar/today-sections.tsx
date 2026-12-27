@@ -267,7 +267,7 @@ function Waiting({ vaultId }: TodayContext) {
   );
 }
 
-/** Issues planned for today or before. One that is due is under Due already. */
+/** Issues planned for today or before. Each issue shows once on Today. */
 function Planned({ vaultId, today, onOpenIssue }: TodayContext) {
   const projects = useTaskProjects(vaultId).data ?? [];
   const planned = (useTaskIssues(vaultId).data ?? [])
@@ -275,6 +275,7 @@ function Planned({ vaultId, today, onOpenIssue }: TodayContext) {
       (issue) =>
         issue.planned &&
         issue.planned <= today &&
+        !issue.waiting &&
         !(issue.due && issue.due <= today) &&
         !isFinishedIssue(issue, projects),
     )
