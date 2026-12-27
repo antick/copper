@@ -176,6 +176,24 @@ export function droppedAt(
   return { start, end: moveTime(start, length) };
 }
 
+/**
+ * Where an item starts after one of its parts is dropped. A long item has a part
+ * on each of its days, and goes as far as the part that was dragged.
+ */
+export function startAfterDrag(
+  item: Pick<CalendarItem, "start">,
+  /** The day of the part that was dragged. */
+  part: string,
+  to: string,
+): string {
+  if (isWholeDay(to))
+    return moveDay(item.start, minutesBetween(part, to) / 1440);
+  // A later part starts at midnight, and an item for whole days has no time.
+  return isWholeDay(item.start) || part <= dayOf(item.start)
+    ? to
+    : moveTime(to, minutesBetween(part, item.start));
+}
+
 export interface Placed {
   item: CalendarItem;
   /** Minutes from midnight of this day. */

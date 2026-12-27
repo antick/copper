@@ -28,6 +28,11 @@ The user SHALL be able to drag an event, an issue, a to-do or a time block to an
 - **WHEN** the user presses Alt and the right arrow on an item in the month view
 - **THEN** the item moves to the next day and keeps the focus
 
+#### Scenario: Drag a later part of a long event
+
+- **WHEN** an event from December 8 to 10 shows on three days and the user drags its part on December 10 to December 11
+- **THEN** the event goes one day later, to December 9 to 11
+
 ### Requirement: Events in calendar files
 
 Events SHALL be kept in `.ics` files in a folder that the user chooses. Copper SHALL support whole days, repeats with skipped and moved events, time zones, places, notes and reminders. A change SHALL keep the lines of the file that Copper does not know. A file that cannot be read SHALL be named and SHALL NOT hide the other calendars.
@@ -104,6 +109,11 @@ The user SHALL be able to create and open a note for an event. The note SHALL ho
 
 - **WHEN** the user moves the note of an event and opens the event again
 - **THEN** the event still opens that note
+
+#### Scenario: Two events with one name on one day
+
+- **WHEN** the note of the first event exists and the user makes a note for the second
+- **THEN** the second event gets a note of its own with a number in its name
 
 ### Requirement: Reminders
 

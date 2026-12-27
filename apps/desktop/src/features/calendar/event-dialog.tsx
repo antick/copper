@@ -376,11 +376,20 @@ export function EventDialog({
   );
 }
 
-/** Name and first text of a note for an event. */
-export function eventNote(event: CalendarEvent, folder: string) {
+/** Name and first text of a note for an event. The name is one that is free. */
+export function eventNote(
+  event: CalendarEvent,
+  folder: string,
+  existing: readonly string[],
+) {
   const name = event.title.replace(/[\\/:*?"<>|#^[\]]+/g, " ").trim();
+  const taken = new Set(existing.map((path) => path.toLowerCase()));
+  const stem = `${folder}/${dayOf(event.start)} ${name || "Event"}`;
+  let path = `${stem}.md`;
+  for (let n = 2; taken.has(path.toLowerCase()); n += 1)
+    path = `${stem} ${n}.md`;
   return {
-    path: `${folder}/${dayOf(event.start)} ${name || "Event"}.md`,
+    path,
     contents: `---\nevent: ${JSON.stringify(event.uid)}\ndate: ${dayOf(event.start)}\n---\n\n# ${event.title}\n\n`,
   };
 }

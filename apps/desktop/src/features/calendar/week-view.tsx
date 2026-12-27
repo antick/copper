@@ -1,7 +1,7 @@
 import { type DragEvent, useEffect, useRef, useState } from "react";
 import {
   CalendarItemButton,
-  draggedItem,
+  droppedItem,
   ITEM_DRAG,
 } from "@/features/calendar/calendar-item";
 import {
@@ -10,6 +10,7 @@ import {
   dateOfDay,
   itemsByDay,
   placeTimes,
+  startAfterDrag,
 } from "@/features/calendar/items";
 import { WEEKDAY } from "@/features/calendar/month-view";
 import { isWholeDay, moveTime } from "../../../shared/calendar";
@@ -52,11 +53,6 @@ export function WeekView({
   }, []);
   const accepts = (event: DragEvent) =>
     event.dataTransfer.types.includes(ITEM_DRAG);
-  const itemOf = (event: DragEvent) => {
-    const dragged = draggedItem(event);
-    const item = items.find(({ key }) => key === dragged?.key);
-    return item && dragged ? { item, held: dragged.held } : null;
-  };
   const columns = { gridTemplateColumns: `64px repeat(${days.length}, 1fr)` };
   return (
     <div className="copper-calendar-week" ref={scroll}>
@@ -77,8 +73,12 @@ export function WeekView({
             onDrop={(event) => {
               event.preventDefault();
               setOver("");
-              const dropped = itemOf(event);
-              if (dropped) onMove(dropped.item, day);
+              const dropped = droppedItem(event, items);
+              if (dropped)
+                onMove(
+                  dropped.item,
+                  startAfterDrag(dropped.item, dropped.day, day),
+                );
             }}
           >
             <button
@@ -132,7 +132,7 @@ export function WeekView({
             }}
             onDrop={(event) => {
               event.preventDefault();
-              const dropped = itemOf(event);
+              const dropped = droppedItem(event, items);
               if (!dropped) return;
               const box = event.currentTarget.getBoundingClientRect();
               // Issues and to-dos have a day, but no time.
@@ -140,12 +140,16 @@ export function WeekView({
                 dropped.item.kind === "event" || dropped.item.kind === "block";
               onMove(
                 dropped.item,
-                timed
-                  ? moveTime(
-                      `${day}T00:00`,
-                      minutesAt(event.clientY - box.top - dropped.held),
-                    )
-                  : day,
+                startAfterDrag(
+                  dropped.item,
+                  dropped.day,
+                  timed
+                    ? moveTime(
+                        `${day}T00:00`,
+                        minutesAt(event.clientY - box.top - dropped.held),
+                      )
+                    : day,
+                ),
               );
             }}
           >

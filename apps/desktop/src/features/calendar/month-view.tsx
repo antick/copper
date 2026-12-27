@@ -1,7 +1,7 @@
 import { type DragEvent, type KeyboardEvent, useRef, useState } from "react";
 import {
   CalendarItemButton,
-  draggedItem,
+  droppedItem,
   ITEM_DRAG,
 } from "@/features/calendar/calendar-item";
 import {
@@ -10,6 +10,7 @@ import {
   itemsByDay,
   monthOf,
   moveMonth,
+  startAfterDrag,
 } from "@/features/calendar/items";
 import { moveDay } from "../../../shared/calendar";
 
@@ -127,9 +128,12 @@ export function MonthView({
                   onDrop={(event) => {
                     event.preventDefault();
                     setOver("");
-                    const dragged = draggedItem(event);
-                    const item = items.find(({ key }) => key === dragged?.key);
-                    if (item) onMove(item, one);
+                    const dropped = droppedItem(event, items);
+                    if (dropped)
+                      onMove(
+                        dropped.item,
+                        startAfterDrag(dropped.item, dropped.day, one),
+                      );
                   }}
                 >
                   <button

@@ -27,13 +27,14 @@ export const KIND_ICONS: Record<ItemKind, typeof CalendarDays> = {
   journal: BookOpenText,
 };
 
-/** Reads the key of a dragged item and where it was held. */
-export function draggedItem(event: DragEvent) {
+/** Finds the item that was dropped, the day of its part and where it was held. */
+export function droppedItem(event: DragEvent, items: readonly CalendarItem[]) {
   try {
-    return JSON.parse(event.dataTransfer.getData(ITEM_DRAG)) as {
-      key: string;
-      held: number;
-    };
+    const { key, day, held } = JSON.parse(
+      event.dataTransfer.getData(ITEM_DRAG),
+    ) as { key: string; day: string; held: number };
+    const item = items.find((one) => one.key === key);
+    return item ? { item, day, held } : null;
   } catch {
     return null;
   }
@@ -95,7 +96,7 @@ export function CalendarItemButton({
         event.dataTransfer.effectAllowed = "move";
         event.dataTransfer.setData(
           ITEM_DRAG,
-          JSON.stringify({ key: item.key, held: event.clientY - box.top }),
+          JSON.stringify({ key: item.key, day, held: event.clientY - box.top }),
         );
       }}
       onKeyDown={onKeyDown}

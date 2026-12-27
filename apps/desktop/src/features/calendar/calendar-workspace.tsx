@@ -35,6 +35,7 @@ import { type RecentNote, TodayPage } from "@/features/calendar/today-page";
 import { useCalendar } from "@/features/calendar/use-calendar";
 import { WeekView } from "@/features/calendar/week-view";
 import { requestNoteLine } from "@/features/editor/note-heading-requests";
+import { collectSupportedFilePaths } from "@/features/file-tree/types";
 import { useFocus } from "@/features/focus/provider";
 import { useLocalDay } from "@/features/journal/use-local-day";
 import { useSettings } from "@/features/settings/settings-provider";
@@ -118,6 +119,7 @@ export function CalendarWorkspace({
     return () => window.removeEventListener("calendar-today", show);
   }, [vaultId]);
 
+  const openingNote = useRef(false);
   const moved = useRef<{ held: Element; key: string }>(undefined);
 
   const days = view === "Month" ? monthOf(day) : weekOf(day);
@@ -140,21 +142,28 @@ export function CalendarWorkspace({
     setEditing({ draft: newEvent(at) });
 
   async function openNoteOf(event: CalendarEvent) {
-    const known = calendar.notes.find(({ uid }) => uid === event.uid);
+    // A second click must not make a second note.
+    if (openingNote.current) return;
+    openingNote.current = true;
     try {
-      const { path, contents } = eventNote(
-        event,
-        settings.calendarFolder || "Calendar",
-      );
-      if (!known) {
-        await copper.files.createFile(vaultId, path, contents);
+      let path = calendar.notes.find(({ uid }) => uid === event.uid)?.path;
+      if (!path) {
+        const note = eventNote(
+          event,
+          settings.calendarFolder || "Calendar",
+          collectSupportedFilePaths(await copper.files.tree(vaultId)),
+        );
+        path = note.path;
+        await copper.files.createFile(vaultId, path, note.contents);
         await indexSavedFile(vaultId, path);
         await calendar.refresh();
       }
       setEditing(undefined);
-      onOpenNote(known?.path ?? path);
+      onOpenNote(path);
     } catch (cause) {
       showNotice({ text: `Couldn’t open the note: ${messageOf(cause)}` });
+    } finally {
+      openingNote.current = false;
     }
   }
   /** An item goes to another cell, and the focus goes with it. */
