@@ -27,6 +27,7 @@ import {
   restoreLocation,
   SECTION_JUMP,
 } from "@/features/editor/reading-location";
+import { moveRecording } from "@/features/editor/recording";
 import { useFileNameDialog } from "@/features/file-tree/file-name-dialog";
 import {
   childPath,
@@ -180,6 +181,7 @@ export function useNoteWorkspaceActions({
     renameAssistantPath(from, to);
     let warning = "";
     if (vaultId) {
+      moveRecording(vaultId, from, to);
       updatePreviewPath({ vaultId, from, to });
       renameSavedPages(vaultId, from, to);
       try {

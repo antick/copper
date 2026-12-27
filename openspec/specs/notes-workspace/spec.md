@@ -749,6 +749,11 @@ The user SHALL be able to record sound in a note, pause it, and put it in the no
 - **WHEN** the user opens or edits another note while a recording runs
 - **THEN** the recording goes on, and its link goes into the note where it started
 
+#### Scenario: Note gets another name
+
+- **WHEN** the note of a recording or a folder around it is renamed or moved while the recording runs
+- **THEN** the link goes into that note at its new place
+
 #### Scenario: Disk is full for a while
 
 - **WHEN** a part of the sound can't be written

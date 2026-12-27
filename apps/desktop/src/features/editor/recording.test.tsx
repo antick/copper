@@ -12,7 +12,7 @@ import {
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { NoticeBar } from "@/components/shell/notice";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { requestRecording } from "@/features/editor/recording";
+import { moveRecording, requestRecording } from "@/features/editor/recording";
 import { RecordingBar, RecordingTarget } from "@/features/editor/recording-bar";
 
 class Recorder {
@@ -166,6 +166,26 @@ it("writes the link into a note that was closed meanwhile", async () => {
   stop();
   await gone();
   expect(notes.get("Plan.md")).toBe("Start\n\n![[attachments/r.webm]]\n");
+});
+
+it("follows its note to another name and folder", async () => {
+  const { rerender } = render(window_("Plan.md"));
+  await begin();
+  await say("a");
+  act(() => {
+    moveRecording("v", "Other.md", "Wrong.md");
+    moveRecording("w", "Plan.md", "Wrong.md");
+    moveRecording("v", "Plan.md", "Work/Meeting.md");
+    moveRecording("v", "Work", "Done");
+  });
+  expect(screen.getByText("Meeting")).toBeVisible();
+  notes.set("Done/Meeting.md", "Start\n");
+  rerender(window_("Other.md", ["Other.md"]));
+  stop();
+  await gone();
+  expect([...notes]).toEqual([
+    ["Done/Meeting.md", "Start\n\n![[attachments/r.webm]]\n"],
+  ]);
 });
 
 it("keeps the sound when writing fails for a while", async () => {

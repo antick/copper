@@ -166,8 +166,22 @@ async function finish(file: ReturnType<typeof soundFile>, note: RecordingNote) {
     showNotice({
       text: `Couldn’t write the end of the recording: ${failed}. The rest is in ${path}.`,
     });
-  const placed = await putInNote(note, `![[${path}]]`);
+  // The note can have another name by now.
+  const placed = await putInNote(now.note ?? note, `![[${path}]]`);
   if (!placed && !failed) showNotice({ text: `The recording is in ${path}.` });
+}
+
+/** Follows the note of the recording, or a folder around it, to a new place. */
+export function moveRecording(vaultId: string, from: string, to: string) {
+  const { note } = now;
+  if (
+    note?.vaultId === vaultId &&
+    (note.path === from || note.path.startsWith(`${from}/`))
+  )
+    show({
+      ...now,
+      note: { ...note, path: to + note.path.slice(from.length) },
+    });
 }
 
 export function stopRecording(wanted = true) {

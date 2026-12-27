@@ -9,6 +9,7 @@ import {
 } from "@/components/shell/app-shell-test-harness";
 import { NOTE_MOVED_EVENT, type NoteMoved } from "@/features/editor/note-moved";
 import { passageKey } from "@/features/editor/passage-review";
+import * as recording from "@/features/editor/recording";
 import { flushOpenDocuments } from "@/lib/copper/events";
 
 const mocks = getAppShellMocks();
@@ -48,6 +49,7 @@ it("returns keyboard focus to the folder button after canceling", async () => {
 
 it("renames from the displayed title and preserves the file extension", async () => {
   const user = userEvent.setup();
+  const follow = vi.spyOn(recording, "moveRecording");
   renderShell();
   await user.click(await screen.findByText("Copper MVP"));
   await user.click(
@@ -70,6 +72,13 @@ it("renames from the displayed title and preserves the file extension", async ()
   await waitFor(() =>
     expect(screen.getByRole("button", { name: "Rename note" })).toHaveFocus(),
   );
+  // A recording that runs for this note goes on in it.
+  expect(follow).toHaveBeenCalledWith(
+    "demo",
+    "Inbox/copper.md",
+    "Inbox/My research.md",
+  );
+  follow.mockRestore();
 });
 
 it("creates an empty note body without inserting another title heading", async () => {
