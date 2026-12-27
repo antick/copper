@@ -87,4 +87,6 @@ export const DESTINATION_LABELS = {
   backlog: "Backlog",
   completed: "Completed",
   projects: "Projects",
+  review: "Project review",
+  waiting: "Waiting on you",
 } as const;

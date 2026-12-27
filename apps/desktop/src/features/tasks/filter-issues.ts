@@ -10,7 +10,13 @@ import { compareTaskOrder } from "../../../shared/task-order";
 
 export type IssueFilter = "all" | "active" | "backlog" | "done";
 export type IssueGroupBy = "none" | "status" | "priority" | "project" | "label";
-export type IssueSort = "rank" | "updated" | "priority" | "due" | "id";
+export type IssueSort =
+  | "rank"
+  | "updated"
+  | "priority"
+  | "planned"
+  | "due"
+  | "id";
 
 export function filterIssues(
   issues: TaskIssue[],
@@ -73,9 +79,9 @@ export function sortIssues(issues: TaskIssue[], sort: IssueSort): TaskIssue[] {
         a.id.localeCompare(b.id)
       );
     }
-    if (sort === "due") {
+    if (sort === "due" || sort === "planned") {
       return (
-        (a.due ?? "9999").localeCompare(b.due ?? "9999") ||
+        (a[sort] ?? "9999").localeCompare(b[sort] ?? "9999") ||
         a.id.localeCompare(b.id)
       );
     }

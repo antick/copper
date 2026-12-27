@@ -90,6 +90,7 @@ import {
   emptySession,
   sessionReducer,
 } from "@/features/tabs/session-reducer";
+import { useTaskIssues } from "@/features/tasks/queries";
 import { TaskSourceProvider } from "@/features/tasks/task-source";
 import {
   initialTaskTabsState,
@@ -128,7 +129,10 @@ import { canGroupChange, type NoteView } from "@/lib/copper/note-views";
 import { guessPlatform } from "@/lib/copper/platform";
 import type { SavedSearch } from "@/lib/copper/saved-searches";
 import type { WorkspaceMode } from "@/lib/copper/settings";
-import type { IssueColumnId } from "@/lib/copper/task-settings";
+import type {
+  IssueColumnId,
+  IssueViewDefinition,
+} from "@/lib/copper/task-settings";
 import { kindOfName } from "../../../shared/file-kinds";
 import { linkedFile } from "../../../shared/find-vault-file";
 import {
@@ -153,6 +157,8 @@ export function AppShell({
   const queryClient = useQueryClient();
   const settings = useSettings();
   const saveSettings = useSaveSettings();
+  const waitingIssues =
+    useTaskIssues(vaultId).data?.filter((issue) => issue.waiting).length ?? 0;
   const appInfo = useQuery({
     queryKey: ["app-info"],
     queryFn: () => copper.system.appInfo(),
@@ -205,6 +211,7 @@ export function AppShell({
   );
   const [taskProjectOrder, setTaskProjectOrder] = useState<string[]>([]);
   const [taskPinnedProjects, setTaskPinnedProjects] = useState<string[]>([]);
+  const [taskViews, setTaskViews] = useState<IssueViewDefinition[]>([]);
   const [taskListColumnWidths, setTaskListColumnWidths] = useState<
     Partial<Record<IssueColumnId, number>>
   >({});
@@ -467,6 +474,7 @@ export function AppShell({
       dispatchJournalView({ type: "restore", value: saved.journalView });
       setTaskProjectOrder(saved.tasksProjectOrder);
       setTaskPinnedProjects(saved.tasksPinnedProjects);
+      setTaskViews(saved.tasksViews ?? []);
       setTaskListColumnWidths(saved.tasksListColumnWidths);
       setFolderStyles(saved.folderStyles ?? {});
       setJournalCalendar(saved.journalCalendar ?? false);
@@ -594,6 +602,7 @@ export function AppShell({
         activeTasksTabId: taskTabs.activeTabId,
         tasksProjectOrder: taskProjectOrder,
         tasksPinnedProjects: taskPinnedProjects,
+        tasksViews: taskViews,
         tasksListColumnWidths: taskListColumnWidths,
         journalView,
         savedSearches: savedSearches.searches,
@@ -613,6 +622,7 @@ export function AppShell({
     journalView,
     taskListColumnWidths,
     taskPinnedProjects,
+    taskViews,
     taskProjectOrder,
     taskTabs,
     vaultId,
@@ -786,6 +796,7 @@ export function AppShell({
           }
           notesActive={!settingsOpen && workspaceMode === "notes"}
           tasksActive={!settingsOpen && workspaceMode === "tasks"}
+          tasksWaiting={waitingIssues}
           journalActive={!settingsOpen && workspaceMode === "journal"}
           settingsActive={settingsOpen}
           onOpenNotes={showNotes}
@@ -877,6 +888,8 @@ export function AppShell({
               listColumnWidths={taskListColumnWidths}
               onProjectOrderChange={setTaskProjectOrder}
               onPinnedProjectsChange={setTaskPinnedProjects}
+              views={taskViews}
+              onViewsChange={setTaskViews}
               onListColumnWidthsChange={setTaskListColumnWidths}
             />
           </TaskSourceProvider>

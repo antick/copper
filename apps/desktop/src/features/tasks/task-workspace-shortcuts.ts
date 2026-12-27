@@ -31,12 +31,14 @@ export function useTaskTargetValidation({
   target,
   issues,
   projects,
+  views = [],
   pending,
   dispatch,
 }: {
   target: TasksTabTarget;
   issues: TaskIssue[];
   projects: TaskProject[];
+  views?: readonly { id: string }[];
   pending: boolean;
   dispatch: Dispatch<TaskTabsAction>;
 }) {
@@ -46,13 +48,14 @@ export function useTaskTargetValidation({
       (target.kind === "issue" &&
         !issues.some((item) => item.id === target.issue)) ||
       (target.kind === "project" &&
-        !projects.some((item) => item.id === target.project));
+        !projects.some((item) => item.id === target.project)) ||
+      (target.kind === "view" && !views.some(({ id }) => id === target.id));
     if (missing)
       dispatch({
         type: "replace",
         target: { kind: "destination", destination: "all", view: "board" },
       });
-  }, [dispatch, issues, pending, projects, target]);
+  }, [dispatch, issues, pending, projects, target, views]);
 }
 
 export function useTaskWorkspaceShortcuts({

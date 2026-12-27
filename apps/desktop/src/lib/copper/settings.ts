@@ -21,8 +21,10 @@ import {
 import {
   DEFAULT_ISSUE_ID_PREFIX,
   type IssueColumnId,
+  type IssueViewDefinition,
   normalizeIssueColumnWidths,
   normalizeIssueIdPrefix,
+  normalizeIssueViews,
   normalizeOrderedIds,
 } from "@/lib/copper/task-settings";
 import {
@@ -121,6 +123,8 @@ export type TasksDestination =
   | "backlog"
   | "completed"
   | "projects"
+  | "review"
+  | "waiting"
   | "project";
 export type TasksProjectView = "overview" | "issues" | "board";
 
@@ -131,6 +135,8 @@ export type TasksTabTarget =
       view: TasksView;
     }
   | { kind: "project"; project: string; view: TasksProjectView }
+  /** A view that the user saved. */
+  | { kind: "view"; id: string; view: TasksView }
   | { kind: "issue"; issue: string };
 
 export interface TasksSessionTab {
@@ -182,6 +188,7 @@ export interface VaultSession {
   activeTasksTabId: string | null;
   tasksProjectOrder: string[];
   tasksPinnedProjects: string[];
+  tasksViews: IssueViewDefinition[];
   tasksListColumnWidths: Partial<Record<IssueColumnId, number>>;
   journalView: JournalNavigation;
   savedSearches: SavedSearch[];
@@ -208,6 +215,7 @@ export interface UnnormalizedVaultSession {
   activeTasksTabId?: string | null;
   tasksProjectOrder?: readonly string[] | null;
   tasksPinnedProjects?: readonly string[] | null;
+  tasksViews?: readonly IssueViewDefinition[] | null;
   tasksListColumnWidths?: Partial<Record<IssueColumnId, number>> | null;
   journalView?: unknown;
   savedSearches?: unknown;
@@ -393,6 +401,8 @@ export function normalizeVaultSession(
     "backlog",
     "completed",
     "projects",
+    "review",
+    "waiting",
     "project",
   ];
   const tasksProjectViews: TasksProjectView[] = ["overview", "issues", "board"];
@@ -460,6 +470,7 @@ export function normalizeVaultSession(
     activeTasksTabId,
     tasksProjectOrder: normalizeOrderedIds(session?.tasksProjectOrder),
     tasksPinnedProjects: normalizeOrderedIds(session?.tasksPinnedProjects),
+    tasksViews: normalizeIssueViews(session?.tasksViews),
     tasksListColumnWidths: normalizeIssueColumnWidths(
       session?.tasksListColumnWidths,
     ),
@@ -535,6 +546,17 @@ function normalizeTasksTabTarget(value: unknown): TasksTabTarget | undefined {
     return { kind: "issue", issue: target.issue };
   }
   if (
+    target.kind === "view" &&
+    typeof target.id === "string" &&
+    target.id.length > 0
+  ) {
+    return {
+      kind: "view",
+      id: target.id,
+      view: target.view === "board" ? "board" : "list",
+    };
+  }
+  if (
     target.kind === "project" &&
     typeof target.project === "string" &&
     target.project.length > 0 &&
@@ -554,7 +576,9 @@ function normalizeTasksTabTarget(value: unknown): TasksTabTarget | undefined {
       target.destination === "active" ||
       target.destination === "backlog" ||
       target.destination === "completed" ||
-      target.destination === "projects") &&
+      target.destination === "projects" ||
+      target.destination === "review" ||
+      target.destination === "waiting") &&
     (target.view === "list" || target.view === "board")
   ) {
     return {

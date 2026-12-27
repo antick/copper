@@ -109,6 +109,14 @@ export function useAppShellCommands({
       setWorkspaceMode("tasks");
       dispatchTaskEvent(event);
     };
+    const openTasksPage = (destination: "waiting" | "review") => {
+      setSettingsOpen(false);
+      setWorkspaceMode("tasks");
+      dispatchTaskTabs({
+        type: "navigate",
+        target: { kind: "destination", destination, view: "list" },
+      });
+    };
     const unsubscribers = [
       registerCommand("toggle-left-sidebar", () =>
         updateSession({ type: "toggle-left" }),
@@ -225,6 +233,14 @@ export function useAppShellCommands({
         dispatchTaskEvent("copper:toggle-tasks-view"),
       ),
       registerCommand("open-todos", () => onOpenPage(TODOS_NAV)),
+      ...(
+        [
+          ["open-waiting", "waiting"],
+          ["review-projects", "review"],
+        ] as const
+      ).map(([id, destination]) =>
+        registerCommand(id, () => openTasksPage(destination)),
+      ),
       registerCommand("open-link-map", () => onOpenPage(MAP_NAV)),
       registerCommand("open-properties", () => onOpenPage(PROPERTIES_NAV)),
       registerCommand("note-map", toggleNoteMap),

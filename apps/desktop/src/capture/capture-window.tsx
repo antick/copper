@@ -19,7 +19,7 @@ import { QuickValues } from "@/features/tasks/quick-values";
 import { copper } from "@/lib/copper";
 import { isMacPlatform } from "@/lib/platform";
 import { CAPTURE_SHOW_CHANNEL, type CaptureState } from "../../shared/capture";
-import { parseQuickIssue } from "../../shared/quick-issue";
+import { parseQuickIssue, type QuickProject } from "../../shared/quick-issue";
 
 /** Unsaved text is kept for each Vault, also after Copper closes. */
 const draftKey = (vaultId: string) => `copper:capture-draft:${vaultId}`;
@@ -42,10 +42,14 @@ const lastTarget = (): Target =>
   "journal";
 
 /** The first line is the title of an issue, the rest its description. */
-function issueOf(text: string, kept: readonly string[]) {
+function issueOf(
+  text: string,
+  kept: readonly string[],
+  projects: readonly QuickProject[],
+) {
   const [line = "", ...rest] = text.trim().split("\n");
   return {
-    quick: parseQuickIssue(line, new Date(), kept),
+    quick: parseQuickIssue(line, new Date(), kept, projects),
     body: rest.join("\n").trim(),
   };
 }
@@ -79,6 +83,12 @@ export function CaptureWindow() {
   }, []);
   const vault = state?.vault;
   const vaultId = vault?.id;
+  const projectList = useQuery({
+    queryKey: ["vault", vaultId, "tasks", "projects"],
+    queryFn: () => copper.tasks.listProjects(vaultId ?? ""),
+    enabled: Boolean(vaultId) && target === "issue",
+  });
+  const projects = (projectList.data ?? []).filter(({ archived }) => !archived);
 
   useEffect(() => {
     const failed = (cause: unknown) => {
@@ -142,12 +152,16 @@ export function CaptureWindow() {
     try {
       if (target === "note") await copper.capture.note(vaultId, text);
       else if (target === "issue") {
-        const { quick, body } = issueOf(text, kept);
+        const { quick, body } = issueOf(text, kept, projects);
         await copper.tasks.createIssue(vaultId, {
           title: quick.title,
           due: quick.due,
           labels: quick.labels,
           ...(quick.priority ? { priority: quick.priority } : {}),
+          ...(quick.project ? { project: quick.project } : {}),
+          ...(quick.planned ? { planned: quick.planned } : {}),
+          ...(quick.estimate ? { estimate: quick.estimate } : {}),
+          ...(quick.repeat ? { repeat: quick.repeat } : {}),
           ...(body ? { body } : {}),
         });
       } else await copper.journal.createEntry(vaultId, text);
@@ -249,7 +263,7 @@ export function CaptureWindow() {
           >
             {target === "issue" ? (
               <QuickValues
-                found={issueOf(text, kept).quick.found}
+                found={issueOf(text, kept, projects).quick.found}
                 onKeep={(words) => setKept((current) => [...current, words])}
               />
             ) : null}

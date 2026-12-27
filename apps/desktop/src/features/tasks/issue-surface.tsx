@@ -34,6 +34,8 @@ export function IssueSurface({
   mutationError,
   onRetryMutation,
   toolbar,
+  filterBar,
+  filtered,
   filter,
   groupBy,
   sort,
@@ -75,6 +77,8 @@ export function IssueSurface({
   mutationError: Error | null;
   onRetryMutation: () => void;
   toolbar?: ReactNode;
+  filterBar?: ReactNode;
+  filtered?: boolean;
   filter: IssueFilter;
   groupBy: IssueGroupBy;
   sort: IssueSort;
@@ -131,6 +135,7 @@ export function IssueSurface({
           </Tooltip>
         </header>
       ) : null}
+      {filterBar}
       <TaskMutationError
         message={mutationError?.message}
         onRetry={mutationError ? onRetryMutation : undefined}
@@ -198,6 +203,7 @@ export function IssueSurface({
           onDuplicate={onDuplicate}
           columnWidths={columnWidths}
           onColumnWidthsChange={onColumnWidthsChange}
+          filtered={filtered}
           onClearFilters={() => {
             onSearch("");
             onFilter("all");

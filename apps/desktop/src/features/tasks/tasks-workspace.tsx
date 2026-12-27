@@ -1,12 +1,32 @@
-import { type Dispatch, useReducer, useState } from "react";
+import {
+  type Dispatch,
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useState,
+} from "react";
+import { useLocalDay } from "@/features/journal/use-local-day";
 import { useIssueBulkUpdate } from "@/features/tasks/issue-bulk-update";
+import {
+  issueFacts,
+  type TaskContext,
+  TaskContextProvider,
+} from "@/features/tasks/issue-facts";
+import { IssueFilterBar } from "@/features/tasks/issue-filter-bar";
+import { hasRules } from "@/features/tasks/issue-rules";
 import {
   emptyIssueSelection,
   issueSelectionReducer,
 } from "@/features/tasks/issue-selection";
 import { IssueSurface } from "@/features/tasks/issue-surface";
 import { IssueView } from "@/features/tasks/issue-view";
+import { WaitingPage } from "@/features/tasks/issue-waiting";
 import { ProjectDirectory } from "@/features/tasks/project-directory";
+import {
+  ProjectReviewPage,
+  projectsToReview,
+} from "@/features/tasks/project-review";
 import { ProjectWorkspace } from "@/features/tasks/project-workspace";
 import {
   useCreateIssue,
@@ -33,6 +53,7 @@ import {
   resolveTaskTarget,
   type TaskTabsAction,
   type TaskTabsState,
+  taskTabId,
 } from "@/features/tasks/task-tabs";
 import { TaskState } from "@/features/tasks/task-ui";
 import { TaskWorkspaceFrame } from "@/features/tasks/task-workspace-chrome";
@@ -51,12 +72,22 @@ import { useTaskArchivedItemsDialog } from "@/features/tasks/use-task-archived-i
 import { useTaskWorkspaceIssueControls } from "@/features/tasks/use-task-workspace-issue-controls";
 import { useTaskWorkspaceModel } from "@/features/tasks/use-task-workspace-model";
 import { isBaseBoardStatus, projectWorkflow } from "@/features/tasks/workflow";
-import type { IssueColumnId } from "@/lib/copper/task-settings";
+import type {
+  IssueColumnId,
+  IssueViewDefinition,
+} from "@/lib/copper/task-settings";
 import type {
   CreateIssueInput,
   CreateProjectInput,
+  TaskIssue,
+  TaskProject,
   UpdateIssueInput,
 } from "@/lib/copper/tasks";
+import { localDay } from "../../../shared/local-day";
+
+const NO_VIEWS: IssueViewDefinition[] = [];
+const NO_ISSUES: TaskIssue[] = [];
+const NO_PROJECTS: TaskProject[] = [];
 
 export function TasksWorkspace({
   vaultId,
@@ -72,6 +103,8 @@ export function TasksWorkspace({
   onProjectOrderChange = ignoreIds,
   onPinnedProjectsChange = ignoreIds,
   onListColumnWidthsChange = ignoreWidths,
+  views = NO_VIEWS,
+  onViewsChange = ignoreViews,
 }: {
   vaultId: string;
   vaultName?: string;
@@ -88,6 +121,8 @@ export function TasksWorkspace({
   onListColumnWidthsChange?: (
     widths: Partial<Record<IssueColumnId, number>>,
   ) => void;
+  views?: IssueViewDefinition[];
+  onViewsChange?: (views: IssueViewDefinition[]) => void;
 }) {
   const activeTab =
     tabsState.tabs.find((tab) => tab.id === tabsState.activeTabId) ??
@@ -99,6 +134,7 @@ export function TasksWorkspace({
     projectView,
     view,
     issue: issueTabId,
+    savedView: savedViewId,
   } = resolveTaskTarget(target);
   const [selection, dispatchSelection] = useReducer(
     issueSelectionReducer,
@@ -141,7 +177,7 @@ export function TasksWorkspace({
   async function changeIssue(id: string, input: UpdateIssueInput) {
     const offerUndo = statusUndo([id]);
     const changed = await updateIssue.mutateAsync({ id, input });
-    offerUndo(input);
+    offerUndo(input, [], changed.next);
     return changed;
   }
   const updateProject = useUpdateProject(vaultId);
@@ -158,6 +194,9 @@ export function TasksWorkspace({
   const {
     filter,
     setFilter,
+    rules,
+    setRules,
+    showView,
     groupBy,
     sort,
     query,
@@ -168,8 +207,39 @@ export function TasksWorkspace({
     editLabels,
   } = controls;
 
-  const issuesData = issuesQuery.data ?? [];
-  const projects = projectsQuery.data ?? [];
+  const issuesData = issuesQuery.data ?? NO_ISSUES;
+  const projects = projectsQuery.data ?? NO_PROJECTS;
+  const today = localDay(useLocalDay());
+  const facts = useMemo(
+    () => issueFacts(issuesData, projects),
+    [issuesData, projects],
+  );
+  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+  const toggleFold = useCallback(
+    (id: string) =>
+      setFolded((current) => {
+        const next = new Set(current);
+        if (!next.delete(id)) next.add(id);
+        return next;
+      }),
+    [],
+  );
+  const savedView = views.find(({ id }) => id === savedViewId);
+  // Only opening another view changes the filters, not saving this one.
+  const [shownView, setShownView] = useState<string | null>(null);
+  const opened = savedView?.id ?? null;
+  useEffect(() => {
+    if (issueTabId || opened === shownView) return;
+    setShownView(opened);
+    showView(savedView);
+  }, [issueTabId, opened, savedView, showView, shownView]);
+  const labels = useMemo(
+    () =>
+      [...new Set(issuesData.flatMap((issue) => issue.labels))].sort((a, b) =>
+        a.localeCompare(b),
+      ),
+    [issuesData],
+  );
   const archivedItems = useTaskArchivedItemsDialog(
     vaultId,
     projects,
@@ -185,6 +255,9 @@ export function TasksWorkspace({
     view,
     query,
     sort,
+    rules,
+    facts,
+    today,
     projectOrder,
     pinnedProjects,
     projectsPending: projectsQuery.isPending,
@@ -204,6 +277,7 @@ export function TasksWorkspace({
     target,
     issues,
     projects: visibleProjects,
+    views,
     pending: issuesQuery.isPending || projectsQuery.isPending,
     dispatch: onTabsAction,
   });
@@ -211,6 +285,7 @@ export function TasksWorkspace({
     destination,
     project,
     view,
+    savedView: savedView?.id,
     onTabsAction,
     onNavigate: closeIssue,
   });
@@ -254,16 +329,66 @@ export function TasksWorkspace({
       target: { kind: "project", project: created.id, view: "overview" },
     });
   }
+  const viewState = { status: filter, rules, groupBy, sort };
+  const openSavedView = (id: string, mode: "current" | "tab" = "current") => {
+    const next = { kind: "view", id, view } as const;
+    onTabsAction(
+      mode === "tab"
+        ? { type: "open-pinned", id: taskTabId(), target: next }
+        : { type: "navigate", target: next },
+    );
+    closeIssue();
+  };
+  const filterBar = (
+    <IssueFilterBar
+      state={viewState}
+      view={savedView}
+      projects={projects}
+      onRulesChange={setRules}
+      onClear={() => showView()}
+      onSave={(name) => {
+        const id = taskTabId();
+        onViewsChange([...views, { id, name, ...viewState }]);
+        // The filters are already the ones of the new view.
+        setShownView(id);
+        openSavedView(id);
+      }}
+      onUpdate={() =>
+        onViewsChange(
+          views.map((item) =>
+            item.id === savedView?.id ? { ...item, ...viewState } : item,
+          ),
+        )
+      }
+    />
+  );
+  const taskContext: TaskContext = {
+    vaultId,
+    today,
+    issues: issuesData,
+    projects,
+    facts,
+    folded,
+    toggleFold,
+    open: openIssue,
+    create: (input) => createIssue.mutateAsync(input),
+  };
   const issueToolbar = (
     <TaskWorkspaceIssueToolbar
       controls={controls}
+      labels={labels}
+      projects={visibleProjects}
       view={effectiveView}
       onViewChange={navigateView}
     />
   );
   const issueSurface = (
     <IssueSurface
-      title={taskSurfaceTitle(destination, selectedProject?.title)}
+      title={
+        savedView?.name ?? taskSurfaceTitle(destination, selectedProject?.title)
+      }
+      filterBar={filterBar}
+      filtered={filter !== "all" || hasRules(rules)}
       showHeader={destination !== "project"}
       view={effectiveView}
       issues={scopedIssues}
@@ -297,7 +422,10 @@ export function TasksWorkspace({
       selectedIds={selectedIds}
       onRetry={() => void issuesQuery.refetch()}
       onSearch={setSearchInput}
-      onFilter={setFilter}
+      onFilter={(next) => {
+        setFilter(next);
+        setRules({});
+      }}
       onOpenIssue={handleOpenIssue}
       onFocusIssue={(id) => dispatchSelection({ type: "focus", id })}
       onToggleIssue={(id) => dispatchSelection({ type: "toggle", id })}
@@ -314,7 +442,10 @@ export function TasksWorkspace({
       onColumnWidthsChange={onListColumnWidthsChange}
       onMove={(id, input) => {
         const offerUndo = statusUndo([id]);
-        moveIssue.mutate({ id, input }, { onSuccess: () => offerUndo(input) });
+        moveIssue.mutate(
+          { id, input },
+          { onSuccess: ({ next }) => offerUndo(input, [], next) },
+        );
       }}
       onMoveRejected={setWorkspaceError}
       onNewIssue={(status) => {
@@ -375,132 +506,154 @@ export function TasksWorkspace({
   );
 
   return (
-    <TaskWorkspaceFrame
-      projects={visibleProjects}
-      issues={issues}
-      destination={destination}
-      selectedProject={project}
-      vaultName={vaultName}
-      platform={platform}
-      leftCollapsed={leftCollapsed}
-      onShowArchived={archivedItems.show}
-      tabsState={tabsState}
-      onTabsAction={onTabsAction}
-      onToggleLeft={() => onToggleLeft?.()}
-      onSelectDestination={selectDestination}
-      onSelectProject={selectProject}
-      onNewProject={() => openComposer("project")}
-      onProjectAction={management.openProjectAction}
-      projectOrder={projectNavigation.projectOrder}
-      pinnedProjects={projectNavigation.pinnedProjects}
-      onProjectOrderChange={onProjectOrderChange}
-      onPinnedProjectsChange={onPinnedProjectsChange}
-    >
-      {issueTabId ? (
-        issueQuery.data ? (
-          <IssueView
-            vaultId={vaultId}
-            issue={issueQuery.data}
-            projects={projects}
-            variant="tab"
-            onClose={() =>
-              onTabsAction({ type: "close", id: tabsState.activeTabId })
+    <TaskContextProvider value={taskContext}>
+      <TaskWorkspaceFrame
+        projects={visibleProjects}
+        issues={issues}
+        destination={destination}
+        selectedProject={project}
+        vaultName={vaultName}
+        platform={platform}
+        leftCollapsed={leftCollapsed}
+        onShowArchived={archivedItems.show}
+        tabsState={tabsState}
+        onTabsAction={onTabsAction}
+        onToggleLeft={() => onToggleLeft?.()}
+        onSelectDestination={selectDestination}
+        onSelectProject={selectProject}
+        onNewProject={() => openComposer("project")}
+        onProjectAction={management.openProjectAction}
+        projectOrder={projectNavigation.projectOrder}
+        pinnedProjects={projectNavigation.pinnedProjects}
+        onProjectOrderChange={onProjectOrderChange}
+        onPinnedProjectsChange={onPinnedProjectsChange}
+        views={views}
+        selectedView={savedView?.id ?? null}
+        onSelectView={openSavedView}
+        onViewsChange={onViewsChange}
+        reviewCount={projectsToReview(visibleProjects, today).length}
+      >
+        {issueTabId ? (
+          issueQuery.data ? (
+            <IssueView
+              vaultId={vaultId}
+              issue={issueQuery.data}
+              projects={projects}
+              variant="tab"
+              onClose={() =>
+                onTabsAction({ type: "close", id: tabsState.activeTabId })
+              }
+              onUpdate={(input) => changeIssue(issueTabId, input)}
+              commentActions={commentActions(issueTabId)}
+            />
+          ) : issueQuery.isError ? (
+            <TaskState
+              kind="error"
+              title="Issue could not be loaded"
+              action={
+                <button type="button" onClick={() => void issueQuery.refetch()}>
+                  Retry
+                </button>
+              }
+            />
+          ) : (
+            <TaskState kind="loading" title="Loading issue" />
+          )
+        ) : destination === "waiting" ? (
+          <WaitingPage vaultId={vaultId} />
+        ) : destination === "review" ? (
+          <ProjectReviewPage
+            projects={visibleProjects}
+            onOpen={selectProject}
+            onNewIssue={(id) =>
+              openComposer("issue", { project: id, status: "todo" })
             }
-            onUpdate={(input) => changeIssue(issueTabId, input)}
-            commentActions={commentActions(issueTabId)}
+            onUpdate={(id, input) => updateProject.mutate({ id, input })}
           />
-        ) : issueQuery.isError ? (
-          <TaskState
-            kind="error"
-            title="Issue could not be loaded"
-            action={
-              <button type="button" onClick={() => void issueQuery.refetch()}>
-                Retry
-              </button>
-            }
+        ) : destination === "projects" ? (
+          <ProjectDirectory
+            projects={visibleProjects}
+            pending={projectsQuery.isPending}
+            error={projectsQuery.isError}
+            onRetry={() => void projectsQuery.refetch()}
+            onOpen={selectProject}
+            onNew={() => openComposer("project")}
+            onProjectAction={management.openProjectAction}
           />
-        ) : (
-          <TaskState kind="loading" title="Loading issue" />
-        )
-      ) : destination === "projects" ? (
-        <ProjectDirectory
-          projects={visibleProjects}
-          pending={projectsQuery.isPending}
-          error={projectsQuery.isError}
-          onRetry={() => void projectsQuery.refetch()}
-          onOpen={selectProject}
-          onNew={() => openComposer("project")}
-          onProjectAction={management.openProjectAction}
-        />
-      ) : destination === "project" ? (
-        selectedProject && projectOverviewReady ? (
-          <ProjectWorkspace
-            vaultId={vaultId}
-            key={selectedProject.id}
-            project={selectedProject}
-            view={projectView}
-            onViewChange={(next) =>
-              onTabsAction({
-                type: "navigate",
-                target: {
-                  kind: "project",
+        ) : destination === "project" ? (
+          selectedProject && projectOverviewReady ? (
+            <ProjectWorkspace
+              vaultId={vaultId}
+              key={selectedProject.id}
+              project={selectedProject}
+              view={projectView}
+              onViewChange={(next) =>
+                onTabsAction({
+                  type: "navigate",
+                  target: {
+                    kind: "project",
+                    project: selectedProject.id,
+                    view: next,
+                  },
+                })
+              }
+              onUpdate={(input) =>
+                updateProject.mutateAsync({ id: selectedProject.id, input })
+              }
+              onNewIssue={() =>
+                openComposer("issue", {
                   project: selectedProject.id,
-                  view: next,
-                },
-              })
-            }
-            onUpdate={(input) =>
-              updateProject.mutateAsync({ id: selectedProject.id, input })
-            }
-            onNewIssue={() =>
-              openComposer("issue", {
-                project: selectedProject.id,
-                status: "todo",
-              })
-            }
-            toolbar={projectView === "overview" ? undefined : issueToolbar}
-          >
-            {issueSurface}
-          </ProjectWorkspace>
-        ) : projectQuery.isError ? (
-          <TaskState
-            kind="error"
-            title="Project could not be loaded"
-            action={
-              <button type="button" onClick={() => void projectQuery.refetch()}>
-                Retry
-              </button>
-            }
-          />
+                  status: "todo",
+                })
+              }
+              toolbar={projectView === "overview" ? undefined : issueToolbar}
+            >
+              {issueSurface}
+            </ProjectWorkspace>
+          ) : projectQuery.isError ? (
+            <TaskState
+              kind="error"
+              title="Project could not be loaded"
+              action={
+                <button
+                  type="button"
+                  onClick={() => void projectQuery.refetch()}
+                >
+                  Retry
+                </button>
+              }
+            />
+          ) : (
+            <TaskState kind="loading" title="Loading project" />
+          )
         ) : (
-          <TaskState kind="loading" title="Loading project" />
-        )
-      ) : (
-        issueSurface
-      )}
-      <TaskOverlays
-        vaultId={vaultId}
-        issue={peekIssueId ? issueQuery.data : undefined}
-        projects={projects}
-        composer={composer?.kind ?? null}
-        defaultProject={composer?.project ?? null}
-        defaultStatus={composer?.status ?? "todo"}
-        onCloseIssue={closeIssue}
-        onOpenIssueTab={() => peekIssueId && openIssueTab(peekIssueId)}
-        onUpdateIssue={(input) =>
-          peekIssueId ? changeIssue(peekIssueId, input) : Promise.resolve()
-        }
-        commentActions={commentActions(peekIssueId)}
-        onCloseComposer={closeComposer}
-        onSubmitIssue={submitIssue}
-        onSubmitProject={submitProject}
-      />
-      <TaskManagementDialogs management={management} issues={issues} />
-      {archivedItems.dialog}
-      {labelDialog}
-    </TaskWorkspaceFrame>
+          issueSurface
+        )}
+        <TaskOverlays
+          vaultId={vaultId}
+          issue={peekIssueId ? issueQuery.data : undefined}
+          projects={projects}
+          composer={composer?.kind ?? null}
+          defaultProject={composer?.project ?? null}
+          defaultStatus={composer?.status ?? "todo"}
+          onCloseIssue={closeIssue}
+          onOpenIssueTab={() => peekIssueId && openIssueTab(peekIssueId)}
+          onUpdateIssue={(input) =>
+            peekIssueId ? changeIssue(peekIssueId, input) : Promise.resolve()
+          }
+          commentActions={commentActions(peekIssueId)}
+          onCloseComposer={closeComposer}
+          onSubmitIssue={submitIssue}
+          onSubmitProject={submitProject}
+        />
+        <TaskManagementDialogs management={management} issues={issues} />
+        {archivedItems.dialog}
+        {labelDialog}
+      </TaskWorkspaceFrame>
+    </TaskContextProvider>
   );
 }
 
+function ignoreViews(_views: IssueViewDefinition[]) {}
 function ignoreIds(_ids: string[]) {}
 function ignoreWidths(_widths: Partial<Record<IssueColumnId, number>>) {}

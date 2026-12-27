@@ -1,9 +1,11 @@
-import { Inbox, Layers3, Pin, Plus } from "lucide-react";
+import { CalendarSync, Inbox, Layers3, Pin, Plus } from "lucide-react";
 import { TitleRegion } from "@/components/shell/title-region";
 import { Tooltip } from "@/components/ui/tooltip";
+import { IssueViewList } from "@/features/tasks/issue-view-list";
 import type { ProjectAction } from "@/features/tasks/project-context-menu";
 import { ProjectNavList } from "@/features/tasks/project-nav-list";
 import type { TasksDestination } from "@/lib/copper/settings";
+import type { IssueViewDefinition } from "@/lib/copper/task-settings";
 import type { TaskProject } from "@/lib/copper/tasks";
 
 export function ProjectList({
@@ -22,6 +24,11 @@ export function ProjectList({
   platform,
   leftCollapsed,
   onToggleLeft,
+  views = [],
+  selectedView = null,
+  onSelectView,
+  onViewsChange,
+  reviewCount = 0,
 }: {
   projects: TaskProject[];
   pinnedProjects: TaskProject[];
@@ -41,6 +48,11 @@ export function ProjectList({
   platform?: string;
   leftCollapsed: boolean;
   onToggleLeft: () => void;
+  views?: IssueViewDefinition[];
+  selectedView?: string | null;
+  onSelectView?: (id: string, mode?: "current" | "tab") => void;
+  onViewsChange?: (views: IssueViewDefinition[]) => void;
+  reviewCount?: number;
 }) {
   return (
     <aside
@@ -61,7 +73,7 @@ export function ProjectList({
               <button
                 type="button"
                 className="copper-nav-item"
-                data-selected={destination === "all"}
+                data-selected={destination === "all" && !selectedView}
                 onClick={(event) =>
                   onSelectDestination(
                     "all",
@@ -75,13 +87,21 @@ export function ProjectList({
             </li>
           </ul>
         </nav>
-        {pinnedProjects.length ? (
+        {pinnedProjects.length || views.length ? (
           <>
             <div className="copper-section-heading">
               <span className="copper-section-label">
                 <Pin size={13} aria-hidden /> Pinned
               </span>
             </div>
+            {views.length ? (
+              <IssueViewList
+                views={views}
+                selected={selectedView}
+                onSelect={(id, mode) => onSelectView?.(id, mode)}
+                onChange={(next) => onViewsChange?.(next)}
+              />
+            ) : null}
             <ProjectNavList
               projects={pinnedProjects}
               selectedProject={
@@ -110,6 +130,29 @@ export function ProjectList({
             <Layers3 size={13} aria-hidden />
             Projects
           </button>
+          <Tooltip
+            content={
+              reviewCount
+                ? `Review projects · ${reviewCount} due`
+                : "Review projects"
+            }
+          >
+            <button
+              type="button"
+              className="copper-section-add copper-section-review"
+              aria-label="Review projects"
+              data-due={reviewCount > 0 || undefined}
+              data-selected={destination === "review" || undefined}
+              onClick={(event) =>
+                onSelectDestination(
+                  "review",
+                  event.metaKey || event.ctrlKey ? "tab" : "current",
+                )
+              }
+            >
+              <CalendarSync size={14} strokeWidth={1.75} />
+            </button>
+          </Tooltip>
           <Tooltip content="New project">
             <button
               type="button"

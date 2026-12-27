@@ -9,6 +9,7 @@ import {
   writePreviewMarkdown,
 } from "@/preview/preview-markdown";
 import { isJournalStorageFile } from "../../shared/journal";
+import { nextRepeat, parseRepeat, repeatText } from "../../shared/repeat";
 import {
   ARCHIVED_PROJECTS_DIR,
   ISSUES_DIR,
@@ -43,6 +44,42 @@ export function parsePreviewWorkflow(value: unknown) {
   return upgraded;
 }
 
+/** Fields that most issues do not have, by their names in the app and file. */
+const EXTRAS = {
+  parent: "parent",
+  blockedBy: "blocked_by",
+  planned: "planned",
+  repeat: "repeat",
+  estimate: "estimate",
+  claimedBy: "claimed_by",
+  claimedAt: "claimed_at",
+  waiting: "waiting",
+  comments: "comments",
+} as const;
+
+const extrasOf = (values: Record<string, unknown>) =>
+  Object.fromEntries(
+    Object.entries(EXTRAS).flatMap(([key, name]) =>
+      values[name] == null || values[name] === ""
+        ? []
+        : [[key, key === "estimate" ? Number(values[name]) : values[name]]],
+    ),
+  );
+
+const withExtras = (
+  values: Record<string, unknown>,
+  payload: Record<string, unknown>,
+) => ({
+  ...values,
+  ...Object.fromEntries(
+    Object.entries(EXTRAS).flatMap(([key, name]) =>
+      payload[key] === undefined ? [] : [[name, payload[key] ?? ""]],
+    ),
+  ),
+});
+
+const activity = new Map<string, unknown[]>();
+
 function issueFromPath(files: Map<string, string>, filePath: string) {
   if (isJournalStorageFile(filePath)) return undefined;
   const parsed = parsePreviewFrontmatter(files, filePath);
@@ -61,6 +98,7 @@ function issueFromPath(files: Map<string, string>, filePath: string) {
     rank: String(parsed.values.rank ?? "V"),
     created: String(parsed.values.created ?? ""),
     updated: String(parsed.values.updated ?? ""),
+    ...extrasOf(parsed.values),
     body: parsed.body,
   };
 }
@@ -99,6 +137,10 @@ function projectFromPath(files: Map<string, string>, filePath: string) {
         ? "folder"
         : String(parsed.values.icon ?? "folder"),
     workflow: parsePreviewWorkflow(parsed.values.workflow),
+    ...(parsed.values.review ? { review: String(parsed.values.review) } : {}),
+    ...(parsed.values.reviewed
+      ? { reviewed: String(parsed.values.reviewed) }
+      : {}),
     archived: isArchivedPath(filePath),
     counts,
     body: parsed.body,
@@ -124,7 +166,7 @@ export function dispatchPreviewTask(
   payload: Record<string, unknown>,
   files: Map<string, string>,
   issueIdPrefix = DEFAULT_ISSUE_ID_PREFIX,
-) {
+): unknown {
   switch (command) {
     case "list_issues":
       return issues(files)
@@ -184,6 +226,7 @@ export function dispatchPreviewTask(
           rank: after ? `${after.rank}m` : `Z${sequence + 1}`,
           created: new Date().toISOString(),
           updated: new Date().toISOString(),
+          ...withExtras({}, payload),
         },
         payload.body
           ? `# ${title}\n\n${source ? body.trimEnd() : body.trim()}\n`
@@ -214,8 +257,8 @@ export function dispatchPreviewTask(
               ? `${column.at(-1)?.rank}z`
               : "M";
       }
-      const values = {
-        ...parsed.values,
+      const values: Record<string, unknown> = {
+        ...withExtras(parsed.values, payload),
         status,
         priority: payload.priority ?? parsed.values.priority,
         project:
@@ -235,7 +278,85 @@ export function dispatchPreviewTask(
           : `# ${payload.title}\n${body}`;
       }
       writePreviewMarkdown(files, current.path, values, body);
-      return issueFromPath(files, current.path);
+      const changed = issueFromPath(files, current.path);
+      activity.set(current.id, [
+        ...(activity.get(current.id) ?? []),
+        ...[
+          "status",
+          "priority",
+          "due",
+          "planned",
+          "repeat",
+          "project",
+        ].flatMap((field) => {
+          const [from, to] = [current, changed].map(
+            (item) => (item as Record<string, unknown>)[field] ?? null,
+          );
+          return from === to
+            ? []
+            : [{ at: new Date().toISOString(), field, from, to }];
+        }),
+      ]);
+      const rule = parseRepeat(values.repeat);
+      if (!changed || !rule || status !== "done" || current.status === "done")
+        return changed;
+      // A repeat goes on in a new issue, as in the app.
+      writePreviewMarkdown(
+        files,
+        current.path,
+        { ...values, repeat: "" },
+        body,
+      );
+      const next = dispatchPreviewTask(
+        "create_issue",
+        {
+          ...changed,
+          status: "todo",
+          body: changed.body.replace(/^#.*\n+/, "").replaceAll("[x]", "[ ]"),
+          due: nextRepeat(rule, changed.due).day,
+          repeat: repeatText(rule),
+        },
+        files,
+        current.id.replace(/-?\d+$/, ""),
+      );
+      return { ...issueFromPath(files, current.path), next };
+    }
+    case "issue_activity":
+      return activity.get(String(payload.id)) ?? [];
+    case "release_issue":
+      return dispatchPreviewTask(
+        "update_issue",
+        { id: payload.id, claimedBy: null, claimedAt: null },
+        files,
+      );
+    case "answer_issue": {
+      const text = String(payload.text ?? "");
+      const now = new Date().toISOString();
+      const current = issues(files).find((item) => item.id === payload.id) as
+        | { comments?: unknown[] }
+        | undefined;
+      return dispatchPreviewTask(
+        "update_issue",
+        {
+          id: payload.id,
+          waiting: null,
+          comments: [
+            ...(current?.comments ?? []),
+            {
+              id: now,
+              body: text || "Approved.",
+              created: now,
+              updated: now,
+            },
+          ],
+          ...(payload.action === "approve"
+            ? { status: "done" }
+            : payload.action === "changes"
+              ? { status: "in_progress" }
+              : {}),
+        },
+        files,
+      );
     }
     case "list_projects":
       return projects(files);
@@ -287,6 +408,11 @@ export function dispatchPreviewTask(
               ? parsed.values.target
               : payload.target,
           icon: payload.icon === undefined ? parsed.values.icon : payload.icon,
+          review:
+            payload.review === undefined
+              ? parsed.values.review
+              : payload.review,
+          reviewed: payload.reviewed ?? parsed.values.reviewed,
           workflow:
             payload.workflow === undefined
               ? parsed.values.workflow

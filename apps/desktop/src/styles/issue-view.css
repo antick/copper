@@ -292,3 +292,577 @@
     transition: none;
   }
 }
+
+/* Signs beside a title. */
+.copper-issue-title,
+.copper-issue-marks {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.copper-issue-title > span:not(.copper-issue-mark) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.copper-issue-marks:empty {
+  display: none;
+}
+
+.copper-issue-mark {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  color: var(--text-tertiary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.copper-issue-mark[data-kind] {
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--active-bg);
+}
+
+.copper-issue-mark[data-kind="blocked"] {
+  padding: 3px;
+  background: var(--pill-red-bg);
+  color: var(--pill-red-fg);
+}
+
+.copper-issue-mark[data-kind="waiting"] {
+  background: var(--pill-orange-bg);
+  color: var(--pill-orange-fg);
+}
+
+.copper-issue-fold,
+.copper-issue-unlink {
+  display: inline-grid;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.copper-issue-fold {
+  margin-left: -4px;
+}
+
+.copper-issue-fold[aria-expanded="false"] svg {
+  transform: rotate(-90deg);
+}
+
+:is(.copper-issue-fold, .copper-issue-unlink):hover {
+  background: var(--hover-bg);
+}
+
+.copper-task-property small {
+  color: var(--text-tertiary);
+  font-size: 11px;
+}
+
+/* Filters in use. */
+.copper-issue-filter-bar {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.copper-issue-chip {
+  display: inline-flex;
+  max-width: 260px;
+  height: 25px;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.copper-issue-chip b {
+  overflow: hidden;
+  color: var(--text-primary);
+  font-weight: 580;
+  text-overflow: ellipsis;
+}
+
+.copper-issue-chip > button {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  padding: 0;
+  margin-right: -4px;
+  place-items: center;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+}
+
+button.copper-issue-chip:hover,
+.copper-issue-chip > button:hover {
+  background: var(--hover-bg);
+}
+
+.copper-issue-chip[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-muted);
+  color: var(--nav-selected-fg);
+}
+
+.copper-issue-filter-actions,
+.copper-issue-filter-actions form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.copper-issue-filter-actions {
+  margin-left: auto;
+}
+
+.copper-issue-filter-actions input,
+.copper-issue-view-name,
+.copper-issue-relations input,
+.copper-issue-picker input,
+.copper-repeat :is(input[type="number"], select),
+.copper-waiting-card textarea {
+  min-width: 0;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--editor-bg);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.copper-issue-view-name {
+  width: 100%;
+}
+
+.copper-section-review {
+  margin-left: auto;
+}
+
+.copper-section-review[data-due],
+.copper-section-review[data-selected] {
+  color: var(--accent);
+}
+
+/* Parent, sub-issues and blockers. */
+.copper-issue-relations {
+  display: grid;
+  gap: 14px;
+  padding: 8px 9px 0;
+  font-size: 12px;
+}
+
+.copper-issue-relations section {
+  display: grid;
+  min-width: 0;
+  justify-items: start;
+  gap: 4px;
+}
+
+.copper-issue-relations h3 {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  margin: 0;
+  color: var(--text-tertiary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.copper-issue-relations h3 small {
+  font-weight: 400;
+}
+
+.copper-issue-relations ul {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.copper-issue-relations li {
+  display: flex;
+  min-width: 0;
+  min-height: 28px;
+  align-items: center;
+  gap: 4px;
+}
+
+.copper-issue-relations li > button:first-child {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-primary);
+  text-align: left;
+}
+
+.copper-issue-relations li > button:first-child:hover {
+  background: var(--hover-bg);
+}
+
+.copper-issue-relations li span {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.copper-issue-relations [data-done="true"] {
+  color: var(--text-tertiary);
+  text-decoration: line-through;
+}
+
+:is(
+    .copper-issue-relations,
+    .copper-issue-picker,
+    .copper-waiting-card,
+    .copper-working
+  )
+  code {
+  flex-shrink: 0;
+  color: var(--text-tertiary);
+  font: 11px var(--font-mono);
+}
+
+.copper-issue-relations input,
+.copper-issue-picker input {
+  width: 100%;
+}
+
+.copper-issue-relations [role="alert"],
+.copper-waiting-card [role="alert"] {
+  margin: 0;
+  color: var(--destructive);
+}
+
+.copper-issue-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.copper-issue-picker {
+  width: 300px;
+}
+
+.copper-issue-picker > div {
+  max-height: 260px;
+  margin-top: 5px;
+  overflow: auto;
+}
+
+.copper-issue-picker [role="option"] {
+  display: flex;
+  min-height: 28px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+}
+
+.copper-issue-picker [role="option"] span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.copper-issue-picker [aria-selected="true"] {
+  background: var(--nav-selected-bg);
+}
+
+.copper-issue-picker p {
+  margin: 8px;
+  color: var(--text-tertiary);
+}
+
+/* Repeat. */
+.copper-repeat {
+  display: grid;
+  width: 262px;
+  gap: 10px;
+  padding: 12px;
+  font-size: 12px;
+}
+
+.copper-repeat p {
+  margin: 0;
+  color: var(--text-tertiary);
+}
+
+.copper-repeat-row,
+.copper-repeat-check,
+.copper-repeat-actions,
+.copper-repeat-days {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.copper-repeat input[type="number"] {
+  width: 58px;
+  margin-left: 4px;
+}
+
+.copper-repeat-days {
+  justify-content: space-between;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.copper-repeat-days button {
+  width: 30px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.copper-repeat-days button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-muted);
+  color: var(--nav-selected-fg);
+}
+
+.copper-repeat-actions {
+  justify-content: flex-end;
+}
+
+/* Activity and work by programs. */
+.copper-issue-activity {
+  padding-top: 18px;
+  font-size: 12px;
+}
+
+:is(.copper-issue-activity, .copper-task-page) h2 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 620;
+}
+
+.copper-issue-activity ol {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.copper-issue-activity li {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  color: var(--text-secondary);
+}
+
+.copper-issue-activity li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.copper-issue-activity b {
+  color: var(--text-primary);
+  font-weight: 580;
+}
+
+.copper-issue-activity time {
+  flex-shrink: 0;
+  color: var(--text-tertiary);
+}
+
+.copper-issue-claim {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 8px 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.copper-task-page {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 16px;
+}
+
+.copper-task-page > * {
+  width: 100%;
+  max-width: 720px;
+}
+
+.copper-task-page > section {
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+.copper-waiting-card,
+.copper-review-card {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--elevated-bg);
+  box-shadow: var(--shadow-card);
+  font-size: 13px;
+}
+
+.copper-issue-main .copper-waiting-card {
+  margin: 12px 0;
+}
+
+:is(.copper-waiting-card, .copper-review-card) > header {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.copper-waiting-card > header > span,
+.copper-review-card > header > span {
+  margin-left: auto;
+  color: var(--text-tertiary);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.copper-review-card[data-due] > header > span {
+  color: var(--accent);
+}
+
+:is(.copper-waiting-card > header, .copper-working) > button {
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-weight: 580;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:is(.copper-waiting-card > header, .copper-working) > button:hover {
+  text-decoration: underline;
+}
+
+.copper-waiting-card textarea {
+  width: 100%;
+  padding: 6px 8px;
+  resize: vertical;
+}
+
+:is(.copper-waiting-card, .copper-review-card) > footer,
+.copper-waiting-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.copper-waiting-options button {
+  min-height: 30px;
+  padding: 0 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+}
+
+.copper-waiting-options button:hover {
+  background: var(--hover-bg);
+}
+
+.copper-review-card p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.copper-review-card .copper-review-note {
+  padding: 6px 9px;
+  border-radius: var(--radius-sm);
+  background: var(--pill-orange-bg);
+  color: var(--pill-orange-fg);
+}
+
+.copper-working {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.copper-activity-rail .copper-icon-button {
+  position: relative;
+}
+
+.copper-rail-badge {
+  position: absolute;
+  top: 1px;
+  right: 0;
+  min-width: 14px;
+  padding: 0 3px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--text-inverse);
+  font-size: 9px;
+  font-weight: 650;
+  line-height: 14px;
+  text-align: center;
+}
+
+.copper-waiting-button {
+  color: var(--accent);
+}
+
+.copper-task-card-footer {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+.copper-waiting-card > header > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}

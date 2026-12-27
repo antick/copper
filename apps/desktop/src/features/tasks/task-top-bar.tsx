@@ -1,4 +1,9 @@
-import { ArchiveRestore, Plus, RotateCcw } from "lucide-react";
+import {
+  ArchiveRestore,
+  MessageCircleQuestionMark,
+  Plus,
+  RotateCcw,
+} from "lucide-react";
 import type { Dispatch } from "react";
 import { WorkspaceTopBar } from "@/components/shell/workspace-top-bar";
 import { IconButton } from "@/components/ui/icon-button";
@@ -8,6 +13,7 @@ import {
   type TaskTabsState,
   taskTabId,
 } from "@/features/tasks/task-tabs";
+import type { IssueViewDefinition } from "@/lib/copper/task-settings";
 import type { TaskIssue, TaskProject } from "@/lib/copper/tasks";
 
 const DESTINATION_LABELS = {
@@ -16,14 +22,19 @@ const DESTINATION_LABELS = {
   backlog: "Backlog",
   completed: "Completed",
   projects: "Projects",
+  review: "Project review",
+  waiting: "Waiting on you",
 } as const;
 
 function tabLabel(
   tab: TaskTabsState["tabs"][number],
   issues: TaskIssue[],
   projects: TaskProject[],
+  views: readonly IssueViewDefinition[],
 ) {
   const target = tab.target;
+  if (target.kind === "view")
+    return views.find(({ id }) => id === target.id)?.name ?? "Issues";
   if (target.kind === "issue") {
     const issue = issues.find((item) => item.id === target.issue);
     return issue ? `${issue.id} · ${issue.title}` : target.issue;
@@ -42,6 +53,7 @@ export function TaskTopBar({
   dispatch,
   issues,
   projects,
+  views,
   leftCollapsed,
   onRestoreSidebar,
   onShowArchived,
@@ -50,16 +62,18 @@ export function TaskTopBar({
   dispatch: Dispatch<TaskTabsAction>;
   issues: TaskIssue[];
   projects: TaskProject[];
+  views: readonly IssueViewDefinition[];
   leftCollapsed: boolean;
   onRestoreSidebar: () => void;
   onShowArchived: () => void;
 }) {
+  const waiting = issues.filter((issue) => issue.waiting).length;
   const active = state.tabs.find((tab) => tab.id === state.activeTabId);
   return (
     <WorkspaceTopBar
       tabs={state.tabs.map((tab) => ({
         id: tab.id,
-        label: tabLabel(tab, issues, projects),
+        label: tabLabel(tab, issues, projects, views),
         preview: tab.preview,
       }))}
       activeId={state.activeTabId}
@@ -76,6 +90,26 @@ export function TaskTopBar({
       firstVisible={leftCollapsed}
       actions={
         <>
+          {waiting ? (
+            <Tooltip content={`Waiting on you · ${waiting}`}>
+              <IconButton
+                label={`Waiting on you: ${waiting}`}
+                className="copper-waiting-button"
+                onClick={() =>
+                  dispatch({
+                    type: "navigate",
+                    target: {
+                      kind: "destination",
+                      destination: "waiting",
+                      view: "list",
+                    },
+                  })
+                }
+              >
+                <MessageCircleQuestionMark size={15} strokeWidth={1.75} />
+              </IconButton>
+            </Tooltip>
+          ) : null}
           <Tooltip content="Archived items">
             <IconButton label="Archived items" onClick={onShowArchived}>
               <ArchiveRestore size={15} strokeWidth={1.75} />

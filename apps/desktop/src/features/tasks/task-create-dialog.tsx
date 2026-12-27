@@ -100,7 +100,9 @@ export function TaskCreateDialog({
   ];
 
   const quick =
-    kind === "issue" ? parseQuickIssue(title, new Date(), kept) : null;
+    kind === "issue"
+      ? parseQuickIssue(title, new Date(), kept, activeProjects(projects))
+      : null;
 
   async function submit() {
     const name = quick?.title ?? title.trim();
@@ -124,13 +126,26 @@ export function TaskCreateDialog({
         await onSubmitIssue({
           title: name,
           body: descriptionRef.current?.getValue().trim() || undefined,
-          status,
           // A value picked in the form wins over one in the title.
           priority:
             priority === "none" ? (quick?.priority ?? priority) : priority,
-          project: project || null,
+          // The status of the form belongs to the project of the form.
+          ...(quick?.project && !project
+            ? {
+                project: quick.project,
+                status: validStatusForProject(
+                  status,
+                  projects.find(({ id }) => id === quick.project),
+                )
+                  ? status
+                  : "todo",
+              }
+            : { project: project || null, status }),
           labels: [...new Set([...parsedLabels, ...(quick?.labels ?? [])])],
           due: due || quick?.due || null,
+          ...(quick?.planned ? { planned: quick.planned } : {}),
+          ...(quick?.estimate ? { estimate: quick.estimate } : {}),
+          ...(quick?.repeat ? { repeat: quick.repeat } : {}),
         });
       }
       onOpenChange(false);

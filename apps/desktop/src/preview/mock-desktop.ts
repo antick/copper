@@ -10,6 +10,7 @@ import {
   PREVIEW_SVG,
   previewTone,
 } from "@/preview/preview-data-files";
+import { previewIssues } from "@/preview/preview-issues";
 import {
   dispatchPreviewJournal,
   PREVIEW_JOURNAL_UNHANDLED,
@@ -260,6 +261,7 @@ updated: 2026-08-29T00:00:00.000Z
 Scope issues by project.
 `,
   ],
+  ...previewIssues(),
 ]);
 
 window.copperMediaUrl = previewTone;

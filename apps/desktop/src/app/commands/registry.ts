@@ -50,6 +50,8 @@ export type CommandId =
   | "toggle-tasks-view"
   | "note-history"
   | "open-todos"
+  | "open-waiting"
+  | "review-projects"
   | "open-link-map"
   | "note-map"
   | "open-properties"
@@ -259,6 +261,16 @@ export const commandDefinitions: CommandDefinition[] = [
   {
     id: "open-todos",
     label: "Open To-dos",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "open-waiting",
+    label: "Open what waits on you",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "review-projects",
+    label: "Review projects",
     shortcut: { mac: "", default: "" },
   },
   {

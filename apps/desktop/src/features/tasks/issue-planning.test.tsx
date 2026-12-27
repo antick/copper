@@ -1,0 +1,344 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useReducer, useState } from "react";
+import { beforeEach, expect, it, vi } from "vitest";
+import { NoticeBar } from "@/components/shell/notice";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import {
+  initialTaskTabsState,
+  taskTabsReducer,
+} from "@/features/tasks/task-tabs";
+import { TasksWorkspace } from "@/features/tasks/tasks-workspace";
+import type { TasksTabTarget } from "@/lib/copper/settings";
+import type { IssueViewDefinition } from "@/lib/copper/task-settings";
+import type {
+  CreateIssueInput,
+  TaskIssue,
+  UpdateIssueInput,
+  UpdateProjectInput,
+} from "@/lib/copper/tasks";
+import { localDay } from "../../../shared/local-day";
+import { addDays } from "../../../shared/repeat";
+
+const store = vi.hoisted(() => ({
+  issues: [] as TaskIssue[],
+  projects: [] as Record<string, unknown>[],
+  answer: vi.fn(),
+  release: vi.fn(),
+  update: vi.fn(),
+}));
+vi.mock("@/lib/copper", () => ({
+  copper: {
+    tasks: {
+      listIssues: async () => [...store.issues],
+      listProjects: async () => [...store.projects],
+      getIssue: async (_vault: string, id: string) =>
+        store.issues.find((issue) => issue.id === id),
+      getProject: async (_vault: string, id: string) =>
+        store.projects.find((project) => project.id === id),
+      issueActivity: async () => [
+        { at: "2026-12-28T09:00:00Z", field: "created" },
+        {
+          at: "2026-12-28T10:00:00Z",
+          by: "Robot",
+          field: "priority",
+          from: "low",
+          to: "high",
+        },
+      ],
+      updateIssue: async (
+        _vault: string,
+        id: string,
+        input: UpdateIssueInput,
+      ) => {
+        store.update(id, input);
+        const at = store.issues.findIndex((issue) => issue.id === id);
+        store.issues[at] = { ...store.issues[at], ...input } as TaskIssue;
+        return store.issues[at];
+      },
+      createIssue: async (_vault: string, input: CreateIssueInput) => {
+        const issue = make(`T-${store.issues.length + 1}`, input as never);
+        store.issues.push(issue);
+        return issue;
+      },
+      updateProject: async (
+        _vault: string,
+        id: string,
+        input: UpdateProjectInput,
+      ) => {
+        const at = store.projects.findIndex((project) => project.id === id);
+        store.projects[at] = { ...store.projects[at], ...input };
+        return store.projects[at];
+      },
+      answerIssue: store.answer,
+      releaseIssue: store.release,
+    },
+  },
+}));
+
+const today = localDay();
+function make(id: string, fields: Partial<TaskIssue> = {}): TaskIssue {
+  return {
+    path: `${id}.md`,
+    id,
+    title: `Title ${id}`,
+    status: "todo",
+    priority: "none",
+    project: null,
+    labels: [],
+    due: null,
+    rank: id,
+    created: "",
+    updated: `${today}T08:00:00.000Z`,
+    ...fields,
+  };
+}
+
+function Host({ target }: { target: TasksTabTarget }) {
+  const [tabs, dispatch] = useReducer(taskTabsReducer, {
+    ...initialTaskTabsState,
+    tabs: [{ ...initialTaskTabsState.tabs[0], target }],
+  });
+  const [views, setViews] = useState<IssueViewDefinition[]>([]);
+  return (
+    <TasksWorkspace
+      vaultId="v"
+      tabsState={tabs}
+      onTabsAction={dispatch}
+      views={views}
+      onViewsChange={setViews}
+    />
+  );
+}
+const open = (
+  target: TasksTabTarget = {
+    kind: "destination",
+    destination: "all",
+    view: "list",
+  },
+) => {
+  render(
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      <TooltipProvider>
+        <Host target={target} />
+        <NoticeBar />
+      </TooltipProvider>
+    </QueryClientProvider>,
+  );
+  return userEvent.setup();
+};
+const rows = () =>
+  screen
+    .getAllByRole("row")
+    .slice(1)
+    .map((row) => within(row).getAllByRole("cell")[0].textContent);
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  store.projects = [
+    {
+      path: "site.md",
+      id: "site",
+      title: "Site",
+      status: "started",
+      labels: [],
+      start: null,
+      target: null,
+      review: "every 2 weeks",
+      counts: {},
+    },
+  ];
+  store.issues = [
+    make("T-1", { priority: "high", planned: addDays(today, -1) }),
+    make("T-2", { parent: "T-1", status: "done" }),
+    make("T-3", { parent: "T-1", blockedBy: ["T-4"], project: "site" }),
+    make("T-4", { labels: ["ui"], repeat: "every week" }),
+  ];
+});
+
+it("nests, folds and marks issues in the list", async () => {
+  const user = open();
+  await screen.findByText("Title T-1");
+  expect(rows()).toEqual(["T-1", "T-2", "T-3", "T-4"]);
+  expect(screen.getByText("Blocked. Waits for T-4")).toBeInTheDocument();
+  expect(screen.getByText(/^was /)).toBeInTheDocument();
+  const fold = screen.getByRole("button", { name: "Sub-issues of T-1" });
+  await user.click(fold);
+  expect(fold).toHaveAttribute("aria-expanded", "false");
+  expect(rows()).toEqual(["T-1", "T-4"]);
+  screen.getAllByRole("row")[1].focus();
+  await user.keyboard("{ArrowRight}");
+  expect(rows()).toHaveLength(4);
+});
+
+it("filters, saves the filters as a view and opens it again", async () => {
+  const user = open();
+  await screen.findByText("Title T-1");
+  await user.click(screen.getByRole("button", { name: /^Filter/ }));
+  await user.click(
+    await screen.findByRole("menuitemcheckbox", { name: "Ready now" }),
+  );
+  await user.keyboard("{Escape}");
+  expect(rows()).toEqual(["T-1", "T-4"]);
+  await user.click(screen.getByRole("button", { name: "Save view" }));
+  await user.type(
+    screen.getByRole("textbox", { name: "Name of the view" }),
+    "Startable{Enter}",
+  );
+  const views = await screen.findByRole("list", { name: "Issue views" });
+  const view = within(views).getByRole("button", { name: "Startable" });
+  expect(view).toHaveAttribute("data-selected", "true");
+  await user.click(screen.getByRole("button", { name: "All issues" }));
+  expect(rows()).toHaveLength(4);
+  await user.click(view);
+  await waitFor(() => expect(rows()).toEqual(["T-1", "T-4"]));
+  await user.click(screen.getByRole("button", { name: "Ready now" }));
+  expect(rows()).toHaveLength(4);
+  await user.click(screen.getByRole("button", { name: "Update view" }));
+  expect(
+    screen.queryByRole("button", { name: "Update view" }),
+  ).not.toBeInTheDocument();
+});
+
+it("offers to clear filters that leave nothing", async () => {
+  store.issues = [make("T-1", { status: "backlog" })];
+  const user = open();
+  await screen.findByText("Title T-1");
+  await user.click(screen.getByRole("button", { name: /^Filter/ }));
+  await user.click(
+    await screen.findByRole("menuitemcheckbox", { name: "Ready now" }),
+  );
+  await user.keyboard("{Escape}");
+  await user.click(screen.getByRole("button", { name: "Clear filters" }));
+  expect(rows()).toEqual(["T-1"]);
+});
+
+it("links issues, adds sub-issues and shows the history", async () => {
+  const user = open({ kind: "issue", issue: "T-1" });
+  const children = await screen.findByRole("region", { name: "Sub-issues" });
+  expect(children).toHaveTextContent("1 of 2 done");
+  await user.click(
+    within(children).getByRole("button", { name: "Add a sub-issue" }),
+  );
+  await user.type(
+    screen.getByRole("textbox", { name: "Title of the sub-issue" }),
+    "Another{Enter}",
+  );
+  expect(await within(children).findByText("Another")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Add a blocker" }));
+  await user.type(
+    screen.getByRole("combobox", { name: "Find an issue" }),
+    "T-4{Enter}",
+  );
+  expect(store.update).toHaveBeenCalledWith("T-1", { blockedBy: ["T-4"] });
+  await user.click(
+    await screen.findByRole("button", { name: "No longer wait for T-4" }),
+  );
+  expect(store.update).toHaveBeenLastCalledWith("T-1", { blockedBy: [] });
+  const history = await screen.findByRole("region", { name: "Activity" });
+  expect(history).toHaveTextContent(
+    "Robot changed the priority from Low to High",
+  );
+  expect(history).toHaveTextContent("You created the issue");
+});
+
+it("sets a repeat by its parts and names an unknown one", async () => {
+  store.issues[0] = make("T-1", { due: "2026-12-31", repeat: "at full moon" });
+  const user = open({ kind: "issue", issue: "T-1" });
+  await user.click(await screen.findByRole("button", { name: "Repeat" }));
+  expect(screen.getByText(/Copper does not know “at full moon”/)).toBeVisible();
+  await user.selectOptions(screen.getByRole("combobox", { name: "Unit" }), [
+    "month",
+  ]);
+  await user.selectOptions(screen.getByRole("combobox", { name: /^On/ }), [
+    "last",
+  ]);
+  await user.click(
+    screen.getByRole("checkbox", { name: "Count from the day it is done" }),
+  );
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  expect(store.update).toHaveBeenCalledWith("T-1", {
+    repeat: "every month on the last day when done",
+  });
+});
+
+it("answers a question and asks for a reason before changes", async () => {
+  store.issues = [
+    make("T-1", {
+      claimedBy: "Robot",
+      waiting: {
+        kind: "question",
+        text: "Which photo?",
+        options: ["Coast"],
+        by: "Robot",
+        at: "2026-12-28T09:00:00Z",
+      },
+    }),
+    make("T-2", {
+      waiting: { kind: "review", text: "Ready", by: "Robot", at: "" },
+    }),
+    make("T-3", { claimedBy: "Robot" }),
+  ];
+  const user = open({
+    kind: "destination",
+    destination: "waiting",
+    view: "list",
+  });
+  const question = await screen.findByRole("article", {
+    name: "T-1 waits for you",
+  });
+  await user.click(within(question).getByRole("button", { name: "Coast" }));
+  expect(store.answer).toHaveBeenCalledWith("v", "T-1", "answer", "Coast");
+  const check = screen.getByRole("article", { name: "T-2 waits for you" });
+  await user.click(
+    within(check).getByRole("button", { name: "Ask for changes" }),
+  );
+  expect(within(check).getByRole("alert")).toHaveTextContent("should change");
+  expect(store.answer).toHaveBeenCalledTimes(1);
+  store.answer.mockRejectedValueOnce(new Error("Disk full"));
+  await user.click(within(check).getByRole("button", { name: "Approve" }));
+  expect(await within(check).findByRole("alert")).toHaveTextContent(
+    "Disk full",
+  );
+  await user.click(screen.getByRole("button", { name: "Release" }));
+  expect(store.release).toHaveBeenCalledWith("v", "T-3");
+});
+
+it("reviews a project and names a missing next step", async () => {
+  const user = open({
+    kind: "destination",
+    destination: "review",
+    view: "list",
+  });
+  const card = await screen.findByRole("article", { name: "Site" });
+  expect(card).toHaveTextContent("1 open · 0 ready · 1 blocked");
+  expect(card).toHaveTextContent("No issue is ready");
+  await user.click(within(card).getByRole("button", { name: "Reviewed" }));
+  await screen.findByText("Nothing is due");
+  expect(store.projects[0].reviewed).toBe(today);
+});
+
+it("reads more values from the title of a new issue", async () => {
+  const user = open();
+  await screen.findByText("Title T-1");
+  await user.click(screen.getByRole("button", { name: "New issue" }));
+  await user.type(
+    screen.getByRole("textbox", { name: "New issue title" }),
+    "Order paper ::Site ~45m every 2 weeks",
+  );
+  const found = screen.getByRole("list", { name: "Read from the title" });
+  expect(found).toHaveTextContent("Site45 minevery 2 weeks");
+  await user.click(screen.getByRole("button", { name: "Create issue" }));
+  await waitFor(() => expect(store.issues).toHaveLength(5));
+  expect(store.issues[4]).toMatchObject({
+    title: "Order paper",
+    project: "site",
+    estimate: 45,
+    repeat: "every 2 weeks",
+  });
+});

@@ -4,6 +4,8 @@ import {
   matchesIssueSearch,
   sortIssues,
 } from "@/features/tasks/filter-issues";
+import type { IssueFactsMap } from "@/features/tasks/issue-facts";
+import { matchesRules } from "@/features/tasks/issue-rules";
 import {
   normalizeProjectNavigation,
   sameIds,
@@ -18,6 +20,7 @@ import type {
   TasksProjectView,
   TasksView,
 } from "@/lib/copper/settings";
+import type { IssueRules } from "@/lib/copper/task-settings";
 import type { TaskIssue, TaskProject } from "@/lib/copper/tasks";
 
 export function useTaskWorkspaceModel({
@@ -30,6 +33,9 @@ export function useTaskWorkspaceModel({
   view,
   query,
   sort,
+  rules,
+  facts,
+  today,
   projectOrder,
   pinnedProjects,
   projectsPending,
@@ -45,6 +51,9 @@ export function useTaskWorkspaceModel({
   view: TasksView;
   query: string;
   sort: IssueSort;
+  rules: IssueRules;
+  facts: IssueFactsMap;
+  today: string;
   projectOrder: string[];
   pinnedProjects: string[];
   projectsPending: boolean;
@@ -83,10 +92,14 @@ export function useTaskWorkspaceModel({
   );
   const scopedIssues = useMemo(
     () =>
-      destination === "project" && project
-        ? destinationIssues.filter((issue) => issue.project === project)
-        : destinationIssues,
-    [destination, destinationIssues, project],
+      destinationIssues.filter(
+        (issue) =>
+          (destination !== "project" ||
+            !project ||
+            issue.project === project) &&
+          matchesRules(issue, rules, facts, today),
+      ),
+    [destination, destinationIssues, facts, project, rules, today],
   );
   const selectedProject =
     projectData && !projectData.archived

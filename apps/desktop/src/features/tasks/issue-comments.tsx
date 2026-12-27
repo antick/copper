@@ -81,7 +81,7 @@ export function IssueComments({
         {comments.map((comment) => (
           <article key={comment.id} className="copper-issue-comment">
             <header>
-              <strong>You</strong>
+              <strong>{comment.by ?? "You"}</strong>
               <time dateTime={comment.updated}>
                 {formatTaskTimestamp(comment.updated)}
               </time>

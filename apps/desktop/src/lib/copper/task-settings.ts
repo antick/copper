@@ -9,6 +9,7 @@ export const ISSUE_COLUMN_IDS = [
   "priority",
   "project",
   "labels",
+  "planned",
   "due",
 ] as const;
 
@@ -21,6 +22,7 @@ export const ISSUE_COLUMN_WIDTHS: Record<IssueColumnId, number> = {
   priority: 132,
   project: 150,
   labels: 180,
+  planned: 132,
   due: 132,
 };
 
@@ -92,4 +94,92 @@ export function normalizeIssueColumnWidths(value: unknown) {
     }
   }
   return widths;
+}
+
+export const ISSUE_DUE_RULES = [
+  "overdue",
+  "today",
+  "week",
+  "fortnight",
+  "none",
+] as const;
+export const ISSUE_PLANNED_RULES = ["today", "week", "none"] as const;
+const PRIORITY_RULES = ["urgent", "high", "medium", "low", "none"] as const;
+
+/** Filters beside the status and the words. Every one that is set must fit. */
+export interface IssueRules {
+  /** Only work that can be started now. */
+  ready?: true;
+  priorities?: (typeof PRIORITY_RULES)[number][];
+  labels?: string[];
+  /** Project ids. An empty text stands for no project. */
+  projects?: string[];
+  due?: (typeof ISSUE_DUE_RULES)[number];
+  planned?: (typeof ISSUE_PLANNED_RULES)[number];
+}
+
+const STATUS_RULES = ["all", "active", "backlog", "done"] as const;
+const GROUPS = ["none", "status", "priority", "project", "label"] as const;
+const SORTS = ["rank", "updated", "priority", "planned", "due", "id"] as const;
+
+/** Filters, order and grouping that the user keeps under a name. */
+export interface IssueViewDefinition {
+  id: string;
+  name: string;
+  status: (typeof STATUS_RULES)[number];
+  rules: IssueRules;
+  groupBy: (typeof GROUPS)[number];
+  sort: (typeof SORTS)[number];
+}
+
+const oneOf = <T extends string>(options: readonly T[], value: unknown) =>
+  options.find((option) => option === value);
+const texts = (value: unknown) => [
+  ...new Set(
+    (Array.isArray(value) ? value : []).filter(
+      (item): item is string => typeof item === "string",
+    ),
+  ),
+];
+
+export function normalizeIssueRules(value: unknown): IssueRules {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const raw = value as Record<string, unknown>;
+  const priorities = texts(raw.priorities).flatMap(
+    (item) => oneOf(PRIORITY_RULES, item) ?? [],
+  );
+  const labels = texts(raw.labels).filter(Boolean);
+  const projects = texts(raw.projects);
+  const due = oneOf(ISSUE_DUE_RULES, raw.due);
+  const planned = oneOf(ISSUE_PLANNED_RULES, raw.planned);
+  return {
+    ...(raw.ready === true ? { ready: true } : {}),
+    ...(priorities.length ? { priorities } : {}),
+    ...(labels.length ? { labels } : {}),
+    ...(projects.length ? { projects } : {}),
+    ...(due ? { due } : {}),
+    ...(planned ? { planned } : {}),
+  };
+}
+
+export function normalizeIssueViews(value: unknown): IssueViewDefinition[] {
+  const ids = new Set<string>();
+  return (Array.isArray(value) ? value : []).flatMap((item: unknown) => {
+    if (!item || typeof item !== "object") return [];
+    const raw = item as Record<string, unknown>;
+    const name = typeof raw.name === "string" ? raw.name.trim() : "";
+    if (typeof raw.id !== "string" || !raw.id || !name || ids.has(raw.id))
+      return [];
+    ids.add(raw.id);
+    return [
+      {
+        id: raw.id,
+        name,
+        status: oneOf(STATUS_RULES, raw.status) ?? "all",
+        rules: normalizeIssueRules(raw.rules),
+        groupBy: oneOf(GROUPS, raw.groupBy) ?? "none",
+        sort: oneOf(SORTS, raw.sort) ?? "rank",
+      },
+    ];
+  });
 }

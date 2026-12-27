@@ -3,6 +3,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { useState } from "react";
 import { boardCardAnimateLayoutChanges } from "@/features/tasks/issue-board-dnd";
 import { IssueContextMenu } from "@/features/tasks/issue-context-menu";
+import { IssueMarks, PlannedDay } from "@/features/tasks/issue-marks";
 import type { TaskVisibleProperty } from "@/features/tasks/task-selectors";
 import {
   TaskDate,
@@ -53,6 +54,9 @@ export function IssueCardView({
         {show("priority") ? <TaskPriority value={issue.priority} /> : null}
       </span>
       <span className="copper-task-card-title">{issue.title}</span>
+      <span className="copper-issue-marks">
+        <IssueMarks issue={issue} />
+      </span>
       {show("labels") ? <TaskLabels labels={issue.labels} /> : null}
       <span className="copper-task-card-footer">
         {showProject && show("project") && issue.project ? (
@@ -60,6 +64,7 @@ export function IssueCardView({
             {project?.title ?? issue.project}
           </TaskProjectChip>
         ) : null}
+        {show("planned") ? <PlannedDay issue={issue} /> : null}
         {show("due") ? <TaskDate value={issue.due} /> : null}
       </span>
     </>

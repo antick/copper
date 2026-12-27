@@ -1,5 +1,6 @@
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import {
+  CalendarClock,
   Clipboard,
   Copy,
   CopyPlus,
@@ -28,6 +29,8 @@ import type {
   TaskProject,
   UpdateIssueInput,
 } from "@/lib/copper/tasks";
+import { localDay } from "../../../shared/local-day";
+import { addDays } from "../../../shared/repeat";
 
 function MenuItem({
   children,
@@ -198,6 +201,17 @@ export function IssueContextMenu({
                 ...(compatible ? {} : { status: "todo" }),
               });
             }}
+          />
+          <PropertySubmenu
+            label="Plan for"
+            icon={<CalendarClock size={14} strokeWidth={1.75} />}
+            options={[
+              { value: localDay(), label: "Today" },
+              { value: addDays(localDay(), 1), label: "Tomorrow" },
+              { value: addDays(localDay(), 7), label: "In a week" },
+              { value: null, label: "No plan" },
+            ]}
+            onSelect={(planned) => onUpdate(ids, { planned })}
           />
           <MenuItem onSelect={() => onEditLabels(ids)}>
             <Tags size={14} strokeWidth={1.75} /> Set labels…

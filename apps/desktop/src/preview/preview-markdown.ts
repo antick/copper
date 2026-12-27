@@ -45,6 +45,8 @@ export function serializePreviewFrontmatter(values: Record<string, unknown>) {
       } else {
         lines.push(`${key}:`, ...value.map((item) => `  - ${String(item)}`));
       }
+    } else if (value && typeof value === "object") {
+      lines.push(`${key}: ${JSON.stringify(value)}`);
     } else {
       lines.push(`${key}: ${String(value ?? "")}`);
     }
