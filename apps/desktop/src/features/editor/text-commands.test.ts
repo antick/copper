@@ -237,6 +237,24 @@ describe("sentences and blocks", () => {
     duplicateBlock(view);
     expect(view.state.doc.toString()).toBe("- a\n  - b\n- a\n  - b\n- c");
   });
+  it("keeps the text below apart when the last item of a list goes", () => {
+    const left = (doc: string) => {
+      edit(doc);
+      deleteBlock(view);
+      const now = view.state.doc.toString();
+      view.destroy();
+      return now;
+    };
+    expect(left("- x\n- a|\n\nPara")).toBe("- x\n\nPara");
+    expect(left("- x\n  - y|\n\nPara")).toBe("- x\n\nPara");
+    expect(left("- x\n|- a\n- b|\n\nPara")).toBe("- x\n\nPara");
+    expect(left("- a|\n\nPara")).toBe("Para");
+    expect(left("- x\n- a|\n- b\n\nPara")).toBe("- x\n- b\n\nPara");
+    expect(left("- x\n\n- a|\n\nPara")).toBe("- x\n\nPara");
+    expect(left("- x\n- a|\n\n")).toBe("- x");
+    expect(left("One\n\nT|wo\n\nThree")).toBe("One\n\nThree");
+    edit("");
+  });
   it("leaves the line alone that a selection of whole lines ends at", () => {
     const select = () => edit("|- a\n- b\n|- c\n- d");
     select();

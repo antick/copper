@@ -840,6 +840,11 @@ The editor SHALL offer commands to highlight text, clear formatting, change lett
 - **WHEN** the user presses Tab in a paragraph
 - **THEN** the focus moves on and the text stays
 
+#### Scenario: Delete the last item of a list
+
+- **WHEN** the user deletes the last item of a list and a paragraph follows the list
+- **THEN** the paragraph stays apart from the list
+
 #### Scenario: Sentence in a list or table
 
 - **WHEN** the user deletes a sentence in a list item, a heading or a table cell

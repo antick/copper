@@ -392,7 +392,14 @@ export function deleteBlock(view: EditorView): boolean {
   let end = to;
   while (end < doc.length && /\n/.test(doc.sliceString(end, end + 1))) end += 1;
   let start = from;
-  if (end === doc.length)
+  // Text right above and a blank line below: that line keeps the two apart, as
+  // it does for the last item of a list and the paragraph after it.
+  if (end > to + 1 && end < doc.length && start > 0) {
+    if (doc.lineAt(start - 1).text.trim()) {
+      start -= 1;
+      end = to;
+    }
+  } else if (end === doc.length)
     while (start > 0 && doc.sliceString(start - 1, start) === "\n") start -= 1;
   view.dispatch({
     changes: { from: start, to: end },
