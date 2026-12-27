@@ -57,6 +57,11 @@ The system SHALL honor the configured attachment folder name when importing atta
 - **WHEN** the attachment folder or a folder above it is renamed in Copper
 - **THEN** new attachments are stored in the renamed folder
 
+#### Scenario: Folder of calendars or daily notes renamed
+
+- **WHEN** the folder for calendars or daily notes, or the template for daily notes, is renamed or moved in Copper
+- **THEN** the setting follows, so events, reminders and earlier daily notes are still found
+
 ### Requirement: Library and Assistant settings
 
 The system SHALL expose Library and Assistant settings sections with validated values for

@@ -49,6 +49,7 @@ import {
   moveDay,
 } from "../../../shared/calendar";
 import { localDay } from "../../../shared/local-day";
+import { calendarFolderOf } from "../../../shared/preferences";
 import "./calendar.css";
 
 const VIEWS = ["Today", "Week", "Month"] as const;
@@ -150,7 +151,7 @@ export function CalendarWorkspace({
       if (!path) {
         const note = eventNote(
           event,
-          settings.calendarFolder || "Calendar",
+          calendarFolderOf(settings),
           collectSupportedFilePaths(await copper.files.tree(vaultId)),
         );
         path = note.path;

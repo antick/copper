@@ -2,6 +2,7 @@
 import { Notification } from "electron";
 import { type CalendarEvent, moveDay } from "../../shared/calendar";
 import { localDay } from "../../shared/local-day";
+import { calendarFolderOf } from "../../shared/preferences";
 import {
   type DueWork,
   dueEvents,
@@ -85,7 +86,7 @@ export function remindersBetween(
   if (settings.remindEvents)
     found.push(
       ...dueEvents(
-        eventsAhead(root, settings.calendarFolder, today),
+        eventsAhead(root, calendarFolderOf(settings), today),
         since,
         now,
         settings.remindWorkAt || "09:00",

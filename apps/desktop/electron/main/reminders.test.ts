@@ -118,3 +118,32 @@ it("reminds of an event before midnight when the computer wakes after it", () =>
     fs.rmSync(home, { recursive: true, force: true });
   }
 });
+
+it("finds the events of the usual folder when the setting is empty", () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "copper-remind-"));
+  try {
+    const file = path.join(home, "Calendar/Events.ics");
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const tea = {
+      title: "Tea",
+      start: "2026-12-28T10:00",
+      end: "2026-12-28T10:30",
+      repeat: null,
+      place: "",
+      notes: "",
+      remind: 0,
+    };
+    fs.writeFileSync(file, addEvent("", "a", tea));
+    expect(
+      remindersBetween(
+        home,
+        "",
+        { ...defaultSettings, remindEvents: true, calendarFolder: "" },
+        new Date("2026-12-28T09:59").getTime(),
+        new Date("2026-12-28T10:00").getTime(),
+      ).map(({ title }) => title),
+    ).toEqual(["Tea"]);
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});

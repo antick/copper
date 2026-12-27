@@ -88,6 +88,12 @@ export const defaultPreferences: Preferences = {
   remindWorkAt: "",
 };
 
+/** The folder of the calendars, also when the setting is empty. */
+export const calendarFolderOf = ({
+  calendarFolder,
+}: Pick<Preferences, "calendarFolder">) =>
+  calendarFolder || defaultPreferences.calendarFolder;
+
 /** Keeps known settings of the right type and fills in the rest. */
 export function normalizePreferences(input: object): Preferences {
   const given = input as Record<string, unknown>;
