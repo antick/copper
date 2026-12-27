@@ -3,6 +3,7 @@ import { ASSISTANT_EVENT_CHANNEL } from "../../shared/assistant";
 import { CAPTURE_SHOW_CHANNEL } from "../../shared/capture";
 import { readExportArgument } from "../../shared/export-job";
 import {
+  NOTE_MOVED_CHANNEL,
   type NoteWindowTarget,
   readNoteWindow,
 } from "../../shared/note-window";
@@ -41,6 +42,7 @@ const allowedSubscribe = new Set([
   "focus:action",
   "recording:finish",
   "settings:changed",
+  NOTE_MOVED_CHANNEL,
   ASSISTANT_EVENT_CHANNEL,
   CAPTURE_SHOW_CHANNEL,
   UPDATE_EVENT_CHANNEL,

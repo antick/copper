@@ -33,3 +33,11 @@ export function readNoteWindow(
     return undefined;
   }
 }
+
+/** Tells the main window that a note window moved a file. */
+export const NOTE_MOVED_CHANNEL = "note:moved";
+export interface NoteMoved {
+  vaultId: string;
+  from: string;
+  to: string;
+}

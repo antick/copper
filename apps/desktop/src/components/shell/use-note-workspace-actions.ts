@@ -68,6 +68,7 @@ import {
   neighborDay,
 } from "../../../shared/daily-note";
 import { outlineDiagram } from "../../../shared/diagram";
+import { NOTE_MOVED_CHANNEL } from "../../../shared/note-window";
 import type { WebClipResult } from "../../../shared/web-clip";
 
 const UNCHECKED =
@@ -167,7 +168,7 @@ export function useNoteWorkspaceActions({
     setHistoryIndex(path ? 0 : -1);
   }, []);
 
-  function renameSessionPaths(from: string, to: string) {
+  function renameSessionPaths(from: string, to: string, withMarks = true) {
     const rename = (path: string) =>
       path === from || path.startsWith(`${from}/`)
         ? `${to}${path.slice(from.length)}`
@@ -182,7 +183,7 @@ export function useNoteWorkspaceActions({
       updatePreviewPath({ vaultId, from, to });
       renameSavedPages(vaultId, from, to);
       try {
-        warning = renamePassages(vaultId, from, to);
+        if (withMarks) warning = renamePassages(vaultId, from, to);
       } catch {
         warning = "Couldn’t access local annotations. Check device storage.";
       }
@@ -204,6 +205,17 @@ export function useNoteWorkspaceActions({
     window.addEventListener(NOTE_MOVED_EVENT, listener);
     return () => window.removeEventListener(NOTE_MOVED_EVENT, listener);
   }, []);
+  const followNoteWindow = useEffectEvent((moved: NoteMoved) => {
+    if (moved.vaultId === vaultId)
+      renameSessionPaths(moved.from, moved.to, false);
+  });
+  useEffect(
+    () =>
+      window.copperDesktop?.on?.(NOTE_MOVED_CHANNEL, (payload) =>
+        followNoteWindow(payload as NoteMoved),
+      ),
+    [],
+  );
 
   function removeSessionPaths(path: string) {
     if (vaultId) updatePreviewPath({ vaultId, from: path });

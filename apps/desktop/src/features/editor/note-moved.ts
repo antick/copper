@@ -1,13 +1,10 @@
 import { renamePassages } from "@/features/editor/passage-review";
+import type { NoteMoved } from "../../../shared/note-window";
+
+export type { NoteMoved };
 
 /** Sent when Copper put a note in another place, so its open tabs follow it. */
 export const NOTE_MOVED_EVENT = "copper:note-moved";
-
-export interface NoteMoved {
-  vaultId: string;
-  from: string;
-  to: string;
-}
 
 /** Tabs, favorites and comments follow a moved note. Returns a warning. */
 export function tellNoteMoved(detail: NoteMoved): string {

@@ -59,7 +59,13 @@ const mocks = vi.hoisted(() => {
     }
   }
   const vault = { id: "v1", name: "Home", path: "" };
-  return { FakeWindow, app, vault, state: { configDir: "" } };
+  return {
+    FakeWindow,
+    app,
+    vault,
+    state: { configDir: "" },
+    toMain: vi.fn(),
+  };
 });
 vi.mock("electron", () => ({
   app: {
@@ -73,7 +79,14 @@ vi.mock("./handlers", () => ({
   editSelection: vi.fn(),
   onMoved: vi.fn(),
 }));
-vi.mock("./security", () => ({ secureWindow: vi.fn() }));
+vi.mock("./security", () => ({
+  secureWindow: vi.fn(),
+  mainWindow: () => ({ webContents: { send: mocks.toMain } }),
+}));
+vi.mock("./security-policy", () => ({
+  rendererLocation: () => "copper",
+  trustedRendererUrl: () => true,
+}));
 vi.mock("./confirm-before-unload", () => ({
   confirmBeforeUnload: vi.fn(),
   deferCloseWhileSaving: vi.fn(),
@@ -92,10 +105,11 @@ vi.mock("./state", () => ({
   }),
 }));
 
-import { onMoved } from "./handlers";
+import { handleCommand, onMoved } from "./handlers";
 import {
   floatNote,
   installNoteWindows,
+  noteWindowInvoke,
   openNoteWindow,
   sendToNoteWindows,
   toggleFloatingNote,
@@ -170,4 +184,26 @@ it("goes with a note that moves, and hears only of its own Vault", () => {
   expect(own.webContents.send).not.toHaveBeenCalled();
   sendToNoteWindows("vault://fs", {}, mocks.vault.path);
   expect(own.webContents.send).toHaveBeenCalledOnce();
+});
+
+it("tells the main window about a note that it moves to Archive", async () => {
+  openNoteWindow({ vaultId: "v1", path: "a.md", float: false });
+  const [{ webContents: sender }] = windows();
+  const frame = { url: "copper" };
+  const event = {
+    sender: Object.assign(sender, { mainFrame: frame }),
+    senderFrame: frame,
+  } as unknown as Parameters<typeof noteWindowInvoke>[0];
+  vi.mocked(handleCommand).mockResolvedValue("Archive/a.md");
+  const args = { vaultId: "v1", path: "a.md" };
+  await noteWindowInvoke(event, "read_file", args);
+  expect(mocks.toMain).not.toHaveBeenCalled();
+  expect(await noteWindowInvoke(event, "archive_file", args)).toBe(
+    "Archive/a.md",
+  );
+  expect(mocks.toMain).toHaveBeenCalledExactlyOnceWith("note:moved", {
+    vaultId: "v1",
+    from: "a.md",
+    to: "Archive/a.md",
+  });
 });

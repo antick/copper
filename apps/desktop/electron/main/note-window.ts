@@ -6,6 +6,8 @@ import {
   type IpcMainInvokeEvent,
 } from "electron";
 import {
+  NOTE_MOVED_CHANNEL,
+  type NoteMoved,
   type NoteWindowTarget,
   noteWindowArgument,
 } from "../../shared/note-window";
@@ -25,7 +27,7 @@ import { resolvePreloadScript } from "./preload-path";
 import { hidesOnClose, otherWindows } from "./quiet-windows";
 import { THIS_RUN } from "./run-id";
 import { isPackagedApp } from "./runtime";
-import { secureWindow } from "./security";
+import { mainWindow, secureWindow } from "./security";
 import { rendererLocation, trustedRendererUrl } from "./security-policy";
 import { appState } from "./state";
 import { syncWatching } from "./watch";
@@ -251,7 +253,15 @@ export async function noteWindowInvoke(
     (typeof args.vaultId === "string" && args.vaultId !== target.vaultId)
   )
     throw CopperError.invalid("This window can’t do that");
-  return handleCommand(command, args);
+  const result = await handleCommand(command, args);
+  // Its tabs and favorites follow. The note window moves the comments.
+  if (command === "archive_file")
+    mainWindow()?.webContents.send(NOTE_MOVED_CHANNEL, {
+      vaultId: target.vaultId,
+      from: String(args.path),
+      to: String(result),
+    } satisfies NoteMoved);
+  return result;
 }
 
 function rootOf({ vaultId }: NoteWindowTarget): string | undefined {
