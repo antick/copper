@@ -150,7 +150,11 @@ import { checkVault, hasOtherSettings } from "../native/vault-check";
 import { listTags, renameTag } from "../native/vault-tags";
 import { downloadPage } from "../native/web-fetch";
 import { APP_IDENTITY } from "./identity";
-import { rememberNote } from "./recent-notes";
+import {
+  moveRecentNotes,
+  refreshRecentNotes,
+  rememberNote,
+} from "./recent-notes";
 import { mainWindow } from "./security";
 import { addSpellingWord, syncSpellChecker } from "./spelling";
 import { appState } from "./state";
@@ -213,6 +217,7 @@ function followOpenNote(vaultId: string, from: string, to: string) {
   try {
     moveFloatingNote(appState.configDir, vaultRoot(vaultId), from, to);
     moved(vaultId, from, to);
+    moveRecentNotes(vaultId, from, to);
   } catch (error) {
     console.error("Couldn’t follow the open note:", error);
   }
@@ -396,6 +401,7 @@ export async function handleCommand(
     case "trash_path": {
       const root = vaultRoot(str("vaultId"));
       await trashPath(root, str("path"), moveToTrash(root));
+      refreshRecentNotes();
       return null;
     }
     case "duplicate_file":

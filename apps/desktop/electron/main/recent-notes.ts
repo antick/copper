@@ -15,19 +15,29 @@ const file = () => path.join(appState.configDir, "recent-notes.json");
 let open: (link: string) => void = () => undefined;
 let changed: () => void = () => undefined;
 
-export function recentNotes(): RecentNote[] {
+/** A file that is gone from a Vault that is there. */
+function isGone({ vault, path: note }: RecentNote): boolean {
+  const root = appState.vaults
+    ?.listRecent()
+    .find(({ id }) => id === vault)?.path;
+  return root !== undefined && !fs.existsSync(path.join(root, note));
+}
+
+function stored(): RecentNote[] {
   try {
     const value: unknown = JSON.parse(fs.readFileSync(file(), "utf8"));
-    return (Array.isArray(value) ? value : [])
-      .filter(
-        (item): item is RecentNote =>
-          typeof item?.vault === "string" && typeof item?.path === "string",
-      )
-      .slice(0, MOST);
+    return (Array.isArray(value) ? value : []).filter(
+      (item): item is RecentNote =>
+        typeof item?.vault === "string" && typeof item?.path === "string",
+    );
   } catch {
     return [];
   }
 }
+export const recentNotes = (): RecentNote[] =>
+  stored()
+    .filter((note) => !isGone(note))
+    .slice(0, MOST);
 
 const titleOf = (note: string) =>
   path.posix.basename(note).replace(/\.(md|markdown)$/i, "");
@@ -67,13 +77,32 @@ export function rememberNote(vault: string, note: string): void {
       (item) => item.vault !== vault || item.path !== note,
     ),
   ].slice(0, MOST);
+  keep(next);
+}
+
+function keep(notes: readonly RecentNote[]): void {
   try {
-    fs.writeFileSync(file(), JSON.stringify(next));
+    fs.writeFileSync(file(), JSON.stringify(notes));
   } catch {
     return;
   }
   show();
 }
+
+/** Follows a note, or the notes of a folder, to a new place. */
+export function moveRecentNotes(vault: string, from: string, to: string): void {
+  const notes = stored();
+  const next = notes.map((note) =>
+    note.vault === vault &&
+    (note.path === from || note.path.startsWith(`${from}/`))
+      ? { vault, path: to + note.path.slice(from.length) }
+      : note,
+  );
+  if (next.some((note, at) => note !== notes[at])) keep(next);
+}
+
+/** Takes removed notes out of the menus. */
+export const refreshRecentNotes = (): void => show();
 
 export function installRecentNotes(
   follow: (link: string) => void,
