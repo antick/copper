@@ -2,6 +2,7 @@
 
 import { bodyStart, fenceTracker } from "./markdown-code";
 import { wikiLinkParts } from "./note-links";
+import { bareDestination, LINK_DESTINATION, linkedPath } from "./vault-links";
 
 /** The property that turns a note with a list of links into a long document. */
 export const COMBINED = "combined";
@@ -17,10 +18,16 @@ export interface NotePart {
   label: string;
   /** What the link means, or null for a part that is only planned. */
   target: string | null;
+  /** The target is a path from the folder of this note, not a name. */
+  relative?: true;
 }
 
 const ITEM = /^([ \t]*)([-*+]|\d{1,9}[.)])([ \t]+)(?:\[[ xX]\][ \t]+)?(.*)$/;
 const LINK = /^\[\[([^[\]\n]+)\]\]/;
+/** A Markdown link, for names that a wiki link can't hold. */
+const PATH_LINK = new RegExp(
+  String.raw`^\[((?:\\.|[^\\[\]]|\[[^[\]]*\])+)\]\((${LINK_DESTINATION})(?:\s+"[^"]*")?\)`,
+);
 const widthOf = (space: string) => space.replace(/\t/g, "    ").length;
 const contentIndent = (line: string) => {
   const match = ITEM.exec(line);
@@ -28,6 +35,17 @@ const contentIndent = (line: string) => {
     ? widthOf(`${match[1]}${" ".repeat(match[2]?.length ?? 1)}${match[3]}`)
     : 0;
 };
+
+/** The name and the note of a Markdown link. Nothing for other addresses. */
+function pathLink(text: string) {
+  const [, label = "", raw = ""] = PATH_LINK.exec(text) ?? [];
+  const address = bareDestination(raw);
+  if (!address || /^([a-z][a-z\d+.-]*:|[#/])/i.test(address)) return undefined;
+  const note = linkedPath(address.replace(/[?#].*$/, ""));
+  return /\.(md|markdown)$/i.test(note)
+    ? { note, label: label.replace(/\\([[\]\\])/g, "$1") }
+    : undefined;
+}
 
 export function noteParts(contents: string): NotePart[] {
   const lines = contents.split("\n");
@@ -48,9 +66,10 @@ export function noteParts(contents: string): NotePart[] {
     }
     const text = (match[4] ?? "").trim();
     const link = LINK.exec(text)?.[1];
+    const path = pathLink(text);
     const { note, label } = link
       ? wikiLinkParts(link)
-      : { note: null, label: undefined };
+      : (path ?? { note: null, label: undefined });
     const part: NotePart = {
       line: at,
       end: at + 1,
@@ -59,6 +78,7 @@ export function noteParts(contents: string): NotePart[] {
       label:
         label?.trim() || note?.split("/").at(-1)?.replace(/\.md$/i, "") || text,
       target: note || null,
+      ...(path ? { relative: true } : {}),
     };
     for (const parent of above) parent.end = at + 1;
     above.push(part);
@@ -176,10 +196,12 @@ export function relinkPart(contents: string, at: number, link: string): string {
   const part = noteParts(contents)[at];
   if (!part?.target) return contents;
   const lines = contents.split("\n");
-  lines[part.line] = (lines[part.line] ?? "").replace(
-    /\[\[[^[\]\n]+\]\]/,
-    () => link,
-  );
+  const line = lines[part.line] ?? "";
+  const text = ITEM.exec(line.replace(/\r$/, ""))?.[4] ?? "";
+  const start = line.lastIndexOf(text);
+  lines[part.line] =
+    line.slice(0, start) +
+    line.slice(start).replace(part.relative ? PATH_LINK : LINK, () => link);
   return lines.join("\n");
 }
 

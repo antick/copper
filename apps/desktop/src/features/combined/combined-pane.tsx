@@ -36,8 +36,9 @@ import { requestApp } from "@/lib/app-requests";
 import { copper } from "@/lib/copper";
 import { indexSavedFile } from "@/lib/copper/index-saved";
 import { messageOf } from "@/lib/message-of";
-import { fileStem } from "@/lib/paths";
+import { fileStem, noteLink } from "@/lib/paths";
 import { countWords } from "../../../shared/count-words";
+import { fitsWikiLink } from "../../../shared/note-links";
 import {
   addPart,
   COMBINED,
@@ -50,6 +51,7 @@ import {
   renamePart,
   siblingOf,
 } from "../../../shared/note-parts";
+import { resolveVaultPath } from "../../../shared/vault-links";
 import "./combined.css";
 
 const DRAG = "application/x-copper-note-part";
@@ -112,6 +114,12 @@ type Shown = NotePart & {
   reason?: "plan" | "missing" | "again" | "self";
 };
 
+/** Vault path of a part whose link is a path. */
+const placeOf = ({ relative, target }: NotePart, list: string) =>
+  relative && target
+    ? resolveVaultPath(list.split("/").slice(0, -1).join("/"), target)
+    : null;
+
 function CombinedPage({
   vaultId,
   path,
@@ -133,9 +141,18 @@ function CombinedPage({
   const moved = useRef<string>(undefined);
   const parts = useMemo(() => {
     const find = noteFinder(tree.data, notes.data);
+    const known = new Set([
+      ...collectSupportedFilePaths(tree.data),
+      ...notes.data.map((note) => note.path),
+    ]);
     const seen = new Set<string>();
     return noteParts(contents).map((part, at): Shown => {
-      const found = part.target ? find(part.target) : undefined;
+      const place = placeOf(part, path);
+      const found = place
+        ? [place].find((note) => known.has(note))
+        : part.target
+          ? find(part.target)
+          : undefined;
       const reason = !part.target
         ? "plan"
         : !found
@@ -217,16 +234,16 @@ function CombinedPage({
 
   async function create(part: Shown) {
     // A link can name a folder. Without one, the note goes beside the list.
-    const names = (
-      part.target?.replace(/\.md$/i, "").split("/") ?? [part.label]
-    )
+    const linked = part.relative ? placeOf(part, path) : part.target;
+    const names = (linked?.replace(/\.md$/i, "").split("/") ?? [part.label])
       .map((name) => name.replace(/[\s\\/:*?"<>|#^[\]]+/g, " ").trim())
       .filter((name) => name && !/^\.+$/.test(name));
     const file = names.at(-1);
     if (!file) return;
     const place = names.join("/");
     const folder = path.split("/").slice(0, -1).join("/");
-    const created = `${names.length > 1 || !folder ? "" : `${folder}/`}${place}.md`;
+    const whole = names.length > 1 || !folder || part.relative;
+    const created = `${whole ? "" : `${folder}/`}${place}.md`;
     try {
       await copper.files.createFile(vaultId, created, "");
       await indexSavedFile(vaultId, created);
@@ -246,7 +263,12 @@ function CombinedPage({
       await edit((text) => renamePart(text, part.at, link));
     }
     // A file name can’t hold every sign that a link can.
-    else if (part.target.replace(/\.md$/i, "") !== place)
+    else if (part.relative) {
+      if (created !== linked)
+        await edit((text) =>
+          relinkPart(text, part.at, noteLink(created, path)),
+        );
+    } else if (part.target.replace(/\.md$/i, "") !== place)
       await edit((text) =>
         relinkPart(text, part.at, `[[${place}|${part.label}]]`),
       );
@@ -321,8 +343,21 @@ function CombinedPage({
             const text = name.trim();
             if (!text) return;
             const known = noteFinder(tree.data, notes.data)(text);
+            // A name such as “C# basics” can't stand in a wiki link.
+            const odd = fitsWikiLink(text)
+              ? undefined
+              : notes.data.find(({ path: note }) => fileStem(note) === text);
             setName("");
-            void edit((list) => addPart(list, known ? `[[${text}]]` : text));
+            void edit((list) =>
+              addPart(
+                list,
+                odd
+                  ? noteLink(odd.path, path)
+                  : known && fitsWikiLink(text)
+                    ? `[[${text}]]`
+                    : text,
+              ),
+            );
           }}
         >
           <input

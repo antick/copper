@@ -2,13 +2,13 @@ import { requestApp } from "@/lib/app-requests";
 import { noteLink } from "@/lib/paths";
 import { COMBINED } from "../../../shared/note-parts";
 
-/** A list of links to notes. */
-export const linkList = (paths: readonly string[]) =>
-  paths.map((path) => `- ${noteLink(path)}`).join("\n");
+/** A list of links to notes, for a note at a place in the Vault. */
+export const linkList = (paths: readonly string[], from = "") =>
+  paths.map((path) => `- ${noteLink(path, from)}`).join("\n");
 
 /** A note that lists other notes, to write them as one page. */
-export const combinedContents = (paths: readonly string[]) =>
-  `---\n${COMBINED}: true\n---\n\n${linkList(paths)}\n`;
+export const combinedContents = (paths: readonly string[], folder = "") =>
+  `---\n${COMBINED}: true\n---\n\n${linkList(paths, `${folder}/${COMBINED}`)}\n`;
 
 /** Makes a note that lists these notes and opens it as one page. */
 export const writeAsOnePage = (
@@ -18,6 +18,6 @@ export const writeAsOnePage = (
 ) =>
   requestApp("new-note", {
     title,
-    contents: combinedContents(paths),
+    contents: combinedContents(paths, folder),
     folder,
   });

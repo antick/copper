@@ -33,6 +33,11 @@ The user SHALL be able to make a combined page from a folder and from selected f
 - **WHEN** the user chooses Write as one page for a folder
 - **THEN** a new note lists the notes of that folder and opens as one page
 
+#### Scenario: Signs in a name
+
+- **WHEN** a note or its folder has `#`, `|` or square brackets in its name, such as "C# basics"
+- **THEN** the list has a Markdown link to it, and the page shows the note
+
 ### Requirement: Linked outline
 
 The page SHALL show its list as an outline with the number of words of each note and of all notes. The user SHALL be able to reorder, indent, add and remove entries by dragging, with buttons and with Alt and the arrow keys. An entry without a link SHALL be a plan that can become a note. These changes SHALL NOT rename, move or delete a note.

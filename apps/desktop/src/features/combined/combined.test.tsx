@@ -183,3 +183,27 @@ it("links to notes that share a name by their folder", () => {
     "- [[Work/Plan|Plan]]\n- [[Home/Plan|Plan]]\n- [[Peas]]",
   );
 });
+
+it("shows notes whose name or folder can't stand in a wiki link", async () => {
+  const odd = ["Work/C# basics.md", "Work/[Draft] plan.md", "A|B/One.md"];
+  for (const path of [...odd, "Work/Good.md"]) files.set(path, "Text\n");
+  const list = combinedContents([...odd, "Work/Good.md"], "Work");
+  expect(list).toContain(
+    "- [C# basics](C%23%20basics.md)\n- [\\[Draft\\] plan](%5BDraft%5D%20plan.md)\n- [One](../A%7CB/One.md)\n- [[Work/Good|Good]]\n",
+  );
+  files.set(
+    "Work/Book.md",
+    `${list}- [Lost](Lost%23.md)\n- [Web](https://a.org/b.md)\n`,
+  );
+  show("Work/Book.md");
+  for (const path of [...odd, "Work/Good.md"])
+    expect(await screen.findByText(`Editor of ${path}`)).toBeVisible();
+  expect(screen.getByRole("button", { name: /^\[Draft\] plan/ })).toBeVisible();
+  const create = screen.getAllByRole("button", { name: "Create the note" });
+  expect(create).toHaveLength(2);
+  fireEvent.click(create[0] as HTMLElement);
+  await waitFor(() =>
+    expect(files.get("Work/Book.md")).toContain("- [[Work/Lost|Lost]]\n"),
+  );
+  expect(files.has("Work/Lost.md")).toBe(true);
+});
