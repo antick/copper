@@ -619,8 +619,15 @@ export function EditView({
         const state = decided.get(index);
         return state ? null : (
           <article key={edit.from} className="copper-assistant-change">
-            {edit.before ? <del>{edit.before}</del> : null}
-            {edit.insert ? <ins>{edit.insert.trim()}</ins> : null}
+            {edit.before.trim() || edit.insert.trim() ? null : (
+              <p>
+                {edit.insert.length > edit.to - edit.from
+                  ? "Add empty lines"
+                  : "Remove empty lines"}
+              </p>
+            )}
+            {edit.before.trim() ? <del>{edit.before}</del> : null}
+            {edit.insert.trim() ? <ins>{edit.insert.trim()}</ins> : null}
             <div className="copper-assistant-actions">
               <button
                 type="button"

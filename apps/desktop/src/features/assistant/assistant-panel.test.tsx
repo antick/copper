@@ -171,6 +171,20 @@ describe("writing with the assistant", () => {
     expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
   });
 
+  it.each([
+    ["one\n\n\ntwo", "one\n\ntwo", "Remove empty lines"],
+    ["one\ntwo", "one\n\ntwo", "Add empty lines"],
+  ])("says what a change without words does", async (before, after, label) => {
+    mock.read.mockResolvedValue([before, { hash: "h" }]);
+    const user = setup({ kind: "edit", path: "a.md" });
+    mock.run.mockResolvedValueOnce(answer(after));
+    await user.click(screen.getByRole("button", { name: "Fix mistakes" }));
+    expect(await screen.findByText(label)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Accept" }));
+    await screen.findByText("All changes are decided.");
+    expect(mock.save).toHaveBeenCalledWith("v", "a.md", after, "h");
+  });
+
   it("accepts all changes and keeps the rest of the file", async () => {
     mock.read.mockResolvedValue([
       "---\nx: 1\n---\n\none\n![[a.png]]\nthree\n",
