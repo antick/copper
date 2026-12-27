@@ -49,13 +49,14 @@ export function recordAnswer(key: string, row: Passage, replacement: string) {
   else pending.delete(key);
 }
 
-export function annotatedPaths(vaultId: string) {
+/** Notes with something in the page’s own store. Comments by default. */
+export function annotatedPaths(vaultId: string, start = prefix) {
   const paths: string[] = [];
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i);
-    if (!key?.startsWith(prefix)) continue;
+    if (!key?.startsWith(start)) continue;
     try {
-      const [owner, path] = JSON.parse(key.slice(prefix.length));
+      const [owner, path] = JSON.parse(key.slice(start.length));
       if (owner === vaultId && typeof path === "string") paths.push(path);
     } catch {
       /* Ignore unrelated malformed keys. */

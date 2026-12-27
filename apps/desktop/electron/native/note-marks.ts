@@ -12,6 +12,8 @@ const MOST = 2_000_000;
 export interface NoteMarks {
   path: string;
   marks: unknown;
+  /** The file is there, but it can’t be read. */
+  damaged?: true;
 }
 
 const fileOf = (note: string) => {
@@ -41,19 +43,25 @@ export function loadNoteMarks(root: string): NoteMarks[] {
   let files: string[];
   try {
     files = fs.readdirSync(home, { recursive: true }) as string[];
-  } catch {
+  } catch (error) {
+    // A Vault that is away has not lost its comments.
+    if (
+      (error as NodeJS.ErrnoException).code !== "ENOENT" ||
+      !fs.existsSync(root)
+    )
+      throw error;
     return [];
   }
   return files
     .map(toPosix)
     .filter((file) => file.endsWith(".json"))
-    .flatMap((file) => {
+    .map((file): NoteMarks => {
+      const note = file.slice(0, -".json".length);
       try {
-        const marks = readVaultJson(root, `${FOLDER}/${file}`);
-        return [{ path: file.slice(0, -".json".length), marks }];
+        return { path: note, marks: readVaultJson(root, `${FOLDER}/${file}`) };
       } catch {
         // One damaged file must not hide the comments of other notes.
-        return [];
+        return { path: note, marks: null, damaged: true };
       }
     });
 }

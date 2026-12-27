@@ -15,8 +15,9 @@ export interface Cut {
   when: number;
 }
 
+const CUTS = "copper:cuts:";
 const cutsKey = (vaultId: string, path: string) =>
-  `copper:cuts:${JSON.stringify([vaultId, path])}`;
+  `${CUTS}${JSON.stringify([vaultId, path])}`;
 const cutListeners = new Set<() => void>();
 const cutCache = new Map<string, { raw: string | null; cuts: Cut[] }>();
 
@@ -77,6 +78,33 @@ function marksOf(vaultId: string, path: string): string {
 
 const waiting = new Map<string, number>();
 const written = new Map<string, string>();
+/** Notes whose marks are on their way, and a count that says when. */
+const saving = new Set<string>();
+const savedAt = new Map<string, number>();
+let saves = 0;
+
+const keptKey = (vaultId: string) => `copper:marks-kept:${vaultId}`;
+/**
+ * Notes whose marks were in the Vault. Without this list, marks that were
+ * removed on another computer look like ones that were never saved.
+ */
+function keptIn(vaultId: string): Set<string> {
+  try {
+    const value: unknown = JSON.parse(
+      localStorage.getItem(keptKey(vaultId)) ?? "[]",
+    );
+    return new Set(Array.isArray(value) ? value.map(String) : []);
+  } catch {
+    return new Set();
+  }
+}
+function saveKept(vaultId: string, kept: ReadonlySet<string>) {
+  try {
+    localStorage.setItem(keptKey(vaultId), JSON.stringify([...kept]));
+  } catch {
+    // A full store must not stop the marks themselves.
+  }
+}
 
 /** Writes the marks of a note to the Vault after a pause in the changes. */
 export function keepMarks(vaultId: string, path: string) {
@@ -88,11 +116,22 @@ export function keepMarks(vaultId: string, path: string) {
       waiting.delete(key);
       const marks = marksOf(vaultId, path);
       if (written.get(key) === marks) return;
-      copper.files.saveMarks(vaultId, path, marks).then(
-        () => written.set(key, marks),
+      saving.add(key);
+      const save = copper.files.saveMarks(vaultId, path, marks).then(
+        () => {
+          written.set(key, marks);
+          const kept = keptIn(vaultId);
+          if (marks) kept.add(path);
+          else kept.delete(path);
+          saveKept(vaultId, kept);
+        },
         // The copy of the page stays, and the next change tries again.
         () => undefined,
       );
+      void save.then(() => {
+        saving.delete(key);
+        savedAt.set(key, ++saves);
+      });
     }, WAIT_MS),
   );
 }
@@ -118,17 +157,27 @@ export function moveMarks(vaultId: string, from: string, to?: string) {
 
 /** Takes over the marks in the Vault. Its files win over the page's copy. */
 export async function loadMarks(vaultId: string) {
+  const before = saves;
+  const busy = new Set(saving);
   const saved = await copper.files.loadMarks(vaultId);
+  /** A change that went out meanwhile is newer than what was read. */
+  const isNewer = (key: string) =>
+    waiting.has(key) ||
+    saving.has(key) ||
+    busy.has(key) ||
+    (savedAt.get(key) ?? 0) > before;
   const inVault = new Set<string>();
-  for (const { path, marks } of saved) {
+  const kept = keptIn(vaultId);
+  for (const { path, marks, damaged } of saved) {
     inVault.add(path);
+    if (damaged) continue;
+    kept.add(path);
     const key = passageKey(vaultId, path);
-    // A change that is still on its way out is newer.
-    if (waiting.has(key)) continue;
+    if (isNewer(key)) continue;
     const given = marks as { passages?: unknown; cuts?: unknown } | null;
     const passages = Array.isArray(given?.passages) ? given.passages : [];
     const cuts = Array.isArray(given?.cuts) ? given.cuts.filter(isCut) : [];
-    const before = marksOf(vaultId, path);
+    const old = marksOf(vaultId, path);
     if (passages.length) localStorage.setItem(key, JSON.stringify(passages));
     else localStorage.removeItem(key);
     const cutKey = cutsKey(vaultId, path);
@@ -136,22 +185,29 @@ export async function loadMarks(vaultId: string) {
     else localStorage.removeItem(cutKey);
     const now = marksOf(vaultId, path);
     written.set(key, now);
-    if (now !== before)
+    if (now !== old)
       window.dispatchEvent(new CustomEvent(MARKS_RELOAD, { detail: key }));
   }
-  for (const listener of cutListeners) listener();
-  for (const path of annotatedPaths(vaultId)) {
-    if (inVault.has(path)) continue;
+  const here = [...annotatedPaths(vaultId), ...annotatedPaths(vaultId, CUTS)];
+  for (const path of new Set(here)) {
     const key = passageKey(vaultId, path);
-    if (written.get(key)) {
+    if (inVault.has(path) || isNewer(key)) continue;
+    if (kept.has(path)) {
       // The file was there before, so it was removed on another computer.
       written.delete(key);
       localStorage.removeItem(key);
+      localStorage.removeItem(cutsKey(vaultId, path));
       window.dispatchEvent(new CustomEvent(MARKS_RELOAD, { detail: key }));
     }
     // Comments from before Copper kept them in the Vault move there now.
     else keepMarks(vaultId, path);
   }
+  // A newer change keeps its place in the list.
+  for (const path of kept)
+    if (!inVault.has(path) && !isNewer(passageKey(vaultId, path)))
+      kept.delete(path);
+  saveKept(vaultId, kept);
+  for (const listener of cutListeners) listener();
 }
 
 /** Loads the marks of a Vault and keeps both sides the same from then on. */

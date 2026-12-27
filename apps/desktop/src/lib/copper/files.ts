@@ -171,7 +171,7 @@ export function trash(vaultId: string, path: string): Promise<void> {
 /** Comments, phrase versions and cuts of all notes of the Vault. */
 export function loadMarks(
   vaultId: string,
-): Promise<{ path: string; marks: unknown }[]> {
+): Promise<{ path: string; marks: unknown; damaged?: true }[]> {
   return copperInvoke("load_note_marks", { vaultId });
 }
 

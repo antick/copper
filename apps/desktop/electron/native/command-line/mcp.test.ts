@@ -280,11 +280,14 @@ it("keeps comments of notes beside each other in the Vault", () => {
   saveNoteMarks(root, "a/b.md", '{"passages":[1]}');
   saveNoteMarks(root, "c.md", '{"cuts":[]}');
   put(".copper/marks/bad.md.json", "{");
-  expect(
-    loadNoteMarks(root)
-      .map(({ path: at }) => at)
-      .sort(),
-  ).toEqual(["a/b.md", "c.md"]);
+  const marks = loadNoteMarks(root).sort((a, b) => (a.path < b.path ? -1 : 1));
+  expect(marks).toEqual([
+    { path: "a/b.md", marks: { passages: [1] } },
+    // The page must not take a damaged file for one that was removed.
+    { path: "bad.md", marks: null, damaged: true },
+    { path: "c.md", marks: { cuts: [] } },
+  ]);
+  expect(() => loadNoteMarks(path.join(root, "away"))).toThrow();
   saveNoteMarks(root, "a/b.md", "");
   expect(fs.existsSync(path.join(root, ".copper/marks/a"))).toBe(false);
   expect(() => saveNoteMarks(root, "../x.md", "{}")).toThrow();

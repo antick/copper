@@ -25,15 +25,20 @@ const applyEdits = (text: string, edits: readonly TextEdit[]) =>
 
 const vault = vi.hoisted(() => ({
   marks: new Map<string, string>(),
+  wait: undefined as Promise<void> | undefined,
 }));
 vi.mock("@/lib/copper", () => ({
   copper: {
     files: {
-      loadMarks: async () =>
-        [...vault.marks].map(([path, marks]) => ({
-          path,
-          marks: JSON.parse(marks),
-        })),
+      loadMarks: async () => {
+        const files = [...vault.marks].map(([path, marks]) =>
+          marks === "damaged"
+            ? { path, marks: null, damaged: true }
+            : { path, marks: JSON.parse(marks) },
+        );
+        await vault.wait;
+        return files;
+      },
       saveMarks: async (_vault: string, path: string, marks: string) => {
         if (marks) vault.marks.set(path, marks);
         else vault.marks.delete(path);
@@ -140,6 +145,56 @@ describe("marks in the Vault", () => {
     expect(cutsOf("v", "a.md")).toEqual([]);
     await settle();
     expect(vault.marks.has("a.md")).toBe(false);
+  });
+  it("lets go of marks that were removed while Copper was closed", async () => {
+    const passage = { id: "1", from: 0, quote: "Hello", instruction: "why" };
+    const cut = { id: "1", text: "x", when: 1 };
+    vault.marks.set("a.md", JSON.stringify({ passages: [passage] }));
+    vault.marks.set("b.md", JSON.stringify({ cuts: [cut] }));
+    vault.marks.set("c.md", JSON.stringify({ passages: [passage] }));
+    stops.push(followMarks("v"));
+    await settle();
+    expect(cutsOf("v", "b.md")).toHaveLength(1);
+    for (const stop of stops.splice(0)) stop();
+
+    // Another start knows only what is stored.
+    vi.resetModules();
+    vault.marks.delete("a.md");
+    vault.marks.delete("b.md");
+    vault.marks.set("c.md", "damaged");
+    // A comment that was never saved is not a removed one.
+    localStorage.setItem(passageKey("v", "new.md"), JSON.stringify([passage]));
+    const later = await import("@/features/editor/note-marks");
+    stops.push(later.followMarks("v"));
+    await settle();
+    expect(localStorage.getItem(passageKey("v", "a.md"))).toBeNull();
+    expect(later.cutsOf("v", "b.md")).toEqual([]);
+    expect(localStorage.getItem(passageKey("v", "c.md"))).toContain("why");
+    expect([...vault.marks.keys()].sort()).toEqual(["c.md", "new.md"]);
+  });
+  it("keeps a comment that is saved while the files are read", async () => {
+    const row = { id: "1", from: 0, quote: "Hello", instruction: "why" };
+    const key = passageKey("v", "a.md");
+    vault.marks.set("a.md", JSON.stringify({ passages: [row] }));
+    stops.push(followMarks("v"));
+    await settle();
+    // The list is read before the save, and arrives after it.
+    let arrive: () => void = () => undefined;
+    vault.wait = new Promise((resolve) => {
+      arrive = resolve;
+    });
+    vault.marks.delete("a.md");
+    window.dispatchEvent(new Event("focus"));
+    edit("Hello there");
+    view.dispatch({
+      effects: replacePassages.of([{ ...row, instruction: "because" }]),
+    });
+    await settle();
+    arrive();
+    vault.wait = undefined;
+    await settle();
+    expect(localStorage.getItem(key)).toContain("because");
+    expect(vault.marks.get("a.md")).toContain("because");
   });
   it("follows a renamed note", async () => {
     vault.marks.set(
