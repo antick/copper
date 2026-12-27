@@ -2,17 +2,26 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { MARKS_SAVED } from "@/features/editor/passage-notes";
+import { passageKey } from "@/features/editor/passage-review";
 import { openSearchPage, openVaultSearch } from "@/features/search/open-search";
 import { requestApp } from "@/lib/app-requests";
 import { NoteWindow } from "@/note-window/note-window";
 
-const invoke = vi.hoisted(() => vi.fn(async () => null));
+const invoke = vi.hoisted(() =>
+  vi.fn(
+    async (
+      _command: string,
+      _args?: Record<string, unknown>,
+    ): Promise<unknown> => null,
+  ),
+);
 vi.mock("@/lib/copper/invoke", () => ({ copperInvoke: invoke }));
 vi.mock("@/features/editor/copper-editor", () => ({
   CopperEditor: () => null,
 }));
 
-it("gives what it can't do to the main window", () => {
+const show = () =>
   render(
     <QueryClientProvider client={new QueryClient()}>
       <TooltipProvider>
@@ -20,6 +29,25 @@ it("gives what it can't do to the main window", () => {
       </TooltipProvider>
     </QueryClientProvider>,
   );
+
+it("saves its comments in the Vault", async () => {
+  vi.useFakeTimers();
+  show();
+  expect(invoke).toHaveBeenCalledWith("load_note_marks", { vaultId: "v" });
+  const key = passageKey("v", "a.md");
+  localStorage.setItem(key, '[{"id":"1"}]');
+  window.dispatchEvent(new CustomEvent(MARKS_SAVED, { detail: key }));
+  await vi.advanceTimersByTimeAsync(1000);
+  vi.useRealTimers();
+  expect(invoke).toHaveBeenCalledWith("save_note_marks", {
+    vaultId: "v",
+    path: "a.md",
+    marks: '{"passages":[{"id":"1"}],"cuts":[]}',
+  });
+});
+
+it("gives what it can't do to the main window", () => {
+  show();
   invoke.mockClear();
   openVaultSearch("tag:work");
   openSearchPage("has:todo");

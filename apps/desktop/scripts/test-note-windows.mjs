@@ -97,6 +97,16 @@ try {
     "own window saves",
   );
   await page.locator(".cm-content", { hasText: "Peas in June" }).waitFor();
+  // What belongs to a passage reaches the main window and the Vault too.
+  await own.keyboard.press("ControlOrMeta+Shift+ArrowLeft");
+  await own.keyboard.press("ControlOrMeta+Alt+v");
+  await page.locator(".cm-copper-phrase", { hasText: "June" }).waitFor();
+  const marks = ".copper/marks/Plan.md.json";
+  await until(
+    () =>
+      fs.existsSync(path.join(vault, marks)) && read(marks).includes("June"),
+    "the version of the phrase is in the Vault",
+  );
   const refused = await own.evaluate(
     (vaultId) =>
       Promise.all(
@@ -115,6 +125,10 @@ try {
   assert.deepEqual(refused, ["refused", "refused"]);
   await own.getByRole("button", { name: "Close window" }).click();
   await until(() => app.windows().length === 1, "own window closes");
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  assert.equal(await page.locator(".cm-copper-phrase").count(), 1);
+  assert.match(read(marks), /June/);
   console.log("ok note window");
 
   // The floating note stays on top, hides on close and comes back.

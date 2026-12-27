@@ -227,6 +227,11 @@ export function installPassages(
 ) {
   const compartment = new Compartment();
   let loading = false;
+  /**
+   * Another window changed the note, and its comments are here before its text.
+   * Their places fit once the text has come too.
+   */
+  let ahead = false;
   let saved: string | null;
   let initial: Passage[];
   try {
@@ -239,6 +244,15 @@ export function installPassages(
   const listener = EditorView.updateListener.of((update) => {
     const rows = update.state.field(passages, false);
     const previous = update.startState.field(passages, false);
+    if (
+      ahead &&
+      update.docChanged &&
+      update.transactions.some((tr) => tr.annotation(Transaction.remote))
+    ) {
+      if (rows) changed(rows);
+      show(true);
+      return;
+    }
     if (!rows || previous === rows) return;
     changed(rows);
     if (!previous || loading) return;
@@ -266,13 +280,18 @@ export function installPassages(
       replacePassages.of(initial),
     ],
   });
-  const reload = (event: Event) => {
-    if ((event as CustomEvent<string>).detail !== key) return;
+  function show(wait: boolean) {
     const now = localStorage.getItem(key);
-    if (now === saved || !view.dom.isConnected) return;
+    if ((now === saved && !ahead) || !view.dom.isConnected) return;
     try {
       const rows = loadPassages(now, view.state.doc);
       saved = now;
+      ahead =
+        wait &&
+        loadPassages(now).some(
+          (row, index) => row.from >= 0 && rows[index].from < 0,
+        );
+      if (ahead) return;
       loading = true;
       view.dispatch({ effects: replacePassages.of(rows) });
     } catch {
@@ -280,9 +299,18 @@ export function installPassages(
     } finally {
       loading = false;
     }
+  }
+  const reload = (event: Event) => {
+    if ((event as CustomEvent<string>).detail === key) show(false);
+  };
+  // Browsers send this event to every window but the one that wrote.
+  const elsewhere = (event: StorageEvent) => {
+    if (event.key === key) show(true);
   };
   window.addEventListener(MARKS_RELOAD, reload);
+  window.addEventListener("storage", elsewhere);
   return () => {
+    window.removeEventListener("storage", elsewhere);
     window.removeEventListener(MARKS_RELOAD, reload);
     if (view.dom.isConnected)
       view.dispatch({ effects: compartment.reconfigure([]) });

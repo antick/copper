@@ -4,6 +4,7 @@ import { NoticeBar, showNotice } from "@/components/shell/notice";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
 import { CopperEditor } from "@/features/editor/copper-editor";
+import { followMarks } from "@/features/editor/note-marks";
 import { useVaultTree } from "@/features/file-tree/queries";
 import {
   useSearchPageRequests,
@@ -49,6 +50,7 @@ export function NoteWindow({ target }: { target: NoteWindowTarget }) {
       }),
     [vaultId, path],
   );
+  useEffect(() => followMarks(vaultId), [vaultId]);
   const openMain = useCallback(
     (note?: string) => void copper.system.noteWindow("main", note),
     [],

@@ -4,9 +4,17 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { createCopperEditor } from "@/features/editor/create-editor";
+import {
+  createCopperEditor,
+  syncCopperEditorDocument,
+} from "@/features/editor/create-editor";
 import { CutsPanel, requestCutAside } from "@/features/editor/cuts-panel";
-import { cutsOf, followMarks, moveMarks } from "@/features/editor/note-marks";
+import {
+  cutsOf,
+  followMarks,
+  moveMarks,
+  saveCuts,
+} from "@/features/editor/note-marks";
 import {
   installPassages,
   passages,
@@ -195,6 +203,64 @@ describe("marks in the Vault", () => {
     await settle();
     expect(localStorage.getItem(key)).toContain("because");
     expect(vault.marks.get("a.md")).toContain("because");
+  });
+  it("keeps what is written in another window", async () => {
+    const row = { id: "1", from: 0, quote: "Hello", instruction: "why" };
+    const key = passageKey("v", "a.md");
+    vault.marks.set("a.md", JSON.stringify({ passages: [row] }));
+    stops.push(followMarks("v"));
+    await settle();
+
+    // Both windows have the store in common, and nothing else.
+    vi.resetModules();
+    const other = await import("@/features/editor/note-marks");
+    const added = { ...row, id: "2", instruction: "from the other window" };
+    localStorage.setItem(key, JSON.stringify([row, added]));
+    other.keepMarks("v", "a.md");
+    window.dispatchEvent(new Event("focus"));
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    expect(localStorage.getItem(key)).toContain("other window");
+    await settle();
+    expect(vault.marks.get("a.md")).toContain("other window");
+    // Once it is saved, the Vault wins again.
+    vault.marks.set("a.md", JSON.stringify({ passages: [row] }));
+    window.dispatchEvent(new Event("focus"));
+    await settle();
+    expect(localStorage.getItem(key)).not.toContain("other window");
+  });
+  it("saves a change of a window that closed too early", async () => {
+    const cut = { id: "1", text: "x", when: 1 };
+    vault.marks.set("closed.md", JSON.stringify({ cuts: [cut] }));
+    const stop = followMarks("v");
+    await settle();
+    saveCuts("v", "closed.md", [cut, { ...cut, id: "2", text: "late" }]);
+    stop();
+    vi.clearAllTimers();
+    vi.resetModules();
+    const later = await import("@/features/editor/note-marks");
+    stops.push(later.followMarks("v"));
+    await settle();
+    expect(vault.marks.get("closed.md")).toContain("late");
+  });
+  it("waits for the text of another window before it places comments", () => {
+    const key = passageKey("v", "a.md");
+    const row = { id: "1", from: 6, quote: "there", instruction: "why" };
+    localStorage.setItem(key, JSON.stringify([row]));
+    edit("Hello there");
+    const elsewhere = (from: number) => {
+      const next = JSON.stringify([{ ...row, from }]);
+      localStorage.setItem(key, next);
+      window.dispatchEvent(new StorageEvent("storage", { key }));
+      return next;
+    };
+    const next = elsewhere(10);
+    expect(rows()).toEqual([row]);
+    syncCopperEditorDocument(view, "Oh, Hello there");
+    expect(rows()).toMatchObject([{ from: 10 }]);
+    expect(localStorage.getItem(key)).toBe(next);
+    // From here on, this window writes again.
+    view.dispatch({ changes: { from: 0, insert: "!" } });
+    expect(localStorage.getItem(key)).toContain('"from":11');
   });
   it("follows a renamed note", async () => {
     vault.marks.set(
