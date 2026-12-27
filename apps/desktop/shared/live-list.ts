@@ -1,4 +1,4 @@
-import { formatClause, type QueryClause } from "./note-query";
+import { formatClause, formatNoteQuery, type QueryClause } from "./note-query";
 
 /** A fenced `query` block: a search on its first lines, then how to show it. */
 export const LIVE_LIST_LANGUAGE = "query";
@@ -122,10 +122,11 @@ function filterClause(filter: {
 /** A saved view as a block, so it can live in a note and travel with it. */
 export function liveListOf(view: ViewLike): string {
   const field = view.sortBy === "updated" ? "changed" : view.sortBy;
+  const sort = field && { field, descending: Boolean(view.descending) };
   const query = [
     view.query.trim(),
     ...(view.filters ?? []).map(filterClause),
-    field ? `sort:${view.descending ? "-" : ""}${field}` : "",
+    sort ? formatNoteQuery({ groups: [], sort, unread: [] }) : "",
   ]
     .filter(Boolean)
     .join(" ");

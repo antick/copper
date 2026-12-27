@@ -3,6 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { liveListOf, parseLiveList } from "../../../shared/live-list";
+import { parseNoteQuery } from "../../../shared/note-query";
 import { LiveListView } from "./live-list";
 
 const mocks = vi.hoisted(() => ({
@@ -120,4 +121,18 @@ it("writes a saved view as a block that reads the same", () => {
   expect(
     parseLiveList(block.split("\n").slice(1, -1).join("\n")),
   ).toMatchObject({ show: "table", columns: ["status", "due"], problems: [] });
+});
+
+it("keeps a view sorted by a property with a space in its name", () => {
+  for (const descending of [true, false]) {
+    const [, query = ""] = liveListOf({
+      query: "plan",
+      sortBy: "Due date",
+      descending,
+    }).split("\n");
+    expect(parseNoteQuery(query)).toMatchObject({
+      groups: [[{ value: "plan" }]],
+      sort: { field: "Due date", descending },
+    });
+  }
 });

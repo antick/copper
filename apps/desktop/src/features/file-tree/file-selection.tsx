@@ -10,7 +10,7 @@ import { type MouseEvent, useMemo, useState } from "react";
 import { showNotice } from "@/components/shell/notice";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
-import { writeAsOnePage } from "@/features/combined/combined-notes";
+import { linkList, writeAsOnePage } from "@/features/combined/combined-notes";
 import { isMarkdownPath } from "@/features/file-tree/file-names";
 import { requestApp } from "@/lib/app-requests";
 import { fileStem } from "@/lib/paths";
@@ -90,9 +90,7 @@ export function FileSelectionBar({ chosen, clear }: FileSelection) {
             icon: Link,
             run: () =>
               void navigator.clipboard
-                .writeText(
-                  notes.map((path) => `- [[${fileStem(path)}]]`).join("\n"),
-                )
+                .writeText(linkList(notes))
                 .then(() =>
                   showNotice({ text: `Copied ${notes.length} links.` }),
                 ),

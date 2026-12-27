@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { queryClient } from "@/app/query-client";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { combinedContents } from "@/features/combined/combined-notes";
+import { combinedContents, linkList } from "@/features/combined/combined-notes";
 import { CombinedPane } from "@/features/combined/combined-pane";
 
 vi.mock("@/features/editor/copper-editor", () => ({
@@ -157,4 +157,10 @@ it("links a planned note to the new file when the name is there already", async 
     expect(files.get("Books/One.md")).toContain("- [[Books/Calm|Calm]]\n"),
   );
   expect(await screen.findByText("Editor of Books/Calm.md")).toBeVisible();
+});
+
+it("links to notes that share a name by their folder", () => {
+  expect(linkList(["Work/Plan.md", "Home/Plan.md", "Peas.md"])).toBe(
+    "- [[Work/Plan|Plan]]\n- [[Home/Plan|Plan]]\n- [[Peas]]",
+  );
 });
