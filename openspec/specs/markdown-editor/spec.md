@@ -860,6 +860,17 @@ The editor SHALL offer commands to highlight text, clear formatting, change lett
 - **WHEN** the user presses Tab in a paragraph
 - **THEN** the focus moves on and the text stays
 
+#### Scenario: Tab in a numbered list
+
+- **WHEN** the user presses Tab on the second item of a numbered list
+- **THEN** the item and all in it move below the first item, also in reading mode and exports
+- **AND** the numbers of both lists go on without a gap
+
+#### Scenario: Tab with paragraphs or a first item
+
+- **WHEN** the user selects paragraphs, or the first item of a list, and presses Tab
+- **THEN** no text gets spaces that would make it a code block
+
 #### Scenario: Delete the last item of a list
 
 - **WHEN** the user deletes the last item of a list and a paragraph follows the list
