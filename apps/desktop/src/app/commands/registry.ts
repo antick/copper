@@ -1,4 +1,5 @@
 import { shortcutChanges } from "@/features/shortcuts/shortcut-store";
+import { guessPlatform } from "@/lib/copper/platform";
 import { isMacPlatform } from "@/lib/platform";
 import { keyLabel, keyOfEvent } from "../../../shared/key-names";
 
@@ -313,7 +314,7 @@ export const commandDefinitions: CommandDefinition[] = [
   {
     id: "daily-note",
     label: "Open today's note",
-    shortcut: { mac: "⌥⌘D", default: "Ctrl+Alt+D" },
+    shortcut: { mac: "⌥⌘T", default: "Ctrl+Alt+D" },
   },
   {
     id: "previous-daily-note",
@@ -524,7 +525,8 @@ const FIRST_KEYS: Partial<Record<CommandId, readonly string[]>> = {
   "open-to-side": ["Mod-\\"],
   "focus-other-pane": ["Mod-Shift-\\"],
   "keyboard-shortcuts": ["Mod-Shift-/", "F1"],
-  "daily-note": ["Mod-Alt-d"],
+  // macOS shows and hides its Dock with the first one.
+  "daily-note": isMacPlatform(guessPlatform()) ? ["Mod-Alt-t"] : ["Mod-Alt-d"],
   "private-mode": ["Mod-Alt-p"],
 };
 

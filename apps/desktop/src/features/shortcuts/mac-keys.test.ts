@@ -14,6 +14,34 @@ it("starts with keys that type nothing on a Mac", async () => {
     for (const key of keys) expect(key, id).not.toMatch(/^Alt-(?:Shift-)?.$/);
 });
 
+it("starts with no keys that macOS keeps for itself", async () => {
+  const { EDITOR_COMMANDS } = await import("@/features/editor/editor-commands");
+  const { commandDefinitions, firstKeysOf } = await import(
+    "@/app/commands/registry"
+  );
+  const used = [
+    ...EDITOR_COMMANDS.flatMap(({ keys }) => keys),
+    ...commandDefinitions.flatMap(({ id }) => firstKeysOf(id)),
+  ];
+  // Dock, hide, minimize, quit, screenshots, Spotlight and Force Quit.
+  for (const key of [
+    "Mod-Alt-d",
+    "Mod-h",
+    "Mod-Alt-h",
+    "Mod-m",
+    "Mod-q",
+    "Mod-Shift-q",
+    "Mod-Shift-3",
+    "Mod-Shift-4",
+    "Mod-Shift-5",
+    "Mod-Space",
+    "Mod-Alt-Space",
+    "Mod-Alt-Escape",
+  ])
+    expect(used).not.toContain(key);
+  expect(firstKeysOf("daily-note")).toEqual(["Mod-Alt-t"]);
+});
+
 it("goes by sentences on a Mac", async () => {
   const { createCopperEditor } = await import(
     "@/features/editor/create-editor"
