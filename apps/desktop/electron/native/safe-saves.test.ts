@@ -265,6 +265,11 @@ describe("kept versions", () => {
     expect(listVersions(file(), "Old/Work/a.md")).toHaveLength(1);
     expect(listVersions(file(), "Workshop/a.md")).toHaveLength(1);
     expect(listVersions(file(), "Work/a.md")).toEqual([]);
+    keepVersion(file(), "📁 Trips 🚲/a.md", text("a"), "b", 0);
+    moveVersions(file(), "📁 Trips 🚲", "🚲");
+    expect(listVersions(file(), "🚲/a.md")).toHaveLength(1);
+    moveVersions(file(), "🚲/a.md", "b.md");
+    expect(listVersions(file(), "b.md")).toHaveLength(1);
   });
 });
 

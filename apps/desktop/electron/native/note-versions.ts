@@ -144,12 +144,14 @@ export function versionBytes(
 /** Versions follow a renamed or moved note, or a folder of them. */
 export function moveVersions(file: string, from: string, to: string): void {
   if (from === to || !fs.existsSync(file)) return;
+  // SQLite counts an emoji as one letter, and JavaScript as two.
+  const after = [...from].length + 1;
   withVersions(file, (db) =>
     db
       .prepare(
-        `UPDATE versions SET path = @to || substr(path, @cut)
-         WHERE path = @from OR substr(path, 1, @prefix) = @from || '/'`,
+        `UPDATE versions SET path = @to || substr(path, @after)
+         WHERE path = @from OR substr(path, 1, @after) = @from || '/'`,
       )
-      .run({ from, to, cut: from.length + 1, prefix: from.length + 1 }),
+      .run({ from, to, after }),
   );
 }
