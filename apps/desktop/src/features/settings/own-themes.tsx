@@ -36,6 +36,13 @@ const choose = (
     ? { ...settings, ownDarkTheme: id }
     : { ...settings, ownLightTheme: id };
 
+/** Turns a theme off in both modes. Its mode can have changed. */
+const without = (settings: CopperSettings, id: string): CopperSettings => ({
+  ...settings,
+  ownLightTheme: settings.ownLightTheme === id ? "" : settings.ownLightTheme,
+  ownDarkTheme: settings.ownDarkTheme === id ? "" : settings.ownDarkTheme,
+});
+
 /** Themes that the user makes from four colors. */
 export function OwnThemes() {
   const settings = useSettings();
@@ -43,7 +50,6 @@ export function OwnThemes() {
   const mode = useEffectiveTheme();
   const [editing, setEditing] = useState<OwnTheme>();
   const themes = readOwnThemes(settings.ownThemes);
-  const chosen = new Set([settings.ownLightTheme, settings.ownDarkTheme]);
 
   function start() {
     const base =
@@ -63,7 +69,7 @@ export function OwnThemes() {
   }
   function keep(theme: OwnTheme) {
     save.mutate({
-      ...choose(settings, theme.mode, theme.id),
+      ...choose(without(settings, theme.id), theme.mode, theme.id),
       theme:
         settings.theme === "system" && mode === theme.mode
           ? "system"
@@ -76,11 +82,8 @@ export function OwnThemes() {
     setEditing(undefined);
   }
   function remove(theme: OwnTheme) {
-    const next = chosen.has(theme.id)
-      ? choose(settings, theme.mode, "")
-      : settings;
     save.mutate({
-      ...next,
+      ...without(settings, theme.id),
       ownThemes: JSON.stringify(themes.filter(({ id }) => id !== theme.id)),
     });
     setEditing(undefined);
@@ -92,7 +95,11 @@ export function OwnThemes() {
     >
       <div className="copper-own-themes">
         {themes.map((theme) => {
-          const on = chosen.has(theme.id);
+          const on =
+            theme.id ===
+            (theme.mode === "dark"
+              ? settings.ownDarkTheme
+              : settings.ownLightTheme);
           return (
             <div key={theme.id} data-selected={on || undefined}>
               <button

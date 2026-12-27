@@ -171,6 +171,11 @@ Copper SHALL offer a light and a dark theme with high contrast. The user SHALL b
 - **WHEN** the user closes the theme editor without saving
 - **THEN** the earlier colors come back
 
+#### Scenario: Theme changes its mode
+
+- **WHEN** the user saves a light theme that is in use as a dark one
+- **THEN** it is in use in dark mode only, and can be turned off and on again
+
 ### Requirement: Settings in one file
 
 The user SHALL be able to export the settings to one file and import it on another computer. The file SHALL NOT hold notes, passwords or places of this computer. An import SHALL ignore values that Copper does not know.
