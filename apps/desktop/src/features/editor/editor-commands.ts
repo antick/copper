@@ -55,9 +55,13 @@ const done = (run: (view: EditorView) => unknown) => (view: EditorView) => {
   return true;
 };
 
+const onMac = isMacPlatform(guessPlatform());
 /** Option with a letter types a sign on a Mac, so it can't be a shortcut there. */
 const sentenceKeys = (letter: string, arrow: string) =>
-  isMacPlatform(guessPlatform()) ? [`Mod-Alt-${arrow}`] : [`Alt-${letter}`];
+  onMac ? [`Mod-Alt-${arrow}`] : [`Alt-${letter}`];
+/** Command, Shift and a bracket go to another tab on a Mac. */
+const foldKeys = (bracket: string) =>
+  onMac ? [`Mod-Alt-${bracket}`] : [`Mod-Shift-${bracket}`];
 
 export const EDITOR_COMMANDS: readonly EditorCommand[] = [
   ...FORMATTING_SHORTCUTS.map(({ id, key, label, run }) => ({
@@ -171,13 +175,13 @@ export const EDITOR_COMMANDS: readonly EditorCommand[] = [
   {
     id: "edit-fold",
     label: "Fold section",
-    keys: ["Mod-Shift-["],
+    keys: foldKeys("["),
     run: foldHere,
   },
   {
     id: "edit-unfold",
     label: "Unfold section",
-    keys: ["Mod-Shift-]"],
+    keys: foldKeys("]"),
     run: unfoldCode,
   },
   { id: "edit-fold-all", label: "Fold everything", keys: [], run: foldAll },

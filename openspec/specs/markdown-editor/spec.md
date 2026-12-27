@@ -708,6 +708,11 @@ The user SHALL be able to change, turn off and reset the shortcut of each comman
 - **WHEN** the user gives "New note" the key of "Save"
 - **THEN** "New note" uses it, "Save" has none, and the page says so
 
+#### Scenario: Keys for tabs while writing on a Mac
+
+- **WHEN** the user presses Command, Shift and a bracket in a note on a Mac
+- **THEN** the next or previous tab opens and no text folds
+
 #### Scenario: Reset a key that is used
 
 - **WHEN** the user then resets the shortcut of "Save"
