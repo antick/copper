@@ -825,6 +825,11 @@ The editor SHALL offer commands to highlight text, clear formatting, change lett
 - **WHEN** the user deletes a sentence in a list item, a heading or a table cell
 - **THEN** the other items, lines and cells stay
 
+#### Scenario: Sentence among other marks
+
+- **WHEN** the deleted sentence is in a callout, a footnote or bold text, or before the name of a paragraph
+- **THEN** the title, the footnote and the name stay, and no mark is left without its other half
+
 #### Scenario: Whole lines are selected
 
 - **WHEN** a selection ends at the start of a line and a command deletes, copies, moves or shows the selected lines

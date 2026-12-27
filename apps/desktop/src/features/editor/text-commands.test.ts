@@ -129,6 +129,10 @@ describe("words and formats", () => {
     changeCase("upper")(view);
     expect(view.state.doc.toString()).toBe("SEE [DOCS](Img/A.md)");
     view.destroy();
+    edit("|[^Ab]: word|");
+    changeCase("upper")(view);
+    expect(view.state.doc.toString()).toBe("[^Ab]: WORD");
+    view.destroy();
     edit("`|Code|`");
     changeCase("upper")(view);
     expect(view.state.doc.toString()).toBe("`CODE`");
@@ -172,6 +176,17 @@ describe("sentences and blocks", () => {
     ["Text ab|ove\n- item", "|\n- item"],
     ["> quo|ted\nplain", "> |\nplain"],
     ["```\nco|de\nmore\n```", "```\n|\nmore\n```"],
+    ["> [!note] Read me\n> Fi|rst. Second.", "> [!note] Read me\n> |Second."],
+    ["> [!tip]- Ti|tle\n> Body.", "> [!tip]- |\n> Body."],
+    ["[^1]: Fi|rst. Second.\n[^2]: Other.", "[^1]: |Second.\n[^2]: Other."],
+    ["Bo|ld. After. ^id1", "|After. ^id1"],
+    ["On|ly ^id1", "|^id1"],
+    ["**Bo|ld.** After.", "|After."],
+    ["**One.** *Tw|o.* Three.", "**One.** |Three."],
+    ["**O|ne. Two.** End.", "**|Two.** End."],
+    ["**One. Tw|o.** End.", "**One. |** End."],
+    ["Fi|rst.[^1] Second.", "|Second."],
+    ["Se|e `a. B` and $a. B$ [l](u.md). End.", "|End."],
   ])("deletes only the sentence in %j", (before, after) => {
     edit(before);
     deleteSentence(view);

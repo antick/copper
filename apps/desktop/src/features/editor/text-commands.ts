@@ -14,6 +14,7 @@ import {
 import {
   changeWords,
   isInKeptPart,
+  keptParts,
   LETTERS_COUNT,
   NOT_WORDS,
 } from "@/features/editor/kept-parts";
@@ -162,13 +163,14 @@ function paragraphAt(state: EditorState, position: number): Span {
 }
 
 const QUOTE = /^\s*>/;
-/** Signs before the words of a line: quotes, headings, items and boxes. */
+/** Signs before the words of a line: quotes, headings, items, boxes, footnotes. */
 const MARKS =
-  /^\s*(?:>\s?)*(?:#{1,6}(?:\s+|$)|(?:[-*+]|\d+[.)])(?:\s+|$)(?:\[[ xX]\](?:\s+|$))?)?/;
-const ITEM = /^\s*(?:>\s?)*(?:[-*+]|\d+[.)])(?:\s|$)/;
-/** Headings, table rows, lines between parts and the ends of code. */
+  /^\s*(?:>\s?)*(?:#{1,6}(?:\s+|$)|(?:[-*+]|\d+[.)])(?:\s+|$)(?:\[[ xX]\](?:\s+|$))?|\[\^[^\]\s]+\]:\s*|\[![\w-]+\][+-]?\s*)?/;
+/** Lines that start another part: list items and the texts of footnotes. */
+const ITEM = /^\s*(?:>\s?)*(?:(?:[-*+]|\d+[.)])(?:\s|$)|\[\^[^\]\s]+\]:)/;
+/** Headings, titles of callouts, table rows, dividers and the ends of code. */
 const ALONE =
-  /^\s*(?:>\s?)*(?:#{1,6}(?:\s|$)|\||`{3}|~{3}|\$\$|(?:[-*_][ \t]*){3,}$)/;
+  /^\s*(?:>\s?)*(?:#{1,6}(?:\s|$)|\[![\w-]+\]|\||`{3}|~{3}|\$\$|(?:[-*_][ \t]*){3,}$)/;
 
 /** The words around a position: a paragraph, an item, a heading or a cell. */
 function proseAt(state: EditorState, position: number): Span {
@@ -203,20 +205,57 @@ function proseAt(state: EditorState, position: number): Span {
   const marks = isPosInFence(doc, first.from, fences)
     ? 0
     : (MARKS.exec(first.text)?.[0].length ?? 0);
-  return { from: first.from + marks, to: last.to };
+  const from = first.from + marks;
+  // Links lead to the name of a paragraph at its end, so it stays.
+  const name = /[ \t]+\^[\w-]+$/.exec(state.sliceDoc(from, last.to))?.[0];
+  return { from, to: last.to - (name?.length ?? 0) };
 }
+
+const FORMAT = String.raw`(?:\*{1,3}|_{1,3}|~~|==)`;
+/** Marks of formats that close right after a sentence. */
+const CLOSING = new RegExp(
+  String.raw`(?<=[.!?…。！？]["'”’)]*)${FORMAT}(?=\s|$)`,
+  "g",
+);
+const OPENS = new RegExp(`^${FORMAT}(?=\\S)`);
+const CLOSES = new RegExp(`(?<=\\S)${FORMAT}$`);
 
 /** The sentences of the paragraph, item or cell around a position. */
 export function sentencesAt(state: EditorState, position: number): Span[] {
   const { from, to } = proseAt(state, position);
-  // A line break ends no sentence, but counts as one letter like a space.
-  const text = state.sliceDoc(from, to).replace(/\n/g, " ");
+  let text = state.sliceDoc(from, to);
+  // A full stop in code, a formula or an address ends no sentence. A footnote
+  // right after a sentence belongs to it, as a bracket does.
+  for (const part of keptParts(state, from, to, LETTERS_COUNT)) {
+    const own = state.sliceDoc(part.from, part.to);
+    text =
+      text.slice(0, part.from - from) +
+      (own.startsWith("[^") ? ")" : "x").repeat(own.length) +
+      text.slice(part.to - from);
+  }
+  text = text
+    // A line break ends no sentence, but counts as one letter like a space.
+    .replace(/\n/g, " ")
+    .replace(CLOSING, (marks) => ")".repeat(marks.length));
   return [
     ...new Intl.Segmenter(undefined, { granularity: "sentence" }).segment(text),
-  ].map(({ index, segment }) => ({
-    from: from + index,
-    to: from + index + segment.trimEnd().length,
-  }));
+  ].map(({ index, segment }) => {
+    const start = from + index;
+    const end = start + segment.trimEnd().length;
+    // A format that goes on in another sentence keeps its mark.
+    const words = state.sliceDoc(start, end);
+    const opens = OPENS.exec(words)?.[0] ?? "";
+    const closes = CLOSES.exec(words)?.[0] ?? "";
+    return {
+      from:
+        start + (words.slice(opens.length).includes(opens) ? 0 : opens.length),
+      to:
+        end -
+        (words.slice(0, -closes.length || undefined).includes(closes)
+          ? 0
+          : closes.length),
+    };
+  });
 }
 
 /** The sentence at a position. Right after one, and before the first, too. */

@@ -18,7 +18,7 @@ export const LETTERS_COUNT = new RegExp(
     // The label of a link is part of the words.
     String.raw`\[\[[^[\]|\n]+(?:\||\]\])`,
     String.raw`\]\((?:${LINK_DESTINATION})${TITLE}\)`,
-    String.raw`^ {0,3}\[[^\]\n]+\]:[ \t]*(?:${LINK_DESTINATION})`,
+    String.raw`^ {0,3}\[[^\]^\n][^\]\n]*\]:[ \t]*(?:${LINK_DESTINATION})`,
     String.raw`\[\^[^\]\s]+\]`,
     String.raw`<(?:\/?[a-z]|!--)[^<>\n]*>`,
     String.raw`(?:https?:\/\/|www\.)[^\s<>]+`,
@@ -40,7 +40,12 @@ export const NOT_WORDS = new RegExp(
 );
 
 /** The kept parts in a range, in order and without overlaps. */
-function partsIn(state: EditorState, from: number, to: number, kept: RegExp) {
+export function keptParts(
+  state: EditorState,
+  from: number,
+  to: number,
+  kept: RegExp,
+) {
   const { doc } = state;
   const first = doc.lineAt(from);
   // A range can start or end inside a link, so whole lines are read.
@@ -79,7 +84,7 @@ export function changeWords(
   kept: RegExp,
   change: (text: string) => string,
 ): string {
-  const parts = partsIn(state, from, to, kept);
+  const parts = keptParts(state, from, to, kept);
   const masked = [];
   let at = from;
   for (const part of parts) {
@@ -97,6 +102,6 @@ export function isInKeptPart(
   { from, to }: { from: number; to: number },
   kept: RegExp,
 ): boolean {
-  const [part] = partsIn(state, from, to, kept);
+  const [part] = keptParts(state, from, to, kept);
   return part?.from === from && part.to === to;
 }

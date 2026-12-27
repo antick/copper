@@ -38,6 +38,7 @@ it.each([
   ["# Pl|an\nOne. Two.", ["# ", "One. Two."]],
   ["|- [ ] pay Bob\n- call Ann", ["- [ ] ", "- call Ann"]],
   ["| a | b |\n| - | - |\n| x | y |".replace("x", "x|"), null],
+  ["> [!note] Title\n> bo|dy. More.", ["> [!note] Title", "> ", " More."]],
   // It is still the sentence of the cursor.
   ["One. |", [" "]],
 ])("blurs the other items, headings and cells of %j", (marked, blurred) => {
