@@ -679,6 +679,11 @@ A template SHALL be able to ask questions, with free text or a choice, and SHALL
 - **WHEN** a template holds `{{ask:Status|draft,done}}` and `{{if Status = done}}`
 - **THEN** Copper offers both values and keeps that part only for `done`
 
+#### Scenario: First answer is not a choice
+
+- **WHEN** a template holds `{{ask:Mood=great|good,bad}}` and the user keeps the answer that shows
+- **THEN** Copper writes `good`, the first choice
+
 ### Requirement: Daily notes
 
 The user SHALL be able to open the note of today with one command and go to the daily note before or after it. The folder, the name with parts of the date, and the template SHALL be settings. Copper SHALL make a daily note only when it does not exist.

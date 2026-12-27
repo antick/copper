@@ -46,7 +46,12 @@ export function TemplateQuestions() {
         Object.fromEntries(
           next.questions.map(({ name, first, choices }) => [
             name,
-            first || (choices[0] ?? ""),
+            // The list can only show one of its own choices.
+            choices.find(
+              (choice) => choice.toLowerCase() === first.toLowerCase(),
+            ) ??
+              choices[0] ??
+              first,
           ]),
         ),
       );
