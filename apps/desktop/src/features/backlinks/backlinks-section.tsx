@@ -45,22 +45,21 @@ export function BacklinksSection({
     ? path.slice(0, path.lastIndexOf("/"))
     : "";
   const outgoing = extractWikiLinks(properties.data?.body ?? "").map((name) => {
-    if ((kindOfName(name) ?? "markdown") !== "markdown")
-      return {
-        name,
-        path: findVaultFile(
-          collectSupportedFilePaths(tree.data),
-          path ?? "",
-          name,
-        ),
-        file: true,
-      };
     const match = (notes.data ?? []).find(
       (note) =>
         note.title.toLowerCase() === name.toLowerCase() ||
         note.path.toLowerCase().endsWith(`/${name.toLowerCase()}.md`) ||
         note.path.toLowerCase() === `${name.toLowerCase()}.md`,
     );
+    if ((kindOfName(name) ?? "markdown") !== "markdown") {
+      const file = findVaultFile(
+        collectSupportedFilePaths(tree.data),
+        path ?? "",
+        name,
+      );
+      // Without such a file it can be a note with a name such as "Node.js".
+      if (file || !match) return { name, path: file, file: true };
+    }
     return { name, path: match?.path };
   });
 

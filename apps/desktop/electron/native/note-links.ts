@@ -105,7 +105,10 @@ export function followLinkRename(
   const nameOf = wikiNamer(after);
 
   let finders: { before: FileFinder; after: FileFinder } | undefined;
-  /** The new name of a file that is not a note, or null when it stays. */
+  /**
+   * The new name of a file that is not a note, null when it stays, or nothing
+   * when there is no such file.
+   */
   const file = (source: string, name: string) => {
     // Several files can share a name, so all of them have to be known.
     if (!finders) {
@@ -116,7 +119,7 @@ export function followLinkRename(
       };
     }
     const found = finders.before(source, name);
-    if (!found) return null;
+    if (!found) return undefined;
     const { after } = finders;
     const wanted = moved(found);
     const last = path.posix.basename(wanted);
@@ -127,12 +130,17 @@ export function followLinkRename(
   };
   /** The new target of a wiki link, or null when it still leads there. */
   const wiki = (source: string, note: string) => {
-    if ((kindOfName(note) ?? "markdown") !== "markdown")
-      return file(source, note);
+    if ((kindOfName(note) ?? "markdown") !== "markdown") {
+      const name = file(source, note);
+      // Otherwise it can be a note with a name such as "Node.js".
+      if (name !== undefined) return name;
+    }
     const target = resolveBefore(note);
     if (!target) return null;
     const wanted = moved(target);
-    const written = stemOf(note.replace(/\.md$/i, "") || note).toLowerCase();
+    const written = path.posix
+      .basename(note.replace(/\.(md|markdown)$/i, "") || note)
+      .toLowerCase();
     const renamed =
       stemOf(target) !== stemOf(wanted) &&
       written === stemOf(target).toLowerCase();

@@ -331,3 +331,18 @@ it.for(["Work/Plan.md", "Work/plan.md"])(
     expect(references(other)).toEqual([citation(other)]);
   },
 );
+
+it("follows a note with a name like that of another file", () => {
+  write({
+    "Node.js.md": "# Node.js",
+    "Guide.md": "[[Node.js#Use]] ![[Node.js]] [[data.json]]",
+    "data.json": "{}",
+    "data.json.md": "About the data",
+  });
+  expect(rename("Node.js.md", "Vue.js.md").updated).toEqual(["Guide.md"]);
+  expect(read("Guide.md")).toBe("[[Vue.js#Use]] ![[Vue.js]] [[data.json]]");
+  // A file with exactly this name comes first.
+  expect(rename("data.json.md", "About.md").updated).toEqual([]);
+  expect(rename("data.json", "facts.json").updated).toEqual(["Guide.md"]);
+  expect(read("Guide.md")).toContain("[[facts.json]]");
+});

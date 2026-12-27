@@ -228,6 +228,11 @@ A line with only `![[Note]]`, `![[Note#Heading]]` or `![[Note#^id]]` SHALL show 
 - **WHEN** the source note is deleted, or a missing one is created
 - **THEN** the embed says that it is missing, or shows the new text
 
+#### Scenario: Note with a name like that of another file
+
+- **WHEN** a note is called "Node.js" and the Vault has no other file with that name
+- **THEN** links and embeds lead to the note and follow it when it gets another name
+
 ### Requirement: Links to paragraphs
 
 Typing two opening round brackets SHALL offer paragraphs of the Vault by their text. Choosing one SHALL insert a link to it and add a block id to that paragraph when it has none.

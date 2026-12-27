@@ -50,7 +50,7 @@ function fileEmbed(
   name: string,
   part: string,
   context: EmbedContext,
-  from: string,
+  trail: readonly string[],
 ): EmbedView {
   const dom = document.createElement("div");
   let inner: EmbedView | undefined;
@@ -66,9 +66,14 @@ function fileEmbed(
         context.client,
         createElement(FileEmbed, {
           vaultId: context.vaultId,
-          from,
+          from: trail.at(-1) ?? context.path,
           name,
           part,
+          note: {
+            find: context.resolve,
+            show: () =>
+              noteEmbed(part ? `${name}#${part}` : name, context, trail, true),
+          },
           onOpen: (path, page) =>
             context.open(path, page ? `page=${page}` : ""),
         }),
@@ -94,11 +99,12 @@ export function noteEmbed(
   target: string,
   context: EmbedContext,
   trail: readonly string[] = [context.path],
+  /** There is no file with this name, so it is a note such as "Node.js". */
+  isNote = false,
 ): EmbedView {
   const { note, part } = embedTarget(target);
-  const kind = note ? kindOfName(note) : undefined;
-  if (kind && kind !== "markdown")
-    return fileEmbed(note, part, context, trail.at(-1) ?? context.path);
+  const kind = note && !isNote ? kindOfName(note) : undefined;
+  if (kind && kind !== "markdown") return fileEmbed(note, part, context, trail);
   const dom = document.createElement("section");
   dom.className = "note-embed";
   dom.dataset.target = target;

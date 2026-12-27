@@ -72,9 +72,12 @@ export function NoteCheck({
             present.has(file) || files.some((at) => at.startsWith(`${file}/`)),
         );
       }
-      return (kindOfName(name) ?? "markdown") === "markdown"
-        ? !(await findNote(name))
-        : !findVaultFile(files, path, name);
+      // A note can have a name such as "Node.js" too.
+      return (
+        ((kindOfName(name) ?? "markdown") === "markdown" ||
+          !findVaultFile(files, path, name)) &&
+        !(await findNote(name))
+      );
     },
     [findNote, path, queryClient, vaultId, view],
   );

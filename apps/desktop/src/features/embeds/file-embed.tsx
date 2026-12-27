@@ -7,6 +7,7 @@ import { hasDataView } from "@/features/data-files/data-file-pane";
 import { readData } from "@/features/data-files/data-value";
 import { fileKeys } from "@/features/editor/file-keys";
 import { BoardDrawing } from "@/features/embeds/board-drawing";
+import type { EmbedView } from "@/features/embeds/embed-view";
 import { collectSupportedFilePaths } from "@/features/file-tree/types";
 import { MediaPlayer } from "@/features/media/media-player";
 import { vaultKeys } from "@/features/vault/queries";
@@ -29,6 +30,7 @@ export function FileEmbed({
   from,
   name,
   part,
+  note,
   onOpen,
 }: {
   vaultId: string;
@@ -37,6 +39,11 @@ export function FileEmbed({
   name: string;
   /** Text after `#`, such as `page=3`. */
   part: string;
+  /** Finds and shows a note with this name, for when there is no such file. */
+  note?: {
+    find: (name: string) => Promise<string | null | undefined>;
+    show: () => EmbedView;
+  };
   onOpen: (path: string, page?: number) => void;
 }) {
   const tree = useQuery({
@@ -50,10 +57,16 @@ export function FileEmbed({
       findVaultFile(collectSupportedFilePaths(tree.data), from, name),
     [tree.data, from, name],
   );
+  const named = useQuery({
+    queryKey: ["vault", vaultId, "notes", "embed", "file", name],
+    queryFn: async () => (await note?.find(name)) ?? null,
+    enabled: Boolean(note && tree.isSuccess && !path),
+  });
+  if (!path && note && named.data) return <NoteEmbed show={note.show} />;
   if (!path)
     return (
       <p className="note-embed-message">
-        {tree.isPending
+        {tree.isPending || named.isLoading
           ? `Opening ${name}…`
           : tree.isError
             ? "The files of this Vault can’t be read."
@@ -86,6 +99,17 @@ export function FileEmbed({
       </button>
     </section>
   );
+}
+
+function NoteEmbed({ show }: { show: () => EmbedView }) {
+  const host = useRef<HTMLDivElement>(null);
+  const first = useRef(show);
+  useEffect(() => {
+    const view = first.current();
+    host.current?.replaceChildren(view.dom);
+    return view.destroy;
+  }, []);
+  return <div ref={host} />;
 }
 
 function TextEmbed({ vaultId, path }: { vaultId: string; path: string }) {
