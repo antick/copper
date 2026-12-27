@@ -24,7 +24,7 @@ interface AppRequests {
   "check-vault": Record<string, never>;
   /** Opens the named sets of tabs. */
   "show-layouts": Record<string, never>;
-  "open-settings": { page: string; row?: string };
+  "open-settings": { page: string };
 }
 
 const nameOf = (name: keyof AppRequests) => `copper:request-${name}`;

@@ -69,7 +69,8 @@ describe("openIndex", () => {
         )
         .all() as Array<{ name: string }>
     ).map((row) => row.name);
-    expect(INDEX_SCHEMA_VERSION).toBe(INDEX_SCHEMA_VERSION);
+    // Another number builds the index of every user again.
+    expect(INDEX_SCHEMA_VERSION).toBe(23);
     expect(schemaVersion(db)).toBe(INDEX_SCHEMA_VERSION);
     expect(names).toEqual(
       expect.arrayContaining([
