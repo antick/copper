@@ -17,7 +17,7 @@
 - Write with several cursors, zoom into a section, narrow a note to chosen lines, and see source and preview side by side. Folds are still there when you open a note again.
 - Drag table rows and columns, select several cells, and copy to and from spreadsheets.
 - **Check note** finds broken links, missing pictures and Markdown mistakes, and corrects what it can.
-- Move a section to another note, split a note at its headings, or merge two notes. Links follow.
+- Move a section to another note, split a note at its headings, or merge two notes. Links and footnotes follow.
 - A bar over selected text, a link popup, a picture menu, a visual formula editor, emoji after `:`, footnote previews, color swatches and commands for case, highlight and copying as Markdown, text or HTML.
 - Templates can ask questions and leave out parts by the answers.
 - Keep several versions of a phrase, set text aside in **Cuts** and see comments in the margin. They are saved in the Vault and don't change your Markdown.

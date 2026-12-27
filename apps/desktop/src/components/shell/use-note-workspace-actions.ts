@@ -15,6 +15,7 @@ import {
   emptyDrawing,
   uniqueDrawingPath,
 } from "@/features/boards/drawing-files";
+import { NOTE_MOVED_EVENT, type NoteMoved } from "@/features/editor/note-moved";
 import {
   renamePassages,
   trashWithPassages,
@@ -38,11 +39,7 @@ import {
   type FileTreeNode,
 } from "@/features/file-tree/types";
 import { journalNotePath } from "@/features/journal/journal-notes";
-import {
-  companionNote,
-  NOTE_RESTORED_EVENT,
-  type NoteRestored,
-} from "@/features/library/companion-note";
+import { companionNote } from "@/features/library/companion-note";
 import { renameSavedPages } from "@/features/library/pdf-last-page";
 import { useSettings } from "@/features/settings/settings-provider";
 import type {
@@ -194,16 +191,18 @@ export function useNoteWorkspaceActions({
     return warning;
   }
 
-  const followRestored = useEffectEvent((event: Event) => {
-    const { detail } = event as CustomEvent<NoteRestored>;
+  const followMoved = useEffectEvent((event: Event) => {
+    const { detail } = event as CustomEvent<NoteMoved>;
     if (detail.vaultId !== vaultId) return;
+    // Says that the comments of the note are moved too.
+    event.preventDefault();
     const warning = renameSessionPaths(detail.from, detail.to);
     if (warning) showNotice({ text: warning });
   });
   useEffect(() => {
-    const listener = (event: Event) => followRestored(event);
-    window.addEventListener(NOTE_RESTORED_EVENT, listener);
-    return () => window.removeEventListener(NOTE_RESTORED_EVENT, listener);
+    const listener = (event: Event) => followMoved(event);
+    window.addEventListener(NOTE_MOVED_EVENT, listener);
+    return () => window.removeEventListener(NOTE_MOVED_EVENT, listener);
   }, []);
 
   function removeSessionPaths(path: string) {

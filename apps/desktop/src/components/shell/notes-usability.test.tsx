@@ -7,10 +7,7 @@ import {
   renderShell,
   resetAppShellMocks,
 } from "@/components/shell/app-shell-test-harness";
-import {
-  NOTE_RESTORED_EVENT,
-  type NoteRestored,
-} from "@/features/library/companion-note";
+import { NOTE_MOVED_EVENT, type NoteMoved } from "@/features/editor/note-moved";
 import { flushOpenDocuments } from "@/lib/copper/events";
 
 const mocks = getAppShellMocks();
@@ -254,7 +251,8 @@ it("keeps the tab of an archived note that a PDF brought back", async () => {
   await user.keyboard("{Escape}");
   act(() => {
     window.dispatchEvent(
-      new CustomEvent<NoteRestored>(NOTE_RESTORED_EVENT, {
+      new CustomEvent<NoteMoved>(NOTE_MOVED_EVENT, {
+        cancelable: true,
         detail: {
           vaultId: "demo",
           from: "Archive/Inbox/copper.md",

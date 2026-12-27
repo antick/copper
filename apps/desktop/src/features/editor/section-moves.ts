@@ -8,6 +8,7 @@ import {
 } from "@/features/editor/extensions/note-headings";
 import { markdownHeadings } from "@/features/editor/heading-resolver";
 import type { NoteLinks } from "@/features/editor/note-links";
+import { fileStem } from "@/lib/paths";
 import { changeLinks } from "../../../shared/note-links";
 import { relativePath, resolveVaultPath } from "../../../shared/vault-links";
 
@@ -80,12 +81,30 @@ export function relocated(text: string, from: string, to: string): string {
   });
 }
 
-/** The body of a new note made from a part, without its own heading. */
-export function partAsNote(part: NotePart, from: string, to: string): string {
+/** The heading of a part as it is written, with its formats and links. */
+export const writtenTitle = ({ title, text }: SplitPart): string =>
+  title
+    ? (text.trimStart().split("\n")[0] ?? "")
+        .replace(/^#{1,6}\s+/, "")
+        .replace(/\s+#+\s*$/, "")
+        .trim()
+    : "";
+
+/**
+ * The body of a new note made from a part, without its own heading. A title
+ * that the file name can't hold stays as the first line.
+ */
+export function partAsNote(
+  part: SplitPart,
+  from: string,
+  to: string,
+  title = writtenTitle(part),
+): string {
   const body = part.title
     ? part.text.replace(/^\s*[^\n]*\n?(?:[=-]{2,}[ \t]*\n)?/, "")
     : part.text;
-  return `${relocated(withTopLevel(body.trim(), 2), from, to)}\n`;
+  const head = title && title !== fileStem(to) ? `# ${title}\n\n` : "";
+  return `${relocated(`${head}${withTopLevel(body.trim(), 2)}`, from, to).trimEnd()}\n`;
 }
 
 /** Puts text at the end of a note, or below one of its headings. */

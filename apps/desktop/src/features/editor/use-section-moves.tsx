@@ -2,7 +2,9 @@ import type { EditorView } from "@codemirror/view";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { showNotice } from "@/components/shell/notice";
+import { fileKeys } from "@/features/editor/file-keys";
 import { loadNoteLinks } from "@/features/editor/note-links";
+import { tellNoteMoved } from "@/features/editor/note-moved";
 import {
   chosenPart,
   partAsNote,
@@ -24,9 +26,14 @@ import { changeNote } from "@/features/library/change-note";
 import { vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 import { flushOpenDocuments } from "@/lib/copper/events";
-import { indexSavedFile } from "@/lib/copper/index-saved";
+import { indexMovedFile, indexSavedFile } from "@/lib/copper/index-saved";
 import { messageOf } from "@/lib/message-of";
 import { fileStem } from "@/lib/paths";
+import {
+  footnoteChanges,
+  withFreeFootnotes,
+  withOwnFootnotes,
+} from "../../../shared/footnotes";
 
 const EVENT = "copper:section-move";
 export type SectionMove = "to-new" | "to-note" | "split" | "merge";
@@ -89,7 +96,17 @@ export function useSectionMoves({
       onReturnFocus: () => editor.focus(),
       onSubmit: async (name) => {
         const target = newPath(name);
-        await create(target, partAsNote(part, path, target));
+        const text = withOwnFootnotes(part.text, editor.state.doc.toString());
+        await create(
+          target,
+          partAsNote(
+            { ...part, text },
+            path,
+            target,
+            // A new name takes the place of the heading.
+            name === part.title ? undefined : name,
+          ),
+        );
         const links = await loadNoteLinks(vaultId, [...files(), target]);
         replacePart(editor, part, links.write(path, target));
         await refresh();
@@ -108,11 +125,30 @@ export function useSectionMoves({
       throw new Error(
         "The note changed meanwhile. The text was copied, but not taken away.",
       );
-    editor.dispatch({
+    const { doc } = editor.state;
+    const moved = {
       changes: { from: part.from, to: part.to, insert },
       selection: { anchor: part.from + insert.length },
       scrollIntoView: true,
       userEvent: "delete.move",
+    };
+    // Footnotes go with the text that uses them, and the others stay.
+    const rest = editor.state.update(moved).state.doc.toString();
+    const { drop, add } = footnoteChanges(rest, doc.toString());
+    const gap = /\n*$/.exec(rest)?.[0].length ?? 0;
+    editor.dispatch(moved, {
+      changes: [
+        ...drop,
+        ...(add
+          ? [
+              {
+                from: rest.length,
+                insert: `${"\n".repeat(Math.max(0, 2 - gap))}${add}\n`,
+              },
+            ]
+          : []),
+      ],
+      sequential: true,
     });
   }
 
@@ -162,8 +198,12 @@ export function useSectionMoves({
       "The text goes to the end of that note.",
       "Move",
       async (target) => {
+        const moved = withOwnFootnotes(part.text, editor.state.doc.toString());
         await changeNote(queryClient, vaultId, target, (contents) =>
-          withPart(contents, relocated(part.text, path, target)),
+          withPart(
+            contents,
+            relocated(withFreeFootnotes(moved, contents), path, target),
+          ),
         );
         replacePart(editor, part, "");
         await refresh();
@@ -192,7 +232,11 @@ export function useSectionMoves({
       const target = newPath(part.title || fileStem(path), made);
       await create(
         target,
-        partAsNote({ ...part, from: 0, to: 0 }, path, target),
+        partAsNote(
+          { ...part, text: withOwnFootnotes(part.text, source) },
+          path,
+          target,
+        ),
       );
       made.add(target);
     }
@@ -204,7 +248,7 @@ export function useSectionMoves({
       changes: {
         from: 0,
         to: source.length,
-        insert: withPart(intro, links.join("\n")),
+        insert: withOwnFootnotes(withPart(intro, links.join("\n")), source),
       },
       userEvent: "delete.move",
     });
@@ -225,7 +269,14 @@ export function useSectionMoves({
         const body = withoutProperties(source).trim();
         const text = /^# /.test(body) ? body : `# ${title}\n\n${body}`;
         await changeNote(queryClient, vaultId, target, (contents) =>
-          withPart(contents, relocated(withTopLevel(text, 2), path, target)),
+          withPart(
+            contents,
+            relocated(
+              withTopLevel(withFreeFootnotes(text, contents), 2),
+              path,
+              target,
+            ),
+          ),
         );
         const places = new Set(
           (await copper.backlinks.list(vaultId, path)).map(
@@ -240,11 +291,20 @@ export function useSectionMoves({
           ).catch(() => {
             failed += 1;
           });
-        await copper.files.archive(vaultId, path);
+        const archived = await copper.files.archive(vaultId, path);
+        await indexMovedFile(vaultId, path, archived);
+        queryClient.removeQueries({ queryKey: fileKeys.detail(vaultId, path) });
+        const warning = tellNoteMoved({ vaultId, from: path, to: archived });
         await refresh();
         onOpen?.(target);
         showNotice({
-          text: `Merged into “${fileStem(target)}”.${failed ? ` Couldn’t change the links in ${failed} notes.` : ""}`,
+          text: [
+            `Merged into “${fileStem(target)}”.`,
+            failed ? `Couldn’t change the links in ${failed} notes.` : "",
+            warning,
+          ]
+            .filter(Boolean)
+            .join(" "),
         });
       },
     );
