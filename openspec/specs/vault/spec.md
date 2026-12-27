@@ -144,6 +144,11 @@ The file tree SHALL list every file of the Vault unless the user turns that off,
 - **WHEN** the user picks "Open in another app" for a file that the system would run
 - **THEN** Copper shows the file in its folder and does not start it
 
+#### Scenario: Program that looks like something else
+
+- **WHEN** a file is marked as a program, and its name is not that of a document or its content is that of a program
+- **THEN** Copper does not start it
+
 ### Requirement: File actions
 
 The menus of a file SHALL offer to duplicate it, move it, copy its link and paths, show it in its folder and open it in another app. The user SHALL be able to select several files and move, archive or trash them together. Links SHALL follow moved files, also in embeds, and a move SHALL offer undo.

@@ -1,12 +1,15 @@
 import fs from "node:fs";
-import { fileExtension } from "../../../shared/file-kinds";
+import { fileExtension, kindOfName } from "../../../shared/file-kinds";
 import { resolveInVault } from "../path";
 
-/** Files that a system runs instead of showing. */
-const PROGRAMS = new Set(
-  "app appimage bat cmd com command cpl desktop exe hta jar jnlp js jse lnk msc msi msp pif ps1 psm1 reg scr sh url vb vbe vbs webloc wsf wsh".split(
-    " ",
-  ),
+const names = (list: string) => new Set(list.split(" "));
+/** Files that a system runs or installs instead of showing. */
+const PROGRAMS = names(
+  "app appimage appinstaller application appref-ms appx appxbundle bat chm cmd com command cpl desktop diagcab exe fileloc gadget hta inetloc inf jar jnlp js jse library-ms lnk mpkg msc msi msix msixbundle msp pif pkg ps1 psm1 py pyw pyz pyzw reg scf scr sct search-ms settingcontent-ms sh terminal tool url vb vbe vbs webloc wsc wsf wsh xll",
+);
+/** Files of other apps. On some drives every file is marked as a program. */
+const DOCUMENTS = names(
+  "7z ai doc docm docx dot dotx eps epub gz heic indd key mobi numbers odg odp ods odt pages potx ppt pptm pptx ps psd rar rtf sketch tar tex tif tiff vsdx xls xlsb xlsm xlsx zip",
 );
 
 /** Whether opening the file with the system could run it as a program. */
@@ -21,7 +24,9 @@ export function runsAsProgram(
     PROGRAMS.has(fileExtension(target)) ||
     (platform !== "win32" &&
       (metadata.mode & 0o111) !== 0 &&
-      /^#!|^\x7fELF|^[\xce\xcf\xfe]/.test(firstBytes(target)))
+      // A system can run a script without a first line too.
+      (!(kindOfName(target) || DOCUMENTS.has(fileExtension(target))) ||
+        /^#!|^\x7fELF|^[\xca\xce\xcf\xfe]/.test(firstBytes(target))))
   );
 }
 

@@ -85,6 +85,29 @@ it("does not open files that the system would run", () => {
   expect(runs("plain")).toBe(false);
   expect(runs("setup.EXE")).toBe(true);
   expect(runs("run")).toBe(true);
+  const marked = (name: string, contents: string | Buffer) => {
+    put(name, contents);
+    fs.chmodSync(path.join(root, name), 0o755);
+    return runsAsProgram(path.join(root, name), "darwin");
+  };
+  // A Mac program for two kinds of computer, and a script without a first line.
+  const universal = Buffer.from([0xca, 0xfe, 0xba, 0xbe, 0, 0, 0, 2]);
+  expect(marked("Invoice", universal)).toBe(true);
+  expect(marked("Invoice.pdf", universal)).toBe(true);
+  expect(marked("Letter", "echo hi")).toBe(true);
+  // Some drives mark every file as a program.
+  expect(marked("Report.docx", "PK")).toBe(false);
+  expect(marked("Report.pdf", "%PDF")).toBe(false);
+  for (const name of [
+    "a.terminal",
+    "a.application",
+    "a.chm",
+    "a.scf",
+    "a.py",
+  ]) {
+    put(name);
+    expect(runsAsProgram(path.join(root, name), "win32"), name).toBe(true);
+  }
   fs.symlinkSync(path.join(root, "setup.EXE"), path.join(root, "letter.pdf"));
   expect(runs("letter.pdf")).toBe(true);
   expect(fileFacts(root, "plain")).toMatchObject({ size: 4 });
