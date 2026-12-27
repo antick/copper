@@ -37,6 +37,16 @@ Events SHALL be kept in `.ics` files in a folder that the user chooses. Copper S
 - **WHEN** the user moves one event of a series
 - **THEN** the other events of the series keep their times
 
+#### Scenario: Series with a last day
+
+- **WHEN** the user moves all events of a series that has a last day
+- **THEN** the series keeps the same number of events, and a last day before the first event is refused
+
+#### Scenario: Extra dates
+
+- **WHEN** a file lists dates of an event beside its rule or without one
+- **THEN** each date shows once, and all of them move when the user moves the series
+
 #### Scenario: Clock change
 
 - **WHEN** a weekly event in a time zone passes a clock change

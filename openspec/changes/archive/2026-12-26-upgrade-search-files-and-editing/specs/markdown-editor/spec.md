@@ -132,6 +132,16 @@ Comments on passages, other versions of a phrase, and text that the user moved t
 - **WHEN** a synced Vault brings a new comment and the user returns to Copper
 - **THEN** the comment shows in the open note
 
+#### Scenario: Removed on another computer
+
+- **WHEN** the last comment or cut of a note was removed on another computer while Copper was closed
+- **THEN** Copper removes its copy at the next start and does not write it to the Vault again
+
+#### Scenario: Damaged file
+
+- **WHEN** the file with the comments of a note cannot be read
+- **THEN** Copper keeps its copy of these comments
+
 #### Scenario: Another version of a phrase
 
 - **WHEN** the user writes another version of a phrase and then picks the first one

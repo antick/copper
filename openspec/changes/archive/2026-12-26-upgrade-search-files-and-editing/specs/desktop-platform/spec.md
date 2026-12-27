@@ -32,6 +32,11 @@ The user SHALL be able to choose one note that stays above other apps and to set
 - **WHEN** the user presses the shortcut and has not chosen a note
 - **THEN** Copper makes a note named Floating note in the Vault and shows it
 
+#### Scenario: Chosen note is gone
+
+- **WHEN** the floating note is the only window, its file was removed and the user presses the shortcut
+- **THEN** another floating note takes its place and Copper stays open
+
 #### Scenario: Shortcut not available
 
 - **WHEN** another app already uses the shortcut

@@ -9,6 +9,11 @@ A `query` code block SHALL show the notes that match its search and SHALL stay c
 - **WHEN** a note holds a `query` block with `tag:work has:todo`
 - **THEN** the note shows the matching notes and updates after another note gains that tag
 
+#### Scenario: Export of to-dos
+
+- **WHEN** the user exports a note with a list of to-dos
+- **THEN** the export holds the same to-dos in the same order as the list on screen
+
 #### Scenario: Saved list as a note
 
 - **WHEN** the user picks "Save as note" on a saved list
