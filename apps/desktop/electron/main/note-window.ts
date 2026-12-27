@@ -64,7 +64,11 @@ const same = (a: NoteWindowTarget, b: NoteWindowTarget) =>
   a.vaultId === b.vaultId && a.path === b.path && a.float === b.float;
 
 /** Opens a note in a window of its own, or shows the one that has it. */
-export function openNoteWindow(target: NoteWindowTarget): void {
+export function openNoteWindow(
+  target: NoteWindowTarget,
+  /** Runs when people can see the window. */
+  shown: () => void = () => undefined,
+): void {
   const vault = appState.vaults?.get(target.vaultId);
   if (!vault) throw CopperError.notFound("Vault is not open");
   if (!fs.existsSync(resolveInVault(vault.path, target.path)))
@@ -74,6 +78,7 @@ export function openNoteWindow(target: NoteWindowTarget): void {
     if (known.isMinimized()) known.restore();
     known.show();
     known.focus();
+    shown();
     return;
   }
   const developmentUrl = isPackagedApp()
@@ -119,7 +124,10 @@ export function openNoteWindow(target: NoteWindowTarget): void {
   });
   if (target.float) hidesOnClose(window);
   window.on("closed", () => windows.delete(window));
-  window.once("ready-to-show", () => window.show());
+  window.once("ready-to-show", () => {
+    window.show();
+    shown();
+  });
   void window.loadURL(location);
 }
 
@@ -142,9 +150,20 @@ function floatingTarget(): NoteWindowTarget {
   return { vaultId: vault.id, path: FLOATING_NOTE, float: true };
 }
 
-function closeOtherFloating(target: NoteWindowTarget): void {
-  for (const [window, other] of windows)
-    if (other.float && !same(other, target)) window.destroy();
+/** The floating note that was asked for last. An earlier one can still load. */
+let newest: NoteWindowTarget | undefined;
+
+/**
+ * Shows a floating note in place of the others. They close when it can be seen,
+ * because Copper ends with its last visible window.
+ */
+function openFloating(target: NoteWindowTarget): void {
+  newest = target;
+  openNoteWindow(target, () => {
+    if (newest !== target) return;
+    for (const [window, other] of windows)
+      if (other.float && !same(other, target)) window.destroy();
+  });
 }
 
 export function toggleFloatingNote(): void {
@@ -154,10 +173,7 @@ export function toggleFloatingNote(): void {
     return;
   }
   try {
-    const target = floatingTarget();
-    // The new one opens first, because the last window ends Copper.
-    openNoteWindow(target);
-    closeOtherFloating(target);
+    openFloating(floatingTarget());
   } catch {
     // Without a Vault there is no note. The main window helps to open one.
     showMain();
@@ -169,9 +185,7 @@ export function floatNote(vaultId: string, path: string): void {
   const vault = appState.vaults?.get(vaultId);
   if (!vault) throw CopperError.notFound("Vault is not open");
   saveFloatingNote(appState.configDir, { vault: vault.path, path });
-  const target = { vaultId, path, float: true };
-  openNoteWindow(target);
-  closeOtherFloating(target);
+  openFloating({ vaultId, path, float: true });
 }
 
 const windowOf = (event: IpcMainInvokeEvent) =>
