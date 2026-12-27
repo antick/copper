@@ -746,12 +746,22 @@ The user SHALL be able to check a note for broken links, missing pictures, headi
 
 ### Requirement: Move parts of notes
 
-The user SHALL be able to move a section or selected text to a new note or another note, split a note at its headings, and merge a note into another one. Relative links SHALL keep their targets. After a merge, links to the old note SHALL lead to the new one and the old note SHALL be in Archive.
+The user SHALL be able to move a section or selected text to a new note or another note, split a note at its headings, and merge a note into another one. Relative links SHALL keep their targets. After a merge, links to the old note SHALL lead to the new one and the old note SHALL be in Archive with its comments. Footnotes SHALL go with the text that uses them. A heading that a file name can't hold SHALL stay as the title of its new note.
 
 #### Scenario: Notes with the same name
 
 - **WHEN** the user moves, splits or merges notes and another note has the same name
 - **THEN** each new link opens the right note, and links to the other note stay as they are
+
+#### Scenario: Both notes have the same footnote
+
+- **WHEN** the user merges a note into one that also has a footnote `1`
+- **THEN** the added footnote gets a free number, and both keep their own text
+
+#### Scenario: Footnote at the end of the note
+
+- **WHEN** the user moves a section whose footnote has its text elsewhere in the note
+- **THEN** the text goes with the section, and it also stays where the note still uses it
 
 #### Scenario: Section to a new note
 

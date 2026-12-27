@@ -153,6 +153,16 @@ CSV and TSV files SHALL open as a table that the user can sort, filter and edit,
 - **WHEN** the user sorts a column
 - **THEN** the rows on screen change place and the file stays as it is
 
+#### Scenario: Filter with the keyboard
+
+- **WHEN** a filter hides the current cell and the user presses Tab
+- **THEN** the keyboard reaches a cell that is on screen
+
+#### Scenario: Long number
+
+- **WHEN** a JSON or YAML file has an ID with 19 digits
+- **THEN** the tree shows and finds the digits of the file
+
 #### Scenario: Broken file
 
 - **WHEN** a JSON file cannot be read
@@ -197,7 +207,7 @@ The file tree SHALL show the start of a file after the pointer rests on its row,
 
 ### Requirement: More export formats
 
-The user SHALL be able to export a note, a folder or a combined page as PDF, HTML, Word, ePub or a website. Pictures, diagrams and formulas SHALL be in the exported file. Word files SHALL have real headings, lists, tables and links. A website SHALL have one page for each note, the same list of pages on all of them, and working links between them. A website SHALL go into a new folder and SHALL NOT replace a file.
+The user SHALL be able to export a note, a folder or a combined page as PDF, HTML, Word, ePub or a website. Pictures, diagrams and formulas SHALL be in the exported file. Word files SHALL have real headings, lists, tables and links, and numbered lists SHALL start at the number in the note. A website SHALL have one page for each note, the same list of pages on all of them, and working links between them. A website SHALL go into a new folder and SHALL NOT replace a file.
 
 #### Scenario: Links in a website
 
