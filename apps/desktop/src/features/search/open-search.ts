@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { formatClause } from "../../../shared/note-query";
 
 const SEARCH_EVENT = "copper:search-vault";
 const PAGE_EVENT = "copper:search-page";
@@ -27,5 +28,6 @@ export const useVaultSearchRequests = (run: (query: string) => void) =>
 export const useSearchPageRequests = (run: (query: string) => void) =>
   useQueryEvent(PAGE_EVENT, run);
 
-/** A tag as a search filter. Names with odd signs are quoted. */
-export const tagQuery = (tag: string) => `tag:${tag}`;
+/** A tag as a search filter. Names with spaces or odd signs are quoted. */
+export const tagQuery = (tag: string) =>
+  formatClause({ kind: "tag", not: false, value: tag });
