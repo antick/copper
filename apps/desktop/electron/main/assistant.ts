@@ -36,6 +36,7 @@ import {
 import { RoutineRunner } from "../native/assistant/routines";
 import { safeAssistantText } from "../native/assistant/safe-text";
 import { LOCKED_SECRETS, SecretStore } from "../native/assistant/secrets";
+import { shareableNames } from "../native/assistant/shareable-names";
 import { CopperError } from "../native/errors";
 import { indexPathFor } from "../native/index/db";
 import { appState } from "./state";
@@ -250,6 +251,12 @@ function allowedPrompt(request: AssistantRequest): Prompt {
   );
   return buildPrompt(request.task, request.sources, {
     ...request,
+    ...shareableNames(
+      root,
+      indexPathFor(appState.dataDir, request.vaultId),
+      rules,
+      request,
+    ),
     style: styleGuide(root, rules),
   });
 }

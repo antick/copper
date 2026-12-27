@@ -338,6 +338,11 @@ The user SHALL be able to name folders and tags of a Vault whose notes are never
 - **WHEN** the user asks for a summary of a note with an excluded tag
 - **THEN** nothing is sent and Copper names the rule
 
+#### Scenario: Names in suggestions
+
+- **WHEN** the user asks for suggested tags and a folder for a note that is not excluded
+- **THEN** the lists to choose from hold no excluded folder and no tag that only excluded notes have
+
 #### Scenario: Renamed folder or tag
 
 - **WHEN** a folder or tag that a rule names is renamed or moved in Copper, or a note of it goes to Archive

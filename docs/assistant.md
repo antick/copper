@@ -49,8 +49,8 @@ rely on Claude Code, use an Anthropic API key.
 ## Privacy
 
 - **What is sent:** only the text needed for the action you choose, such as the note, the PDF's
-  text or the entries in view. Properties are left out. Suggestions also send your folder names,
-  except hidden ones, and existing tags. A question in a calculation sends only
+  text or the entries in view. Properties are left out. Suggestions also send your folder names
+  and existing tags, but no names of hidden folders and none that you keep from AI. A question in a calculation sends only
   that question, the lines above it in its block and the values of the names in the note. A rewrite
   sends only the selected text, the note's name and your instruction.
 - **Where it goes:** straight from your computer to the provider you chose. Copper has no server in
@@ -63,7 +63,7 @@ rely on Claude Code, use an Anthropic API key.
 
 ## Keep notes from AI
 
-In **Settings → Assistant → This Vault**, name folders and tags that AI never gets. Copper checks every request, also scheduled recaps. When one file of a request is on the list, nothing is sent. A note with properties that can't be read is also kept back.
+In **Settings → Assistant → This Vault**, name folders and tags that AI never gets. Copper checks every request, also scheduled recaps. When one file of a request is on the list, nothing is sent. A note with properties that can't be read is also kept back. Names of these folders, and tags that only such notes have, are not sent either.
 
 **Show each request first** opens the exact text before it goes out.
 
