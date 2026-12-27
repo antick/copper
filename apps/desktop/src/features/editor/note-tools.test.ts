@@ -9,7 +9,11 @@ import {
   withPart,
   withTopLevel,
 } from "@/features/editor/section-moves";
-import { formulaAt, formulaSource } from "@/features/formulas/formula-editor";
+import {
+  formulaAt,
+  formulaChange,
+  formulaSource,
+} from "@/features/formulas/formula-editor";
 import { fillTemplate, templateQuestions } from "@/features/templates/template";
 import { checkNote, fixNote } from "../../../shared/check-note";
 
@@ -38,6 +42,21 @@ describe("note check", () => {
     expect(problems).toHaveLength(8);
     expect(fixNote(text, problems)).toBe(
       "# A\n\n## B\n\n- [ ] one\n- [x] two\n- [ ] \n\n[site](https://a.b)\n\n**bold** and ==mark==\n\n[https://c.d](https://c.d)\n",
+    );
+  });
+  it("sees code in links and headings, and keeps it in a correction", () => {
+    expect(
+      messages(
+        "# `copy()`\n\n## `a` options\n\n## `b` options\n\n[`copy()`](https://a.b/c)",
+      ),
+    ).toEqual([]);
+    expect(messages("## `a` x\n\n## `a` x")).toHaveLength(1);
+    expect(messages("## ##")).toEqual([
+      ["This heading has no text.", undefined],
+    ]);
+    const text = "(the `x` page)[https://a.b] and [ ](https://c.d)";
+    expect(fixNote(text, checkNote(text))).toBe(
+      "[the `x` page](https://a.b) and [https://c.d](https://c.d)",
     );
   });
   it("says what has no end, no text or no address", () => {
@@ -178,6 +197,36 @@ it("finds the formula at the cursor", () => {
   expect(formulaAt(doc, 16)).toMatchObject({ latex: "", from: 16, to: 16 });
   expect(formulaSource(" y ", true)).toBe("$$\ny\n$$");
   expect(formulaSource("y", false)).toBe("$y$");
+});
+
+it("puts empty lines around a formula on its own line", () => {
+  /** `<>` holds the formula or the place for one. */
+  const put = (text: string, block = true, latex = "x") => {
+    const from = text.indexOf("<");
+    const old = /<(.*?)>/s.exec(text)?.[1] ?? "";
+    const doc = text.replace(`<${old}>`, () => old);
+    const { cursor, ...change } = formulaChange(
+      doc,
+      { from, to: from + old.length },
+      latex,
+      block,
+    );
+    const next =
+      doc.slice(0, change.from) + change.insert + doc.slice(change.to);
+    expect(next.slice(0, cursor)).toMatch(/\$$/);
+    return next;
+  };
+  expect(put("The area <$x$> is big.\nMore")).toBe(
+    "The area\n\n$$\nx\n$$\n\nis big.\nMore",
+  );
+  expect(put("<$x$> is big.")).toBe("$$\nx\n$$\n\nis big.");
+  expect(put("It is <>")).toBe("It is\n\n$$\nx\n$$");
+  expect(put("a\n\n<$$\ny\n$$>\n\nb")).toBe("a\n\n$$\nx\n$$\n\nb");
+  expect(put("\n<>\n")).toBe("\n$$\nx\n$$\n");
+  expect(put("- a <$x$> b")).toBe("- a\n\n  $$\n  x\n  $$\n\n  b");
+  expect(put("> a <$x$> b")).toBe("> a\n>\n> $$\n> x\n> $$\n>\n> b");
+  expect(put("1. <$x$>", true, "x\n  y")).toBe("1. $$\n   x\n   y\n   $$");
+  expect(put("a <$$x$$> b", false, "x\n y")).toBe("a $x y$ b");
 });
 
 it("tells notes with the same name apart", () => {

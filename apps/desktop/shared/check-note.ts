@@ -139,11 +139,14 @@ export function checkNote(source: string): NoteProblem[] {
       continue;
     }
     const text = withoutCode(line.text);
+    /** A part of the line with its code. */
+    const written = (from: number, length: number) =>
+      line.text.slice(from, from + length);
 
-    const heading = /^ {0,3}(#{1,6})(\s+)(.*)$/.exec(text);
+    const heading = /^ {0,3}(#{1,6})(\s+)(.*)$/.exec(line.text);
     if (heading) {
       const depth = heading[1].length;
-      const words = heading[3].replace(/\s+#+\s*$/, "").trim();
+      const words = heading[3].replace(/(?:^|\s+)#+\s*$/, "").trim();
       if (!words) add(line, 0, text.length, "This heading has no text.");
       if (level && depth > level + 1)
         add(
@@ -187,7 +190,7 @@ export function checkNote(source: string): NoteProblem[] {
           match.index,
           match[0].length,
           "The brackets of this link are the wrong way round.",
-          `[${match[1]}](${match[2]})`,
+          `[${written(match.index + 1, match[1].length)}](${match[2]})`,
         );
     for (const { from, to, mark } of spacedMarks(text))
       add(
@@ -202,18 +205,18 @@ export function checkNote(source: string): NoteProblem[] {
       "g",
     );
     for (const match of text.matchAll(links)) {
-      const written = match[3] ? bareDestination(match[3]).trim() : "";
+      const address = match[3] ? bareDestination(match[3]).trim() : "";
       const place = [match.index, match[0].length] as const;
-      if (!written) add(line, ...place, "This link has no address.");
-      else if (!match[1] && !match[2].trim())
+      if (!address) add(line, ...place, "This link has no address.");
+      else if (!match[1] && !written(match.index + 1, match[2].length).trim())
         add(
           line,
           ...place,
           "This link has no text to click.",
-          `[${written}](${match[3]})`,
+          `[${address}](${match[3]})`,
         );
-      else if (!/^(?:[a-z][a-z\d+.-]*:|#|\/)/i.test(written)) {
-        const [path = "", heading = ""] = written.split("#");
+      else if (!/^(?:[a-z][a-z\d+.-]*:|#|\/)/i.test(address)) {
+        const [path = "", heading = ""] = address.split("#");
         const name = linkedPath(path);
         problems.push({
           from: line.from + match.index,

@@ -1,5 +1,6 @@
 import type { EditorView } from "@codemirror/view";
 import { useEffect, useRef, useState } from "react";
+import { isInTable } from "@/features/editor/extensions/link-popup";
 import { SettingsButton } from "@/features/settings/settings-controls";
 import { SettingsDialog } from "@/features/settings/settings-dialog";
 import { useEffectiveTheme } from "@/features/settings/settings-provider";
@@ -43,8 +44,48 @@ export function formulaAt(doc: string, from: number, to = from): FormulaPlace {
   return { from, to, latex: doc.slice(from, to), block: !line.trim() };
 }
 
-export const formulaSource = (latex: string, block: boolean) =>
-  block ? `$$\n${latex.trim()}\n$$` : `$${latex.trim()}$`;
+/** The Markdown of a formula. `indent` starts the later lines of a block. */
+export function formulaSource(latex: string, block: boolean, indent = "") {
+  if (!block) return `$${latex.trim().replace(/\s*\n\s*/g, " ")}$`;
+  const lines = latex.trim().split("\n");
+  return ["$$", ...lines.map((line) => line.trim()), "$$"].join(`\n${indent}`);
+}
+
+/** Puts a formula in its place. A block gets empty lines around it. */
+export function formulaChange(
+  doc: string,
+  { from, to }: Pick<FormulaPlace, "from" | "to">,
+  latex: string,
+  block: boolean,
+): { from: number; to: number; insert: string; cursor: number } {
+  if (!block) {
+    const insert = formulaSource(latex, false);
+    return { from, to, insert, cursor: from + insert.length };
+  }
+  const stop = doc.indexOf("\n", to);
+  const before = doc.slice(
+    from ? doc.lastIndexOf("\n", from - 1) + 1 : 0,
+    from,
+  );
+  const after = doc.slice(to, stop < 0 ? undefined : stop);
+  // In a quote or a list, the lines of the block belong to it too.
+  const [start = "", quote = "", mark = ""] =
+    /^(\s*(?:>[ \t]?)*)((?:[-*+]|\d{1,9}[.)])[ \t]+)?/.exec(before) ?? [];
+  const indent = quote + " ".repeat(mark.length);
+  const gap = `\n${indent.trimEnd()}\n${indent}`;
+  const drawn =
+    (before.slice(start.length).trim() ? gap : "") +
+    formulaSource(latex, true, indent);
+  const first = drawn.startsWith("$$")
+    ? from
+    : from - (before.length - before.trimEnd().length);
+  return {
+    from: first,
+    to: after.trim() ? to + (after.length - after.trimStart().length) : to,
+    insert: drawn + (after.trim() ? gap : ""),
+    cursor: first + drawn.length,
+  };
+}
 
 /** Writes formulas the way they look. */
 export function FormulaEditor({ view }: { view: EditorView }) {
@@ -86,10 +127,16 @@ export function FormulaEditor({ view }: { view: EditorView }) {
           event.preventDefault();
           // The note can change while the dialog is open.
           if (latex.trim() && view.state.doc.toString() === place.doc) {
-            const insert = formulaSource(latex, block);
+            const { cursor, ...changes } = formulaChange(
+              place.doc,
+              place,
+              latex,
+              // A cell of a table has only one line.
+              block && !isInTable(view.state, place.from),
+            );
             view.dispatch({
-              changes: { from: place.from, to: place.to, insert },
-              selection: { anchor: place.from + insert.length },
+              changes,
+              selection: { anchor: cursor },
               scrollIntoView: true,
               userEvent: "input.formula",
             });

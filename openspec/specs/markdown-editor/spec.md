@@ -166,6 +166,11 @@ it in the editor, while a plain click keeps placing the cursor.
 - **WHEN** the user Cmd/Ctrl+clicks an http or https link
 - **THEN** it opens in the system browser, and links with other schemes do nothing
 
+#### Scenario: Picture that is a link
+
+- **WHEN** the user opens or removes the link of `[![pic](p.png)](https://a.b)`
+- **THEN** the web address opens, and without the link the picture stays
+
 #### Scenario: Plain click
 
 - **WHEN** the user clicks a link without the modifier
@@ -555,6 +560,11 @@ Live preview SHALL draw formulas and Mermaid diagrams where the cursor is not in
 - **WHEN** the source stops being valid
 - **THEN** the last drawing stays and the reason is shown
 
+#### Scenario: Formula on its own line
+
+- **WHEN** the user puts a formula from the middle of a sentence on its own line
+- **THEN** the text before and after it stays in its own paragraphs and the formula is drawn
+
 ### Requirement: Edit tables in place
 
 The user SHALL be able to edit a table cell without showing the Markdown, move between cells with Tab, Shift+Tab, Enter and the arrow keys, add and delete rows and columns, and align a column. Every structure change SHALL be one undo step.
@@ -758,6 +768,11 @@ The user SHALL be able to check a note for broken links, missing pictures, headi
 
 - **WHEN** a line starts with `-[ ]`
 - **THEN** the check offers to add the missing space
+
+#### Scenario: Code in a link or heading
+
+- **WHEN** the text of a link or heading is code
+- **THEN** it counts as text, and a correction keeps it
 
 ### Requirement: Move parts of notes
 
