@@ -17,6 +17,7 @@ import {
 import {
   foldHere,
   foldToLevel,
+  moveFolds,
 } from "@/features/editor/extensions/lasting-folds";
 import { chosenPart } from "@/features/editor/section-moves";
 import {
@@ -372,6 +373,29 @@ describe("parts of a note", () => {
     edit(NOTE, { notePlace: "v:b.md" });
     await new Promise((done) => setTimeout(done, 5));
     expect(folds()).toEqual([]);
+  });
+
+  it("keeps the folds of a note that gets another name", async () => {
+    const folded = async (notePlace: string) => {
+      edit(NOTE, { notePlace });
+      await new Promise((done) => setTimeout(done, 5));
+      const lines: string[] = [];
+      foldedRanges(view.state).between(0, 1e9, (from) => {
+        lines.push(view.state.doc.lineAt(from).text);
+      });
+      view.destroy();
+      return lines;
+    };
+    edit(NOTE, { notePlace: "v:Work/moved.md" });
+    foldToLevel(2)(view);
+    view.destroy();
+    moveFolds("w", "Work", "Wrong");
+    moveFolds("v", "Work/moved", "Wrong");
+    moveFolds("v", "Work/moved.md", "Work/plan.md");
+    moveFolds("v", "Work", "Job");
+    expect(await folded("v:Job/plan.md")).toEqual(["## B", "## C"]);
+    expect(await folded("v:Work/moved.md")).toEqual([]);
+    edit(NOTE);
   });
 
   it("keeps the folds of a note with a callout that starts closed", async () => {

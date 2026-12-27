@@ -22,12 +22,34 @@ const KEY = "copper:folds";
 /** Folded lines by note. A line keeps its text, because its place can move. */
 type Store = [note: string, lines: string[]][];
 
+/** What the folds of a note are kept under. */
+export const foldPlace = (vaultId: string, path: string) =>
+  `${vaultId}:${path}`;
+
 function read(): Store {
   try {
     const value: unknown = JSON.parse(localStorage.getItem(KEY) ?? "[]");
     return Array.isArray(value) ? (value as Store) : [];
   } catch {
     return [];
+  }
+}
+
+/** Keeps the folds of a note, or of the notes in a folder, at a new place. */
+export function moveFolds(vaultId: string, from: string, to: string) {
+  const moved = read().map(([name, lines]): Store[number] => {
+    const path = name.startsWith(`${vaultId}:`)
+      ? name.slice(vaultId.length + 1)
+      : "";
+    return path === from || path.startsWith(`${from}/`)
+      ? [foldPlace(vaultId, to + path.slice(from.length)), lines]
+      : [name, lines];
+  });
+  try {
+    // The last entry of a name is the newest one.
+    localStorage.setItem(KEY, JSON.stringify([...new Map(moved)]));
+  } catch {
+    // Folds are only a comfort, so a full store is no problem.
   }
 }
 

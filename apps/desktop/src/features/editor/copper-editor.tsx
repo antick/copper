@@ -38,6 +38,7 @@ import {
   type PictureAction,
 } from "@/features/editor/editor-context-menu";
 import { EncodingBanner } from "@/features/editor/encoding-banner";
+import { foldPlace } from "@/features/editor/extensions/lasting-folds";
 import type { EditorLink } from "@/features/editor/extensions/link-clicks";
 import { suggestedLink } from "@/features/editor/extensions/link-completions";
 import type { EmbedKind } from "@/features/editor/extensions/live-blocks";
@@ -603,7 +604,7 @@ export function CopperEditor({
       parent: host,
       doc: document.draft()?.contents ?? payload[0],
       path,
-      notePlace: `${vaultId}:${path}`,
+      notePlace: foldPlace(vaultId, path),
       vim: current.current.settings.vimKeys,
       mode: fileKind === "markdown" ? "markdown" : "source",
       livePreviewEnabled: fileKind === "markdown" && livePreviewEnabled,

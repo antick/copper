@@ -6,6 +6,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
 import { CopperEditor } from "@/features/editor/copper-editor";
 import { flushDocumentSaves } from "@/features/editor/document-save-queue";
+import { moveFolds } from "@/features/editor/extensions/lasting-folds";
 import { followMarks } from "@/features/editor/note-marks";
 import { togglePrivateMode } from "@/features/editor/private-mode";
 import { useVaultTree } from "@/features/file-tree/queries";
@@ -50,6 +51,7 @@ export function NoteWindow({ target }: { target: NoteWindowTarget }) {
           // The new file is Copper's own change, and no conflict for the text
           // that is typed next.
           markCopperSave(vaultId, event.to);
+          moveFolds(vaultId, event.from, event.to);
           setPath(event.to);
         }
         void handleNoteWindowEvent(vaultId, event);

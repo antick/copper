@@ -15,6 +15,8 @@ import {
   emptyDrawing,
   uniqueDrawingPath,
 } from "@/features/boards/drawing-files";
+import { moveDelimiters } from "@/features/data-files/csv-delimiter";
+import { moveFolds } from "@/features/editor/extensions/lasting-folds";
 import { NOTE_MOVED_EVENT, type NoteMoved } from "@/features/editor/note-moved";
 import {
   renamePassages,
@@ -182,6 +184,8 @@ export function useNoteWorkspaceActions({
     let warning = "";
     if (vaultId) {
       moveRecording(vaultId, from, to);
+      moveFolds(vaultId, from, to);
+      moveDelimiters(vaultId, from, to);
       updatePreviewPath({ vaultId, from, to });
       renameSavedPages(vaultId, from, to);
       try {

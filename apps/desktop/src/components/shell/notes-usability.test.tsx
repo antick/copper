@@ -7,6 +7,10 @@ import {
   renderShell,
   resetAppShellMocks,
 } from "@/components/shell/app-shell-test-harness";
+import {
+  chooseDelimiter,
+  delimiterOf,
+} from "@/features/data-files/csv-delimiter";
 import { NOTE_MOVED_EVENT, type NoteMoved } from "@/features/editor/note-moved";
 import { passageKey } from "@/features/editor/passage-review";
 import * as recording from "@/features/editor/recording";
@@ -50,6 +54,8 @@ it("returns keyboard focus to the folder button after canceling", async () => {
 it("renames from the displayed title and preserves the file extension", async () => {
   const user = userEvent.setup();
   const follow = vi.spyOn(recording, "moveRecording");
+  localStorage.setItem("copper:folds", '[["demo:Inbox/copper.md",["## A"]]]');
+  chooseDelimiter("demo", "Inbox/copper.md", ";");
   renderShell();
   await user.click(await screen.findByText("Copper MVP"));
   await user.click(
@@ -79,6 +85,12 @@ it("renames from the displayed title and preserves the file extension", async ()
     "Inbox/My research.md",
   );
   follow.mockRestore();
+  // Data that is kept under the path of the file follows too.
+  expect(localStorage.getItem("copper:folds")).toBe(
+    '[["demo:Inbox/My research.md",["## A"]]]',
+  );
+  expect(delimiterOf("demo", "Inbox/My research.md", "")).toBe(";");
+  expect(delimiterOf("demo", "Inbox/copper.md", "")).toBe(",");
 });
 
 it("creates an empty note body without inserting another title heading", async () => {

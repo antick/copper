@@ -10,5 +10,18 @@ export function delimiterOf(vaultId: string, path: string, text: string) {
     ? (chosen as string)
     : guessDelimiter(text, path);
 }
+/** Follows a file, or the files of a folder, to a new place. */
+export function moveDelimiters(vaultId: string, from: string, to: string) {
+  const start = keyOf(vaultId, from);
+  const keys = Array.from({ length: localStorage.length }, (_, at) =>
+    localStorage.key(at),
+  );
+  for (const key of keys) {
+    if (key !== start && !key?.startsWith(`${start}/`)) continue;
+    const sign = localStorage.getItem(key) ?? "";
+    localStorage.removeItem(key);
+    localStorage.setItem(keyOf(vaultId, to) + key.slice(start.length), sign);
+  }
+}
 export const chooseDelimiter = (vaultId: string, path: string, sign: string) =>
   localStorage.setItem(keyOf(vaultId, path), sign);
