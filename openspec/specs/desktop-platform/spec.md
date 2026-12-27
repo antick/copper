@@ -246,3 +246,8 @@ The Dock on macOS, the taskbar on Windows and the tray menu SHALL offer the note
 
 - **WHEN** the user chooses a recent note there
 - **THEN** Copper shows it in its Vault
+
+#### Scenario: Recent note moved or removed
+
+- **WHEN** a recent note gets another name or place, or goes to the Trash
+- **THEN** the list leads to its new place, or leaves it out

@@ -377,7 +377,7 @@ The assistant SHALL suggest changes to a whole note and SHALL show each one with
 
 #### Scenario: Note with pictures
 
-- **WHEN** the note has pictures, embeds and HTML tags, and the answer leaves them as they are
+- **WHEN** the note has pictures, embeds, HTML tags or formulas such as `a<b`, and the answer leaves them as they are
 - **THEN** they are no changes, and pictures or tags that only the answer has become plain text
 
 ### Requirement: Drafts, ideas and style

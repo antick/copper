@@ -702,6 +702,11 @@ The user SHALL be able to blur the text of notes with one shortcut. Only the sen
 - **WHEN** the user turns on private mode
 - **THEN** all text but the current sentence is blurred until the user turns it off
 
+#### Scenario: Text outside the editor
+
+- **WHEN** private mode is on and the user looks at search results, cuts or notes on one page
+- **THEN** their text is blurred too, and shows while the pointer is on it
+
 #### Scenario: Several windows
 
 - **WHEN** the user turns private mode on or off in one window

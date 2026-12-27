@@ -698,6 +698,11 @@ The user SHALL be able to change, turn off and reset the shortcut of each comman
 - **WHEN** the key of a format changes while a note is open
 - **THEN** the new key works in that note at once
 
+#### Scenario: Keyboard of another country
+
+- **WHEN** the user presses Ctrl and the minus key on a keyboard that has it where others have `/`
+- **THEN** the shortcut of `/` does not run, because the sign that a key types counts
+
 ### Requirement: One part of a note
 
 The user SHALL be able to show only a section, a list item or chosen lines, with the headings above them as a way back. The hidden text SHALL stay in the note. Folds SHALL still be there when the note opens again, and the user SHALL be able to fold to a heading level.
