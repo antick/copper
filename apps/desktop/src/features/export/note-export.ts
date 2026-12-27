@@ -151,14 +151,21 @@ export interface ExportChoice extends ExportOptions {
   collection?: boolean;
 }
 
-/** Rendered notes. Links between them can become links of a website. */
+/**
+ * Takes the address from a link that leads to nothing in the export. Its words
+ * stay as text.
+ */
+function unlink(link: HTMLAnchorElement) {
+  link.replaceWith(...link.childNodes);
+}
+
+/** Rendered notes. With places, links between them lead to those files. */
 async function renderParts(
   vaultId: string,
   parts: readonly ExportPart[],
-  linked = false,
+  places: ReadonlyMap<string, string> | null = null,
 ) {
   const find = noteFinder(vaultId);
-  const places = linked ? sitePaths(parts.map(({ path }) => path)) : null;
   const rendered = [];
   for (const { path, label } of parts) {
     const source = exportSource(
@@ -168,32 +175,42 @@ async function renderParts(
       find,
     );
     const here = places?.get(path) ?? "";
-    const place = (target: string | undefined, heading = "") => {
+    /** Addresses of wiki links, which lead to a page already. */
+    const written = new Set<string>();
+    const place = (target: string | undefined) => {
       const page = target && places?.get(target);
-      return page ? `${pageLink(here, page)}${heading}` : undefined;
+      return page ? pageLink(here, page) : undefined;
     };
     const article = await renderExportArticle({
       ...source,
       ...(places
         ? {
-            link: async (name) =>
-              place(
+            link: async (name) => {
+              const page = place(
                 await find(name.split("#")[0] ?? "").catch(() => undefined),
-              ),
+              );
+              if (page) written.add(page);
+              return page;
+            },
           }
         : {}),
     });
     if (places)
       for (const link of article.querySelectorAll<HTMLAnchorElement>("a")) {
         const ref = link.getAttribute("href") ?? "";
-        if (!/\.(md|markdown)(#|$)/i.test(ref) || /^[a-z]+:/i.test(ref))
+        if (/^[a-z][a-z\d+.-]*:/i.test(ref) || written.has(ref)) continue;
+        if (ref.startsWith("#")) {
+          const id = CSS.escape(linkedPath(ref.slice(1)));
+          if (id && !article.querySelector(`#${id}`)) unlink(link);
           continue;
+        }
         const target = resolveVaultPath(
           path.split("/").slice(0, -1).join("/"),
           linkedPath(ref.split("#")[0] ?? ""),
         );
         const page = place(target ?? undefined);
         if (page) link.setAttribute("href", page);
+        else unlink(link);
       }
     rendered.push({ path, label, article });
   }
@@ -222,8 +239,9 @@ export async function exportAs(
     );
     return done(await copper.files.exportNote(format, title, html));
   }
-  const notes = await renderParts(vaultId, parts, format === "site");
+  const paths = parts.map(({ path }) => path);
   if (format === "site") {
+    const notes = await renderParts(vaultId, parts, sitePaths(paths));
     const folder = await copper.files.exportSite(
       title,
       buildSite(title, notes, look),
@@ -231,18 +249,22 @@ export async function exportAs(
     return folder && `The website is in ${folder}.`;
   }
   // These are large, so they load when they are first needed.
-  const data =
-    format === "docx"
-      ? await (await import("@/features/export/docx-export")).buildDocx(
-          title,
-          notes.map(({ article }) => article),
-          look,
-        )
-      : (await import("@/features/export/epub-export")).buildEpub(
-          title,
-          notes,
-          look,
-        );
+  let data: Uint8Array;
+  if (format === "docx") {
+    const { buildDocx } = await import("@/features/export/docx-export");
+    const notes = await renderParts(vaultId, parts);
+    data = await buildDocx(
+      title,
+      notes.map(({ article }) => article),
+      look,
+    );
+  } else {
+    const { buildEpub, chapterFile } = await import(
+      "@/features/export/epub-export"
+    );
+    const files = new Map(paths.map((path, at) => [path, chapterFile(at)]));
+    data = buildEpub(title, await renderParts(vaultId, parts, files), look);
+  }
   return done(
     await copper.files.exportFile(format, title, bytesToBase64(data)),
   );

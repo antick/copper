@@ -18,6 +18,9 @@ const EXTENSIONS: Record<string, string> = {
   "image/webp": "webp",
 };
 
+/** The file of a chapter in the book, counted from 0. */
+export const chapterFile = (at: number) => `chapter-${at + 1}.xhtml`;
+
 /** An ePub 3 book with one chapter for each note. */
 export function buildEpub(
   title: string,
@@ -40,7 +43,7 @@ export function buildEpub(
   };
   const manifest: string[] = [];
   const pictures = new Map<string, string>();
-  const names = chapters.map((_, at) => `chapter-${at + 1}.xhtml`);
+  const names = chapters.map((_, at) => chapterFile(at));
   for (const [at, { label, article }] of chapters.entries()) {
     const copy = article.cloneNode(true) as HTMLElement;
     for (const image of copy.querySelectorAll("img")) {

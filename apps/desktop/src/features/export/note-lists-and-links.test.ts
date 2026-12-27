@@ -1,3 +1,4 @@
+import { strFromU8, unzipSync } from "fflate";
 import { expect, it, vi } from "vitest";
 import { buildNoteExport, exportAs } from "@/features/export/note-export";
 
@@ -8,18 +9,28 @@ const todo = (path: string, line: number, text: string, done = false) => ({
   done,
 });
 const site = vi.hoisted(() => vi.fn(async (..._args: unknown[]) => "Site"));
+const book = vi.hoisted(() => vi.fn(async (..._args: unknown[]) => "saved"));
+const LINKS = `# Top
+
+[Sharp](C%23%20notes.md) [Sharp part](C%23%20notes.md#a) [[Beta|wiki]]
+[gone](Gone.md) [file](files/a.pdf) [[Gone|lost]] [nowhere](#nowhere)
+[top](#top) [web](https://a.org/b.md) [mail](mailto:a@b.org) note[^1]
+
+[^1]: Foot
+`;
 vi.mock("@/lib/copper", () => ({
   copper: {
     files: {
       read: async (_vault: string, path: string) => [
-        path === "A.md" ? "[Sharp](C%23%20notes.md)" : "Text",
+        path === "A.md" ? LINKS : "Text",
         {},
       ],
       tree: async () => ({ children: [] }),
       exportSite: site,
+      exportFile: book,
     },
     search: {
-      notes: async () => [],
+      notes: async () => [{ path: "Beta.md", title: "Beta" }],
       records: async () =>
         ["Me.md", "B.md", "A.md"].map((path) => ({ path, title: path })),
     },
@@ -57,19 +68,43 @@ it("exports the to-dos that the list shows", async () => {
   expect(await exported("has:done")).toEqual(["Alpha done"]);
 });
 
-it("links to the page of a note with a # in its name", async () => {
-  await exportAs(
-    "v",
-    "Site",
-    ["A.md", "C# notes.md"].map((path) => ({ path, label: path })),
-    { format: "site", look: "page" },
-  );
+const links = (html: string) =>
+  [
+    ...new DOMParser()
+      .parseFromString(html, "text/html")
+      .querySelectorAll("article a"),
+  ].map((link) => [link.textContent, link.getAttribute("href")]);
+const PARTS = ["A.md", "C# notes.md", "Beta.md"].map((path) => ({
+  path,
+  label: path,
+}));
+const kept = (page: string, other: string) => [
+  ["Sharp", page],
+  ["Sharp part", page],
+  ["wiki", other],
+  ["top", "#top"],
+  ["web", "https://a.org/b.md"],
+  ["mail", "mailto:a@b.org"],
+  ["[1]", "#fn1"],
+  ["↩︎", "#fnref1"],
+];
+
+it("links the pages of a website and leaves other links as text", async () => {
+  await exportAs("v", "Site", PARTS, { format: "site", look: "page" });
   const pages = site.mock.calls[0]?.[1] as { path: string; html: string }[];
-  const page = new DOMParser().parseFromString(
-    pages.find(({ path }) => path === "A.html")?.html ?? "",
-    "text/html",
+  const html = pages.find(({ path }) => path === "A.html")?.html ?? "";
+  expect(links(html)).toEqual(kept("C-notes.html", "Beta.html"));
+  expect(html).toMatch(/gone file lost nowhere/);
+});
+
+it("links the chapters of a book and leaves other links as text", async () => {
+  await exportAs("v", "Book", PARTS, { format: "epub", look: "book" });
+  const files = unzipSync(
+    Uint8Array.from(atob(String(book.mock.calls[0]?.[2])), (char) =>
+      char.charCodeAt(0),
+    ),
   );
-  expect(page.querySelector("article a")?.getAttribute("href")).toBe(
-    "C-notes.html",
-  );
+  const html = strFromU8(files["OEBPS/chapter-1.xhtml"]);
+  expect(links(html)).toEqual(kept("chapter-2.xhtml", "chapter-3.xhtml"));
+  expect(html).toMatch(/gone file lost nowhere/);
 });
