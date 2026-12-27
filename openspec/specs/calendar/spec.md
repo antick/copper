@@ -96,6 +96,11 @@ The user SHALL be able to import a `.ics` file and to export all events as one `
 - **WHEN** the user imports a newer copy of the same calendar
 - **THEN** its events change and no event is there twice
 
+#### Scenario: Events without an id
+
+- **WHEN** a file has events without a `UID`, and the user imports it or exports all events
+- **THEN** each of them shows, is counted and is in the export, and importing the same file again adds none
+
 #### Scenario: One zone name with two meanings
 
 - **WHEN** two calendars use one name for time zones that differ, and they come together in one file

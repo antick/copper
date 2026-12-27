@@ -97,6 +97,59 @@ describe("calendars of a Vault", () => {
     expect(all.match(/BEGIN:VCALENDAR/g)).toHaveLength(1);
   });
 
+  it("shows and keeps events that have no id", () => {
+    const event = (title: string, more = "") =>
+      `BEGIN:VEVENT\nDTSTAMP:20260101T000000Z\nSUMMARY:${title}\nDTSTART;VALUE=DATE:20261229\n${more}END:VEVENT\n`;
+    const calendar = (...events: string[]) =>
+      `BEGIN:VCALENDAR\nVERSION:2.0\n${events.join("")}END:VCALENDAR\n`;
+    const put = (name: string, text: string) => {
+      const file = path.join(root, name);
+      fs.writeFileSync(file, text);
+      return file;
+    };
+    const titles = () => list().map(({ title }) => title);
+    const alarm =
+      "BEGIN:VALARM\nUID:alarm\nACTION:DISPLAY\nTRIGGER:-PT5M\nEND:VALARM\n";
+    const club = put(
+      "club.ics",
+      calendar(
+        event("One", "UID:\n"),
+        event("Two", alarm),
+        event("Two", alarm),
+      ),
+    );
+    expect(importCalendar(root, "Calendar", club).events).toBe(3);
+    expect(titles()).toEqual(["One", "Two", "Two"]);
+    const ids = list().map(({ uid }) => uid);
+    expect(new Set(ids).size).toBe(3);
+    expect(list().map(({ uid }) => uid)).toEqual(ids);
+
+    // Only the time of writing is another one, so these are the same events.
+    put(
+      "club.ics",
+      fs.readFileSync(club, "utf8").replaceAll("20260101T", "20270101T"),
+    );
+    importCalendar(root, "Calendar", club);
+    expect(list().map(({ uid }) => uid)).toEqual(ids);
+
+    const work = put("work.ics", calendar(event("Three")));
+    importCalendar(root, "Calendar", work);
+    const all = exportCalendars(root, "Calendar");
+    expect(all.match(/SUMMARY:\w+/g)?.sort()).toEqual([
+      "SUMMARY:One",
+      "SUMMARY:Three",
+      "SUMMARY:Two",
+      "SUMMARY:Two",
+    ]);
+
+    const [one] = list();
+    if (!one) throw new Error("no event");
+    updateEvent(root, "Calendar", one, { ...one, title: "Uno" }, false);
+    expect(list().find(({ title }) => title === "Uno")?.uid).toBe(one.uid);
+    deleteEvent(root, "Calendar", one, false);
+    expect(titles().sort()).toEqual(["Three", "Two", "Two"]);
+  });
+
   it("finds the note of an event by its property", () => {
     fs.writeFileSync(
       path.join(root, "Moved.md"),

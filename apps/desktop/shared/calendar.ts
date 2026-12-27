@@ -171,6 +171,71 @@ const unfold = (source: string) =>
     .replace(/^\uFEFF/, "")
     .replace(/\r?\n[ \t]/g, "")
     .split(/\r?\n/);
+/** Changes each time a file is written, also when the event stays the same. */
+const VOLATILE = /^(?:DTSTAMP|CREATED|LAST-MODIFIED|SEQUENCE)[:;]/i;
+/** A short name for a text, which is the same on every computer. */
+function hashOf(text: string): string {
+  let high = 0xdeadbeef;
+  let low = 0x41c6ce57;
+  for (let at = 0; at < text.length; at += 1) {
+    const code = text.charCodeAt(at);
+    high = Math.imul(high ^ code, 2654435761);
+    low = Math.imul(low ^ code, 1597334677);
+  }
+  high = Math.imul(high ^ (high >>> 16), 2246822507) ^ low;
+  low = Math.imul(low ^ (low >>> 13), 3266489909) ^ high;
+  return [high, low]
+    .map((part) => (part >>> 0).toString(16).padStart(8, "0"))
+    .join("");
+}
+
+/**
+ * The lines of a file. An event without an id gets one from its own lines, so
+ * that it is the same at each reading, and stays once Copper writes the file.
+ */
+function linesOf(source: string): string[] {
+  const lines = unfold(source);
+  const counts = new Map<string, number>();
+  const next: string[] = [];
+  let begin = -1;
+  let alarm = false;
+  let known = false;
+  for (const line of lines) {
+    const mark = line.trim().toUpperCase();
+    next.push(line);
+    if (mark === "BEGIN:VEVENT") {
+      begin = next.length;
+      alarm = false;
+      known = false;
+    } else if (begin < 0) continue;
+    // An alarm can have an id of its own.
+    else if (mark === "BEGIN:VALARM") alarm = true;
+    else if (mark === "END:VALARM") alarm = false;
+    else if (!alarm && /^UID[:;]/.test(mark)) {
+      if (readProperty(line)?.value.trim()) known = true;
+      else next.pop();
+    } else if (mark === "END:VEVENT") {
+      if (!known) {
+        const id = hashOf(
+          next
+            .slice(begin)
+            .filter((own) => !VOLATILE.test(own.trim()))
+            .join("\n"),
+        );
+        // Two events can say exactly the same.
+        const count = (counts.get(id) ?? 0) + 1;
+        counts.set(id, count);
+        next.splice(
+          begin,
+          0,
+          `UID:copper-${id}${count > 1 ? `-${count}` : ""}`,
+        );
+      }
+      begin = -1;
+    }
+  }
+  return next;
+}
 function fold(line: string): string {
   const encoder = new TextEncoder();
   if (line.length < 73 && encoder.encode(line).length <= 73) return line;
@@ -424,9 +489,9 @@ export function eventsBetween(
   from: string,
   to: string,
 ): CalendarEvent[] {
-  const all = blocksOf(unfold(source));
+  const all = blocksOf(linesOf(source));
   const blocks = all.filter(
-    (block) => uidOf(block) && first(block, "STATUS")?.value !== "CANCELLED",
+    (block) => first(block, "STATUS")?.value !== "CANCELLED",
   );
   const moved = new Map<string, Set<string>>();
   for (const block of all) {
@@ -577,7 +642,7 @@ export function addEvent(
   draft: EventDraft,
   now = Date.now(),
 ): string {
-  const lines = source.trim() ? unfold(source) : [...HEAD, "END:VCALENDAR"];
+  const lines = source.trim() ? linesOf(source) : [...HEAD, "END:VCALENDAR"];
   const repeat = withUntilLike(draft.repeat, isWholeDay(draft.start));
   const zone = repeat ? localZone() : undefined;
   const fields = linesFor(draft, zone);
@@ -697,7 +762,7 @@ export function changeEvent(
   only: boolean,
   now = Date.now(),
 ): string {
-  const lines = unfold(source);
+  const lines = linesOf(source);
   const { blocks, series, single } = findBlocks(lines, before.uid);
   const own = before.occurrence ? single(before.occurrence) : series;
   const remindFor = (block: Block) =>
@@ -887,7 +952,7 @@ export function removeEvent(
   { uid, occurrence }: Pick<CalendarEvent, "uid" | "occurrence">,
   only: boolean,
 ): string {
-  const lines = unfold(source);
+  const lines = linesOf(source);
   const { blocks, series, single } = findBlocks(lines, uid);
   if (!only || !occurrence)
     return join(
@@ -910,7 +975,7 @@ export function isCalendarText(source: string): boolean {
   return /^\s*BEGIN:VCALENDAR\s*$/im.test(source);
 }
 export const countEvents = (source: string) =>
-  new Set(blocksOf(unfold(source)).map(uidOf)).size;
+  new Set(blocksOf(linesOf(source)).map(uidOf)).size;
 
 /**
  * The name under which a zone can be in a file. Two programs can give one name
@@ -946,9 +1011,9 @@ function inZone(line: string, names: ReadonlyMap<string, string>): string {
 
 /** Adds the events of a file to another. The same event is replaced. */
 export function mergeCalendars(into: string, sources: readonly string[]) {
-  let lines = into.trim() ? unfold(into) : [...HEAD, "END:VCALENDAR"];
+  let lines = into.trim() ? linesOf(into) : [...HEAD, "END:VCALENDAR"];
   for (const source of sources) {
-    const from = unfold(source);
+    const from = linesOf(source);
     const blocks = blocksOf(from);
     const taken = new Set(blocks.map(uidOf));
     lines = replaceBlocks(
