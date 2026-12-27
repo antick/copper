@@ -124,6 +124,11 @@ Copper SHALL show a notification at the reminder time of an event. The user SHAL
 - **WHEN** the computer wakes less than an hour after a reminder time
 - **THEN** the reminder shows once
 
+#### Scenario: Asleep over midnight
+
+- **WHEN** a reminder time is at 23:45 and the computer sleeps from 23:40 to 00:10
+- **THEN** the reminder shows when the computer wakes
+
 #### Scenario: Several things are due
 
 - **WHEN** the chosen time comes and three issues or to-dos are due

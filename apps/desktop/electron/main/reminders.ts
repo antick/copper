@@ -49,7 +49,7 @@ function openWork(
 
 let ahead: { key: string; events: CalendarEvent[] } | undefined;
 /**
- * The events of the next days. Working out a long series takes a while, so it
+ * The events of yesterday and the next days. Working out a long series takes a while, so it
  * is done again only for another day or after a calendar changed.
  */
 function eventsAhead(root: string, folder: string, today: string) {
@@ -64,7 +64,8 @@ function eventsAhead(root: string, folder: string, today: string) {
   const { events, problems } = calendarEvents(
     root,
     folder,
-    today,
+    // A reminder from before midnight can still be due.
+    moveDay(today, -1),
     moveDay(today, AHEAD_DAYS),
   );
   // A file that can't be read now can be back at the next check.

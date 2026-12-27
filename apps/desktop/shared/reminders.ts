@@ -83,9 +83,13 @@ export function workReminder(
 export function passed(clockTime: string, since: number, now: number) {
   const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(clockTime);
   if (!match) return false;
-  const at = new Date(now);
-  at.setHours(Number(match[1]), Number(match[2]), 0, 0);
-  return (
-    at.getTime() > Math.max(since, now - 6 * LATE_MS) && at.getTime() <= now
-  );
+  // After midnight, the last time was yesterday.
+  return [0, 1].some((daysAgo) => {
+    const at = new Date(now);
+    at.setDate(at.getDate() - daysAgo);
+    at.setHours(Number(match[1]), Number(match[2]), 0, 0);
+    return (
+      at.getTime() > Math.max(since, now - 6 * LATE_MS) && at.getTime() <= now
+    );
+  });
 }

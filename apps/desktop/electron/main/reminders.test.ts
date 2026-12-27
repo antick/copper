@@ -88,3 +88,33 @@ it("works a calendar out once, and again when it changes", () => {
     fs.rmSync(home, { recursive: true, force: true });
   }
 });
+
+it("reminds of an event before midnight when the computer wakes after it", () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "copper-remind-"));
+  try {
+    const file = path.join(home, "Calendar/Events.ics");
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const late = {
+      title: "Late train",
+      start: "2026-12-28T23:45",
+      end: "2026-12-28T23:55",
+      repeat: null,
+      place: "",
+      notes: "",
+      remind: 0,
+    };
+    fs.writeFileSync(file, addEvent("", "a", late));
+    const settings = { ...defaultSettings, remindEvents: true };
+    const at = (time: string) => new Date(time).getTime();
+    const check = (from: string, to: string) =>
+      remindersBetween(home, "", settings, at(from), at(to)).map(
+        ({ title }) => title,
+      );
+    expect(check("2026-12-28T23:40", "2026-12-29T00:10")).toEqual([
+      "Late train",
+    ]);
+    expect(check("2026-12-29T00:10", "2026-12-29T00:11")).toEqual([]);
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
