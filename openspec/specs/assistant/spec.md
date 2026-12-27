@@ -352,6 +352,11 @@ The user SHALL be able to turn on a preview that shows the provider, the model a
 - **WHEN** the user closes the preview
 - **THEN** nothing is sent and the note stays as it is
 
+#### Scenario: Several requests at once
+
+- **WHEN** a request comes while the preview of another one is open
+- **THEN** the open one stays, and the next one shows after the user answers it
+
 #### Scenario: Summary of a linked page
 
 - **WHEN** the preview is on and the user asks for a summary of a web link
