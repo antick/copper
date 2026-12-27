@@ -18,6 +18,7 @@ import {
   NOT_WORDS,
 } from "@/features/editor/kept-parts";
 import { selectedLinesOf } from "@/features/editor/selected-lines";
+import { tableCells } from "../../../shared/table-edit";
 
 /** The words a command works on: the selection, or the word at the cursor. */
 function target(state: EditorState, range: SelectionRange): SelectionRange {
@@ -160,9 +161,54 @@ function paragraphAt(state: EditorState, position: number): Span {
   return { from: first.from, to: last.to };
 }
 
-/** The sentences of the paragraph around a position. */
+const QUOTE = /^\s*>/;
+/** Signs before the words of a line: quotes, headings, items and boxes. */
+const MARKS =
+  /^\s*(?:>\s?)*(?:#{1,6}(?:\s+|$)|(?:[-*+]|\d+[.)])(?:\s+|$)(?:\[[ xX]\](?:\s+|$))?)?/;
+const ITEM = /^\s*(?:>\s?)*(?:[-*+]|\d+[.)])(?:\s|$)/;
+/** Headings, table rows, lines between parts and the ends of code. */
+const ALONE =
+  /^\s*(?:>\s?)*(?:#{1,6}(?:\s|$)|\||`{3}|~{3}|\$\$|(?:[-*_][ \t]*){3,}$)/;
+
+/** The words around a position: a paragraph, an item, a heading or a cell. */
+function proseAt(state: EditorState, position: number): Span {
+  const { doc } = state;
+  const line = doc.lineAt(position);
+  const fences = fenceBlocksOf(state);
+  const alone = ({ text, from }: typeof line) =>
+    ALONE.test(text) || isPosInFence(doc, from, fences);
+  let first = line;
+  let last = line;
+  if (!alone(line)) {
+    const goesOn = (above: typeof line, below: typeof line) =>
+      above.text.trim() !== "" &&
+      below.text.trim() !== "" &&
+      !alone(above) &&
+      !alone(below) &&
+      !ITEM.test(below.text) &&
+      QUOTE.test(above.text) === QUOTE.test(below.text);
+    while (first.number > 1 && goesOn(doc.line(first.number - 1), first))
+      first = doc.line(first.number - 1);
+    while (last.number < doc.lines && goesOn(last, doc.line(last.number + 1)))
+      last = doc.line(last.number + 1);
+  } else if (/^\s*\|/.test(line.text)) {
+    const cells = tableCells(line.text);
+    const cell =
+      cells.filter(({ at }) => line.from + at <= position).at(-1) ?? cells[0];
+    if (cell) {
+      const from = line.from + cell.at;
+      return { from, to: from + cell.raw.length };
+    }
+  }
+  const marks = isPosInFence(doc, first.from, fences)
+    ? 0
+    : (MARKS.exec(first.text)?.[0].length ?? 0);
+  return { from: first.from + marks, to: last.to };
+}
+
+/** The sentences of the paragraph, item or cell around a position. */
 export function sentencesAt(state: EditorState, position: number): Span[] {
-  const { from, to } = paragraphAt(state, position);
+  const { from, to } = proseAt(state, position);
   // A line break ends no sentence, but counts as one letter like a space.
   const text = state.sliceDoc(from, to).replace(/\n/g, " ");
   return [
@@ -173,37 +219,44 @@ export function sentencesAt(state: EditorState, position: number): Span[] {
   }));
 }
 
-function sentenceOf(state: EditorState, position: number): Span | undefined {
+/** The sentence at a position. Right after one, and before the first, too. */
+export function sentenceOf(
+  state: EditorState,
+  position: number,
+): Span | undefined {
   const all = sentencesAt(state, position);
   return (
     all.find(({ from, to }) => position >= from && position <= to) ??
-    all.filter(({ from }) => from <= position).at(-1)
+    all.filter(({ from }) => from <= position).at(-1) ??
+    all[0]
   );
 }
 
 export function moveBySentence(direction: 1 | -1, extend = false) {
   return (view: EditorView): boolean => {
     const { state } = view;
+    const { doc } = state;
     const { anchor, head } = state.selection.main;
     let goal: number | undefined;
     if (direction > 0) {
       goal = sentencesAt(state, head).find(({ to }) => to > head)?.to;
       if (goal === undefined) {
         // On to the next paragraph with text.
-        let line = state.doc.lineAt(paragraphAt(state, head).to).number + 1;
-        while (line <= state.doc.lines && !state.doc.line(line).text.trim())
-          line += 1;
-        if (line <= state.doc.lines) goal = state.doc.line(line).from;
+        let line = doc.lineAt(proseAt(state, head).to).number + 1;
+        while (line <= doc.lines && !doc.line(line).text.trim()) line += 1;
+        if (line <= doc.lines) goal = proseAt(state, doc.line(line).from).from;
       }
     } else {
       goal = sentencesAt(state, head)
         .filter(({ from }) => from < head)
         .at(-1)?.from;
       if (goal === undefined) {
-        let line = state.doc.lineAt(paragraphAt(state, head).from).number - 1;
-        while (line > 0 && !state.doc.line(line).text.trim()) line -= 1;
-        if (line > 0)
-          goal = sentencesAt(state, state.doc.line(line).to).at(-1)?.from;
+        let line = doc.lineAt(proseAt(state, head).from).number - 1;
+        while (line > 0 && !doc.line(line).text.trim()) line -= 1;
+        if (line > 0) {
+          const { from, to } = doc.line(line);
+          goal = sentencesAt(state, to).at(-1)?.from ?? from;
+        }
       }
     }
     view.dispatch({

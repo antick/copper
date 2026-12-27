@@ -700,7 +700,7 @@ The user SHALL be able to blur the text of notes with one shortcut. Only the sen
 #### Scenario: Turn on
 
 - **WHEN** the user turns on private mode
-- **THEN** all text but the current sentence is blurred until the user turns it off
+- **THEN** all text but the current sentence, or its list item, heading or table cell, is blurred until the user turns it off
 
 #### Scenario: Text outside the editor
 

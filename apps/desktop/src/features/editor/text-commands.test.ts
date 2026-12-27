@@ -30,6 +30,7 @@ import {
   moveBySentence,
   plainWords,
 } from "@/features/editor/text-commands";
+import { clipboardHtml } from "@/reader/clipboard-html";
 
 let view: EditorView;
 /** `|` marks the cursor, or both ends of a selection. */
@@ -159,6 +160,46 @@ describe("sentences and blocks", () => {
     edit("One. T|wo. Three.");
     deleteSentence(view);
     expect(shown()).toBe("One. |Three.");
+  });
+  it.each([
+    ["- buy mi|lk\n- call Ann", "- |\n- call Ann"],
+    ["# Title\nFirst o|ne. Second.", "# Title\n|Second."],
+    ["# Ti|tle\nFirst one.", "# |\nFirst one."],
+    [
+      "1. Fi|rst. More.\n   Still more.\n2. Two.",
+      "1. |More.\n   Still more.\n2. Two.",
+    ],
+    ["Text ab|ove\n- item", "|\n- item"],
+    ["> quo|ted\nplain", "> |\nplain"],
+    ["```\nco|de\nmore\n```", "```\n|\nmore\n```"],
+  ])("deletes only the sentence in %j", (before, after) => {
+    edit(before);
+    deleteSentence(view);
+    expect(shown()).toBe(after);
+  });
+  it("deletes the sentence of one cell", () => {
+    const table = "| a | b |\n| - | - |\n| One. Two | c |";
+    editAll(table);
+    view.dispatch({ selection: { anchor: table.indexOf("ne") } });
+    deleteSentence(view);
+    expect(view.state.doc.toString()).toBe(table.replace("One. ", ""));
+  });
+  it("goes from item to item", () => {
+    edit("# |A\n- b\n- [ ] c");
+    const steps = [1, 1, 1, 1, 1, -1, -1, -1].map((step) => {
+      moveBySentence(step as 1 | -1)(view);
+      return shown();
+    });
+    expect(steps).toEqual([
+      "# A|\n- b\n- [ ] c",
+      "# A\n- |b\n- [ ] c",
+      "# A\n- b|\n- [ ] c",
+      "# A\n- b\n- [ ] |c",
+      "# A\n- b\n- [ ] c|",
+      "# A\n- b\n- [ ] |c",
+      "# A\n- |b\n- [ ] c",
+      "# |A\n- b\n- [ ] c",
+    ]);
   });
   it("selects more with each press", () => {
     edit("# A\n\nOne. T|wo.\n\n- x");
@@ -306,5 +347,13 @@ it("writes rendered text as plain text", () => {
     plainText(
       "<h1>T</h1><p>a<br>b</p><ol><li>x</li><li>y<ul><li>z</li></ul></li></ol><table><tr><th>1</th><th>2</th></tr></table>",
     ),
-  ).toBe("T\n\na\nb\n\n1. x\n2. y\n  - z1\t2");
+  ).toBe("T\n\na\nb\n\n1. x\n2. y\n  - z\n\n1\t2");
+});
+
+it("writes a note as plain text", () => {
+  const source =
+    "1. a\n2. b\n   - c\n\n   more\n\nLine  \nbreak *x*\n*y* $x^2$\n\n$$\na+b\n$$\n\n```\none\n\n  two\n```\n\n| p | q |\n| - | - |\n| 1 | 2 |\n";
+  expect(plainText(clipboardHtml(source))).toBe(
+    "1. a\n2. b\n  - c\n  more\n\nLine\nbreak x\ny x^2\n\na+b (1)\n\none\n\n  two\n\np\tq\n1\t2",
+  );
 });

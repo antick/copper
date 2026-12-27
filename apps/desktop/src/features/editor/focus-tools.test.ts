@@ -33,6 +33,27 @@ it("blurs all but the sentence that is being written", () => {
   ]);
 });
 
+it.each([
+  ["# Plan\n- pay |Bob\n- call Ann", ["# Plan", "- ", "- call Ann"]],
+  ["# Pl|an\nOne. Two.", ["# ", "One. Two."]],
+  ["|- [ ] pay Bob\n- call Ann", ["- [ ] ", "- call Ann"]],
+  ["| a | b |\n| - | - |\n| x | y |".replace("x", "x|"), null],
+  // It is still the sentence of the cursor.
+  ["One. |", [" "]],
+])("blurs the other items, headings and cells of %j", (marked, blurred) => {
+  // The cursor sign is the last bar of a table, so its place is given.
+  const table = blurred === null;
+  const state = table
+    ? EditorState.create({
+        doc: "| a | b |\n| - | - |\n| x | y |",
+        selection: { anchor: 23 },
+      })
+    : at(marked);
+  expect(parts(state, veiled(state)).map(([text]) => text)).toEqual(
+    table ? ["| a | b |", "| - | - |", "| ", " | y |"] : blurred,
+  );
+});
+
 it("fades text more the further away it is", () => {
   const state = at(
     `|now\n\n${Array.from({ length: 20 }, (_, n) => `l${n}`).join("\n\n")}`,

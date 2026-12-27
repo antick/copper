@@ -820,6 +820,11 @@ The editor SHALL offer commands to highlight text, clear formatting, change lett
 - **WHEN** the user presses Tab in a paragraph
 - **THEN** the focus moves on and the text stays
 
+#### Scenario: Sentence in a list or table
+
+- **WHEN** the user deletes a sentence in a list item, a heading or a table cell
+- **THEN** the other items, lines and cells stay
+
 #### Scenario: Whole lines are selected
 
 - **WHEN** a selection ends at the start of a line and a command deletes, copies, moves or shows the selected lines

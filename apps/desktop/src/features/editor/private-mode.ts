@@ -6,7 +6,7 @@ import {
 } from "@codemirror/state";
 import { Decoration, EditorView } from "@codemirror/view";
 import { useSyncExternalStore } from "react";
-import { sentencesAt } from "@/features/editor/text-commands";
+import { sentenceOf } from "@/features/editor/text-commands";
 
 const KEY = "copper:private";
 /** Holds only for this start of Copper, and for all of its windows. */
@@ -58,11 +58,7 @@ const veil = Decoration.mark({ class: "cm-copper-veil" });
 /** Everything outside the sentence or the selection that is being written. */
 export function veiled(state: EditorState) {
   const { main } = state.selection;
-  const own = main.empty
-    ? sentencesAt(state, main.head).find(
-        ({ from, to }) => main.head >= from && main.head <= to,
-      )
-    : main;
+  const own = main.empty ? sentenceOf(state, main.head) : main;
   const builder = new RangeSetBuilder<Decoration>();
   const { doc } = state;
   let at = 0;

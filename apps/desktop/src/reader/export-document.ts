@@ -9,6 +9,7 @@ import {
   embedTarget,
   notePart,
 } from "../features/embeds/note-part";
+import { takeMathSource } from "../lib/math-source";
 import { pictureData } from "../lib/picture-data";
 import { renderDocument } from "./render";
 
@@ -414,17 +415,10 @@ async function finish(container: HTMLElement, image: ExportNote["image"]) {
   // Browsers render MathML natively, so the exported file needs no KaTeX fonts.
   for (const visual of container.querySelectorAll(".katex-html"))
     visual.remove();
-  // The source of a formula is left as loose text in it. Some programs would
-  // show it beside the formula, so it becomes its description.
+  // The source of a formula becomes its description.
   for (const math of container.querySelectorAll("math")) {
-    const loose = [...math.childNodes].filter(
-      ({ nodeType }) => nodeType === Node.TEXT_NODE,
-    );
-    const source =
-      math.querySelector("annotation")?.textContent ??
-      loose.map(({ textContent }) => textContent).join("");
-    if (source.trim()) math.setAttribute("alttext", source.trim());
-    for (const text of loose) text.remove();
+    const source = takeMathSource(math);
+    if (source) math.setAttribute("alttext", source);
   }
 
   for (const element of container.querySelectorAll("img")) {
