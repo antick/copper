@@ -153,6 +153,30 @@ describe("links", () => {
       ?.click();
     expect(text()).toBe("go there now");
   });
+  it("knows a picture that is a link, and keeps it without the link", async () => {
+    const badge = '[![pic](p.png "Pic") now](https://a.b "Home")';
+    edit(`${badge} and [x](y.md)`);
+    for (const position of [4, 12, badge.length - 3])
+      expect(linkHere(view.state, position)).toMatchObject({
+        from: 0,
+        to: badge.length,
+        text: '![pic](p.png "Pic") now',
+        target: "https://a.b",
+        title: ' "Home"',
+      });
+    expect(linkHere(view.state, text().length - 4)?.target).toBe("y.md");
+    view.dispatch({ selection: { anchor: 4 }, userEvent: "select.pointer" });
+    const buttons = () =>
+      document.querySelectorAll<HTMLButtonElement>(
+        ".cm-copper-link-popup button",
+      );
+    await vi.waitFor(() => expect(buttons().length).toBeGreaterThan(0));
+    [...buttons()].find(({ textContent }) => textContent === "Remove")?.click();
+    expect(text()).toBe('![pic](p.png "Pic") now and [x](y.md)');
+    view.destroy();
+    edit("![pic](p.png)");
+    expect(linkHere(view.state, 4)).toBeNull();
+  });
   /** Gives the link at a place other words in the popup. */
   async function rename(position: number, words: string) {
     view.dispatch({ selection: { anchor: position } });

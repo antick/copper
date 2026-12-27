@@ -17,8 +17,10 @@ export type EditorLink =
   | { kind: "wiki"; target: string }
   | { kind: "tag"; target: string };
 
+/** The text of a link. A picture in it has an address of its own. */
+export const LINK_TEXT = String.raw`(?:!\[[^\]]*\]\((?:${LINK_DESTINATION})(?:\s+"[^"]*")?\)|[^\]])*`;
 const MARKDOWN_LINK = new RegExp(
-  String.raw`(!?)\[([^\]]*)\]\((${LINK_DESTINATION})(?:\s+"[^"]*")?\)`,
+  String.raw`(!?)\[(${LINK_TEXT})\]\((${LINK_DESTINATION})(?:\s+"[^"]*")?\)`,
   "g",
 );
 const WIKI_LINK = /(!?)\[\[([^\]]+)\]\]/g;

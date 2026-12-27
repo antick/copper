@@ -17,6 +17,7 @@ import {
 } from "@/features/editor/extensions/fence-blocks";
 import {
   type EditorLink,
+  LINK_TEXT,
   linkOpener,
   linkRangeAt,
 } from "@/features/editor/extensions/link-clicks";
@@ -34,6 +35,10 @@ interface LinkHere {
   /** The title after an address, with the space before it. */
   title: string;
 }
+
+const LINK_PARTS = new RegExp(
+  String.raw`^\[(${LINK_TEXT})\]\(([\s\S]*?)(\s+"[^"]*")?\)$`,
+);
 
 export function linkHere(
   state: EditorState,
@@ -55,7 +60,7 @@ export function linkHere(
       title: "",
     };
   }
-  const markdown = /^\[([^\]]*)\]\(([\s\S]*?)(\s+"[^"]*")?\)$/.exec(source);
+  const markdown = LINK_PARTS.exec(source);
   return {
     ...place,
     link: range.link,
@@ -88,7 +93,7 @@ export function linkSource(
 }
 
 /** Whether a place is in a table, where a bar would start another cell. */
-function isInTable({ doc }: EditorState, position: number): boolean {
+export function isInTable({ doc }: EditorState, position: number): boolean {
   const { number } = doc.lineAt(position);
   const isDivider = (line: number) =>
     line <= doc.lines && tableAlignments(doc.line(line).text) !== null;
