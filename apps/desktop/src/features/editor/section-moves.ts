@@ -8,6 +8,7 @@ import {
 } from "@/features/editor/extensions/note-headings";
 import { markdownHeadings } from "@/features/editor/heading-resolver";
 import type { NoteLinks } from "@/features/editor/note-links";
+import { selectedLinesOf } from "@/features/editor/selected-lines";
 import { fileStem } from "@/lib/paths";
 import { changeLinks } from "../../../shared/note-links";
 import { relativePath, resolveVaultPath } from "../../../shared/vault-links";
@@ -27,13 +28,12 @@ export interface NotePart {
 
 /** The selected lines, or the section with the cursor. */
 export function chosenPart(state: EditorState): NotePart | null {
-  const { from, to, empty } = state.selection.main;
+  const { from, empty } = state.selection.main;
   const { doc } = state;
   if (!empty) {
-    const start = doc.lineAt(from).from;
-    const end = doc.lineAt(to).to;
-    const text = doc.sliceString(start, end);
-    return { from: start, to: end, title: titleOf(text), text };
+    const { first, last } = selectedLinesOf(state, state.selection.main);
+    const text = doc.sliceString(first.from, last.to);
+    return { from: first.from, to: last.to, title: titleOf(text), text };
   }
   const heading = headingAt(noteHeadings(state), doc.lineAt(from).to);
   const section = heading && headingSection(state, heading.from);

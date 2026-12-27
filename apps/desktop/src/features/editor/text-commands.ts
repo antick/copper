@@ -17,6 +17,7 @@ import {
   LETTERS_COUNT,
   NOT_WORDS,
 } from "@/features/editor/kept-parts";
+import { selectedLinesOf } from "@/features/editor/selected-lines";
 
 /** The words a command works on: the selection, or the word at the cursor. */
 function target(state: EditorState, range: SelectionRange): SelectionRange {
@@ -266,9 +267,9 @@ export function currentBlock(state: EditorState): Span {
   const { from, to } = state.selection.main;
   const block = blockAtLine(state, state.doc.lineAt(from).number);
   const span = block?.siblings[block.index];
-  return span && span.from <= from && span.to >= to
-    ? span
-    : { from: state.doc.lineAt(from).from, to: state.doc.lineAt(to).to };
+  if (span && span.from <= from && span.to >= to) return span;
+  const { first, last } = selectedLinesOf(state, state.selection.main);
+  return { from: first.from, to: last.to };
 }
 
 export function duplicateBlock(view: EditorView): boolean {

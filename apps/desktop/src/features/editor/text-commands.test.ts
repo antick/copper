@@ -18,6 +18,7 @@ import {
   foldHere,
   foldToLevel,
 } from "@/features/editor/extensions/lasting-folds";
+import { chosenPart } from "@/features/editor/section-moves";
 import {
   changeCase,
   clearFormatting,
@@ -180,6 +181,24 @@ describe("sentences and blocks", () => {
     duplicateBlock(view);
     expect(view.state.doc.toString()).toBe("- a\n  - b\n- a\n  - b\n- c");
   });
+  it("leaves the line alone that a selection of whole lines ends at", () => {
+    const select = () => edit("|- a\n- b\n|- c\n- d");
+    select();
+    expect(chosenPart(view.state)?.text).toBe("- a\n- b");
+    narrowToSelection(view);
+    const shownPart = view.state.field(focusRange);
+    expect(view.state.sliceDoc(shownPart?.from, shownPart?.to)).toBe(
+      "- a\n- b",
+    );
+    view.destroy();
+    select();
+    deleteBlock(view);
+    expect(view.state.doc.toString()).toBe("- c\n- d");
+    view.destroy();
+    select();
+    duplicateBlock(view);
+    expect(view.state.doc.toString()).toBe("- a\n- b\n- a\n- b\n- c\n- d");
+  });
   it("moves list items with Tab and leaves other text to the page", () => {
     edit("- a\n- b|");
     expect(press("Tab")).toBe(false);
@@ -227,10 +246,14 @@ describe("parts of a note", () => {
   it("shows only chosen lines, and a jump elsewhere ends it", () => {
     edit(NOTE.replace("start", "|start\n|"));
     narrowToSelection(view);
-    expect(view.dom.querySelector("nav")?.textContent).toMatch(/Lines 3 to 4/);
+    const label = () => view.dom.querySelector("nav")?.textContent;
+    expect(label()).toBe("Whole note › Line 3");
     view.dispatch({ selection: { anchor: view.state.doc.length } });
     expect(range()).toBeNull();
     expect(view.state.selection.main.head).toBe(view.state.doc.length);
+    view.dispatch({ selection: { anchor: 5, head: 15 } });
+    narrowToSelection(view);
+    expect(label()).toBe("Whole note › Lines 3 to 6");
   });
   it("leaves hidden text alone when something is deleted at the edges", () => {
     const start = () => range()?.from ?? 0;

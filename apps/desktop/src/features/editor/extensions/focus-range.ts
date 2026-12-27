@@ -19,6 +19,7 @@ import {
   headingAt,
   noteHeadings,
 } from "@/features/editor/extensions/note-headings";
+import { selectedLinesOf } from "@/features/editor/selected-lines";
 import { currentBlock } from "@/features/editor/text-commands";
 
 export interface FocusRange {
@@ -168,14 +169,10 @@ export function zoomToHeading(view: EditorView, from: number) {
 
 /** Shows only the selected lines. */
 export function narrowToSelection(view: EditorView): boolean {
-  const { from, to, empty } = view.state.selection.main;
-  if (empty) return zoomIn(view);
-  const { doc } = view.state;
-  show(view, {
-    from: doc.lineAt(from).from,
-    to: doc.lineAt(to).to,
-    kind: "lines",
-  });
+  const { main } = view.state.selection;
+  if (main.empty) return zoomIn(view);
+  const { first, last } = selectedLinesOf(view.state, main);
+  show(view, { from: first.from, to: last.to, kind: "lines" });
   return true;
 }
 
@@ -218,9 +215,11 @@ function focusPanel(view: EditorView): Panel {
         );
     } else {
       const { doc } = view.state;
+      const first = doc.lineAt(range.from).number;
+      const last = doc.lineAt(range.to).number;
       parts.push(
         document.createTextNode(
-          ` › Lines ${doc.lineAt(range.from).number} to ${doc.lineAt(range.to).number}`,
+          first === last ? ` › Line ${first}` : ` › Lines ${first} to ${last}`,
         ),
       );
     }

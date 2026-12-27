@@ -820,6 +820,11 @@ The editor SHALL offer commands to highlight text, clear formatting, change lett
 - **WHEN** the user presses Tab in a paragraph
 - **THEN** the focus moves on and the text stays
 
+#### Scenario: Whole lines are selected
+
+- **WHEN** a selection ends at the start of a line and a command deletes, copies, moves or shows the selected lines
+- **THEN** that line is left alone
+
 #### Scenario: Links and pictures among the words
 
 - **WHEN** the user changes the letter case or clears the formatting of text with links, pictures or code

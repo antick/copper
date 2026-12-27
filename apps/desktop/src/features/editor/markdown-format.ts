@@ -7,6 +7,7 @@ import {
 import type { EditorView } from "@codemirror/view";
 import { focusTableCell } from "@/features/editor/extensions/tables";
 import { drawnBoards } from "@/features/editor/extensions/task-boards";
+import { selectedLinesOf } from "@/features/editor/selected-lines";
 
 export type MarkdownFormat =
   | "bold"
@@ -196,9 +197,9 @@ function wrapped(
 function selectedLines(state: EditorState) {
   const { doc, selection } = state;
   const numbers = new Set<number>();
-  for (const { from, to } of selection.ranges) {
-    const last = doc.lineAt(to > from ? to - 1 : to).number;
-    for (let number = doc.lineAt(from).number; number <= last; number += 1)
+  for (const range of selection.ranges) {
+    const { first, last } = selectedLinesOf(state, range);
+    for (let number = first.number; number <= last.number; number += 1)
       numbers.add(number);
   }
   return [...numbers].map((number) => {
