@@ -611,17 +611,22 @@ export function CopperEditor({
       calculate: current.current.settings.calculations,
       spellCheck: current.current.settings.spellCheck,
       loadImage: (imagePath) => loadImageRef.current(imagePath),
-      askFormula: async (question, above) =>
-        (
-          await copper.assistant.run({
-            vaultId,
-            origin: [path],
-            requestId: crypto.randomUUID(),
-            task: "formula",
-            instruction: question,
-            sources: [{ title: "Calculation", path: "", text: above || "-" }],
-          })
-        ).text,
+      // Only the main window can ask AI.
+      askFormula: window.copperDesktop?.note
+        ? undefined
+        : async (question, above) =>
+            (
+              await copper.assistant.run({
+                vaultId,
+                origin: [path],
+                requestId: crypto.randomUUID(),
+                task: "formula",
+                instruction: question,
+                sources: [
+                  { title: "Calculation", path: "", text: above || "-" },
+                ],
+              })
+            ).text,
       embed: (target, resized, kind) => embedRef.current(target, resized, kind),
       onDocChanged: (contents) => {
         current.current.onInteraction?.();

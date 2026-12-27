@@ -351,3 +351,19 @@ it("recovers a retained draft when the cached note's fresh read finds no file", 
   expect(readDocumentDraft(key)?.contents).toBe("My retained draft");
   expect(mocks.disk).toBe("Original");
 });
+
+it("offers AI in a calculation only where it can answer", async () => {
+  mocks.disk = "```calc\nRent = 900\n? how much each\n```\n";
+  mocks.read.mockImplementation(async () => payload());
+  mountCached();
+  expect(await screen.findByText("Ask AI")).toBeVisible();
+  cleanup();
+  window.copperDesktop = {
+    note: { vaultId, path, float: false },
+    on: () => () => undefined,
+  } as unknown as typeof window.copperDesktop;
+  mountCached();
+  await editorView();
+  expect(screen.queryByText("Ask AI")).toBeNull();
+  window.copperDesktop = undefined;
+});
