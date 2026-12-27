@@ -234,6 +234,9 @@ function Sheet({
       ? at.row
       : (shown[virtualizer.range?.startIndex ?? items[0]?.index ?? 0] ?? 0);
 
+  /** The current column, or the last one after it was deleted. */
+  const reachedColumn = Math.min(at.column, Math.max(0, width - 1));
+
   function cell(row: number, column: number) {
     const value = table.rows[row]?.[column]?.value ?? "";
     const here = at.row === row && at.column === column;
@@ -281,7 +284,7 @@ function Sheet({
         type="button"
         className="copper-csv-cell"
         data-cell={`${row}:${column}`}
-        tabIndex={row === reached && column === at.column ? 0 : -1}
+        tabIndex={row === reached && column === reachedColumn ? 0 : -1}
         title={value.length > 40 ? value : undefined}
         onFocus={() => setAt({ row, column })}
         onDoubleClick={() => {

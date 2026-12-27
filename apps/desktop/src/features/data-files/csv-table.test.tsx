@@ -125,6 +125,24 @@ it("reaches a cell with Tab when the filter hides the current one", async () => 
   expect(stops()).toEqual(["Name"]);
 });
 
+it("reaches a cell with Tab after the current column is gone", async () => {
+  const user = userEvent.setup();
+  show();
+  await user.click(await screen.findByRole("button", { name: "9" }));
+  await user.click(screen.getByRole("button", { name: "Column Age" }));
+  await user.click(
+    await screen.findByRole("menuitem", { name: "Delete column" }),
+  );
+  const [stop, ...others] = [
+    ...document.querySelectorAll<HTMLElement>("[data-cell]"),
+  ].filter(({ tabIndex }) => tabIndex === 0);
+  expect(others).toEqual([]);
+  expect(stop).toHaveTextContent("Mina");
+  act(() => stop.focus());
+  await user.keyboard("{ArrowDown}");
+  expect(screen.getByRole("button", { name: "Sam" })).toHaveFocus();
+});
+
 it("splits at another sign on request, and keeps the file as it is", async () => {
   const user = userEvent.setup();
   disk.text = "Name;Note\nMina;a,b\n";

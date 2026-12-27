@@ -153,6 +153,34 @@ describe("links", () => {
       ?.click();
     expect(text()).toBe("go there now");
   });
+  /** Gives the link at a place other words in the popup. */
+  async function rename(position: number, words: string) {
+    view.dispatch({ selection: { anchor: position } });
+    editLinkHere(view);
+    const form = () =>
+      document.querySelector<HTMLFormElement>(".cm-copper-link-popup form");
+    await vi.waitFor(() => expect(form()).toBeTruthy());
+    const [field] = form()?.querySelectorAll("input") ?? [];
+    field.value = words;
+    form()?.dispatchEvent(
+      new Event("submit", { cancelable: true, bubbles: true }),
+    );
+  }
+  it("keeps the title of a link", async () => {
+    edit('[Site](https://a.org/x "Home") [Plan](Plan.md "The plan")');
+    await rename(3, "New");
+    await rename(text().indexOf("Plan]"), "Mine");
+    expect(text()).toBe(
+      '[New](https://a.org/x "Home") [Mine](Plan.md "The plan")',
+    );
+  });
+  it("keeps the cells of a table around a changed link", async () => {
+    const table = "| a | b |\n| - | - |\n| [[Plan\\|Mine]] | two |\n";
+    edit(`${table}\n[[Plan|Mine]]\n`);
+    await rename(text().indexOf("Plan"), "New");
+    await rename(text().lastIndexOf("Plan"), "Other");
+    expect(text()).toBe(`${table.replace("Mine", "New")}\n[[Plan|Other]]\n`);
+  });
   it("makes a link when an address is pasted over words", () => {
     edit("read this now");
     const paste = (data: string) => {

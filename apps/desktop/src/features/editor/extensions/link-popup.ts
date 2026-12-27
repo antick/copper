@@ -21,6 +21,7 @@ import {
   linkRangeAt,
 } from "@/features/editor/extensions/link-clicks";
 import { wikiLinkParts } from "../../../../shared/note-links";
+import { cellSource, tableAlignments } from "../../../../shared/table-edit";
 import { bareDestination, linkTarget } from "../../../../shared/vault-links";
 
 interface LinkHere {
@@ -30,6 +31,8 @@ interface LinkHere {
   text: string;
   /** The address or note as it is written. */
   target: string;
+  /** The title after an address, with the space before it. */
+  title: string;
 }
 
 export function linkHere(
@@ -49,14 +52,16 @@ export function linkHere(
       link: range.link,
       text: label,
       target: range.link.target,
+      title: "",
     };
   }
-  const markdown = /^\[([^\]]*)\]\(([\s\S]*)\)$/.exec(source);
+  const markdown = /^\[([^\]]*)\]\(([\s\S]*?)(\s+"[^"]*")?\)$/.exec(source);
   return {
     ...place,
     link: range.link,
     text: markdown?.[1] ?? "",
     target: markdown ? bareDestination(markdown[2]) : source,
+    title: markdown?.[3] ?? "",
   };
 }
 
@@ -65,12 +70,13 @@ export function linkSource(
   kind: EditorLink["kind"],
   text: string,
   target: string,
+  title = "",
 ): string {
   const goal = target.trim();
   const words = text.trim();
   if (kind === "wiki" && !/^[a-z][a-z\d+.-]*:/i.test(goal))
     return `[[${goal}${words && words !== goal ? `|${words}` : ""}]]`;
-  if (!words && /^https?:\/\/[^\s()<>]+$/i.test(goal)) return goal;
+  if (!words && !title && /^https?:\/\/[^\s()<>]+$/i.test(goal)) return goal;
   const address = /^[a-z][a-z\d+.-]*:/i.test(goal)
     ? /[\s()]/.test(goal)
       ? `<${goal}>`
@@ -78,7 +84,21 @@ export function linkSource(
     : /%[\da-f]{2}/i.test(goal)
       ? goal
       : linkTarget(goal);
-  return `[${words || goal}](${address})`;
+  return `[${words || goal}](${address}${title})`;
+}
+
+/** Whether a place is in a table, where a bar would start another cell. */
+function isInTable({ doc }: EditorState, position: number): boolean {
+  const { number } = doc.lineAt(position);
+  const isDivider = (line: number) =>
+    line <= doc.lines && tableAlignments(doc.line(line).text) !== null;
+  if (!doc.line(number).text.includes("|")) return false;
+  if (isDivider(number + 1)) return true;
+  for (let line = number - 1; line > 1; line -= 1) {
+    if (isDivider(line)) return true;
+    if (!doc.line(line).text.includes("|")) return false;
+  }
+  return false;
 }
 
 const setPopup = StateEffect.define<{ at: number; edit: boolean } | null>();
@@ -134,8 +154,11 @@ function popupView(
     element.onclick = run;
     return element;
   };
-  const replace = (insert: string) => {
+  const replace = (written: string) => {
     if (view.state.readOnly) return;
+    const insert = isInTable(view.state, here.from)
+      ? cellSource(written)
+      : written;
     view.dispatch({
       changes: { from: here.from, to: here.to, insert },
       selection: { anchor: here.from + insert.length },
@@ -193,7 +216,9 @@ function popupView(
     element.onsubmit = (event) => {
       event.preventDefault();
       if (target.value.trim())
-        replace(linkSource(here.link.kind, text.value, target.value));
+        replace(
+          linkSource(here.link.kind, text.value, target.value, here.title),
+        );
     };
     dom.replaceChildren(element);
     target.focus();
