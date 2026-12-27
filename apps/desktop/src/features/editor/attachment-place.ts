@@ -16,8 +16,9 @@ export function attachmentPlace(setting: string, note: string): string {
     .replace(/[ .]+$/, "");
   return (
     setting
-      .replaceAll(FOLDER, folder)
-      .replaceAll(NOTE, name || "note")
+      // As functions, because a `$` in plain text has a meaning here.
+      .replaceAll(FOLDER, () => folder)
+      .replaceAll(NOTE, () => name || "note")
       .replace(/\/{2,}/g, "/")
       .replace(/^\/|\/$/g, "") || "attachments"
   );

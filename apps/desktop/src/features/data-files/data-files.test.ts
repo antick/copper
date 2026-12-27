@@ -159,6 +159,46 @@ describe("sketches in notes", () => {
     expect(next.match(/type/g)).toBeNull();
     expect(sketchJson("a.excalidraw.md", next)).toBe(scene("Packed"));
   });
+  it.each([
+    ["code", 'Send:\n```json\n{"a":1}\n```'],
+    ["a drawing", '## Drawing\n```json\n{"a":1}\n```\n%%'],
+    ["open code", "## Drawing\n```json\n{"],
+    ["a heading", "Plan\n## Next\n%% more"],
+  ])("keeps every change when a text looks like %s", (_name, text) => {
+    const two = (last: string) =>
+      JSON.stringify({
+        type: "excalidraw",
+        elements: [
+          { type: "text", id: "t1", text },
+          { type: "text", id: "t2", text: last },
+        ],
+      });
+    const path = "a.excalidraw.md";
+    for (const empty of [
+      emptySketchNote(),
+      emptySketchNote().replace(
+        /```json\n[\s\S]*?\n```/,
+        "```compressed-json\n\n```",
+      ),
+    ]) {
+      let note = empty.replace(
+        "%%\n",
+        "## Embedded Files\nab: [[a.png]]\n\n%%\n",
+      );
+      for (const last of ["one", "two", "three"]) {
+        note = withSketchJson(path, note, two(last));
+        expect(JSON.parse(sketchJson(path, note))).toEqual(
+          JSON.parse(two(last)),
+        );
+        expect(note.split("^t1")).toHaveLength(2);
+        expect(note.split("^t2")).toHaveLength(2);
+        expect(note).toContain(`${last} ^t2\n`);
+        expect(note).toContain("\n## Embedded Files\nab: [[a.png]]\n\n%%\n");
+      }
+      note = withSketchJson(path, note, scene("Last"));
+      expect(note).not.toContain("three");
+    }
+  });
   it("leaves plain sketch files alone", () => {
     expect(sketchJson("a.excalidraw", "{}")).toBe("{}");
     expect(withSketchJson("a.excalidraw", "old", "{}")).toBe("{}");
@@ -173,6 +213,10 @@ it("fills in the attachment folder for a note", () => {
   expect(attachmentPlace("files/{note}", "a/Plan 1?.md")).toBe("files/Plan 1");
   expect(attachmentPlace("{folder}/images", "a/b/c.md")).toBe("a/b/images");
   expect(attachmentPlace("{folder}/images", "c.md")).toBe("images");
+  expect(attachmentPlace("{folder}/images", "US$$ $' x/a.md")).toBe(
+    "US$$ $' x/images",
+  );
+  expect(attachmentPlace("{note}", "Cost $& more.md")).toBe("Cost $& more");
   expect(attachmentPlace("{folder}", "c.md")).toBe("attachments");
 });
 
