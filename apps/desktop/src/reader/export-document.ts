@@ -138,11 +138,15 @@ export interface ExportOptions {
   contents?: boolean;
 }
 
+/** Nobody can open a closed callout on paper, so all of its text is there. */
+const OPEN_ON_PAPER =
+  "details::details-content { content-visibility: visible; block-size: auto; }";
+
 /** The styles of an export for a whole page or for a preview in the window. */
 export function exportStyles(look: ExportLook = "page", root = "body") {
   const styles = `${EXPORT_STYLES}${LOOKS[look]}`.replaceAll(":body", root);
   return root === "body"
-    ? `${PAGES[look]}\n:root { color-scheme: light; }${styles}\n@media print { body { max-width: none; margin: 0; padding: 0; } }\n`
+    ? `${PAGES[look]}\n:root { color-scheme: light; }${styles}\n@media print { body { max-width: none; margin: 0; padding: 0; } ${OPEN_ON_PAPER} }\n`
     : styles;
 }
 

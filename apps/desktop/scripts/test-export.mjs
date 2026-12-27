@@ -8,6 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import electron from "electron";
+import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 
 const home = fs.realpathSync(
   fs.mkdtempSync(path.join(os.tmpdir(), "copper-test-export-")),
@@ -22,7 +23,7 @@ const [profile, vault, out, temp] = ["profile", "Home", "out", "temp"].map(
 fs.mkdirSync(path.join(vault, "Book"));
 fs.writeFileSync(
   path.join(vault, "Book", "1 Sea.md"),
-  "# The sea\n\nWaves and *salt*. See [[2 Land]].\n\n- [ ] Pack\n\n| a | b |\n| - | - |\n| 1 | 2 |\n",
+  "# The sea\n\n> [!note]- Closed\n> Hidden depths\n\nWaves and *salt*. See [[2 Land]].\n\n- [ ] Pack\n\n| a | b |\n| - | - |\n| 1 | 2 |\n",
 );
 fs.writeFileSync(
   path.join(vault, "Book", "2 Land.md"),
@@ -61,8 +62,20 @@ const at = (name) => path.join(out, name);
 // The folder gets a name that every system allows.
 const siteName = process.platform === "win32" ? "my.site" : "my: site";
 const checks = {
-  pdf: (file) =>
-    assert.equal(fs.readFileSync(file).subarray(0, 5).toString(), "%PDF-"),
+  pdf: async (file) => {
+    const data = new Uint8Array(fs.readFileSync(file));
+    assert.equal(Buffer.from(data.subarray(0, 5)).toString(), "%PDF-");
+    const pdf = await getDocument({ data, verbosity: 0 }).promise;
+    const texts = await Promise.all(
+      Array.from({ length: pdf.numPages }, async (_, at) =>
+        (await (await pdf.getPage(at + 1)).getTextContent()).items
+          .map(({ str }) => str)
+          .join(" "),
+      ),
+    );
+    // Nobody can open a closed callout on paper.
+    assert.match(texts.join(" "), /Hidden depths/);
+  },
   html: (file) =>
     assert.match(fs.readFileSync(file, "utf8"), /Waves and <em>salt<\/em>/),
   epub: (file) =>
@@ -91,7 +104,7 @@ try {
         const { stdout } = await copper("Book", "-f", format, "-o", output);
         const place = stdout.trim();
         if (format !== "site") assert.equal(place, output);
-        check(place);
+        await check(place);
       }),
       // A folder that is not there ends with an error, not with a window.
       assert.rejects(
