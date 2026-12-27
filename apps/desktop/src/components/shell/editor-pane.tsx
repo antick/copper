@@ -3,12 +3,16 @@ import {
   Archive,
   ArchiveRestore,
   BookOpen,
+  ChevronRight,
   Circle,
   Code2,
   Columns2,
   FileCode2,
   FileDown,
+  FileOutput,
+  FolderInput,
   History,
+  ListChecks,
   LoaderCircle,
   MoreHorizontal,
   PanelRight,
@@ -29,6 +33,7 @@ import { DocumentTitle } from "@/components/shell/document-title";
 import { DropCapItem } from "@/components/shell/drop-cap-item";
 import { focusEditorPane } from "@/components/shell/editor-pane-focus";
 import { FormatBarItem } from "@/components/shell/format-bar-item";
+import { showNotice } from "@/components/shell/notice";
 import { StayOnTopButton } from "@/components/shell/stay-on-top";
 import { WorkspaceTopBar } from "@/components/shell/workspace-top-bar";
 import { IconButton } from "@/components/ui/icon-button";
@@ -37,10 +42,14 @@ import {
   openAssistant,
   useAssistantReady,
 } from "@/features/assistant/assistant-store";
+import { requestNoteCheck } from "@/features/editor/note-check";
 import { setQuietMode } from "@/features/editor/quiet-mode";
+import { toggleSidePreview } from "@/features/editor/side-preview";
 import { useTitleInNote } from "@/features/editor/use-title-in-note";
 import type { NoteExportFormat } from "@/features/export/note-export";
 import type { NoteExportMessage } from "@/features/export/use-note-export";
+import { isMarkdownPath } from "@/features/file-tree/file-names";
+import { placeItems } from "@/features/file-tree/file-place-items";
 import type { SupportedFileKind } from "@/features/file-tree/types";
 import { FocusLink } from "@/features/focus/links";
 import { showNoteHistory } from "@/features/git/note-history-dialog";
@@ -48,7 +57,12 @@ import { EditorTypographyControls } from "@/features/settings/editor-typography-
 import { SettingsDialog } from "@/features/settings/settings-dialog";
 import { tabFolders } from "@/features/tabs/tab-folders";
 import type { EditorTab } from "@/features/tabs/types";
+import { requestApp } from "@/lib/app-requests";
+import { copper } from "@/lib/copper";
 import type { FolderStyles } from "@/lib/copper/folder-styles";
+import { messageOf } from "@/lib/message-of";
+import { fileStem } from "@/lib/paths";
+import { isEditorKind } from "../../../shared/file-kinds";
 import { isTaskSourcePath } from "../../../shared/task-paths";
 
 /** Drag data type that carries a note tab's path between editor panes. */
@@ -210,9 +224,7 @@ export function EditorPane({
         event.dataTransfer?.types?.includes(NOTE_TAB_DRAG_TYPE),
     );
   const titleButton = useRef<HTMLButtonElement>(null);
-  const editable = Boolean(
-    fileKind && !["image", "pdf", "canvas", "sketch"].includes(fileKind),
-  );
+  const editable = isEditorKind(fileKind);
   const showProperties = Boolean(rightCollapsed && markdown);
   function focusEditor(event: React.SyntheticEvent) {
     // Window navigation belongs to the focused pane even when rendered on the left.
@@ -242,6 +254,14 @@ export function EditorPane({
           preview: tab.preview,
           group: tab.group,
           onGroup: onGroupTab,
+          onNewWindow:
+            vaultId && isMarkdownPath(tab.path)
+              ? () =>
+                  void copper.system.openNoteWindow(vaultId, tab.path).then(
+                    () => onCloseTab?.(tab.path),
+                    (cause: unknown) => showNotice({ text: messageOf(cause) }),
+                  )
+              : undefined,
         }))}
         activeId={path}
         tabListLabel="Open notes"
@@ -355,6 +375,33 @@ export function EditorPane({
                       Open to the side
                     </DropdownMenu.Item>
                   ) : null}
+                  {vaultId && path && !isTaskSourcePath(path) ? (
+                    <DropdownMenu.Sub>
+                      <DropdownMenu.SubTrigger className="copper-menu-item copper-menu-item-with-icon">
+                        <FolderInput size={14} strokeWidth={1.75} />
+                        Move, copy or open
+                        <ChevronRight
+                          className="copper-menu-chevron"
+                          size={13}
+                        />
+                      </DropdownMenu.SubTrigger>
+                      <DropdownMenu.Portal>
+                        <DropdownMenu.SubContent className="copper-menu">
+                          {placeItems(vaultId, path).map(({ label, run }) => (
+                            <DropdownMenu.Item
+                              key={label}
+                              className="copper-menu-item"
+                              onSelect={() =>
+                                run(() => menuTrigger.current?.focus())
+                              }
+                            >
+                              {label}
+                            </DropdownMenu.Item>
+                          ))}
+                        </DropdownMenu.SubContent>
+                      </DropdownMenu.Portal>
+                    </DropdownMenu.Sub>
+                  ) : null}
                   {split && onClosePane ? (
                     <DropdownMenu.Item
                       className="copper-menu-item copper-menu-item-with-icon"
@@ -388,6 +435,23 @@ export function EditorPane({
                       </DropdownMenu.Item>
                       {markdown ? (
                         <>
+                          {(
+                            [
+                              ["ask", "Ask your notes…"],
+                              ["ideas", "Think further…"],
+                              ["draft", "Write a draft…"],
+                              ["edit", "Edit this note…"],
+                            ] as const
+                          ).map(([kind, label]) => (
+                            <DropdownMenu.Item
+                              key={kind}
+                              className="copper-menu-item copper-menu-item-with-icon"
+                              onSelect={() => openAssistant({ kind, path })}
+                            >
+                              <Sparkles size={14} strokeWidth={1.75} />
+                              {label}
+                            </DropdownMenu.Item>
+                          ))}
                           <DropdownMenu.Item
                             className="copper-menu-item copper-menu-item-with-icon"
                             onSelect={() =>
@@ -430,6 +494,23 @@ export function EditorPane({
                       >
                         <Code2 size={14} strokeWidth={1.75} />
                         {livePreviewEnabled ? "Show source" : "Live preview"}
+                      </DropdownMenu.Item>
+                      <DropdownMenu.Item
+                        className="copper-menu-item copper-menu-item-with-icon"
+                        onSelect={toggleSidePreview}
+                      >
+                        <Columns2 size={14} strokeWidth={1.75} />
+                        Markdown and result side by side
+                      </DropdownMenu.Item>
+                      <DropdownMenu.Item
+                        className="copper-menu-item copper-menu-item-with-icon"
+                        onSelect={() => {
+                          movedToSide.current = true;
+                          requestNoteCheck();
+                        }}
+                      >
+                        <ListChecks size={14} strokeWidth={1.75} />
+                        Check note
                       </DropdownMenu.Item>
                       <DropdownMenu.Item
                         className="copper-menu-item copper-menu-item-with-icon"
@@ -483,6 +564,22 @@ export function EditorPane({
                             <FileCode2 size={14} strokeWidth={1.75} />
                             Export as HTML…
                           </DropdownMenu.Item>
+                          {path ? (
+                            <DropdownMenu.Item
+                              className="copper-menu-item copper-menu-item-with-icon"
+                              onSelect={() =>
+                                requestApp("export-notes", {
+                                  title: fileStem(path),
+                                  parts: [{ path, label: fileStem(path) }],
+                                  onReturnFocus: () =>
+                                    menuTrigger.current?.focus(),
+                                })
+                              }
+                            >
+                              <FileOutput size={14} strokeWidth={1.75} />
+                              Word, ePub and styles…
+                            </DropdownMenu.Item>
+                          ) : null}
                           <DropdownMenu.Separator className="copper-menu-separator" />
                         </>
                       ) : null}

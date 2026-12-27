@@ -22,22 +22,106 @@ export function formatTemplateDate(date: Date, format: string): string {
   );
 }
 
-/** Fills in `{{title}}`, `{{date}}`, `{{time}}` and `{{date:FORMAT}}`. */
+export interface TemplateQuestion {
+  name: string;
+  /** Answers to choose from. Empty for any text. */
+  choices: string[];
+  /** The answer that is filled in at first. */
+  first: string;
+}
+
+const ASK =
+  /\{\{\s*ask\s*:\s*([^{}|=\n]+?)\s*(?:=([^{}|\n]*))?(?:\|([^{}\n]*))?\}\}/gi;
+const CONDITION =
+  /\{\{\s*if\s+([^{}=!\n]+?)\s*(?:(!?=)\s*([^{}\n]*?))?\s*\}\}|\{\{\s*(else|end)\s*\}\}/gi;
+
+/** The questions of a template, each one once: `{{ask:Name=first|a,b}}`. */
+export function templateQuestions(template: string): TemplateQuestion[] {
+  const found = new Map<string, TemplateQuestion>();
+  const add = (name: string, first = "", choices: string[] = []) => {
+    const key = name.trim().toLowerCase();
+    const known = found.get(key);
+    if (!known) found.set(key, { name: name.trim(), first, choices });
+    else {
+      if (!known.choices.length) known.choices = choices;
+      if (!known.first) known.first = first;
+    }
+  };
+  for (const [, name, first = "", choices = ""] of template.matchAll(ASK))
+    add(
+      name,
+      first.trim(),
+      choices
+        .split(",")
+        .map((choice) => choice.trim())
+        .filter(Boolean),
+    );
+  // A condition can use an answer that is not in the text itself.
+  for (const [, name] of template.matchAll(CONDITION))
+    if (name && name.toLowerCase() !== "title") add(name);
+  return [...found.values()];
+}
+
+/** Keeps the parts of a template whose condition holds. */
+function chooseParts(template: string, answer: (name: string) => string) {
+  let text = "";
+  let at = 0;
+  // One entry for each open condition: whether its text is kept now.
+  const open: boolean[] = [];
+  const kept = () => open.every(Boolean);
+  for (const match of template.matchAll(CONDITION)) {
+    const piece = template.slice(at, match.index);
+    if (kept()) text += piece;
+    at = match.index + match[0].length;
+    // A condition on a line of its own leaves no empty line behind.
+    const lineStart = /(?:^|\n)[ \t]*$/.test(template.slice(0, match.index));
+    if (lineStart && template[at] === "\n") at += 1;
+    const word = match[4]?.toLowerCase();
+    if (word === "end") open.pop();
+    else if (word === "else") {
+      if (open.length) open.push(!open.pop());
+    } else {
+      const value = answer(match[1]);
+      const same =
+        value.toLowerCase() === (match[3] ?? "").trim().toLowerCase();
+      open.push(match[2] ? (match[2] === "=" ? same : !same) : value !== "");
+    }
+  }
+  return text + (kept() ? template.slice(at) : "");
+}
+
+/**
+ * Fills in `{{title}}`, `{{date}}`, `{{time}}`, `{{date:FORMAT}}` and the
+ * answers to questions, and keeps the parts whose condition holds.
+ */
 export function fillTemplate(
   template: string,
-  { title, now = new Date() }: { title: string; now?: Date },
+  {
+    title,
+    now = new Date(),
+    answers = {},
+  }: { title: string; now?: Date; answers?: Readonly<Record<string, string>> },
 ): string {
-  return template.replace(
-    /\{\{\s*(title|date|time)\s*(?::([^{}\n]*))?\}\}/gi,
-    (_whole, name: string, format?: string) => {
-      const key = name.toLowerCase();
-      if (key === "title") return title;
-      return formatTemplateDate(
-        now,
-        format?.trim() || (key === "date" ? "YYYY-MM-DD" : "HH:mm"),
-      );
-    },
+  const given = new Map(
+    Object.entries(answers).map(([name, value]) => [name.toLowerCase(), value]),
   );
+  const answer = (name: string) =>
+    name.trim().toLowerCase() === "title"
+      ? title
+      : (given.get(name.trim().toLowerCase()) ?? "").trim();
+  return chooseParts(template, answer)
+    .replace(ASK, (_whole, name: string) => answer(name))
+    .replace(
+      /\{\{\s*(title|date|time)\s*(?::([^{}\n]*))?\}\}/gi,
+      (_whole, name: string, format?: string) => {
+        const key = name.toLowerCase();
+        if (key === "title") return title;
+        return formatTemplateDate(
+          now,
+          format?.trim() || (key === "date" ? "YYYY-MM-DD" : "HH:mm"),
+        );
+      },
+    );
 }
 
 /** Templates are for making notes, so lists of the whole Vault leave them out. */

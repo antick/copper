@@ -54,10 +54,10 @@ const REQUIRED_COLOR_TOKENS = [
 ] as const;
 
 describe("built-in theme registry", () => {
-  it("provides seven unique, previewable themes for each mode", () => {
-    expect(LIGHT_THEMES).toHaveLength(7);
-    expect(DARK_THEMES).toHaveLength(7);
-    expect(new Set(BUILT_IN_THEMES.map((theme) => theme.id)).size).toBe(14);
+  it("provides eight unique, previewable themes for each mode", () => {
+    expect(LIGHT_THEMES).toHaveLength(8);
+    expect(DARK_THEMES).toHaveLength(8);
+    expect(new Set(BUILT_IN_THEMES.map((theme) => theme.id)).size).toBe(16);
 
     for (const theme of BUILT_IN_THEMES) {
       expect(theme.name).not.toHaveLength(0);

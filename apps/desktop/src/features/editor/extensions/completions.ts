@@ -5,6 +5,7 @@ import {
 } from "@codemirror/autocomplete";
 import { EditorView } from "@codemirror/view";
 import { calcCompletions } from "@/features/editor/extensions/calc-blocks";
+import { emojiCompletions } from "@/features/editor/extensions/emoji-completions";
 import { formulaCompletions } from "@/features/editor/extensions/formula-completions";
 import {
   linkCompletions,
@@ -74,6 +75,8 @@ const SVG = "http://www.w3.org/2000/svg";
 
 function icon(completion: Completion) {
   if (completion.type === "formula" && "symbol" in completion) return null;
+  // The label starts with the emoji itself.
+  if (completion.type === "emoji") return null;
   const node = document.createElement("span");
   node.className = "cm-copper-completion-icon";
   node.setAttribute("aria-hidden", "true");
@@ -110,7 +113,11 @@ export function editorCompletions(
   }: EditorCompletions,
   slash: boolean,
 ) {
-  const sources: CompletionSource[] = [formulaCompletions, calcCompletions];
+  const sources: CompletionSource[] = [
+    formulaCompletions,
+    calcCompletions,
+    emojiCompletions,
+  ];
   if (slash)
     sources.push((context) =>
       slashCompletions(

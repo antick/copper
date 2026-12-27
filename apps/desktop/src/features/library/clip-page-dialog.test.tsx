@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -8,7 +9,10 @@ const mock = vi.hoisted(() => ({
   saveClip: vi.fn(),
   cancelClip: vi.fn(async () => null),
 }));
-vi.mock("@/lib/copper", () => ({ copper: { library: mock } }));
+const records = vi.hoisted(() => vi.fn(async (): Promise<unknown[]> => []));
+vi.mock("@/lib/copper", () => ({
+  copper: { library: mock, search: { records } },
+}));
 
 const TEXT = "A long and calm sentence about the river. ".repeat(20);
 const PAGE = {
@@ -28,7 +32,11 @@ beforeEach(() => {
   });
 });
 const open = () => {
-  render(<ClipPageDialog vaultId="v" onSaved={onSaved} onClose={onClose} />);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ClipPageDialog vaultId="v" onSaved={onSaved} onClose={onClose} />
+    </QueryClientProvider>,
+  );
   return userEvent.setup();
 };
 
@@ -77,4 +85,20 @@ it("stops the download when it is canceled", async () => {
   await user.click(screen.getByRole("button", { name: "Cancel" }));
   expect(mock.cancelClip).toHaveBeenCalledWith(mock.fetchPage.mock.calls[0][1]);
   expect(onClose).toHaveBeenCalled();
+});
+
+it("warns about a page that was saved before, and still lets it be saved", async () => {
+  records.mockResolvedValue([
+    {
+      path: "Library/Inbox/River.md",
+      title: "River",
+      properties: { source: "https://www.example.com/a/" },
+    },
+  ]);
+  const user = open();
+  const field = screen.getByLabelText("Web address");
+  await user.type(field, "example.com/a?utm_source=mail");
+  expect(await screen.findByText(/You saved this page before/)).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Clip again" }));
+  await waitFor(() => expect(mock.saveClip).toHaveBeenCalled());
 });

@@ -8,9 +8,12 @@ import {
   resetAppShellMocks,
 } from "@/components/shell/app-shell-test-harness";
 import {
-  NOTE_RESTORED_EVENT,
-  type NoteRestored,
-} from "@/features/library/companion-note";
+  chooseDelimiter,
+  delimiterOf,
+} from "@/features/data-files/csv-delimiter";
+import { NOTE_MOVED_EVENT, type NoteMoved } from "@/features/editor/note-moved";
+import { passageKey } from "@/features/editor/passage-review";
+import * as recording from "@/features/editor/recording";
 import { flushOpenDocuments } from "@/lib/copper/events";
 
 const mocks = getAppShellMocks();
@@ -50,6 +53,9 @@ it("returns keyboard focus to the folder button after canceling", async () => {
 
 it("renames from the displayed title and preserves the file extension", async () => {
   const user = userEvent.setup();
+  const follow = vi.spyOn(recording, "moveRecording");
+  localStorage.setItem("copper:folds", '[["demo:Inbox/copper.md",["## A"]]]');
+  chooseDelimiter("demo", "Inbox/copper.md", ";");
   renderShell();
   await user.click(await screen.findByText("Copper MVP"));
   await user.click(
@@ -72,6 +78,19 @@ it("renames from the displayed title and preserves the file extension", async ()
   await waitFor(() =>
     expect(screen.getByRole("button", { name: "Rename note" })).toHaveFocus(),
   );
+  // A recording that runs for this note goes on in it.
+  expect(follow).toHaveBeenCalledWith(
+    "demo",
+    "Inbox/copper.md",
+    "Inbox/My research.md",
+  );
+  follow.mockRestore();
+  // Data that is kept under the path of the file follows too.
+  expect(localStorage.getItem("copper:folds")).toBe(
+    '[["demo:Inbox/My research.md",["## A"]]]',
+  );
+  expect(delimiterOf("demo", "Inbox/My research.md", "")).toBe(";");
+  expect(delimiterOf("demo", "Inbox/copper.md", "")).toBe(",");
 });
 
 it("creates an empty note body without inserting another title heading", async () => {
@@ -254,7 +273,8 @@ it("keeps the tab of an archived note that a PDF brought back", async () => {
   await user.keyboard("{Escape}");
   act(() => {
     window.dispatchEvent(
-      new CustomEvent<NoteRestored>(NOTE_RESTORED_EVENT, {
+      new CustomEvent<NoteMoved>(NOTE_MOVED_EVENT, {
+        cancelable: true,
         detail: {
           vaultId: "demo",
           from: "Archive/Inbox/copper.md",
@@ -264,6 +284,42 @@ it("keeps the tab of an archived note that a PDF brought back", async () => {
     );
   });
   expect(await screen.findByRole("tab")).toHaveTextContent("copper-2.md");
+});
+
+it("follows a note that a note window moved, without its comments", async () => {
+  const user = userEvent.setup();
+  const heard = new Map<string, (payload: unknown) => void>();
+  vi.stubGlobal("copperDesktop", {
+    invoke: () => Promise.reject(new Error("Not here")),
+    on: (channel: string, handler: (payload: unknown) => void) => {
+      heard.set(channel, handler);
+      return () => heard.delete(channel);
+    },
+  });
+  try {
+    renderShell();
+    await user.dblClick(await screen.findByText("Copper MVP"));
+    expect(await screen.findByRole("tab")).toHaveTextContent("copper.md");
+    localStorage.setItem(passageKey("demo", "Inbox/copper.md"), "[]");
+    const move = (vaultId: string) =>
+      act(() =>
+        heard.get("note:moved")?.({
+          vaultId,
+          from: "Inbox/copper.md",
+          to: "Archive/Inbox/copper-old.md",
+        }),
+      );
+    move("another");
+    expect(screen.getByRole("tab")).toHaveTextContent("copper.md");
+    move("demo");
+    expect(await screen.findByRole("tab")).toHaveTextContent("copper-old.md");
+    // The note window moves them itself.
+    expect(localStorage.getItem(passageKey("demo", "Inbox/copper.md"))).toBe(
+      "[]",
+    );
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 it("provides the shared actions on pinned notes", async () => {

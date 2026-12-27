@@ -14,6 +14,7 @@ import { createJournalEntry } from "../journal/service";
 import { normalizeRelative } from "../path";
 import { searchNotes } from "../search";
 import { loadSettings } from "../settings";
+import { readSynonyms } from "../synonyms";
 import type { IssuePriority } from "../tasks/constants";
 import { ISSUE_PRIORITIES } from "../tasks/constants";
 import { listProjects } from "../tasks/project-service";
@@ -33,6 +34,14 @@ const HELP = `Copper command line
   copper board --title <name>       Add a board from boxes and arrows as JSON
 
 Text can also come from another program: git log -5 | copper note --title Log
+
+  copper open <path>                Open a file in Copper
+           --heading <heading>
+  copper export <path…>             Export a note, a folder or several notes
+           -f, --format <pdf, html, docx, epub or site>  -o, --output <file>
+           --style <page, manuscript or book>  --contents  --force
+
+  copper mcp                        Let another AI app read notes (see Settings, Assistant)
 
 For every command
   --vault <name, path or id>        Default: the Vault you used last
@@ -95,7 +104,7 @@ export const isCommand = (args: readonly string[]): boolean =>
 
 const usage = (message: string) => new CopperError("usage", message);
 
-function pickVault(recent: VaultInfo[], wanted?: string): VaultInfo {
+export function pickVault(recent: VaultInfo[], wanted?: string): VaultInfo {
   if (wanted === undefined) {
     if (recent[0]) return recent[0];
     throw CopperError.notFound("Open a Vault in Copper first");
@@ -219,7 +228,10 @@ export function runCommand(args: readonly string[], io: CommandLine): number {
       if (!Number.isInteger(limit) || limit < 1 || limit > 50)
         throw usage("The limit is a number from 1 to 50");
       refresh(db, root);
-      const results = searchNotes(db, query, false, settings.hiddenFolders)
+      const results = searchNotes(db, query, {
+        hidden: settings.hiddenFolders,
+        synonyms: readSynonyms(root),
+      })
         .slice(0, limit)
         .map(({ path: at, title, snippet, tags }) => ({
           path: at,

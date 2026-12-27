@@ -3,7 +3,7 @@ import {
   type EmbedView,
   noteEmbed,
 } from "@/features/embeds/embed-view";
-import { diagramBlock } from "@/reader/blocks";
+import { colorCode, diagramBlock } from "@/reader/blocks";
 import { renderDocument } from "@/reader/render";
 
 /**
@@ -82,6 +82,7 @@ export function fillEmbed(
       },
     );
   }
+  colorCode(fragment);
   for (const code of fragment.querySelectorAll("pre > code.language-mermaid"))
     stops.push(diagramBlock(code, () => undefined));
   for (const link of fragment.querySelectorAll<HTMLAnchorElement>("a[href]")) {
@@ -105,9 +106,12 @@ export function fillEmbed(
       const part = rest.join("#");
       if (!name.trim()) context.open(path, part);
       else
-        void context.resolve(name).then((target) => {
-          if (target) context.open(target, part);
-        });
+        void context
+          .file(path, name)
+          .then((file) => file ?? context.resolve(name))
+          .then((target) => {
+            if (target) context.open(target, part);
+          });
     };
   }
   host.replaceChildren(fragment);

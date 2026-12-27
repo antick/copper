@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AccentPicker } from "@/features/settings/accent-picker";
+import { OwnThemes } from "@/features/settings/own-themes";
+import { PreferenceSwitch } from "@/features/settings/preference-switch";
 import {
   SettingsPage,
   SettingsSection,
@@ -67,6 +69,7 @@ export function AppearanceSettings() {
             save.mutate({
               ...settings,
               lightTheme: lightTheme as LightThemeId,
+              ownLightTheme: "",
             })
           }
         />
@@ -84,8 +87,17 @@ export function AppearanceSettings() {
             save.mutate({
               ...settings,
               darkTheme: darkTheme as DarkThemeId,
+              ownDarkTheme: "",
             })
           }
+        />
+      </SettingsSection>
+      <OwnThemes />
+      <SettingsSection title="Motion">
+        <PreferenceSwitch
+          setting="reduceMotion"
+          label="Reduce motion"
+          description="Stops animations in Copper. It also follows the setting of your system."
         />
       </SettingsSection>
     </SettingsPage>

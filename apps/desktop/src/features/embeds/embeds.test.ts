@@ -4,8 +4,10 @@ import { type EmbedView, noteEmbed } from "@/features/embeds/embed-view";
 import { notePart } from "@/features/embeds/note-part";
 import { buildExportDocument } from "@/reader/export-document";
 
-const mocks = vi.hoisted(() => ({ read: vi.fn() }));
-vi.mock("@/lib/copper", () => ({ copper: { properties: mocks } }));
+const mocks = vi.hoisted(() => ({ read: vi.fn(), tree: vi.fn() }));
+vi.mock("@/lib/copper", () => ({
+  copper: { properties: mocks, files: mocks },
+}));
 
 const NOTE = `# Harbor
 
@@ -71,6 +73,7 @@ describe("embed", () => {
         const file = `${note}.md`;
         return file in files ? file : null;
       },
+      file: async (_from, name) => (name === "Fares.pdf" ? name : undefined),
       open,
       image: async () => undefined,
     });
@@ -99,10 +102,34 @@ describe("embed", () => {
     );
   });
 
+  it("follows a link to a file that is not a note", async () => {
+    files["Harbor.md"] = "See [[Fares.pdf#page=3]]";
+    const dom = embed("Harbor");
+    await vi.waitFor(() => expect(dom.querySelector("a")).not.toBeNull());
+    dom.querySelector("a")?.click();
+    await vi.waitFor(() =>
+      expect(open).toHaveBeenCalledWith("Fares.pdf", "page=3"),
+    );
+  });
+
   it("says when the note is missing", async () => {
     const dom = embed("Nowhere");
     await vi.waitFor(() =>
       expect(dom.textContent).toBe("There is no note named “Nowhere”."),
+    );
+  });
+
+  it("shows a note with a name like that of another file", async () => {
+    mocks.tree.mockResolvedValue({ name: "", path: "", children: [] });
+    files["Node.js.md"] = "## Install\n\nWith a package.\n\n## Use\n\nRun it.";
+    const dom = embed("Node.js#Install");
+    await vi.waitFor(() => expect(dom.textContent).toContain("With a package"));
+    expect(dom.textContent).not.toContain("Run it.");
+    dom.querySelector<HTMLElement>(".note-embed-source")?.click();
+    expect(open).toHaveBeenCalledWith("Node.js.md", "Install");
+    const missing = embed("Vue.js");
+    await vi.waitFor(() =>
+      expect(missing.textContent).toBe("There is no file named “Vue.js”."),
     );
   });
 

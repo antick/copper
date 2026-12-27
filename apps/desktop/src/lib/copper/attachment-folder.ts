@@ -126,35 +126,36 @@ export const folderAfterRename = (folder: string, from: string, to: string) =>
     ? `${to}${folder.slice(from.length)}`
     : folder;
 
+/** Settings that hold the Vault path of a folder, or of a note. */
+const FOLDER_SETTINGS = [
+  "attachmentFolder",
+  "libraryFolder",
+  "templatesFolder",
+  "calendarFolder",
+  "dailyFolder",
+  "dailyTemplate",
+] as const;
+
 /**
  * Follows a renamed folder in the settings for folders. The settings are the
  * same for every Vault, so the old name of a hidden folder stays hidden too:
  * another Vault can still have it.
  */
 export function renameSettingFolders<
-  T extends {
-    attachmentFolder: string;
-    libraryFolder: string;
-    templatesFolder: string;
+  T extends Partial<Record<(typeof FOLDER_SETTINGS)[number], string>> & {
     hiddenFolders?: string[];
   },
 >(settings: T, from: string, to: string): T {
   const renamed = (folder: string) => folderAfterRename(folder, from, to);
   const hidden = settings.hiddenFolders ?? [];
-  const attachmentFolder = renamed(settings.attachmentFolder);
-  const libraryFolder = renamed(settings.libraryFolder);
-  const templatesFolder = renamed(settings.templatesFolder);
   const hiddenFolders = [...new Set([...hidden, ...hidden.map(renamed)])];
-  return attachmentFolder === settings.attachmentFolder &&
-    libraryFolder === settings.libraryFolder &&
-    templatesFolder === settings.templatesFolder &&
-    hiddenFolders.length === hidden.length
+  const changes = Object.fromEntries(
+    FOLDER_SETTINGS.flatMap((name) => {
+      const now = settings[name];
+      return now && renamed(now) !== now ? [[name, renamed(now)]] : [];
+    }),
+  );
+  return !Object.keys(changes).length && hiddenFolders.length === hidden.length
     ? settings
-    : {
-        ...settings,
-        attachmentFolder,
-        libraryFolder,
-        templatesFolder,
-        hiddenFolders,
-      };
+    : { ...settings, ...changes, hiddenFolders };
 }

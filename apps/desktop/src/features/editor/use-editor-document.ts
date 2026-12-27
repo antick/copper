@@ -13,6 +13,11 @@ import {
   readDocumentDraft,
 } from "@/features/editor/document-drafts";
 import { withDocumentWriteLock } from "@/features/editor/document-write-lock";
+import {
+  convertToUtf8,
+  readAs,
+  readKeepingEncoding,
+} from "@/features/editor/file-encoding";
 import { fileKeys } from "@/features/editor/file-keys";
 import { useDocumentSave } from "@/features/editor/use-document-save";
 import { copper } from "@/lib/copper";
@@ -29,6 +34,7 @@ import {
   DOCUMENT_SAVE_DELAY_MS,
   MISSING_DOCUMENT_MESSAGE,
 } from "../../../shared/document-save";
+import type { TextEncodingId } from "../../../shared/text-encoding";
 
 export type DocumentSaveStatus = "saved" | "dirty" | "saving" | "error";
 
@@ -60,7 +66,7 @@ export function useEditorDocument(
   callbacks.current = { onSaveStatus };
   const query = useQuery({
     queryKey: fileKeys.detail(vaultId, path),
-    queryFn: () => copper.files.read(vaultId, path),
+    queryFn: () => readKeepingEncoding(client, vaultId, path),
     refetchOnMount: "always",
   });
 
@@ -281,6 +287,14 @@ export function useEditorDocument(
     changed,
     reload,
     keep,
+    encoding: query.data?.[1].encoding,
+    readAs: async (encoding: TextEncodingId) => {
+      revision.current = (await readAs(client, vaultId, path, encoding))[1];
+    },
+    convertToUtf8: async () => {
+      const done = await convertToUtf8(client, vaultId, path);
+      if (done) revision.current = done[1];
+    },
     discardRecovery,
     scheduleSave,
     draft,

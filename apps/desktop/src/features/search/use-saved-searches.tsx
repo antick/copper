@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { useFileNameDialog } from "@/features/file-tree/file-name-dialog";
 import { reorderProjectIds as reorderIds } from "@/features/tasks/task-project-navigation";
+import { requestApp } from "@/lib/app-requests";
 import type { NoteView } from "@/lib/copper/note-views";
 import {
   MAX_SAVED_SEARCHES,
@@ -9,6 +10,7 @@ import {
   renameSearchProperty,
   type SavedSearch,
 } from "@/lib/copper/saved-searches";
+import { liveListOf } from "../../../shared/live-list";
 
 const describe = (search: SavedSearch) =>
   search.query
@@ -27,7 +29,7 @@ export function savedSearchIdOfNav(nav: string): string | undefined {
     : undefined;
 }
 
-export type SavedSearchAction = "rename" | "delete";
+export type SavedSearchAction = "rename" | "delete" | "to-note";
 
 export interface ViewsRenamed {
   count: number;
@@ -139,6 +141,14 @@ export function useSavedSearches({
     search: SavedSearch,
     onReturnFocus?: () => void,
   ) {
+    if (action === "to-note") {
+      // The note keeps the view in the Vault, so it moves and syncs with it.
+      requestApp("new-note", {
+        title: search.name,
+        contents: `${liveListOf(search)}\n`,
+      });
+      return;
+    }
     if (action === "delete") {
       setSearches((current) => current.filter(({ id }) => id !== search.id));
       setPinned((current) => current.filter((id) => id !== search.id));

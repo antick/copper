@@ -2,7 +2,12 @@
 
 import MarkdownIt from "markdown-it";
 import { mapOutsideInlineCode } from "./markdown-code";
-import { bareDestination, LINK_TARGET, linkTarget } from "./vault-links";
+import {
+  bareDestination,
+  LINK_TARGET,
+  linkedPath,
+  linkTarget,
+} from "./vault-links";
 
 const WIKI_LINK = /\[\[([^[\]\n]+)\]\]/g;
 
@@ -63,13 +68,7 @@ function changePaths(text: string, change: LinkChanges["path"]): string {
     if (/^([a-z][a-z\d+.-]*:|[#/])/i.test(target)) return whole;
     const cut = target.search(/[?#]/);
     const encoded = cut < 0 ? target : target.slice(0, cut);
-    let decoded = encoded;
-    try {
-      decoded = decodeURIComponent(encoded);
-    } catch {
-      // A stray percent sign is part of the name.
-    }
-    const next = change(decoded);
+    const next = change(linkedPath(encoded));
     if (next === null) return whole;
     return `${open}${linkTarget(next)}${cut < 0 ? "" : target.slice(cut)}`;
   });

@@ -13,37 +13,52 @@ export function confirmBeforeUnload(window: BrowserWindow) {
   });
 }
 
+/** What can still be at work in a window, by the channel that says so. */
+const WORK = ["focus:saving", "recording:active"] as const;
+
 // Electron cannot await a promise inside will-prevent-unload. Pause the original
-// request first, then retry it through the normal unload checks after the queue drains.
+// request first, then retry it through the normal unload checks after the work ends.
 export function deferCloseWhileSaving(window: BrowserWindow) {
   const contents = window.webContents;
-  let saving = false;
+  const busy = new Set<(typeof WORK)[number]>();
   let deferred: "close" | "quit" | undefined;
 
   function settled() {
-    saving = false;
     const action = deferred;
     deferred = undefined;
     if (window.isDestroyed()) return;
     if (action === "quit") app.quit();
     else if (action === "close") window.close();
   }
-
-  contents.ipc.on("focus:saving", (event, pending: unknown) => {
-    if (event.senderFrame !== contents.mainFrame) return;
-    if (pending === true) saving = true;
-    else if (pending === false) settled();
-  });
-  contents.on("render-process-gone", settled);
-  contents.on("did-navigate", settled);
-  window.on("close", (event) => {
-    if (!saving) return;
+  function gone() {
+    busy.clear();
+    settled();
+  }
+  /** Saving ends by itself, but a recording has to be told. */
+  function wait(event: { preventDefault: () => void }) {
     event.preventDefault();
+    if (busy.has("recording:active")) contents.send("recording:finish");
+  }
+
+  for (const channel of WORK)
+    contents.ipc.on(channel, (event, pending: unknown) => {
+      if (event.senderFrame !== contents.mainFrame) return;
+      if (pending === true) busy.add(channel);
+      else if (pending === false) {
+        busy.delete(channel);
+        if (!busy.size) settled();
+      }
+    });
+  contents.on("render-process-gone", gone);
+  contents.on("did-navigate", gone);
+  window.on("close", (event) => {
+    if (!busy.size) return;
+    wait(event);
     deferred ??= "close";
   });
   function beforeQuit(event: Electron.Event) {
-    if (!saving) return;
-    event.preventDefault();
+    if (!busy.size) return;
+    wait(event);
     deferred = "quit";
   }
   app.on("before-quit", beforeQuit);

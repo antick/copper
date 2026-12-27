@@ -39,7 +39,7 @@ function GalleryHarness() {
 }
 
 describe("theme picker", () => {
-  it("renders accessible mode and seven-theme radio groups", () => {
+  it("renders accessible mode and eight-theme radio groups", () => {
     render(<GalleryHarness />);
 
     expect(
@@ -47,7 +47,7 @@ describe("theme picker", () => {
     ).toBeVisible();
     expect(screen.getByRole("group", { name: "Light themes" })).toBeVisible();
     expect(screen.getByRole("group", { name: "Dark themes" })).toBeVisible();
-    expect(screen.getAllByRole("radio")).toHaveLength(17);
+    expect(screen.getAllByRole("radio")).toHaveLength(19);
     expect(screen.getByRole("radio", { name: /Linen/ })).toBeChecked();
     expect(screen.getByRole("radio", { name: /Graphite/ })).toBeChecked();
     expect(screen.getByRole("radio", { name: /Aurora/ })).toBeInTheDocument();

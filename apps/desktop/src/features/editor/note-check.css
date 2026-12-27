@@ -1,0 +1,103 @@
+.copper-note-check {
+  position: absolute;
+  z-index: 12;
+  right: 16px;
+  bottom: 70px;
+  display: flex;
+  width: min(330px, calc(100% - 32px));
+  max-height: min(360px, 60%);
+  flex-direction: column;
+  border: 1px solid var(--border-strong);
+  border-radius: 11px;
+  background: var(--elevated-bg);
+  box-shadow: 0 12px 34px rgba(28, 27, 25, 0.18);
+  font-size: 12.5px;
+}
+.copper-note-check header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 8px 8px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.copper-note-check header strong {
+  margin-inline-end: auto;
+  font-weight: 600;
+}
+.copper-note-check .copper-text-button {
+  flex: none;
+  padding: 3px 6px;
+  font-size: 12px;
+}
+.copper-note-check ul {
+  overflow: auto;
+  margin: 0;
+  padding: 4px 6px;
+  list-style: none;
+}
+.copper-note-check li {
+  display: flex;
+  align-items: start;
+}
+.copper-note-check li > button:first-child {
+  flex: 1;
+  border-radius: 7px;
+  padding: 6px 8px;
+  color: var(--text-primary);
+  font: inherit;
+  line-height: 1.45;
+  text-align: start;
+}
+.copper-note-check li > button:first-child:hover {
+  background: var(--hover-bg);
+}
+.copper-note-check small {
+  display: block;
+  color: var(--text-tertiary);
+  font-size: 11px;
+}
+.copper-cuts > p {
+  margin: 0;
+  padding: 12px 14px;
+  color: var(--text-tertiary);
+}
+.copper-cuts li {
+  padding: 6px 8px;
+}
+.copper-cuts li + li {
+  border-top: 1px solid var(--border-subtle);
+}
+.copper-cuts li p {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 2px 0 4px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+}
+.copper-cuts li .copper-text-button {
+  margin-inline-end: 10px;
+  padding: 0;
+}
+.copper-check-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 6px 8px 0;
+}
+.copper-check-tabs button {
+  border-radius: 6px;
+  padding: 3px 9px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.copper-check-tabs button[aria-pressed="true"] {
+  background: var(--accent-muted);
+  color: var(--accent);
+}
+.copper-check-facts {
+  margin: 0;
+  padding: 6px 14px 0;
+  color: var(--text-tertiary);
+  font-size: 11.5px;
+}

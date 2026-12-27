@@ -1,16 +1,27 @@
 import type { FileTreeNode } from "@/features/file-tree/types";
 import { copperInvoke } from "@/lib/copper/invoke";
+import type { NoteVersion } from "../../../shared/note-version";
 import {
   MAX_PASTED_IMAGE_BYTES,
   PASTED_IMAGE_TOO_LARGE,
 } from "../../../shared/pasted-image";
+import type { TextEncodingId } from "../../../shared/text-encoding";
 import type { UnusedImage } from "../../../shared/unused-image";
+
+export interface FileFacts {
+  size: number;
+  mtimeMs: number;
+  /** Where the file is on this computer. */
+  absolute: string;
+}
 
 export interface DiskRevision {
   path: string;
   size: number;
   mtimeNs: number;
   hash: string;
+  /** Set when the file is not UTF-8. It is shown, but not edited. */
+  encoding?: TextEncodingId;
 }
 
 export function tree(vaultId: string): Promise<FileTreeNode> {
@@ -20,11 +31,37 @@ export function tree(vaultId: string): Promise<FileTreeNode> {
 export function read(
   vaultId: string,
   path: string,
+  encoding?: TextEncodingId,
 ): Promise<[string, DiskRevision]> {
   return copperInvoke<[string, DiskRevision]>("read_file", {
     vaultId,
     path,
+    ...(encoding ? { encoding } : {}),
   });
+}
+
+/** Writes a file in another encoding again as UTF-8. */
+export function convertToUtf8(
+  vaultId: string,
+  path: string,
+  encoding: TextEncodingId,
+  expectedHash: string,
+): Promise<DiskRevision> {
+  return copperInvoke<DiskRevision>("convert_to_utf8", {
+    vaultId,
+    path,
+    encoding,
+    expectedHash,
+  });
+}
+
+/** Earlier texts that Copper kept on this computer, newest first. */
+export function versions(vaultId: string, path: string) {
+  return copperInvoke<NoteVersion[]>("list_note_versions", { vaultId, path });
+}
+
+export function versionText(vaultId: string, path: string, version: number) {
+  return copperInvoke<string>("note_version_text", { vaultId, path, version });
 }
 
 export interface BinaryFileMetadata {
@@ -108,7 +145,8 @@ export function rename(
   vaultId: string,
   from: string,
   to: string,
-  options?: { review: string } | { undo: string },
+  /** `after` is the undo of an earlier move that belongs to the same action. */
+  options?: { review: string; after?: string } | { undo: string },
 ): Promise<RenameResult> {
   return copperInvoke<RenameResult>("rename_path", {
     vaultId,
@@ -128,6 +166,38 @@ export function restore(vaultId: string, path: string): Promise<string> {
 
 export function trash(vaultId: string, path: string): Promise<void> {
   return copperInvoke<void>("trash_path", { vaultId, path });
+}
+
+/** Comments, phrase versions and cuts of all notes of the Vault. */
+export function loadMarks(
+  vaultId: string,
+): Promise<{ path: string; marks: unknown; damaged?: true }[]> {
+  return copperInvoke("load_note_marks", { vaultId });
+}
+
+export function saveMarks(
+  vaultId: string,
+  path: string,
+  marks: string,
+): Promise<void> {
+  return copperInvoke<void>("save_note_marks", { vaultId, path, marks });
+}
+
+/** Copies a file beside itself and returns the new Vault path. */
+export function duplicate(vaultId: string, path: string): Promise<string> {
+  return copperInvoke<string>("duplicate_file", { vaultId, path });
+}
+
+export function facts(vaultId: string, path: string): Promise<FileFacts> {
+  return copperInvoke<FileFacts>("file_facts", { vaultId, path });
+}
+
+export function showInFolder(vaultId: string, path: string): Promise<void> {
+  return copperInvoke<void>("show_in_folder", { vaultId, path });
+}
+
+export function openInApp(vaultId: string, path: string): Promise<void> {
+  return copperInvoke<void>("open_in_app", { vaultId, path });
 }
 
 export function importAttachment(
@@ -201,3 +271,41 @@ export function trashUnusedImages(vaultId: string, paths: string[]) {
     { vaultId, paths },
   );
 }
+
+/** Asks for a place and saves a Word document or a book there. */
+export const exportFile = (
+  format: "docx" | "epub",
+  name: string,
+  /** Base64. */
+  data: string,
+) => copperInvoke<"saved" | "canceled">("export_file", { format, name, data });
+
+/** Asks for a folder and saves a website in a new folder inside it. */
+export const exportSite = (
+  name: string,
+  pages: { path: string; html: string }[],
+) => copperInvoke<string | null>("export_site", { name, pages });
+
+/** Saves the first sound of a recording as an attachment. Returns its Vault path. */
+export const startRecording = (
+  vaultId: string,
+  attachmentFolder: string,
+  name: string,
+  data: string,
+) =>
+  copperInvoke<string>("start_recording", {
+    vaultId,
+    attachmentFolder,
+    name,
+    data,
+  });
+
+export const appendRecording = (vaultId: string, path: string, data: string) =>
+  copperInvoke<null>("append_recording", { vaultId, path, data });
+/** Ends a recording. Without `keep`, its file is removed. */
+export const endRecording = (vaultId: string, path: string, keep: boolean) =>
+  copperInvoke<null>("end_recording", { vaultId, path, keep });
+
+/** Keeps the note in the recent notes of the Dock and the taskbar. */
+export const noteOpened = (vaultId: string, path: string) =>
+  copperInvoke<null>("note_opened", { vaultId, path });

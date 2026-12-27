@@ -72,7 +72,11 @@ describe("passages", () => {
     });
   });
   it("finds words on boards when one card has them all", async () => {
-    expect(await paths("call hotel")).toEqual(["Trip.md", "Plan.canvas"]);
+    expect(await paths("call hotel")).toEqual(["Plan.canvas"]);
+    expect(await paths("call hotel", { any: true })).toEqual([
+      "Trip.md",
+      "Plan.canvas",
+    ]);
     expect(await paths("call day")).not.toContain("Plan.canvas");
   });
   it.each([{}, { matchCase: true }])(

@@ -46,7 +46,19 @@
 }
 
 .cm-copper-dim {
-  opacity: 0.38;
+  opacity: 0.5;
+}
+.cm-copper-dim-1 {
+  opacity: 0.4;
+}
+.cm-copper-dim-2 {
+  opacity: 0.31;
+}
+.cm-copper-dim-3 {
+  opacity: 0.23;
+}
+.cm-copper-dim-4 {
+  opacity: 0.16;
 }
 
 @media (prefers-contrast: more) {
@@ -578,4 +590,101 @@ button.copper-source-reference {
   max-height: min(400px, var(--radix-popover-content-available-height));
   overflow: auto;
   z-index: 80;
+}
+
+/* Private mode: names and text outside the editor are out of sight too. */
+[data-private]
+:is(
+  .copper-note-body,
+  .copper-note-thumbnail,
+  .copper-tree-name,
+  .copper-nav-label,
+  .copper-link-preview,
+  .copper-title-heading,
+  .copper-pane-properties,
+  .copper-side-preview,
+  .copper-margin-notes,
+  .copper-match-preview,
+  .copper-file-peek,
+  .copper-search-page article > *,
+  .copper-passage,
+  .copper-passage-note,
+  .copper-note-check li,
+  .copper-combined > nav li span,
+  .copper-combined-page h2
+) {
+  filter: blur(5px);
+}
+[data-private]
+  :is(
+    .copper-search-page article > *,
+    .copper-passage,
+    .copper-passage-note,
+    .copper-note-check li,
+    .copper-combined > nav li span,
+    .copper-combined-page h2
+  ):hover {
+  filter: none;
+}
+[data-private]
+  :is(.copper-note-row, .copper-tree-row):is(:hover, :focus-visible)
+  :is(.copper-note-body, .copper-tree-name) {
+  filter: none;
+}
+[data-private] .reader article > * {
+  filter: blur(6px);
+}
+[data-private] .reader article > :hover {
+  filter: none;
+}
+
+.copper-clip-known {
+  margin: 12px 0 0;
+  color: var(--warning);
+  font-size: 13px;
+}
+.copper-clip-known .copper-text-button {
+  padding: 0 4px;
+}
+
+.copper-recording {
+  position: absolute;
+  /* A running recording is always in reach. */
+  z-index: 200;
+  bottom: calc(var(--status-height) + 66px);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px 6px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 20px;
+  background: var(--elevated-bg);
+  box-shadow: var(--shadow-card);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  transform: translateX(-50%);
+}
+.copper-recording > svg[data-live] {
+  color: var(--destructive);
+}
+.copper-recording-note {
+  overflow: hidden;
+  max-width: 180px;
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.copper-recording [role="timer"] {
+  min-width: 44px;
+}
+
+.copper-rewrite-length {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.copper-rewrite-length input {
+  width: 90px;
+  accent-color: var(--accent);
 }

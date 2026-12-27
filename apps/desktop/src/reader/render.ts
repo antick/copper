@@ -182,7 +182,16 @@ export function renderDocument(
     if (!paragraph.hasChildNodes()) paragraph.remove();
     quote.className = "callout";
     quote.dataset.tone = head.tone;
-    quote.prepend(title);
+    if (head.fold) {
+      // This works in exported files too, without a script.
+      const details = document.createElement("details");
+      details.open = head.fold === "+";
+      const summary = document.createElement("summary");
+      summary.className = "callout-title";
+      summary.append(...title.childNodes);
+      details.append(summary, ...quote.childNodes);
+      quote.append(details);
+    } else quote.prepend(title);
   }
   // Heading slugs never contain colons. Move only conflicting generated
   // footnotes, keeping existing heading IDs and ordinary local links intact.

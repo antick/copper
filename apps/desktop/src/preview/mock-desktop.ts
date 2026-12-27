@@ -6,6 +6,11 @@ import {
   PREVIEW_ASSISTANT_UNHANDLED,
 } from "@/preview/preview-assistant-service";
 import {
+  PREVIEW_DATA_FILES,
+  PREVIEW_SVG,
+  previewTone,
+} from "@/preview/preview-data-files";
+import {
   dispatchPreviewJournal,
   PREVIEW_JOURNAL_UNHANDLED,
   seedPreviewJournal,
@@ -23,6 +28,7 @@ import {
   PREVIEW_TOOL_UNHANDLED,
 } from "@/preview/preview-vault-tools";
 import { PREVIEW_VAULT_TREE } from "@/preview/preview-vault-tree";
+import { mimeTypeOf } from "../../shared/file-kinds";
 import { parseFocus } from "../../shared/focus";
 import { localDay } from "../../shared/local-day";
 import { readMentions, replaceMentions } from "../../shared/mentions";
@@ -36,6 +42,7 @@ import {
   replaceTodo,
   type TodoChange,
 } from "../../shared/note-todos";
+import { defaultPreferences } from "../../shared/preferences";
 import {
   isArchivedTaskPath,
   isTaskSourcePath,
@@ -188,6 +195,7 @@ const previewFiles = new Map<string, string>([
     "Library/Inbox/sample.md",
     '---\ntype: library-item\nsource: "Library/Inbox/sample.pdf"\nadded: 2026-12-23\n---\n\n# sample\n\n[Open PDF](sample.pdf)\n',
   ],
+  ...PREVIEW_DATA_FILES,
   ["Inbox/copper.md", COPPER_MD],
   ["Inbox/quick-thought.md", QUICK_THOUGHT_MD],
   ["Inbox/daily.md", DAILY_MD],
@@ -254,7 +262,9 @@ Scope issues by project.
   ],
 ]);
 
+window.copperMediaUrl = previewTone;
 const previewBinaryFiles = new Map<string, Uint8Array>([
+  ["Data/badge.svg", new TextEncoder().encode(PREVIEW_SVG)],
   ["Library/Inbox/sample.pdf", new TextEncoder().encode(SAMPLE_PDF)],
   [
     "assets/copper.png",
@@ -302,6 +312,7 @@ let previewSettings = {
   issueIdPrefix: DEFAULT_ISSUE_ID_PREFIX,
   captureShortcut: "",
   captureCopiedText: false,
+  ...defaultPreferences,
 };
 
 let NOTES = [
@@ -508,6 +519,21 @@ function dispatch(cmd: string, args?: Record<string, unknown>): unknown {
     case "remove_indexed_file":
       NOTES = NOTES.filter((item) => item.path !== payload.path);
       return null;
+    case "duplicate_file": {
+      const path = String(payload.path);
+      const copy = path.replace(/(\.[^./]+)$/, " copy$1");
+      previewFiles.set(copy, previewFiles.get(path) ?? "");
+      return copy;
+    }
+    case "file_facts":
+      return {
+        size: 48_200,
+        mtimeMs: Date.UTC(2026, 11, 20),
+        absolute: `/home/demo/${payload.path}`,
+      };
+    case "show_in_folder":
+    case "open_in_app":
+      return null;
     case "vault_tree":
       return PREVIEW_VAULT_TREE;
     case "note_path_by_title":
@@ -695,7 +721,7 @@ function dispatch(cmd: string, args?: Record<string, unknown>): unknown {
       const bytes = previewBinaryFiles.get(path);
       if (!bytes) throw new Error("The image no longer exists");
       return {
-        mimeType: path.endsWith(".pdf") ? "application/pdf" : "image/png",
+        mimeType: mimeTypeOf(path) ?? "image/png",
         size: bytes.length,
       };
     }
@@ -859,6 +885,8 @@ function dispatch(cmd: string, args?: Record<string, unknown>): unknown {
       const note = dispatch("read_file", { path });
       return issue ? { issue, note } : note;
     }
+    case "list_note_versions":
+      return [];
     case "git_history":
       return PREVIEW_VERSIONS;
     case "git_version": {

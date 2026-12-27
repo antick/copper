@@ -7,6 +7,7 @@ import {
   SettingsSection,
   SettingsStatus,
 } from "@/features/settings/settings-controls";
+import { SynonymsSetting } from "@/features/settings/synonyms-setting";
 import { invalidateIndexedViews } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 
@@ -42,6 +43,7 @@ export function SearchSettings() {
       description="Manage Copper’s disposable local search index."
     >
       <SettingsSection title="Current Vault">
+        {vaultId ? <SynonymsSetting vaultId={vaultId} /> : null}
         <SettingsRow
           label="Rebuild search index"
           description="Use this after unusual external changes. Rebuilding never edits or deletes Markdown files."

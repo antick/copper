@@ -1,4 +1,5 @@
 import { copperInvoke } from "@/lib/copper/invoke";
+import type { VaultReport } from "../../../shared/vault-report";
 
 export interface VaultInfo {
   id: string;
@@ -25,3 +26,9 @@ export async function pickAndOpen(): Promise<VaultInfo | null> {
   }
   return openVault(selected);
 }
+
+/** Looks for problems and for settings of another app. Changes nothing. */
+export const check = (vaultId: string) =>
+  copperInvoke<VaultReport>("check_vault", { vaultId });
+export const hasOtherSettings = (vaultId: string) =>
+  copperInvoke<boolean>("has_other_settings", { vaultId });

@@ -5,6 +5,8 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
 import { requestBoardItem } from "@/features/boards/board-item-requests";
 import { requestNoteLine } from "@/features/editor/note-heading-requests";
+import { FilterBuilder } from "@/features/search/filter-builder";
+import { openSearchPage } from "@/features/search/open-search";
 import { PassagePreview } from "@/features/search/passage-preview";
 import {
   PassageResults,
@@ -14,6 +16,7 @@ import { useNoteList, usePassages } from "@/features/search/queries";
 import { SearchResults } from "@/features/search/search-results";
 import type { PassageHit } from "@/lib/copper/search";
 import { isExact, type SearchOptions } from "../../../shared/find-lines";
+import { parseNoteQuery, textClauses } from "../../../shared/note-query";
 import type { Passage } from "../../../shared/passage-search";
 
 const NO_HITS: PassageHit[] = [];
@@ -50,10 +53,22 @@ export function VaultSearchDialog({
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const [options, setOptions] = useState<SearchOptions>({});
+  const [filtering, setFiltering] = useState(false);
+  /** The query that may match with any of its words. */
+  const [anyFor, setAnyFor] = useState<string>();
   const exact = isExact(options);
   const searching = Boolean(query.trim());
   const recent = useNoteList(vaultId, "all", "");
-  const found = usePassages(vaultId, query, options);
+  const any = !exact && anyFor === query;
+  const found = usePassages(
+    vaultId,
+    query,
+    any ? { ...options, any } : options,
+  );
+  const parsed = parseNoteQuery(query);
+  const words = textClauses(parsed).filter(({ not }) => !not);
+  const canLoosen =
+    !exact && !any && words.length > 1 && parsed.groups.length > 1;
   const { rows, expand } = useSearchRows(
     vaultId,
     query,
@@ -82,13 +97,13 @@ export function VaultSearchDialog({
     // A note can match by its name alone.
     else if (
       vaultId &&
-      query.trim() &&
+      words.length &&
       !exact &&
       /\.(md|markdown)$/i.test(path)
     )
       requestNoteLine(vaultId, path, {
         line: 0,
-        raw: query.trim(),
+        raw: words.map(({ value }) => value).join(" "),
         partial: true,
       });
     if (pin) onPin(path);
@@ -224,6 +239,18 @@ export function VaultSearchDialog({
                 </Tooltip>
               ))}
             </fieldset>
+          </div>
+          <div className="copper-vault-search-actions">
+            {exact ? null : (
+              <button
+                className="copper-text-button"
+                type="button"
+                aria-expanded={filtering}
+                onClick={() => setFiltering(!filtering)}
+              >
+                Filters
+              </button>
+            )}
             {current && (
               <button
                 className="copper-text-button"
@@ -235,16 +262,45 @@ export function VaultSearchDialog({
                 Preview
               </button>
             )}
+            {searching && !exact && found.data?.length ? (
+              <button
+                type="button"
+                className="copper-text-button"
+                onClick={() => {
+                  openSearchPage(query.trim());
+                  onOpenChange(false);
+                }}
+              >
+                Read as page
+              </button>
+            ) : null}
             {onSaveSearch && input.trim() && !exact ? (
               <button
                 type="button"
-                className="copper-text-button copper-vault-search-save"
+                className="copper-text-button"
                 onClick={() => onSaveSearch(input.trim())}
               >
                 Save as list
               </button>
             ) : null}
           </div>
+          {filtering && !exact ? (
+            <FilterBuilder
+              vaultId={vaultId}
+              query={input}
+              onQuery={(text) => {
+                setIndex(0);
+                setInput(text);
+              }}
+              matches={searching ? found.data?.length : undefined}
+            />
+          ) : null}
+          {searching && !exact && parsed.unread.length ? (
+            <p className="copper-search-hint" role="status">
+              Searching for {parsed.unread.join(", ")} as text. Copper doesn’t
+              know this filter.
+            </p>
+          ) : null}
           <div
             className="copper-vault-search-results"
             data-peek={peek && !!current}
@@ -256,6 +312,20 @@ export function VaultSearchDialog({
             ) : (searching ? found.isPending : recent.isPending) ? (
               <p className="copper-empty" role="status">
                 Searching…
+              </p>
+            ) : searching && !rows.length && canLoosen ? (
+              <p className="copper-search-hint" role="status">
+                No note has every word.
+                <button
+                  type="button"
+                  className="copper-text-button"
+                  onClick={() => {
+                    setIndex(0);
+                    setAnyFor(query);
+                  }}
+                >
+                  Match any word
+                </button>
               </p>
             ) : searching && rows.length ? (
               <PassageResults

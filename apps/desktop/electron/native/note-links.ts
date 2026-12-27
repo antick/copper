@@ -1,12 +1,16 @@
 import fs from "node:fs";
 import path from "node:path";
+import { kindOfName } from "../../shared/file-kinds";
+import { vaultFileFinder } from "../../shared/find-vault-file";
 import { JOURNAL_DIR } from "../../shared/journal";
-import { changeLinks, fitsWikiLink } from "../../shared/note-links";
+import { wikiNamer } from "../../shared/link-namer";
+import { changeLinks } from "../../shared/note-links";
 import {
   relativePath,
   resolveVaultPath,
   unarchivedPath,
 } from "../../shared/vault-links";
+import { SKIP_DIR_NAMES } from "./constants";
 import { readFile } from "./files/service";
 import { openIndex } from "./index/db";
 import { createLinkResolver } from "./index/indexer";
@@ -17,31 +21,22 @@ export interface IndexedNote {
   title: string;
 }
 
-const stemOf = (notePath: string) => path.posix.parse(notePath).name;
-/** Wiki links leave out `.md` but need any other extension. */
-const withoutMd = (notePath: string) => notePath.replace(/\.md$/i, "");
+type FileFinder = ReturnType<typeof vaultFileFinder>;
 
-/**
- * Names notes in wiki links: the file name when only one note answers to it,
- * and the Vault path otherwise. Null when the name can't stand in a wiki link.
- */
-export function wikiNamer(notes: readonly IndexedNote[]) {
-  const owners = new Map<string, Set<string>>();
-  for (const note of notes)
-    for (const name of [stemOf(note.path), note.title]) {
-      const key = name.toLowerCase();
-      const found = owners.get(key);
-      if (found) found.add(note.path);
-      else owners.set(key, new Set([note.path]));
-    }
-  return (notePath: string, usePath = false): string | null => {
-    const stem = stemOf(notePath);
-    const alone = (owners.get(stem.toLowerCase())?.size ?? 0) <= 1;
-    const name = alone && !usePath ? stem : withoutMd(notePath);
-    return fitsWikiLink(name) ? name : null;
-  };
+/** All files of a Vault that a note can show. */
+function vaultFiles(root: string, folder = ""): string[] {
+  return fs
+    .readdirSync(path.join(root, folder), { withFileTypes: true })
+    .flatMap((entry) => {
+      if (entry.name.startsWith(".") || SKIP_DIR_NAMES.has(entry.name))
+        return [];
+      const relative = path.posix.join(folder, entry.name);
+      if (entry.isDirectory()) return vaultFiles(root, relative);
+      return entry.isFile() ? [relative] : [];
+    });
 }
 
+const stemOf = (notePath: string) => path.posix.parse(notePath).name;
 /** Notes a wiki link can lead to. Journal entries have no names of their own. */
 export function linkableNotes(dbPath: string): IndexedNote[] {
   const db = openIndex(dbPath);
@@ -109,12 +104,43 @@ export function followLinkRename(
   const resolveAfter = createLinkResolver(after);
   const nameOf = wikiNamer(after);
 
+  let finders: { before: FileFinder; after: FileFinder } | undefined;
+  /**
+   * The new name of a file that is not a note, null when it stays, or nothing
+   * when there is no such file.
+   */
+  const file = (source: string, name: string) => {
+    // Several files can share a name, so all of them have to be known.
+    if (!finders) {
+      const files = vaultFiles(root);
+      finders = {
+        before: vaultFileFinder(files),
+        after: vaultFileFinder(files.map(moved)),
+      };
+    }
+    const found = finders.before(source, name);
+    if (!found) return undefined;
+    const { after } = finders;
+    const wanted = moved(found);
+    const last = path.posix.basename(wanted);
+    if (after(moved(source), name) === wanted) return null;
+    return !name.includes("/") && after(moved(source), last) === wanted
+      ? last
+      : wanted;
+  };
   /** The new target of a wiki link, or null when it still leads there. */
-  const wiki = (note: string) => {
+  const wiki = (source: string, note: string) => {
+    if ((kindOfName(note) ?? "markdown") !== "markdown") {
+      const name = file(source, note);
+      // Otherwise it can be a note with a name such as "Node.js".
+      if (name !== undefined) return name;
+    }
     const target = resolveBefore(note);
     if (!target) return null;
     const wanted = moved(target);
-    const written = stemOf(note.replace(/\.md$/i, "") || note).toLowerCase();
+    const written = path.posix
+      .basename(note.replace(/\.(md|markdown)$/i, "") || note)
+      .toLowerCase();
     const renamed =
       stemOf(target) !== stemOf(wanted) &&
       written === stemOf(target).toLowerCase();
@@ -130,12 +156,12 @@ export function followLinkRename(
     for (const link of db
       .prepare("SELECT source_path AS source, target_raw AS target FROM links")
       .iterate() as Iterable<{ source: string; target: string }>)
-      if (!sources.has(link.source) && wiki(link.target) !== null)
+      if (!sources.has(link.source) && wiki(link.source, link.target) !== null)
         sources.add(link.source);
     // The index does not list Markdown links, so read the notes that have any.
     for (const row of db
       .prepare(
-        "SELECT path FROM fts_notes WHERE body LIKE '%](%' OR body LIKE '%]:%'",
+        "SELECT f.path FROM files f JOIN note_texts n ON n.id = f.id WHERE body LIKE '%](%' OR body LIKE '%]:%'",
       )
       .iterate() as Iterable<{ path: string }>)
       sources.add(row.path);
@@ -176,7 +202,7 @@ export function followLinkRename(
       const [contents, revision] = readFile(root, source);
       const next = changeLinks(contents, {
         wiki: (note) => {
-          const name = wiki(note);
+          const name = wiki(source, note);
           return name !== null && typeof name === "object"
             ? { destination: relativePath(home, name.path) }
             : name;

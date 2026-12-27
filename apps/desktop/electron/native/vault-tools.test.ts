@@ -11,12 +11,9 @@ import {
 } from "./index/indexer";
 import { linkMap } from "./link-map";
 import { suggestParagraphs } from "./paragraphs";
-import {
-  renameInFrontmatter,
-  renameProperty,
-  undoPropertyRename,
-} from "./rename-property";
+import { renameInFrontmatter, renameProperty } from "./rename-property";
 import { notesInFolder } from "./search";
+import { undoEdits } from "./undo-edits";
 import { trashUnusedImages, unusedImages } from "./unused-images";
 
 let root: string;
@@ -186,15 +183,13 @@ describe("property names", () => {
     expect(read("A.md")).toBe("---\nstatus: a\n---\n");
     expect(read("B.md")).toContain("stage: b");
     fs.writeFileSync(path.join(root, "C.md"), "changed since");
-    expect(undoPropertyRename(root, result.undo ?? "")).toMatchObject({
+    expect(undoEdits(root, result.undo ?? "")).toMatchObject({
       changed: ["A.md"],
       failed: ["C.md"],
     });
     expect(read("A.md")).toBe(a);
     expect(read("C.md")).toBe("changed since");
-    expect(() => undoPropertyRename(root, result.undo ?? "")).toThrow(
-      "Undo expired",
-    );
+    expect(() => undoEdits(root, result.undo ?? "")).toThrow("Undo expired");
     expect(() => renameProperty(root, db, "tags", "labels")).toThrow("tags");
     expect(() => renameProperty(root, db, "stage", "a: b")).toThrow("colons");
   });

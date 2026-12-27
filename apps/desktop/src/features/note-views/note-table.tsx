@@ -27,8 +27,9 @@ export function NoteTable({
   search: NoteView;
   onOpen: (path: string) => void;
   onPin: (path: string) => void;
-  onSort: (property: string, descending: boolean) => void;
-  onNewNote: () => void;
+  /** Left out where the order is fixed. */
+  onSort?: (property: string, descending: boolean) => void;
+  onNewNote?: () => void;
   fileActions?: NoteFileActions;
 }) {
   const [limit, setLimit] = useState(PAGE);
@@ -58,8 +59,9 @@ export function NoteTable({
                 >
                   <button
                     type="button"
+                    disabled={!onSort}
                     onClick={() =>
-                      onSort(
+                      onSort?.(
                         property,
                         sorted ? !descending : property === "updated",
                       )
@@ -119,13 +121,15 @@ export function NoteTable({
             Show more ({(notes.length - limit).toLocaleString()} left)
           </button>
         ) : null}
-        <button
-          type="button"
-          className="copper-note-view-new"
-          onClick={onNewNote}
-        >
-          <Plus size={14} aria-hidden /> New note
-        </button>
+        {onNewNote ? (
+          <button
+            type="button"
+            className="copper-note-view-new"
+            onClick={onNewNote}
+          >
+            <Plus size={14} aria-hidden /> New note
+          </button>
+        ) : null}
       </div>
     </div>
   );

@@ -18,7 +18,8 @@ const releaseDefines = {
 export default defineConfig({
   main: {
     define: releaseDefines,
-    plugins: [externalizeDepsPlugin()],
+    // rrule has no form that Node loads by name, so it is bundled.
+    plugins: [externalizeDepsPlugin({ exclude: ["rrule"] })],
     build: {
       rollupOptions: {
         input: {

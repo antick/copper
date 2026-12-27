@@ -1,5 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { CaptureSetting } from "@/features/settings/capture-setting";
+import {
+  CalendarSettings,
+  DailyNoteSettings,
+  FloatingSettings,
+} from "@/features/settings/floating-settings";
 import { IssuePrefixSetting } from "@/features/settings/issue-prefix-setting";
 import {
   SettingsPage,
@@ -54,6 +59,9 @@ export function WorkspaceSettings() {
       <SettingsSection title="Tasks">
         <IssuePrefixSetting />
       </SettingsSection>
+      <CalendarSettings />
+      <DailyNoteSettings />
+      <FloatingSettings />
       <p className="copper-settings-footnote">
         Search and Quick Open remain available in either layout. Switching does
         not move or rewrite any files.

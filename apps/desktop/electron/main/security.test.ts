@@ -89,6 +89,30 @@ it("rejects different windows, subframes, navigation, and unknown permissions", 
       requestingUrl: mainFrame.url,
     }),
   ).toBe(true);
+  // Recordings need the microphone, and nothing needs the camera.
+  const media = (mediaType: string, isMainFrame = true) =>
+    permission(contents, "media", "", {
+      isMainFrame,
+      requestingUrl: mainFrame.url,
+      mediaType,
+    });
+  expect(media("audio")).toBe(true);
+  expect(media("video")).toBe(false);
+  expect(media("audio", false)).toBe(false);
+  const ask = (mediaTypes: string[], isMainFrame = true) => {
+    const answer = vi.fn();
+    request.mock.calls[0][0](contents, "media", answer, {
+      isMainFrame,
+      requestingUrl: mainFrame.url,
+      mediaTypes,
+    });
+    return answer.mock.calls[0][0];
+  };
+  expect(ask(["audio"])).toBe(true);
+  expect(ask(["video"])).toBe(false);
+  expect(ask(["audio", "video"])).toBe(false);
+  expect(ask([])).toBe(false);
+  expect(ask(["audio"], false)).toBe(false);
   expect(
     permission(contents, "clipboard-sanitized-write", "", {
       isMainFrame: false,

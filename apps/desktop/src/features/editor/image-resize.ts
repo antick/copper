@@ -1,7 +1,7 @@
 import type { EditorView } from "@codemirror/view";
 import { MIN_IMAGE_WIDTH, withImageWidth } from "../../../shared/image-size";
 
-const PRESETS: { label: string; width: number | undefined }[] = [
+export const PRESETS: { label: string; width: number | undefined }[] = [
   { label: "Auto", width: undefined },
   { label: "Small", width: 200 },
   { label: "Medium", width: 400 },
@@ -11,7 +11,11 @@ const IMAGE_END = /!\[([^\]]*)\]\([^)]+\)$/;
 const EMBED_END = /!\[\[([^\]]*)\]\]$/;
 
 /** Writes a width into the image that ends where the widget stands. */
-function setImageWidth(view: EditorView, dom: HTMLElement, width?: number) {
+export function setImageWidth(
+  view: EditorView,
+  dom: HTMLElement,
+  width?: number,
+) {
   if (view.state.readOnly || !view.dom.contains(dom)) return;
   const end = view.posAtDOM(dom);
   const line = view.state.doc.lineAt(end);
@@ -26,6 +30,20 @@ function setImageWidth(view: EditorView, dom: HTMLElement, width?: number) {
     changes: { from, to: from + match[1].length, insert },
     userEvent: "input.image-size",
   });
+}
+
+/** The Markdown of the image that a widget draws, with its description. */
+export function imageSource(view: EditorView, dom: HTMLElement) {
+  if (!view.dom.contains(dom)) return null;
+  const to = view.posAtDOM(dom);
+  const line = view.state.doc.lineAt(to);
+  const before = line.text.slice(0, to - line.from);
+  const embed = EMBED_END.exec(before);
+  const match = embed ?? IMAGE_END.exec(before);
+  if (!match) return null;
+  const from = line.from + match.index;
+  const text = from + (embed ? 3 : 2);
+  return { from, to, text: { from: text, to: text + match[1].length } };
 }
 
 /** Shows an image at a width, or at its own size without one. */

@@ -6,6 +6,11 @@ import {
 } from "@/features/assistant/queries";
 import { RecapSettings } from "@/features/assistant/recap-settings";
 import {
+  OtherAppsSettings,
+  VaultAiSettings,
+} from "@/features/assistant/vault-ai-settings";
+import { PreferenceSwitch } from "@/features/settings/preference-switch";
+import {
   SettingsButton,
   SettingsPage,
   SettingsRow,
@@ -15,6 +20,7 @@ import {
   SettingsTextField,
 } from "@/features/settings/settings-controls";
 import { SettingsDialog } from "@/features/settings/settings-dialog";
+import { useSettings } from "@/features/settings/settings-provider";
 import { copper } from "@/lib/copper";
 import {
   ASSISTANT_PROVIDERS,
@@ -71,7 +77,9 @@ function Message({ of }: { of: ReturnType<typeof useAction> }) {
 }
 
 export function AssistantSettings() {
+  const vaultId = sessionStorage.getItem("copper:active-vault-id") ?? undefined;
   const query = useAssistantState();
+  const settings = useSettings();
   const state = query.data;
   const action = useAction();
   const provider = assistantProvider(state?.config.provider);
@@ -140,6 +148,19 @@ export function AssistantSettings() {
           </p>
         </div>
       ) : null}
+      {provider ? (
+        <SettingsSection title="Before it is sent">
+          <PreferenceSwitch
+            setting="previewRequests"
+            label="Show each request first"
+            description="You see the exact text and send it yourself. Recaps that run on a schedule are not shown."
+          />
+        </SettingsSection>
+      ) : null}
+      {vaultId && (provider || settings.mcpAccess !== "off") ? (
+        <VaultAiSettings vaultId={vaultId} />
+      ) : null}
+      <OtherAppsSettings vaultId={vaultId} />
       {state?.ready ? <RecapSettings state={state} save={save} /> : null}
     </SettingsPage>
   );

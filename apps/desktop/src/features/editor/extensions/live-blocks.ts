@@ -36,17 +36,22 @@ import { wikiLinkParts } from "../../../../shared/note-links";
 import { IMAGE_FILE } from "../../../../shared/note-syntax";
 
 export interface LiveBlock {
-  kind: "diagram" | "formula" | "contents" | "embed";
+  kind: "diagram" | "formula" | "contents" | "embed" | "query" | "card";
   from: number;
   to: number;
   source: string;
 }
 
-/** Shows the note that a line such as `![[Note]]` names. */
-export const embedLoader = Facet.define<
-  (target: string, resized: () => void) => EmbedView,
-  ((target: string, resized: () => void) => EmbedView) | undefined
->({ combine: (values) => values[0] });
+export type EmbedKind = "embed" | "query" | "card";
+type LoadEmbed = (
+  target: string,
+  resized: () => void,
+  kind: EmbedKind,
+) => EmbedView;
+/** Shows the note that a line such as `![[Note]]` names, or a live list. */
+export const embedLoader = Facet.define<LoadEmbed, LoadEmbed | undefined>({
+  combine: (values) => values[0],
+});
 
 /** Diagrams, formulas and other notes that take whole lines. */
 export function findLiveBlocks(state: EditorState): LiveBlock[] {
@@ -56,14 +61,18 @@ export function findLiveBlocks(state: EditorState): LiveBlock[] {
   const fences = fenceBlocksOf(state);
   for (const { openLine, closeLine } of fences) {
     const open = doc.line(openLine);
+    const language = /^\s*(?:`{3,}|~{3,})\s*(mermaid|query|card)\s*$/i
+      .exec(open.text)?.[1]
+      .toLowerCase();
     if (
       closeLine === null ||
-      !/^\s*(`{3,}|~{3,})\s*mermaid\s*$/i.test(open.text)
+      !language ||
+      (language !== "mermaid" && !state.facet(embedLoader))
     )
       continue;
     const close = doc.line(closeLine);
     blocks.push({
-      kind: "diagram",
+      kind: language === "query" || language === "card" ? language : "diagram",
       from: open.from,
       to: close.to,
       source:
@@ -219,7 +228,9 @@ class BlockWidget extends WidgetType {
       if (event.button !== 0 || dom.hasAttribute("data-editing")) return;
       // Links, the source button and text of another note work as usual.
       if (
-        (event.target as Element).closest(".note-embed a, .note-embed button")
+        (event.target as Element).closest(
+          ".note-embed a, .note-embed button, .copper-drawn-view :is(a, button, input, select, [role='button'], .copper-note-card)",
+        )
       )
         return;
       event.preventDefault();
@@ -266,7 +277,8 @@ class BlockWidget extends WidgetType {
     dom.toggleAttribute("data-editing", this.editing);
     dom.toggleAttribute(
       "data-lines",
-      this.block.kind === "diagram" || this.block.source.includes("\n"),
+      ["diagram", "query", "card"].includes(this.block.kind) ||
+        this.block.source.includes("\n"),
     );
   }
 
@@ -280,14 +292,17 @@ class BlockWidget extends WidgetType {
       drawContents(view, picture, source);
       return;
     }
-    if (kind === "embed") {
+    if (kind === "embed" || kind === "query" || kind === "card") {
       const old = embedded.get(dom);
       if (old?.source === source) return;
-      const next = view.state.facet(embedLoader)?.(source, () =>
-        view.requestMeasure({
-          read: () => heights.set(this.key, dom.offsetHeight),
-          key: dom,
-        }),
+      const next = view.state.facet(embedLoader)?.(
+        source,
+        () =>
+          view.requestMeasure({
+            read: () => heights.set(this.key, dom.offsetHeight),
+            key: dom,
+          }),
+        kind,
       );
       old?.view.destroy();
       if (!next) return;

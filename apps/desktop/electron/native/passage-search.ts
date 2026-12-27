@@ -6,6 +6,7 @@ import {
   lineExcerpt,
   searchExpression,
 } from "../../shared/find-lines";
+import type { NoteQuery } from "../../shared/note-query";
 import {
   ALL_PASSAGES,
   PASSAGES,
@@ -13,17 +14,13 @@ import {
   type PassageOptions,
 } from "../../shared/passage-search";
 import { SEARCH_LIMIT } from "../../shared/search-limit";
-import { searchTerms } from "../../shared/search-terms";
 import { CopperError } from "./errors";
 import type { BoardText } from "./index/board-index";
 import { openIndex } from "./index/db";
+import { matchNotes, type NoteSearchOptions, textUnder } from "./note-search";
 import { scanTexts } from "./scan-texts";
-import {
-  type SearchHit,
-  searchNotes,
-  visibleFolders,
-  visibleNotes,
-} from "./search";
+import { type SearchHit, tagsOf } from "./search";
+import { visibleFolders, visibleNotes } from "./visible-notes";
 
 export interface PassageHit extends SearchHit {
   kind: "note" | "board";
@@ -76,17 +73,8 @@ function notePassages(db: Db, note: NoteRow, found: FoundLines): Passage[] {
   });
 }
 
-const tagsOf = (db: Db, path: string) =>
-  (
-    db
-      .prepare("SELECT DISTINCT tag FROM tags WHERE file_path = ?")
-      .all(path) as {
-      tag: string;
-    }[]
-  ).map(({ tag }) => tag);
-
 const NOTE_COLUMNS = `f.path, f.title, n.body, f.body_line AS bodyLine,
-  f.mtime_ns AS mtimeNs FROM files f JOIN fts_notes n ON n.path = f.path`;
+  f.mtime_ns AS mtimeNs FROM files f JOIN note_texts n ON n.id = f.id`;
 
 function boardRows(
   db: Db,
@@ -127,43 +115,83 @@ function boardHit(
   };
 }
 
-/** Notes and boards with some words, best ones first. */
+/** Whether the filters of a query leave a board in. Its words come later. */
+function boardPasses(query: NoteQuery, board: BoardRow): boolean {
+  return query.groups.every((group) =>
+    group.some((clause) => {
+      if (clause.kind === "text")
+        return (
+          !clause.not ||
+          !foldText(board.texts.map(cardLine).join(" ")).includes(
+            foldText(clause.value),
+          )
+        );
+      const says =
+        clause.kind === "folder"
+          ? foldText(`${board.path}/`).startsWith(
+              foldText(`${clause.value.replace(/^\/|\/$/g, "")}/`),
+            )
+          : clause.kind === "name" &&
+            foldText(board.path).includes(foldText(clause.value));
+      return clause.not ? !says : says;
+    }),
+  );
+}
+
+/** Notes and boards that match a query, best ones first. */
 function searchWords(
   dbPath: string,
   query: string,
-  { archive = false, path }: PassageOptions,
-  hidden: readonly string[],
+  { archive = false, path, any }: PassageOptions,
+  options: NoteSearchOptions,
 ): PassageHit[] {
   const limit = path ? ALL_PASSAGES : PASSAGES;
-  const hits = searchNotes(dbPath, query, archive, hidden).filter(
-    (hit) => !path || hit.path === path,
-  );
-  const terms = searchTerms(query);
+  const { hidden = [] } = options;
   const db = openIndex(dbPath);
   try {
+    const found = matchNotes(db, query, { ...options, archive, any });
+    const { words, headings } = found;
     const read = db.prepare(`SELECT ${NOTE_COLUMNS} WHERE f.path = ?`);
-    const notes = hits.map((hit): PassageHit => {
-      const note = read.get(hit.path) as NoteRow | undefined;
-      const found =
-        note && terms.length
-          ? findTermLines(note.body, terms, limit)
-          : { matches: [], total: 0 };
-      return {
-        ...hit,
+    const notes: PassageHit[] = [];
+    for (const { id, image, ...note } of found.notes) {
+      if (notes.length === SEARCH_LIMIT) break;
+      if (path && note.path !== path) continue;
+      const row = read.get(note.path) as NoteRow | undefined;
+      if (!row) continue;
+      const lines = words.length
+        ? findTermLines(
+            headings.length
+              ? textUnder(db, { id, path: note.path }, headings)
+              : row.body,
+            words,
+            limit,
+          )
+        : { matches: [], total: 0 };
+      const passages = notePassages(db, row, lines);
+      notes.push({
+        ...note,
         kind: "note",
-        passages: note ? notePassages(db, note, found) : [],
-        total: found.total,
-      };
-    });
-    if (!terms.length) return notes;
-    const folded = terms.map(foldText);
+        snippet: passages[0]?.text ?? row.body.slice(0, 140),
+        tags: tagsOf(db, note.path),
+        ...(image ? { image } : {}),
+        passages,
+        total: lines.total,
+      });
+    }
+    if (!words.length) return notes;
+    const has = (text: string) => {
+      const folded = foldText(text);
+      const says = (forms: readonly string[]) =>
+        forms.some((form) => folded.includes(foldText(form)));
+      return any ? words.some(says) : words.every(says);
+    };
     const boards = boardRows(db, archive, hidden, path).flatMap((board) => {
-      const found = board.texts.flatMap((item): Passage[] => {
+      if (!boardPasses(found.query, board)) return [];
+      const cards = board.texts.flatMap((item): Passage[] => {
         const line = cardLine(item);
-        const { matches } = findTermLines(line, terms, 1);
+        const { matches } = findTermLines(line, words, 1);
         // One card has to say all of it.
-        const text = foldText(line);
-        return matches.length && folded.every((term) => text.includes(term))
+        return matches.length && has(line)
           ? [
               {
                 item: item.id,
@@ -173,10 +201,9 @@ function searchWords(
             ]
           : [];
       });
-      const named = folded.every((term) =>
-        foldText(board.title).includes(term),
-      );
-      return found.length || named ? [boardHit(board, found, limit)] : [];
+      return cards.length || has(board.title)
+        ? [boardHit(board, cards, limit)]
+        : [];
     });
     return [...notes, ...boards.slice(0, SEARCH_LIMIT)];
   } finally {
@@ -273,10 +300,10 @@ export async function searchPassages(
   dbPath: string,
   query: string,
   options: PassageOptions = {},
-  hidden: readonly string[] = [],
+  search: NoteSearchOptions = {},
 ): Promise<PassageHit[]> {
   if (!query.trim()) return [];
   return isExact(options)
-    ? searchExact(dbPath, query, options, hidden)
-    : searchWords(dbPath, query, options, hidden);
+    ? searchExact(dbPath, query, options, search.hidden ?? [])
+    : searchWords(dbPath, query, options, search);
 }

@@ -17,6 +17,7 @@ import { brandIconPath } from "./brand";
 import { handleCommand } from "./handlers";
 import { APP_IDENTITY } from "./identity";
 import { resolvePreloadScript } from "./preload-path";
+import { hidesOnClose, releaseHidden } from "./quiet-windows";
 import { isPackagedApp } from "./runtime";
 import { secureWindow } from "./security";
 import { rendererLocation, trustedRendererUrl } from "./security-policy";
@@ -87,18 +88,6 @@ async function copiedText(start: boolean): Promise<string> {
   return text;
 }
 
-function otherWindows(): boolean {
-  return BrowserWindow.getAllWindows().some(
-    (window) => window !== win && !window.isDestroyed(),
-  );
-}
-
-/** A hidden window would keep Copper running after its last real one closed. */
-function releaseIfAlone(): void {
-  if (process.platform === "darwin" || !win || win.isVisible()) return;
-  if (!otherWindows()) win.destroy();
-}
-
 function createWindow(): BrowserWindow {
   const developmentUrl = isPackagedApp()
     ? undefined
@@ -132,6 +121,7 @@ function createWindow(): BrowserWindow {
       devTools: !isPackagedApp(),
     },
   });
+  hidesOnClose(window);
   // Desktops can place the window by its title, so the page must not change it.
   pinWindowTitle(window, TITLE);
   secureWindow(window, location, developmentUrl, true);
@@ -152,7 +142,7 @@ function createWindow(): BrowserWindow {
 
 function hide(): void {
   win?.hide();
-  releaseIfAlone();
+  releaseHidden();
 }
 
 function captureState(): CaptureState {
@@ -243,12 +233,6 @@ export function installCapture(showMain: () => void): void {
   });
   app.on("will-quit", () => {
     if (registered) globalShortcut.unregister(registered);
-  });
-  app.on("browser-window-created", (_event, window) => {
-    // This runs while the window is being made, before `win` is set to it.
-    window.on("closed", () => {
-      if (window !== win) releaseIfAlone();
-    });
   });
   syncCaptureShortcut();
 }

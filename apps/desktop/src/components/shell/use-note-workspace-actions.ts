@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { showNotice } from "@/components/shell/notice";
+import { useFilePlaceActions } from "@/components/shell/use-file-place-actions";
 import { renameAssistantPath } from "@/features/assistant/assistant-store";
 import { createDiagramBoard } from "@/features/boards/create-diagram-board";
 import {
@@ -14,6 +15,9 @@ import {
   emptyDrawing,
   uniqueDrawingPath,
 } from "@/features/boards/drawing-files";
+import { moveDelimiters } from "@/features/data-files/csv-delimiter";
+import { moveFolds } from "@/features/editor/extensions/lasting-folds";
+import { NOTE_MOVED_EVENT, type NoteMoved } from "@/features/editor/note-moved";
 import {
   renamePassages,
   trashWithPassages,
@@ -25,6 +29,7 @@ import {
   restoreLocation,
   SECTION_JUMP,
 } from "@/features/editor/reading-location";
+import { moveRecording } from "@/features/editor/recording";
 import { useFileNameDialog } from "@/features/file-tree/file-name-dialog";
 import {
   childPath,
@@ -37,18 +42,18 @@ import {
   type FileTreeNode,
 } from "@/features/file-tree/types";
 import { journalNotePath } from "@/features/journal/journal-notes";
-import {
-  companionNote,
-  NOTE_RESTORED_EVENT,
-  type NoteRestored,
-} from "@/features/library/companion-note";
+import { companionNote } from "@/features/library/companion-note";
 import { renameSavedPages } from "@/features/library/pdf-last-page";
 import { useSettings } from "@/features/settings/settings-provider";
 import type {
   SessionAction,
   SessionState,
 } from "@/features/tabs/session-reducer";
-import { fillTemplate } from "@/features/templates/template";
+import { formatTemplateDate } from "@/features/templates/template";
+import {
+  fillAsking,
+  TemplateCanceled,
+} from "@/features/templates/template-questions";
 import { refreshAfterRename, vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 import { flushOpenDocuments } from "@/lib/copper/events";
@@ -60,7 +65,13 @@ import {
 } from "@/lib/copper/index-saved";
 import type { SearchHit } from "@/lib/copper/search";
 import { fileName, fileStem } from "@/lib/paths";
+import {
+  dailyNotePath,
+  dayOfNote,
+  neighborDay,
+} from "../../../shared/daily-note";
 import { outlineDiagram } from "../../../shared/diagram";
+import { NOTE_MOVED_CHANNEL } from "../../../shared/note-window";
 import type { WebClipResult } from "../../../shared/web-clip";
 
 const UNCHECKED =
@@ -160,7 +171,7 @@ export function useNoteWorkspaceActions({
     setHistoryIndex(path ? 0 : -1);
   }, []);
 
-  function renameSessionPaths(from: string, to: string) {
+  function renameSessionPaths(from: string, to: string, withMarks = true) {
     const rename = (path: string) =>
       path === from || path.startsWith(`${from}/`)
         ? `${to}${path.slice(from.length)}`
@@ -172,10 +183,13 @@ export function useNoteWorkspaceActions({
     renameAssistantPath(from, to);
     let warning = "";
     if (vaultId) {
+      moveRecording(vaultId, from, to);
+      moveFolds(vaultId, from, to);
+      moveDelimiters(vaultId, from, to);
       updatePreviewPath({ vaultId, from, to });
       renameSavedPages(vaultId, from, to);
       try {
-        warning = renamePassages(vaultId, from, to);
+        if (withMarks) warning = renamePassages(vaultId, from, to);
       } catch {
         warning = "Couldn’t access local annotations. Check device storage.";
       }
@@ -184,17 +198,30 @@ export function useNoteWorkspaceActions({
     return warning;
   }
 
-  const followRestored = useEffectEvent((event: Event) => {
-    const { detail } = event as CustomEvent<NoteRestored>;
+  const followMoved = useEffectEvent((event: Event) => {
+    const { detail } = event as CustomEvent<NoteMoved>;
     if (detail.vaultId !== vaultId) return;
+    // Says that the comments of the note are moved too.
+    event.preventDefault();
     const warning = renameSessionPaths(detail.from, detail.to);
     if (warning) showNotice({ text: warning });
   });
   useEffect(() => {
-    const listener = (event: Event) => followRestored(event);
-    window.addEventListener(NOTE_RESTORED_EVENT, listener);
-    return () => window.removeEventListener(NOTE_RESTORED_EVENT, listener);
+    const listener = (event: Event) => followMoved(event);
+    window.addEventListener(NOTE_MOVED_EVENT, listener);
+    return () => window.removeEventListener(NOTE_MOVED_EVENT, listener);
   }, []);
+  const followNoteWindow = useEffectEvent((moved: NoteMoved) => {
+    if (moved.vaultId === vaultId)
+      renameSessionPaths(moved.from, moved.to, false);
+  });
+  useEffect(
+    () =>
+      window.copperDesktop?.on?.(NOTE_MOVED_CHANNEL, (payload) =>
+        followNoteWindow(payload as NoteMoved),
+      ),
+    [],
+  );
 
   function removeSessionPaths(path: string) {
     if (vaultId) updatePreviewPath({ vaultId, from: path });
@@ -207,6 +234,14 @@ export function useNoteWorkspaceActions({
       return next;
     });
   }
+
+  useFilePlaceActions({
+    vaultId,
+    requestName,
+    onRenamed: renameSessionPaths,
+    onRemoved: removeSessionPaths,
+    onOpen: (path) => openPinned(path),
+  });
 
   async function refreshVaultData() {
     if (vaultId)
@@ -379,9 +414,13 @@ export function useNoteWorkspaceActions({
   }
 
   /** Creates a note called after what the user typed, and opens it. */
-  async function createNamedNote(title: string) {
+  async function createNamedNote(
+    title: string,
+    contents = "",
+    place = nav === "folder" ? folder : "",
+  ) {
     if (!vaultId) return;
-    const targetFolder = nav === "folder" && folder ? `${folder}/` : "";
+    const targetFolder = place ? `${place}/` : "";
     const tree = queryClient.getQueryData<FileTreeNode>(
       vaultKeys.tree(vaultId),
     );
@@ -397,7 +436,9 @@ export function useNoteWorkspaceActions({
       await copper.files.createFile(
         vaultId,
         path,
-        fileStem(path) === title ? "" : `# ${title}\n\n`,
+        fileStem(path) === title || contents.startsWith("---\n")
+          ? contents
+          : `# ${title}\n\n${contents}`,
       );
       await indexSavedFile(vaultId, path);
       await refreshVaultData();
@@ -418,11 +459,77 @@ export function useNoteWorkspaceActions({
     await copper.files.createFile(
       vaultId,
       path,
-      fillTemplate(template, { title: fileStem(path) }),
+      await fillAsking(template, fileStem(path)),
     );
     await indexSavedFile(vaultId, path);
     await refreshVaultData();
     openPinned(path);
+  }
+
+  /** Opens the note of a day, and makes today's note when it is missing. */
+  async function openDailyNote(step: -1 | 0 | 1) {
+    if (!vaultId) return;
+    const pathOf = (day: Date) =>
+      dailyNotePath(
+        settings.dailyFolder,
+        settings.dailyName,
+        day,
+        formatTemplateDate,
+      );
+    const files = new Set([
+      ...collectSupportedFilePaths(
+        queryClient.getQueryData<FileTreeNode>(vaultKeys.tree(vaultId)),
+      ),
+      ...notes.map((note) => note.path),
+    ]);
+    let day = new Date();
+    if (step) {
+      const open = session.activePath?.startsWith(settings.dailyFolder)
+        ? dayOfNote(session.activePath, pathOf)
+        : undefined;
+      const next = neighborDay(open ?? day, step, (at) =>
+        files.has(pathOf(at)),
+      );
+      if (!next) {
+        showNotice({
+          text:
+            step < 0
+              ? "There is no earlier daily note."
+              : "There is no later daily note.",
+        });
+        return;
+      }
+      day = next;
+    }
+    const path = pathOf(day);
+    if (files.has(path)) {
+      openPinned(path);
+      return;
+    }
+    try {
+      const template = settings.dailyTemplate
+        ? await copper.files.read(vaultId, settings.dailyTemplate).then(
+            ([text]) => text,
+            () => {
+              showNotice({
+                text: `The template “${settings.dailyTemplate}” can’t be read, so the note starts empty.`,
+              });
+              return "";
+            },
+          )
+        : "";
+      await copper.files.createFile(
+        vaultId,
+        path,
+        await fillAsking(template, fileStem(path)),
+      );
+      await indexSavedFile(vaultId, path);
+      await refreshVaultData();
+      openPinned(path);
+    } catch (error) {
+      if (!(error instanceof TemplateCanceled))
+        window.alert(operationError("Couldn’t open the daily note", error));
+    }
   }
 
   /** Creates an empty board or sketch in a folder and opens it. */
@@ -521,6 +628,7 @@ export function useNoteWorkspaceActions({
     addPdfToLibrary,
     openClippedPage,
     openLibraryNote,
+    openDailyNote,
     nameDialog,
     renameFileTo,
     moveFile,

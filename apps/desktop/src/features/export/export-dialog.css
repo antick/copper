@@ -1,0 +1,62 @@
+.copper-export {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 20px;
+  font-size: 13px;
+}
+.copper-export-choices {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 16px;
+}
+.copper-export-choices fieldset {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.copper-export-choices legend {
+  margin-bottom: 6px;
+  padding: 0;
+  color: var(--text-secondary);
+}
+.copper-export-choices label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.copper-export-choices input {
+  accent-color: var(--accent);
+}
+.copper-export-look {
+  display: flex;
+  gap: 8px;
+  flex-direction: column;
+  color: var(--text-secondary);
+}
+.copper-export-notes .copper-file-review {
+  max-height: 180px;
+}
+.copper-export-notes label {
+  min-height: 24px;
+}
+.copper-export-preview {
+  height: min(52vh, 460px);
+  overflow: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: #fff;
+}
+.copper-export-preview > div {
+  zoom: 0.72;
+}
+@media (max-width: 640px) {
+  .copper-export {
+    grid-template-columns: 1fr;
+  }
+  .copper-export-preview {
+    height: 220px;
+  }
+}

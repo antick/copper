@@ -9,7 +9,15 @@ import { Decoration, type DecorationSet, EditorView } from "@codemirror/view";
 
 export type QuietDim = "sentence" | "paragraph" | "off";
 
-const dimText = Decoration.mark({ class: "cm-copper-dim" });
+/** Text fades more the further it is from the line being written. */
+const FADES = [2, 5, 9, 14];
+const dimText = Array.from({ length: FADES.length + 1 }, (_, step) =>
+  Decoration.mark({ class: `cm-copper-dim cm-copper-dim-${step}` }),
+);
+const fadeAt = (lines: number) => {
+  const step = FADES.findIndex((most) => lines <= most);
+  return dimText[step < 0 ? FADES.length : step];
+};
 
 /** The sentence around a column of a line, by the text's own language. */
 export function sentenceAt(
@@ -72,11 +80,16 @@ export function dimmed(state: EditorState, dim: QuietDim): DecorationSet {
   for (let number = 1; number <= doc.lines; number += 1) {
     const line = doc.line(number);
     if (line.to < from || line.from > to) {
-      if (line.length) builder.add(line.from, line.to, dimText);
+      if (line.length)
+        builder.add(
+          line.from,
+          line.to,
+          fadeAt(number < first ? first - number : number - last),
+        );
       continue;
     }
-    if (line.from < from) builder.add(line.from, from, dimText);
-    if (line.to > to) builder.add(to, line.to, dimText);
+    if (line.from < from) builder.add(line.from, from, dimText[0]);
+    if (line.to > to) builder.add(to, line.to, dimText[0]);
   }
   return builder.finish();
 }

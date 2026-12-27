@@ -6,6 +6,7 @@ import {
   useEffect,
   useState,
 } from "react";
+import { applyShortcuts } from "@/features/shortcuts/shortcut-store";
 import { copper } from "@/lib/copper";
 import { editorFont } from "@/lib/copper/editor-typography";
 import {
@@ -15,6 +16,11 @@ import {
 } from "@/lib/copper/settings";
 import { type ColorThemeId, DEFAULT_LIGHT_THEME } from "@/lib/copper/themes";
 import { accentVariables } from "../../../shared/accent-color";
+import {
+  type OwnTheme,
+  ownThemeVariables,
+  readOwnThemes,
+} from "../../../shared/own-theme";
 
 export type EffectiveTheme = "light" | "dark";
 
@@ -50,6 +56,28 @@ export function resolveEffectiveColorTheme(
   return effectiveTheme === "dark" ? settings.darkTheme : settings.lightTheme;
 }
 
+let ownVariables: string[] = [];
+/** Puts the colors of a theme that the user made over a built-in one. */
+function applyOwnTheme(root: HTMLElement, theme: OwnTheme | undefined) {
+  for (const name of ownVariables) root.style.removeProperty(name);
+  const values = theme ? ownThemeVariables(theme) : {};
+  ownVariables = Object.keys(values);
+  for (const [name, value] of Object.entries(values))
+    root.style.setProperty(name, value);
+}
+
+/** The own theme that is on in a mode. */
+export const ownThemeOf = (settings: CopperSettings, mode: EffectiveTheme) =>
+  readOwnThemes(settings.ownThemes).find(
+    (theme) =>
+      theme.mode === mode &&
+      theme.id ===
+        (mode === "dark" ? settings.ownDarkTheme : settings.ownLightTheme),
+  );
+
+const between = (value: number, least: number, most: number) =>
+  Math.min(most, Math.max(least, value));
+
 /** Puts the chosen accent over the colors of the theme that is on. */
 function applyAccent(root: HTMLElement, accent: string) {
   for (const name of ACCENT_VARIABLES) root.style.removeProperty(name);
@@ -77,7 +105,22 @@ export function applySettings(
   );
   root.setAttribute("data-theme", effectiveTheme);
   root.setAttribute("data-color-theme", effectiveColorTheme);
-  applyAccent(root, settings.accentColor);
+  const own = ownThemeOf(settings, effectiveTheme);
+  // An accent is made for the background below it, so the old theme goes first.
+  applyOwnTheme(root, undefined);
+  applyAccent(root, own ? "" : settings.accentColor);
+  applyOwnTheme(root, own);
+  if (own) root.setAttribute("data-accent", Object.values(own).join(" "));
+  root.toggleAttribute("data-justify", settings.justifyText);
+  root.toggleAttribute("data-reduce-motion", settings.reduceMotion);
+  root.style.setProperty(
+    "--editor-text-width",
+    settings.textWidth ? `${between(settings.textWidth, 400, 2000)}px` : "none",
+  );
+  root.style.setProperty(
+    "--code-block-font-size",
+    `${between(settings.codeSize, 9, 28)}px`,
+  );
   root.style.setProperty("--editor-font-size", `${settings.fontSize}px`);
   root.style.setProperty(
     "--editor-font-family",
@@ -92,6 +135,15 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     queryKey: ["settings"],
     queryFn: () => copper.settings.load(),
   });
+  const client = useQueryClient();
+  // Only the main window can change settings, and tells the others.
+  useEffect(
+    () =>
+      window.copperDesktop?.on?.("settings:changed", () => {
+        void client.invalidateQueries({ queryKey: ["settings"] });
+      }),
+    [client],
+  );
   // Older app-data files can be missing newer preferences.
   const settings = query.data ? normalizeSettings(query.data) : defaultSettings;
   const [systemDark, setSystemDark] = useState(systemPrefersDark);
@@ -118,6 +170,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     applySettings(settings, systemDark);
   }, [settings, systemDark]);
+  useEffect(() => applyShortcuts(settings.shortcuts), [settings.shortcuts]);
 
   if (query.isPending) {
     return (

@@ -5,6 +5,7 @@ import {
   isPosInFence,
 } from "@/features/editor/extensions/fence-blocks";
 import { wikiLinkParts } from "../../../../shared/note-links";
+import { tagPlaces } from "../../../../shared/tags";
 import {
   bareDestination,
   LINK_DESTINATION,
@@ -13,10 +14,13 @@ import {
 export type EditorLink =
   | { kind: "url"; target: string }
   | { kind: "path"; target: string }
-  | { kind: "wiki"; target: string };
+  | { kind: "wiki"; target: string }
+  | { kind: "tag"; target: string };
 
+/** The text of a link. A picture in it has an address of its own. */
+export const LINK_TEXT = String.raw`(?:!\[[^\]]*\]\((?:${LINK_DESTINATION})(?:\s+"[^"]*")?\)|[^\]])*`;
 const MARKDOWN_LINK = new RegExp(
-  String.raw`(!?)\[([^\]]*)\]\((${LINK_DESTINATION})(?:\s+"[^"]*")?\)`,
+  String.raw`(!?)\[(${LINK_TEXT})\]\((${LINK_DESTINATION})(?:\s+"[^"]*")?\)`,
   "g",
 );
 const WIKI_LINK = /(!?)\[\[([^\]]+)\]\]/g;
@@ -70,6 +74,13 @@ export function linkRangeAt(line: string, column: number): LinkRange | null {
   for (const match of line.matchAll(BARE_URL)) {
     if (inside(match)) return range(match, { kind: "url", target: match[0] });
   }
+  for (const place of tagPlaces(line))
+    if (column >= place.from - 1 && column <= place.to)
+      return {
+        link: { kind: "tag", target: place.tag },
+        from: place.from - 1,
+        to: place.to,
+      };
   return null;
 }
 

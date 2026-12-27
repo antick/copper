@@ -45,7 +45,7 @@ try {
     dialog.showSaveDialog = async () => ({ canceled: false, filePath });
   }, pdf);
   await page.getByLabel("Copy or export").selectOption("Save PDF");
-  await page.getByText(/PDF saved/).waitFor();
+  await page.getByText(/PDF export saved/).waitFor();
   assert.equal(fs.readFileSync(pdf).subarray(0, 4).toString(), "%PDF");
   assert.equal(fs.readFileSync(file, "utf8"), original);
   await page.getByText("Edit", { exact: true }).click();

@@ -1,4 +1,5 @@
 import path from "node:path";
+import { isSketchNote } from "../../../shared/file-kinds";
 import {
   isJournalStorageDirectory,
   isJournalStorageFile,
@@ -11,6 +12,7 @@ import {
 import { toPosix } from "../path";
 
 export function isMarkdownPath(filePath: string): boolean {
+  if (isSketchNote(filePath)) return false;
   const ext = path.extname(filePath).toLowerCase();
   return ext === ".md" || ext === ".markdown";
 }

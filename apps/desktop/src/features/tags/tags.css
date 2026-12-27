@@ -1,0 +1,63 @@
+.copper-tag-section ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.copper-tag-heading {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 4px;
+  text-align: start;
+}
+.copper-tag-heading svg,
+.copper-tag-toggle svg {
+  transition: transform 120ms ease;
+}
+.copper-tag-heading[aria-expanded="true"] svg,
+.copper-tag-toggle[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+.copper-tag-row {
+  display: flex;
+  min-height: 28px;
+  align-items: center;
+  gap: 6px;
+  border-radius: 6px;
+  color: var(--text-tertiary);
+}
+.copper-tag-row:hover {
+  background: var(--hover-bg);
+}
+.copper-tag-row > svg {
+  flex: none;
+}
+.copper-tag-toggle {
+  display: grid;
+  flex: none;
+  place-items: center;
+}
+.copper-tag-name {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-self: stretch;
+  align-items: center;
+  gap: 6px;
+  padding-inline-end: 8px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  text-align: start;
+}
+.copper-tag-name > span:first-child {
+  overflow: hidden;
+  flex: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .copper-tag-heading svg,
+  .copper-tag-toggle svg {
+    transition: none;
+  }
+}

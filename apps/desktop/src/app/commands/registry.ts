@@ -1,3 +1,8 @@
+import { shortcutChanges } from "@/features/shortcuts/shortcut-store";
+import { guessPlatform } from "@/lib/copper/platform";
+import { isMacPlatform } from "@/lib/platform";
+import { keyLabel, keyOfEvent } from "../../../shared/key-names";
+
 export type CommandId =
   | "new-note"
   | "add-pdf-to-library"
@@ -33,6 +38,7 @@ export type CommandId =
   | "toggle-tasks"
   | "open-focus"
   | "toggle-journal"
+  | "toggle-calendar"
   | "new-journal-entry"
   | "new-issue"
   | "new-project"
@@ -47,7 +53,19 @@ export type CommandId =
   | "open-link-map"
   | "note-map"
   | "open-properties"
+  | "random-note"
   | "unused-images"
+  | "keyboard-shortcuts"
+  | "tab-layouts"
+  | "check-vault"
+  | "getting-started"
+  | "record-sound"
+  | "open-note-window"
+  | "float-note"
+  | "daily-note"
+  | "previous-daily-note"
+  | "next-daily-note"
+  | "private-mode"
   | "export-note-pdf"
   | "export-note-html"
   | "open-to-side"
@@ -58,6 +76,10 @@ export type CommandId =
   | "assistant-explain"
   | "assistant-organize"
   | "assistant-links"
+  | "assistant-ask"
+  | "assistant-ideas"
+  | "assistant-draft"
+  | "assistant-edit"
   | "assistant-diagram"
   | "assistant-settings";
 
@@ -175,6 +197,11 @@ export const commandDefinitions: CommandDefinition[] = [
     shortcut: { mac: "", default: "" },
   },
   {
+    id: "toggle-calendar",
+    label: "Toggle Calendar",
+    shortcut: { mac: "⌥⌘C", default: "Ctrl+Alt+C" },
+  },
+  {
     id: "toggle-journal",
     label: "Switch to Journal",
     shortcut: { mac: "⇧⌘J", default: "Ctrl+Shift+J" },
@@ -248,6 +275,66 @@ export const commandDefinitions: CommandDefinition[] = [
     id: "open-properties",
     label: "Open all properties",
     shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "random-note",
+    label: "Open a random note",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "check-vault",
+    label: "Check this Vault…",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "getting-started",
+    label: "Open the getting started note",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "record-sound",
+    label: "Record sound in this note",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "tab-layouts",
+    label: "Tab layouts…",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "open-note-window",
+    label: "Open note in a new window",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "float-note",
+    label: "Float this note over other apps",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "daily-note",
+    label: "Open today's note",
+    shortcut: { mac: "⌥⌘T", default: "Ctrl+Alt+D" },
+  },
+  {
+    id: "previous-daily-note",
+    label: "Previous daily note",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "next-daily-note",
+    label: "Next daily note",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "private-mode",
+    label: "Private mode",
+    shortcut: { mac: "⌥⌘P", default: "Ctrl+Alt+P" },
+  },
+  {
+    id: "keyboard-shortcuts",
+    label: "Keyboard shortcuts",
+    shortcut: { mac: "⇧⌘/", default: "Ctrl+Shift+/" },
   },
   {
     id: "unused-images",
@@ -365,6 +452,26 @@ export const commandDefinitions: CommandDefinition[] = [
     shortcut: { mac: "", default: "" },
   },
   {
+    id: "assistant-ask",
+    label: "Ask your notes",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "assistant-ideas",
+    label: "Think further with AI",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "assistant-draft",
+    label: "Write a draft with AI",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "assistant-edit",
+    label: "Edit this note with AI",
+    shortcut: { mac: "", default: "" },
+  },
+  {
     id: "assistant-settings",
     label: "AI assistant settings",
     shortcut: { mac: "", default: "" },
@@ -388,43 +495,56 @@ export function shortcutLabel(
   definition: CommandDefinition,
   platform?: string,
 ) {
+  const chosen = shortcutChanges()[definition.id];
+  if (chosen !== undefined) return keyLabel(chosen, isMacPlatform(platform));
   return platform === "macos"
     ? definition.shortcut.mac
     : definition.shortcut.default;
 }
 
+/** Keys that commands start with. A command can have more than one. */
+const FIRST_KEYS: Partial<Record<CommandId, readonly string[]>> = {
+  "rename-file": ["F2"],
+  "new-note": ["Mod-n"],
+  "open-vault": ["Mod-o"],
+  "quick-open": ["Mod-p"],
+  "command-palette": ["Mod-k"],
+  "global-search": ["Mod-Shift-f"],
+  save: ["Mod-s"],
+  "close-tab": ["Mod-w"],
+  "toggle-left-sidebar": ["Mod-b"],
+  "toggle-right-sidebar": ["Mod-Shift-b"],
+  "toggle-live-preview": ["Mod-/"],
+  settings: ["Mod-,"],
+  "toggle-tasks": ["Mod-Shift-t"],
+  "toggle-journal": ["Mod-Shift-j"],
+  "toggle-calendar": ["Mod-Alt-c"],
+  // Notes shows its recent tabs before Tab gets here.
+  "next-tab": ["Mod-Shift-]", "Mod-PageDown", "Mod-Tab"],
+  "previous-tab": ["Mod-Shift-[", "Mod-PageUp", "Mod-Shift-Tab"],
+  "open-to-side": ["Mod-\\"],
+  "focus-other-pane": ["Mod-Shift-\\"],
+  "keyboard-shortcuts": ["Mod-Shift-/", "F1"],
+  // macOS shows and hides its Dock with the first one.
+  "daily-note": isMacPlatform(guessPlatform()) ? ["Mod-Alt-t"] : ["Mod-Alt-d"],
+  "private-mode": ["Mod-Alt-p"],
+};
+
+export const firstKeysOf = (id: CommandId): readonly string[] =>
+  FIRST_KEYS[id] ?? [];
+
 export function commandFromKeyboard(
   event: KeyboardEvent,
 ): CommandId | undefined {
-  const key = event.key.toLowerCase();
-  const mod = event.metaKey || event.ctrlKey;
-  if (key === "f2") {
-    return "rename-file";
-  }
-  if (!mod) {
-    return undefined;
-  }
-  if (key === "n") return "new-note";
-  if (key === "o") return "open-vault";
-  if (key === "p" && !event.shiftKey) return "quick-open";
-  if (key === "k") return "command-palette";
-  if (key === "f" && event.shiftKey) return "global-search";
-  if (key === "s") return "save";
-  if (key === "w") return "close-tab";
-  if (key === "b" && event.shiftKey) return "toggle-right-sidebar";
-  if (key === "b") return "toggle-left-sidebar";
-  if (key === "/") return "toggle-live-preview";
-  if (key === ",") return "settings";
-  if (key === "t" && event.shiftKey) return "toggle-tasks";
-  if (key === "j" && event.shiftKey) return "toggle-journal";
-  if (key === "]" && event.shiftKey) return "next-tab";
-  if (key === "[" && event.shiftKey) return "previous-tab";
-  if (key === "pagedown") return "next-tab";
-  if (key === "pageup") return "previous-tab";
-  // Notes shows its recent tabs before this is reached.
-  if (key === "tab" && event.shiftKey) return "previous-tab";
-  if (key === "tab") return "next-tab";
-  if (event.code === "Backslash")
-    return event.shiftKey ? "focus-other-pane" : "open-to-side";
-  return undefined;
+  const pressed = keyOfEvent(event);
+  if (!pressed) return undefined;
+  const changes = shortcutChanges();
+  // A key the user chose wins over one that a command starts with.
+  const chosen = commandDefinitions.find(({ id }) => changes[id] === pressed);
+  return (
+    chosen ??
+    commandDefinitions.find(
+      ({ id }) => !(id in changes) && firstKeysOf(id).includes(pressed),
+    )
+  )?.id;
 }

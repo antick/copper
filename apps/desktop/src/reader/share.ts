@@ -2,6 +2,20 @@ import { downloadBlob } from "../lib/download";
 import { pictureData, withPictureData } from "../lib/picture-data";
 import type { ExportFormat } from "./export-document";
 
+/** Opens long code and callouts for a picture. Returns how to close them. */
+function openAll(article: HTMLElement): () => void {
+  const code = article.querySelectorAll(".reader-long-code:not([data-open])");
+  const callouts = article.querySelectorAll<HTMLDetailsElement>(
+    "details:not([open])",
+  );
+  const show = (open: boolean) => {
+    for (const frame of code) frame.toggleAttribute("data-open", open);
+    for (const callout of callouts) callout.open = open;
+  };
+  show(true);
+  return () => show(false);
+}
+
 export async function share(
   action: string,
   article: HTMLElement,
@@ -71,6 +85,7 @@ export async function share(
     default: {
       const { toBlob } = await import("html-to-image");
       const { missing, restore } = withPictureData(article);
+      const close = openAll(article);
       const blob = await toBlob(article, {
         backgroundColor:
           getComputedStyle(article).getPropertyValue("--editor-bg"),
@@ -81,7 +96,10 @@ export async function share(
           !(n instanceof HTMLElement && n.classList.contains("diagram-tools")),
         pixelRatio: 1,
         skipFonts: true,
-      }).finally(restore);
+      }).finally(() => {
+        close();
+        restore();
+      });
       if (!blob) throw Error("Image export failed");
       if (action === "Image")
         return navigator.clipboard.write([

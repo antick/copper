@@ -3,7 +3,13 @@ import os from "node:os";
 import path from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { VaultAssistant } from "../../shared/vault-assistant";
 import { validateInvocation } from "../../src/lib/copper/command-contract";
+import {
+  excludedBy,
+  readVaultAssistant,
+  writeVaultAssistant,
+} from "../native/assistant/exclusions";
 import {
   archiveFile,
   createFile,
@@ -146,4 +152,85 @@ it("reports comments and task changes as saved while the index is busy", async (
   });
   other.exec("ROLLBACK");
   other.close();
+});
+
+const protect = (rules: Partial<VaultAssistant>) =>
+  writeVaultAssistant(root, rules);
+const isKept = (note: string) =>
+  excludedBy(root, note, readVaultAssistant(root)) !== undefined;
+
+it("keeps a renamed folder from AI, also after undo and in Archive", async () => {
+  createFile(root, "Work/Private/a.md", "secret");
+  createFile(root, "Work/open.md", "open");
+  protect({
+    folders: ["work/private"],
+    readOnly: ["Work", "Elsewhere"],
+    styleNote: "Work/Private/a.md",
+  });
+  const move = async (from: string, to: string) => {
+    const { review } = (await invoke("preview_rename", { from, to })) as {
+      review: string;
+    };
+    return (await invoke("rename_path", { from, to, review })) as {
+      undo: string;
+    };
+  };
+  await move("Work/Private", "Work/Personal");
+  expect(isKept("Work/Personal/a.md")).toBe(true);
+  const { undo } = await move("Work", "Job");
+  expect(readVaultAssistant(root)).toEqual({
+    folders: ["Job/Personal"],
+    readOnly: ["Job", "Elsewhere"],
+    tags: [],
+    styleNote: "Job/Personal/a.md",
+  });
+  await invoke("rename_path", { from: "Job", to: "Work", undo });
+  expect(isKept("Work/Personal/a.md")).toBe(true);
+  expect(isKept("Work/open.md")).toBe(false);
+  const archived = await invoke("archive_file", { path: "Work/Personal/a.md" });
+  expect(isKept(String(archived))).toBe(true);
+  // It stays in Archive under the old name of the folder.
+  createFile(root, "Work/Personal/b.md", "secret");
+  await move("Work/Personal", "Diary");
+  expect(isKept("Diary/b.md")).toBe(true);
+  expect(isKept(String(archived))).toBe(true);
+});
+
+it("renames nothing when the rules for AI can't be saved", async () => {
+  createFile(root, "Private/a.md", "secret");
+  protect({ folders: ["Private"] });
+  const save = vi.spyOn(fs, "renameSync").mockImplementationOnce(() => {
+    throw new Error("The disk is full");
+  });
+  await expect(
+    invoke("rename_path", { from: "Private", to: "Personal" }),
+  ).rejects.toThrow("The disk is full");
+  save.mockRestore();
+  expect(fs.existsSync(path.join(root, "Private/a.md"))).toBe(true);
+  expect(isKept("Private/a.md")).toBe(true);
+  // A rename that fails leaves the rules as they were.
+  createFile(root, "Taken/b.md", "b");
+  await expect(
+    invoke("rename_path", { from: "Private", to: "Taken" }),
+  ).rejects.toThrow("already exists");
+  expect(readVaultAssistant(root).folders).toEqual(["Private"]);
+});
+
+it("keeps a renamed tag from AI", async () => {
+  createFile(root, "a.md", "#health/teeth");
+  createFile(root, "b.md", "#home");
+  protect({ tags: ["health"] });
+  indexVault(indexPathFor(appState.dataDir, vaultId), root);
+  await invoke("rename_tag", { from: "health/teeth", to: "dentist" });
+  expect(isKept("a.md")).toBe(true);
+  await invoke("rename_tag", { from: "dentist", to: "Smile" });
+  expect(readFile(root, "a.md")[0]).toBe("#Smile");
+  expect(isKept("a.md")).toBe(true);
+  expect(isKept("b.md")).toBe(false);
+  // A rename to a name that is no tag changes no rule.
+  const rules = readVaultAssistant(root);
+  await expect(
+    invoke("rename_tag", { from: "Smile", to: "12" }),
+  ).rejects.toThrow("A tag has");
+  expect(readVaultAssistant(root)).toEqual(rules);
 });

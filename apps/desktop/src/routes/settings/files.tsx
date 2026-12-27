@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useId, useState } from "react";
+import { PreferenceSwitch } from "@/features/settings/preference-switch";
 import {
   SettingsButton,
   SettingsPage,
@@ -32,8 +33,13 @@ export function FilesSettings() {
         <FolderSettingRow
           setting="attachmentFolder"
           label="Attachment folder"
-          description="Relative Vault folder used when files are dropped into the editor."
+          description="Relative Vault folder for files that you drop or paste. {note} stands for the name of the note, and {folder} for its folder. A file that is already there is not saved twice."
           noun="attachment folder"
+        />
+        <PreferenceSwitch
+          setting="smallerPictures"
+          label="Make large pictures smaller"
+          description="Pictures that you paste are saved as WebP, at most 2,400 pixels wide or high, when that makes the file smaller."
         />
       </SettingsSection>
       <SettingsSection title="Library">
@@ -50,6 +56,23 @@ export function FilesSettings() {
           label="Templates folder"
           description="Notes in this folder show in the / menu and in New note from template. They can use {{title}}, {{date}}, {{time}} and {{date:FORMAT}}, such as {{date:D MMMM YYYY}}."
           noun="templates folder"
+        />
+      </SettingsSection>
+      <SettingsSection title="File list">
+        <PreferenceSwitch
+          setting="showEveryFile"
+          label="Show every file"
+          description="Also lists files that only another app can open."
+        />
+        <PreferenceSwitch
+          setting="showExtensions"
+          label="Show file extensions"
+          description="Shows full names, such as plan.md, in the file tree."
+        />
+        <PreferenceSwitch
+          setting="useGitignore"
+          label="Follow .gitignore"
+          description="Leaves files and folders that a .gitignore file names out of the file tree. Search still finds notes in them."
         />
       </SettingsSection>
       <SettingsSection title="Hidden folders">

@@ -2,8 +2,13 @@ import { type BrowserWindow, type IpcMainInvokeEvent, shell } from "electron";
 import { safeExternalUrl } from "../../src/lib/safe-url";
 import { contentSecurityPolicy, trustedRendererUrl } from "./security-policy";
 
+/** Pages of Copper, with the address that each one may have. */
+const trusted = new WeakMap<Electron.WebContents, string>();
 let trustedWindow: BrowserWindow | undefined;
 let trustedLocation = "";
+
+const onlySound = (types: readonly string[] | undefined) =>
+  types?.length === 1 && types[0] === "audio";
 
 /** The window that commands come from. */
 export function mainWindow(): BrowserWindow | undefined {
@@ -35,21 +40,47 @@ export function secureWindow(
     trustedLocation = location;
   }
   const contents = window.webContents;
+  trusted.set(contents, location);
+  const allowed = (
+    sender: Electron.WebContents | null,
+    permission: string,
+    isMainFrame: boolean,
+    url: string,
+    /** Only a microphone is asked for, and no camera. */
+    sound = false,
+  ) => {
+    // Several windows can share one session.
+    const home = sender && trusted.get(sender);
+    return (
+      (permission === "clipboard-sanitized-write" ||
+        (permission === "media" && sound)) &&
+      home !== undefined &&
+      home !== null &&
+      isMainFrame &&
+      trustedRendererUrl(url, home)
+    );
+  };
   contents.session.setPermissionRequestHandler(
     (sender, permission, callback, details) =>
       callback(
-        permission === "clipboard-sanitized-write" &&
-          sender === contents &&
-          details.isMainFrame &&
-          trustedRendererUrl(details.requestingUrl, location),
+        allowed(
+          sender,
+          permission,
+          details.isMainFrame,
+          details.requestingUrl,
+          onlySound((details as { mediaTypes?: string[] }).mediaTypes),
+        ),
       ),
   );
   contents.session.setPermissionCheckHandler(
     (sender, permission, _origin, details) =>
-      permission === "clipboard-sanitized-write" &&
-      sender === contents &&
-      details.isMainFrame &&
-      trustedRendererUrl(details.requestingUrl ?? "", location),
+      allowed(
+        sender,
+        permission,
+        details.isMainFrame,
+        details.requestingUrl ?? "",
+        details.mediaType === "audio",
+      ),
   );
   contents.session.webRequest.onHeadersReceived((details, callback) => {
     callback({

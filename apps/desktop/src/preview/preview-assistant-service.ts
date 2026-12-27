@@ -54,6 +54,11 @@ const ANSWERS: Record<AssistantRequest["task"], string> = {
   diagram:
     '{"nodes":[{"id":"a","text":"Idea","shape":"ellipse"},{"id":"b","text":"Ready?","shape":"diamond"},{"id":"c","text":"Release"}],"edges":[{"from":"a","to":"b"},{"from":"b","to":"c","label":"yes"}]}',
   formula: "total / 4",
+  ask: "The release moves to **Friday** [1]. Sam still needs the notes [2].",
+  ideas:
+    "### Questions\n- Who reads this first? [1]\n\n### Gaps\n- The cost is missing. [1]\n\n### Next steps\n- Ask Sam for the dates.",
+  draft:
+    "Dear Sam,\n\nthe release moves to Friday. The notes are ready [to check].",
   rewrite: "Morning: Alfama. Afternoon: free time. Evening: the river.",
   organize:
     '{"tags":["planning","copper"],"folder":"Projects","steps":["Write the release notes"]}',
@@ -104,6 +109,22 @@ export async function dispatchPreviewAssistant(
       };
     case "assistant_chatgpt":
       return { state: state() };
+    case "assistant_preview": {
+      const request = args as unknown as AssistantRequest;
+      return {
+        provider: "Preview",
+        model: "preview-model",
+        system: "You help with notes in a personal Markdown vault.",
+        prompt: request.sources.map(({ text }) => text).join("\n\n"),
+      };
+    }
+    case "assistant_preview_link":
+      return {
+        provider: "Preview",
+        model: "preview-model",
+        system: "You help with notes in a personal Markdown vault.",
+        prompt: `The text of ${String(args.url)}`,
+      };
     case "assistant_run": {
       const request = args as unknown as AssistantRequest;
       return answer(request.requestId, ANSWERS[request.task]);

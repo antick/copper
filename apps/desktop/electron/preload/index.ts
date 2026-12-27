@@ -1,6 +1,13 @@
 import { contextBridge, ipcRenderer, webFrame, webUtils } from "electron";
 import { ASSISTANT_EVENT_CHANNEL } from "../../shared/assistant";
 import { CAPTURE_SHOW_CHANNEL } from "../../shared/capture";
+import { EXPORT_FLAG } from "../../shared/export-job";
+import {
+  NOTE_MOVED_CHANNEL,
+  type NoteWindowTarget,
+  readNoteWindow,
+} from "../../shared/note-window";
+import { readRunArgument } from "../../shared/run-id";
 import { validateInvocation } from "../../src/lib/copper/command-contract";
 import { safeExternalUrl } from "../../src/lib/safe-url";
 import { UPDATE_EVENT_CHANNEL } from "../../src/lib/updates/config";
@@ -8,9 +15,17 @@ import { RELEASE_UPDATES } from "../../src/lib/updates/release-policy";
 
 export type CopperDesktopApi = {
   setFocusSaving: (pending: boolean) => void;
+  /** A recording that runs is saved before the window closes. */
+  setRecording: (active: boolean) => void;
   packaged: boolean;
   /** This is the small quick capture window. */
   capture: boolean;
+  /** The note that this window shows, when it is not the main window. */
+  note?: NoteWindowTarget;
+  /** The same in all windows until Copper quits. */
+  run: string;
+  /** This page makes an export for the terminal, and nobody sees it. */
+  exports?: boolean;
   updatesSupported: boolean;
   pathForFile: (file: File) => string;
   /** Corrections for a misspelled word, or null when it is fine. */
@@ -25,6 +40,9 @@ const allowedSubscribe = new Set([
   "vault://fs",
   "workspace:open",
   "focus:action",
+  "recording:finish",
+  "settings:changed",
+  NOTE_MOVED_CHANNEL,
   ASSISTANT_EVENT_CHANNEL,
   CAPTURE_SHOW_CHANNEL,
   UPDATE_EVENT_CHANNEL,
@@ -32,6 +50,7 @@ const allowedSubscribe = new Set([
 
 const api: CopperDesktopApi = {
   setFocusSaving: (pending) => ipcRenderer.send("focus:saving", pending),
+  setRecording: (active) => ipcRenderer.send("recording:active", active),
   pathForFile: (file) => webUtils.getPathForFile(file),
   spelling: (word) =>
     typeof word === "string" && webFrame.isWordMisspelled(word)
@@ -43,6 +62,9 @@ const api: CopperDesktopApi = {
   },
   packaged: !process.env.ELECTRON_RENDERER_URL,
   capture: process.argv.includes("--copper-capture"),
+  note: readNoteWindow(process.argv),
+  run: readRunArgument(process.argv),
+  exports: process.argv.includes(EXPORT_FLAG),
   updatesSupported:
     !process.env.ELECTRON_RENDERER_URL &&
     process.platform === "darwin" &&

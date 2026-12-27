@@ -9,6 +9,7 @@ import {
 import { copper } from "@/lib/copper";
 import { messageOf } from "@/lib/message-of";
 import { fileStem } from "@/lib/paths";
+import { kindOfName } from "../../../shared/file-kinds";
 import "./embed.css";
 
 export interface EmbedContext {
@@ -18,6 +19,8 @@ export interface EmbedContext {
   client: QueryClient;
   /** Vault path of a named note. */
   resolve: (note: string) => Promise<string | null | undefined>;
+  /** Vault path of a linked file that is not a note. */
+  file: (from: string, name: string) => Promise<string | undefined>;
   /** Opens a note at a heading or a paragraph. */
   open: (path: string, part: string) => void;
   /** Address of an image that a note shows. */
@@ -44,12 +47,66 @@ const say = (host: HTMLElement, text: string) => {
   host.replaceChildren(line);
 };
 
+/** Shows a file that is not a note. Its module brings the viewers with it. */
+function fileEmbed(
+  name: string,
+  part: string,
+  context: EmbedContext,
+  trail: readonly string[],
+): EmbedView {
+  const dom = document.createElement("div");
+  let inner: EmbedView | undefined;
+  let live = true;
+  void Promise.all([
+    import("@/features/embeds/file-embed"),
+    import("@/features/embeds/react-view"),
+    import("react"),
+  ]).then(
+    ([{ FileEmbed }, { reactView }, { createElement }]) => {
+      if (!live) return;
+      inner = reactView(
+        context.client,
+        createElement(FileEmbed, {
+          vaultId: context.vaultId,
+          from: trail.at(-1) ?? context.path,
+          name,
+          part,
+          note: {
+            find: context.resolve,
+            show: () =>
+              noteEmbed(part ? `${name}#${part}` : name, context, trail, true),
+          },
+          onOpen: (path, page) =>
+            context.open(path, page ? `page=${page}` : ""),
+        }),
+        context.resized,
+      );
+      dom.replaceChildren(inner.dom);
+      context.resized?.();
+    },
+    (cause: unknown) => {
+      if (live) say(dom, messageOf(cause));
+    },
+  );
+  return {
+    dom,
+    destroy() {
+      live = false;
+      inner?.destroy();
+    },
+  };
+}
+
 export function noteEmbed(
   target: string,
   context: EmbedContext,
   trail: readonly string[] = [context.path],
+  /** There is no file with this name, so it is a note such as "Node.js". */
+  isNote = false,
 ): EmbedView {
   const { note, part } = embedTarget(target);
+  const kind = note && !isNote ? kindOfName(note) : undefined;
+  if (kind && kind !== "markdown") return fileEmbed(note, part, context, trail);
   const dom = document.createElement("section");
   dom.className = "note-embed";
   dom.dataset.target = target;

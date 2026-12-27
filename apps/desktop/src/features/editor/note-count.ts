@@ -1,5 +1,5 @@
 import type { EditorView } from "@codemirror/view";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { countWords, readingMinutes } from "../../../shared/count-words";
 import { SELECTION_EVENT } from "./outline-event";
 
@@ -14,7 +14,12 @@ function publish(next: string) {
 const plural = (count: number, one: string) =>
   `${count.toLocaleString()} ${one}${count === 1 ? "" : "s"}`;
 
-export function noteCount(source: string, selected: string): string {
+export function noteCount(
+  source: string,
+  selected: string,
+  cursors = 1,
+): string {
+  if (cursors > 1) return `${cursors} cursors`;
   if (selected.trim())
     return `${plural(countWords(selected), "word")} selected`;
   const words = countWords(source);
@@ -22,14 +27,28 @@ export function noteCount(source: string, selected: string): string {
 }
 
 /** Counts the words of the note that is being written, for the status bar. */
-export function usePublishNoteCount(view: EditorView | null, active: boolean) {
+export function usePublishNoteCount(
+  view: EditorView | null,
+  active: boolean,
+  /** Hears how many words the note has while it is open. */
+  written?: (words: number) => void,
+) {
+  const latest = useRef(written);
+  latest.current = written;
   useEffect(() => {
     if (!view || !active) return;
     let timer = 0;
     const count = () => {
       const { doc, selection } = view.state;
       const { from, to } = selection.main;
-      publish(noteCount(doc.toString(), doc.sliceString(from, to)));
+      latest.current?.(countWords(doc.toString()));
+      publish(
+        noteCount(
+          doc.toString(),
+          doc.sliceString(from, to),
+          selection.ranges.length,
+        ),
+      );
     };
     const later = () => {
       window.clearTimeout(timer);

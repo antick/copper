@@ -1,6 +1,7 @@
 import { Text } from "@codemirror/state";
 import { copper } from "@/lib/copper";
 import { documentDraftKey, readDocumentDraft } from "./document-drafts";
+import { moveMarks } from "./note-marks";
 import { loadPassages, matches, type Passage } from "./passage-notes";
 
 const prefix = "copper:annotations:";
@@ -48,13 +49,14 @@ export function recordAnswer(key: string, row: Passage, replacement: string) {
   else pending.delete(key);
 }
 
-export function annotatedPaths(vaultId: string) {
+/** Notes with something in the page’s own store. Comments by default. */
+export function annotatedPaths(vaultId: string, start = prefix) {
   const paths: string[] = [];
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i);
-    if (!key?.startsWith(prefix)) continue;
+    if (!key?.startsWith(start)) continue;
     try {
-      const [owner, path] = JSON.parse(key.slice(prefix.length));
+      const [owner, path] = JSON.parse(key.slice(start.length));
       if (owner === vaultId && typeof path === "string") paths.push(path);
     } catch {
       /* Ignore unrelated malformed keys. */
@@ -65,6 +67,7 @@ export function annotatedPaths(vaultId: string) {
 
 export async function trashWithPassages(vaultId: string, path: string) {
   await copper.files.trash(vaultId, path);
+  moveMarks(vaultId, path);
   try {
     for (const note of annotatedPaths(vaultId)) {
       if (note !== path && !note.startsWith(`${path}/`)) continue;
@@ -81,6 +84,8 @@ export async function trashWithPassages(vaultId: string, path: string) {
 
 export function renamePassages(vaultId: string, from: string, to: string) {
   if (from === to) return "";
+  // The files in the Vault follow once the page moved its own copy.
+  queueMicrotask(() => moveMarks(vaultId, from, to));
   const paths = annotatedPaths(vaultId);
   const under = (path: string, root: string) =>
     path === root || path.startsWith(`${root}/`);
@@ -148,8 +153,10 @@ export function otherNotes(vaultId: string, current: string) {
     if (path === current) continue;
     const key = passageKey(vaultId, path);
     try {
-      const rows = loadPassages(localStorage.getItem(key));
-      others.push({ path, key, rows });
+      const rows = loadPassages(localStorage.getItem(key)).filter(
+        (row) => !row.versions,
+      );
+      if (rows.length) others.push({ path, key, rows });
     } catch {
       unreadable.push(path);
     }

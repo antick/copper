@@ -5,5 +5,7 @@ export default defineConfig({
     environment: "node",
     include: ["electron/**/*.test.ts"],
     globals: false,
+    // Its files import each other in a way that Node cannot follow.
+    server: { deps: { inline: ["rrule"] } },
   },
 });

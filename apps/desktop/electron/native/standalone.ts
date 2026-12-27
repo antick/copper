@@ -9,6 +9,7 @@ import {
   validateTextBytes,
 } from "./files/classification";
 import { revisionFromPath } from "./files/revision";
+import { keepForm, plainForm } from "./text-form";
 
 const markdown = /\.(md|markdown)$/i;
 export function launchFiles(args: string[], cwd: string) {
@@ -45,7 +46,7 @@ export function readDocument(file: string) {
   const bytes = readBytes(file);
   return {
     name: path.basename(file),
-    text: validateTextBytes(bytes),
+    text: plainForm(validateTextBytes(bytes)),
     hash: revisionFromPath(file, file, bytes).hash,
   };
 }
@@ -61,7 +62,12 @@ export function saveDocument(file: string, hash: string, text: string) {
       throw Error("File changed on disk. Copy your draft before reloading.");
   }
   check();
-  if (readDocument(file).text !== text) atomicWrite(file, text, check);
+  if (readDocument(file).text !== text)
+    atomicWrite(
+      file,
+      keepForm(validateTextBytes(readBytes(file)), text),
+      check,
+    );
   return readDocument(file);
 }
 export function relativeAsset(file: string, ref: string, image: boolean) {

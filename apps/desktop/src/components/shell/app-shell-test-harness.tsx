@@ -116,9 +116,13 @@ vi.mock("@/lib/copper", () => ({
       }),
     },
     vaults: {
+      hasOtherSettings: async () => false,
       list: async () => [{ id: "demo", name: "Demo", path: "/tmp/demo" }],
     },
     files: {
+      noteOpened: async () => null,
+      loadMarks: async () => [],
+      saveMarks: async () => undefined,
       tree: async () => ({
         name: "Demo Vault",
         path: "",

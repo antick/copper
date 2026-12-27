@@ -9,12 +9,14 @@ export function GroupMenu({
   groups,
   change,
   close,
+  newWindow,
   children,
 }: {
   group?: TabGroup;
   groups: TabGroup[];
   change: (next?: TabGroup) => void;
   close?: { tab: () => void; others?: () => void; right?: () => void };
+  newWindow?: () => void;
   children: ReactElement;
 }) {
   const [open, setOpen] = useState(false);
@@ -51,6 +53,14 @@ export function GroupMenu({
                 </ContextMenu.Item>
                 <ContextMenu.Separator className="copper-menu-separator" />
               </>
+            ) : null}
+            {newWindow ? (
+              <ContextMenu.Item
+                className="copper-menu-item"
+                onSelect={newWindow}
+              >
+                Move to a new window
+              </ContextMenu.Item>
             ) : null}
             <ContextMenu.Item
               className="copper-menu-item"

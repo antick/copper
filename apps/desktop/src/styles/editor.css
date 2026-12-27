@@ -14,7 +14,7 @@
 
 /* Center the editor, including its gutters, as one column. */
 .copper-pane-editor .copper-editor-host .cm-editor {
-  max-width: 720px;
+  max-width: var(--editor-text-width, 720px);
   margin-inline: auto;
 }
 
@@ -378,4 +378,20 @@
   flex: 1;
   cursor: move;
   touch-action: none;
+}
+
+/* Reading comfort */
+[data-justify] .copper-editor-host .cm-line:not([class*="code"]),
+[data-justify] .reader article p {
+  hyphens: auto;
+  text-align: justify;
+}
+[data-reduce-motion],
+[data-reduce-motion] *,
+[data-reduce-motion] *::before,
+[data-reduce-motion] *::after {
+  scroll-behavior: auto !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
 }

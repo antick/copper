@@ -429,17 +429,7 @@
 .reader article .contents [data-level="5"] {
   margin-left: 80px;
 }
-.reader .read-zoom {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: grid;
-  place-items: center;
-}
-.reader .read-zoom img {
-  max-height: 95vh;
-  cursor: zoom-out;
-}
+
 .reader[data-focus="true"] {
   position: fixed;
   inset: 0;
@@ -544,7 +534,38 @@
   .reader .reader-section[hidden] {
     display: block !important;
   }
+  /* Nobody can open closed code or a closed callout on paper. */
+  .reader .reader-long-code > pre {
+    overflow: visible !important;
+    max-height: none !important;
+  }
+  .reader details::details-content {
+    content-visibility: visible;
+    block-size: auto;
+  }
   .reader .equation-peek {
     display: none;
   }
+}
+
+.reader-long-code {
+  position: relative;
+}
+.reader-long-code > pre {
+  margin-bottom: 0;
+}
+.reader-long-code:not([data-open]) > pre {
+  overflow: hidden;
+  max-height: 22em;
+  mask-image: linear-gradient(#000 80%, transparent);
+}
+.reader-long-code > button {
+  display: block;
+  margin: 4px auto 0;
+  padding: 4px 12px;
+  color: var(--accent);
+  font: 12px var(--font-ui);
+}
+.reader blockquote.callout summary {
+  cursor: pointer;
 }

@@ -3,23 +3,47 @@ import {
   BookOpen,
   Braces,
   Code2,
+  File,
   FileText,
+  Film,
   Folder,
   FolderOpen,
   Image,
+  type LucideIcon,
+  Music,
   PenTool,
   Waypoints,
 } from "lucide-react";
-import { forwardRef, type HTMLAttributes } from "react";
+import { forwardRef, type HTMLAttributes, type MouseEvent } from "react";
 import { FolderIcon } from "@/features/file-tree/folder-icon";
 import { treeVisibleName } from "@/features/file-tree/tree-visible-name";
-import type { VisibleTreeRow } from "@/features/file-tree/types";
+import type { FileTreeNode, VisibleTreeRow } from "@/features/file-tree/types";
+import { useSettings } from "@/features/settings/settings-provider";
 import type { FolderStyle } from "@/lib/copper/folder-styles";
 import { LEFT_ROW_INSET } from "@/lib/left-pane-layout";
 
 export const TREE_ROW_BASE_INSET = LEFT_ROW_INSET;
 export const TREE_DEPTH_STEP = 12;
 export const TREE_ROW_ICON_SIZE = 14;
+
+const KIND_ICONS: Partial<Record<string, LucideIcon>> = {
+  code: Code2,
+  data: Braces,
+  text: AlignLeft,
+  image: Image,
+  pdf: BookOpen,
+  canvas: Waypoints,
+  sketch: PenTool,
+  audio: Music,
+  video: Film,
+  other: File,
+};
+
+/** Files whose start can be shown beside the tree. */
+const canPeek = ({ kind, fileKind }: FileTreeNode) =>
+  kind === "file" &&
+  fileKind !== undefined &&
+  !["audio", "video", "other"].includes(fileKind);
 
 const ROW_ICON_STYLE = {
   width: TREE_ROW_ICON_SIZE,
@@ -38,6 +62,10 @@ export const FileTreeRow = forwardRef<
     row: VisibleTreeRow;
     selected: boolean;
     focused: boolean;
+    /** Part of a selection of several files. */
+    chosen?: boolean;
+    /** Hears a click first. True when it changed the selection. */
+    onPick?: (event: MouseEvent) => boolean;
     onSelect: () => void;
     onToggle: () => void;
     onPinFile?: () => void;
@@ -51,6 +79,8 @@ export const FileTreeRow = forwardRef<
     row,
     selected,
     focused,
+    chosen,
+    onPick,
     onSelect,
     onToggle,
     onPinFile,
@@ -62,30 +92,15 @@ export const FileTreeRow = forwardRef<
 ) {
   const isFolder = row.node.kind === "directory";
   const hasChildren = isFolder && Boolean(row.node.children?.length);
-  const visibleName = treeVisibleName(
-    row.node.name,
-    row.node.kind,
-    row.node.typeLabel,
-  );
+  const { showExtensions } = useSettings();
+  const visibleName = showExtensions
+    ? row.node.name
+    : treeVisibleName(row.node.name, row.node.kind, row.node.typeLabel);
   const Icon = isFolder
     ? hasChildren && row.expanded
       ? FolderOpen
       : Folder
-    : row.node.fileKind === "code"
-      ? Code2
-      : row.node.fileKind === "data"
-        ? Braces
-        : row.node.fileKind === "text"
-          ? AlignLeft
-          : row.node.fileKind === "image"
-            ? Image
-            : row.node.fileKind === "pdf"
-              ? BookOpen
-              : row.node.fileKind === "canvas"
-                ? Waypoints
-                : row.node.fileKind === "sketch"
-                  ? PenTool
-                  : FileText;
+    : (KIND_ICONS[row.node.fileKind ?? ""] ?? FileText);
 
   return (
     <div
@@ -103,13 +118,16 @@ export const FileTreeRow = forwardRef<
       aria-level={row.depth + 1}
       tabIndex={focused ? 0 : -1}
       className="copper-tree-row"
+      data-file={canPeek(row.node) ? row.node.path : undefined}
       data-selected={selected}
+      data-chosen={chosen || undefined}
       data-focused={focused}
       style={{ paddingLeft: treeRowPadding(row.depth) }}
       onClick={(event) => {
         if (isFolder && event.detail > 1) {
           return;
         }
+        if (onPick?.(event)) return;
         onSelect();
         if (hasChildren) {
           onToggle();
@@ -137,7 +155,7 @@ export const FileTreeRow = forwardRef<
         />
       )}
       <span className="copper-tree-name">{visibleName}</span>
-      {!isFolder && row.node.typeLabel ? (
+      {!isFolder && row.node.typeLabel && !showExtensions ? (
         <span className="copper-tree-type" aria-hidden="true">
           {row.node.typeLabel}
         </span>

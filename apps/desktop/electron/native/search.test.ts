@@ -34,7 +34,7 @@ describe("search", () => {
     expect(searchNotes(db, "token")).toHaveLength(1);
     expect(searchNotes(db, "research")).toHaveLength(1);
     expect(notesInFolder(db, "")).toHaveLength(1);
-    const archivedSearch = searchNotes(db, "Copper", true);
+    const archivedSearch = searchNotes(db, "Copper", { archive: true });
     expect(archivedSearch).toHaveLength(1);
     expect(archivedSearch[0]?.path).toBe("Archive/Projects/old.md");
     const archived = notesInFolder(db, "Archive");

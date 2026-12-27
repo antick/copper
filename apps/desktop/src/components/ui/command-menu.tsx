@@ -14,7 +14,14 @@ import {
   runCommand,
   shortcutLabel,
 } from "@/app/commands/registry";
+import {
+  EDITOR_COMMANDS,
+  requestEditorCommand,
+} from "@/features/editor/editor-commands";
+import { keysOf } from "@/features/shortcuts/shortcut-store";
 import { fileName, fileStem } from "@/lib/paths";
+import { isMacPlatform } from "@/lib/platform";
+import { keyLabel } from "../../../shared/key-names";
 
 export interface PaletteNote {
   path: string;
@@ -86,6 +93,7 @@ export function CommandMenu({
   onClose,
   platform,
   canRenameFile,
+  editorCommands = false,
   unavailableCommands = [],
   first = "commands",
   notes = [],
@@ -97,6 +105,8 @@ export function CommandMenu({
   onClose: () => void;
   platform?: string;
   canRenameFile: boolean;
+  /** A note is open for writing. */
+  editorCommands?: boolean;
   /** Commands that do not apply to the current workspace or file. */
   unavailableCommands?: readonly CommandId[];
   first?: "commands" | "notes";
@@ -181,6 +191,22 @@ export function CommandMenu({
         run: () => runCommand(command.id),
       })),
     };
+    // They are many, so they only show for what someone types.
+    if (needle && editorCommands)
+      commands.items.push(
+        ...best(
+          EDITOR_COMMANDS,
+          needle,
+          (command) => [command.label],
+          COMMAND_LIMIT,
+        ).map(({ id, label, keys }) => ({
+          id,
+          label,
+          hint: keyLabel(keysOf(id, keys)[0] ?? "", isMacPlatform(platform)),
+          icon: <SquareTerminal {...icon} />,
+          run: () => requestEditorCommand(id),
+        })),
+      );
     if (commandsOnly || !onOpenNote) return [commands];
     const titled = needle
       ? best(
@@ -236,6 +262,7 @@ export function CommandMenu({
     platform,
     query,
     unavailableCommands,
+    editorCommands,
   ]);
   const items = groups.flatMap((group) => group.items);
   const selected = Math.min(active, Math.max(0, items.length - 1));

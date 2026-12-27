@@ -1,4 +1,6 @@
-import { app, dialog, shell } from "electron";
+import fs from "node:fs";
+import { app, dialog, shell, type WebContents } from "electron";
+import type { CalendarEvent, EventDraft } from "../../shared/calendar";
 import { localDay } from "../../shared/local-day";
 import type { PropertyScalar } from "../../shared/moved-value";
 import {
@@ -6,26 +8,48 @@ import {
   TODO_PRIORITIES,
   type TodoChange,
 } from "../../shared/note-todos";
+import { calendarFolderOf } from "../../shared/preferences";
+import { isTextEncoding } from "../../shared/text-encoding";
 import type { WebClip } from "../../shared/web-clip";
 import { followRecapFolders } from "../native/assistant/config";
+import {
+  followTagRename,
+  readVaultAssistant,
+  renamingWithRules,
+  writeVaultAssistant,
+} from "../native/assistant/exclusions";
 import { backlinksFor } from "../native/backlinks";
+import {
+  calendarEvents,
+  createEvent,
+  deleteEvent,
+  eventNotes,
+  exportCalendars,
+  importCalendar,
+  updateEvent,
+} from "../native/calendar";
 import { captureNote } from "../native/capture-note";
 import { currencyRates } from "../native/currency-rates";
 import { CopperError } from "../native/errors";
 import { importAttachment, savePastedImage } from "../native/files/attachments";
+import { fileFacts, runsAsProgram } from "../native/files/other-apps";
 import { moveProperty, updateProperties } from "../native/files/properties";
 import {
   archiveFile,
   binaryMetadata,
+  convertToUtf8,
   createFile,
   createFolder,
+  duplicateFile,
   readBinaryFile,
   readFile,
+  readText,
   restoreFile,
   saveFile,
   trashPath,
 } from "../native/files/service";
 import { scanTree } from "../native/files/tree";
+import { moveFloatingNote } from "../native/floating-note";
 import { readFocus, writeFocus } from "../native/focus";
 import {
   GitCommandError,
@@ -63,7 +87,9 @@ import { linkMap } from "../native/link-map";
 import { suggestLinks } from "../native/link-suggestions";
 import { parseFrontmatter } from "../native/markdown/frontmatter";
 import { linkMentions, unlinkedMentions } from "../native/mentions";
+import { loadNoteMarks, saveNoteMarks } from "../native/note-marks";
 import { noteRecords } from "../native/note-records";
+import type { NoteSearchOptions } from "../native/note-search";
 import {
   changeNoteTodo,
   listNoteTodos,
@@ -73,8 +99,13 @@ import {
 import { suggestParagraphs } from "../native/paragraphs";
 import { searchPassages } from "../native/passage-search";
 import { resolveInVault } from "../native/path";
+import {
+  appendRecording,
+  endRecording,
+  startRecording,
+} from "../native/recordings";
 import { previewRename, renameWithLinks, undoRename } from "../native/rename";
-import { renameProperty, undoPropertyRename } from "../native/rename-property";
+import { renameProperty } from "../native/rename-property";
 import { notePathByTitle, notesInFolder, searchNotes } from "../native/search";
 import {
   type CopperSettings,
@@ -84,7 +115,9 @@ import {
   saveSettings,
   type VaultSession,
 } from "../native/settings";
+import { readSettingsFile, settingsFile } from "../native/settings-transfer";
 import { loadSketchLibrary, saveSketchLibrary } from "../native/sketch-library";
+import { readSynonyms, writeSynonyms } from "../native/synonyms";
 import {
   archiveProject,
   createProject,
@@ -114,15 +147,38 @@ import type {
   UpdateProjectInput,
   UpdateProjectWorkflowInput,
 } from "../native/tasks/types";
+import { undoEdits } from "../native/undo-edits";
 import { trashUnusedImages, unusedImages } from "../native/unused-images";
+import { checkVault, hasOtherSettings } from "../native/vault-check";
+import { listTags, renameTag } from "../native/vault-tags";
 import { downloadPage } from "../native/web-fetch";
 import { APP_IDENTITY } from "./identity";
+import {
+  moveRecentNotes,
+  refreshRecentNotes,
+  rememberNote,
+} from "./recent-notes";
 import { mainWindow } from "./security";
 import { addSpellingWord, syncSpellChecker } from "./spelling";
 import { appState } from "./state";
+import { mcpSetup } from "./terminal-command";
+import { moveToTrash } from "./vault-trash";
+import { followVersions, listNoteVersions, noteVersionText } from "./versions";
 import { stopVaultWatcher, watchVault } from "./watch";
 
-function vaultRoot(vaultId: string): string {
+/** The page itself may not read the clipboard. */
+export function editSelection(
+  contents: WebContents | undefined,
+  { action }: Record<string, unknown>,
+): null {
+  if (action === "cut") contents?.cut();
+  else if (action === "copy") contents?.copy();
+  else if (action === "paste-plain") contents?.pasteAndMatchStyle();
+  else contents?.paste();
+  return null;
+}
+
+export function vaultRoot(vaultId: string): string {
   if (!appState.vaults) {
     throw CopperError.notFound("Vault is not open");
   }
@@ -137,18 +193,34 @@ function hiddenFolders(): string[] {
   return loadSettings(appState.configDir).hiddenFolders;
 }
 
+const calendarFolder = () => calendarFolderOf(loadSettings(appState.configDir));
+
 function templatesFolder(): string {
   return loadSettings(appState.configDir).templatesFolder;
 }
 
-async function moveToTrash(absolute: string) {
-  const { default: trash } = await import("trash");
+/** What every search of a Vault leaves out, and the words it knows. */
+const searchOptions = (args: Record<string, unknown>): NoteSearchOptions => ({
+  hidden: hiddenFolders(),
+  synonyms: readSynonyms(vaultRoot(String(args.vaultId))),
+  ...(typeof args.self === "string" ? { self: args.self } : {}),
+});
+
+let moved: (vaultId: string, from: string, to: string) => void = () =>
+  undefined;
+/** Hears of each note or folder that gets another place. */
+export function onMoved(listener: typeof moved): void {
+  moved = listener;
+}
+
+function followOpenNote(vaultId: string, from: string, to: string) {
+  if (from === to) return;
   try {
-    await trash([absolute]);
+    moveFloatingNote(appState.configDir, vaultRoot(vaultId), from, to);
+    moved(vaultId, from, to);
+    moveRecentNotes(vaultId, from, to);
   } catch (error) {
-    throw CopperError.io(
-      `Could not move item to system Trash: ${error instanceof Error ? error.message : String(error)}`,
-    );
+    console.error("Couldn’t follow the open note:", error);
   }
 }
 
@@ -195,15 +267,8 @@ export async function handleCommand(
       if (typeof args.on === "boolean") mainWindow()?.setAlwaysOnTop(args.on);
       return mainWindow()?.isAlwaysOnTop() ?? false;
     }
-    case "edit_selection": {
-      // The page itself may not read the clipboard.
-      const contents = mainWindow()?.webContents;
-      if (args.action === "cut") contents?.cut();
-      else if (args.action === "copy") contents?.copy();
-      else if (args.action === "paste-plain") contents?.pasteAndMatchStyle();
-      else contents?.paste();
-      return null;
-    }
+    case "edit_selection":
+      return editSelection(mainWindow()?.webContents, args);
     case "add_spelling_word": {
       const contents = mainWindow()?.webContents;
       return contents ? addSpellingWord(contents.session, str("word")) : false;
@@ -240,11 +305,36 @@ export async function handleCommand(
       return appState.vaults.grantSelection(result.filePaths[0]);
     }
     case "vault_tree":
-      return scanTree(vaultRoot(str("vaultId")));
+      return scanTree(vaultRoot(str("vaultId")), {
+        everyFile: loadSettings(appState.configDir).showEveryFile,
+        gitignore: loadSettings(appState.configDir).useGitignore,
+      });
     case "resolve_path":
       return resolveInVault(vaultRoot(str("vaultId")), str("path"));
     case "read_file":
-      return readFile(vaultRoot(str("vaultId")), str("path"));
+      return readText(
+        vaultRoot(str("vaultId")),
+        str("path"),
+        isTextEncoding(args.encoding) ? args.encoding : undefined,
+      );
+    case "convert_to_utf8":
+      if (!isTextEncoding(args.encoding))
+        throw CopperError.invalid("Unknown text encoding");
+      return convertToUtf8(
+        vaultRoot(str("vaultId")),
+        str("path"),
+        args.encoding,
+        str("expectedHash"),
+      );
+    case "list_note_versions":
+      return listNoteVersions(str("vaultId"), str("path"));
+    case "note_version_text":
+      return noteVersionText(
+        str("vaultId"),
+        str("path"),
+        Number(args.version),
+        isTextEncoding(args.encoding) ? args.encoding : undefined,
+      );
     case "binary_file_metadata":
       return binaryMetadata(vaultRoot(str("vaultId")), str("path"));
     case "read_binary_file":
@@ -278,13 +368,15 @@ export async function handleCommand(
         str("from"),
         str("to"),
       ] as const;
-      const renamed =
+      const renamed = renamingWithRules(paths[0], str("from"), str("to"), () =>
         typeof args.undo === "string"
           ? undoRename(...paths, args.undo)
           : renameWithLinks(
               ...paths,
               typeof args.review === "string" ? args.review : undefined,
-            );
+              typeof args.after === "string" ? args.after : undefined,
+            ),
+      );
       try {
         followRecapFolders(
           appState.configDir,
@@ -296,14 +388,44 @@ export async function handleCommand(
         // The rename worked. Settings still show the folder a recap uses.
         console.error("Couldn’t update the recap folders:", error);
       }
+      followVersions(str("vaultId"), str("from"), renamed.path);
+      followOpenNote(str("vaultId"), str("from"), renamed.path);
       return renamed;
     }
     case "archive_file":
-      return archiveFile(vaultRoot(str("vaultId")), str("path"));
-    case "restore_file":
-      return restoreFile(vaultRoot(str("vaultId")), str("path"));
+    case "restore_file": {
+      const move = command === "archive_file" ? archiveFile : restoreFile;
+      const moved = move(vaultRoot(str("vaultId")), str("path"));
+      followVersions(str("vaultId"), str("path"), moved);
+      followOpenNote(str("vaultId"), str("path"), moved);
+      return moved;
+    }
     case "trash_path": {
-      await trashPath(vaultRoot(str("vaultId")), str("path"), moveToTrash);
+      const root = vaultRoot(str("vaultId"));
+      await trashPath(root, str("path"), moveToTrash(root));
+      refreshRecentNotes();
+      return null;
+    }
+    case "duplicate_file":
+      return duplicateFile(vaultRoot(str("vaultId")), str("path"));
+    case "file_facts":
+      return fileFacts(vaultRoot(str("vaultId")), str("path"));
+    case "show_in_folder":
+      shell.showItemInFolder(
+        resolveInVault(vaultRoot(str("vaultId")), str("path")),
+      );
+      return null;
+    case "open_in_app": {
+      const absolute = resolveInVault(vaultRoot(str("vaultId")), str("path"));
+      // A shared Vault can hold a program that looks like a document.
+      if (runsAsProgram(absolute)) {
+        shell.showItemInFolder(absolute);
+        throw CopperError.invalid(
+          "Copper does not start programs. The file is shown in its folder.",
+        );
+      }
+      const problem = await shell.openPath(absolute);
+      if (problem) throw CopperError.io(problem);
       return null;
     }
     case "import_attachment": {
@@ -409,12 +531,10 @@ export async function handleCommand(
       removeIndexedPath(dbPath(str("vaultId")), str("path"));
       return null;
     case "search_vault":
-      return searchNotes(
-        dbPath(str("vaultId")),
-        str("query"),
-        str("folder") === "Archive",
-        hiddenFolders(),
-      );
+      return searchNotes(dbPath(str("vaultId")), str("query"), {
+        ...searchOptions(args),
+        archive: str("folder") === "Archive",
+      });
     case "search_passages":
       return searchPassages(
         dbPath(str("vaultId")),
@@ -424,9 +544,29 @@ export async function handleCommand(
           wholeWord: args.wholeWord === true,
           pattern: args.pattern === true,
           path: str("path"),
+          any: args.any === true,
         },
-        hiddenFolders(),
+        searchOptions(args),
       );
+    case "load_vault_assistant":
+      return readVaultAssistant(vaultRoot(str("vaultId")));
+    case "save_vault_assistant":
+      return writeVaultAssistant(vaultRoot(str("vaultId")), args.rules);
+    case "load_note_marks":
+      return loadNoteMarks(vaultRoot(str("vaultId")));
+    case "save_note_marks":
+      saveNoteMarks(vaultRoot(str("vaultId")), str("path"), str("marks"));
+      return null;
+    case "mcp_setup":
+      return mcpSetup(
+        typeof args.vaultId === "string"
+          ? appState.vaults?.get(args.vaultId).path
+          : undefined,
+      );
+    case "load_synonyms":
+      return readSynonyms(vaultRoot(str("vaultId")));
+    case "save_synonyms":
+      return writeSynonyms(vaultRoot(str("vaultId")), args.groups);
     case "suggest_links":
       return suggestLinks(
         dbPath(str("vaultId")),
@@ -454,7 +594,22 @@ export async function handleCommand(
       const result =
         command === "rename_property"
           ? renameProperty(root, index, str("from"), str("to"), hiddenFolders())
-          : undoPropertyRename(root, str("token"));
+          : { taken: [], ...undoEdits(root, str("token")) };
+      indexSavedFiles(index, root, result.changed);
+      return result;
+    }
+    case "list_tags":
+      return listTags(dbPath(str("vaultId")), hiddenFolders());
+    case "rename_tag":
+    case "undo_tag_rename": {
+      const root = vaultRoot(str("vaultId"));
+      const index = dbPath(str("vaultId"));
+      if (command === "rename_tag")
+        followTagRename(root, str("from"), str("to"));
+      const result =
+        command === "rename_tag"
+          ? renameTag(root, index, str("from"), str("to"), hiddenFolders())
+          : undoEdits(root, str("token"));
       indexSavedFiles(index, root, result.changed);
       return result;
     }
@@ -469,10 +624,14 @@ export async function handleCommand(
       return trashUnusedImages(
         vaultRoot(str("vaultId")),
         args.paths as string[],
-        moveToTrash,
+        moveToTrash(vaultRoot(str("vaultId"))),
       );
     case "list_note_records":
-      return noteRecords(dbPath(str("vaultId")), str("query"), hiddenFolders());
+      return noteRecords(
+        dbPath(str("vaultId")),
+        str("query"),
+        searchOptions(args),
+      );
     case "note_path_by_title":
       vaultRoot(str("vaultId"));
       return notePathByTitle(dbPath(str("vaultId")), str("title"));
@@ -538,6 +697,65 @@ export async function handleCommand(
       indexSavedFile(dbPath(str("vaultId")), root, str("path"));
       return saved;
     }
+    case "calendar_events": {
+      const root = vaultRoot(str("vaultId"));
+      return {
+        ...calendarEvents(root, calendarFolder(), str("from"), str("to")),
+        notes: eventNotes(dbPath(str("vaultId"))),
+      };
+    }
+    case "create_calendar_event":
+      return createEvent(
+        vaultRoot(str("vaultId")),
+        calendarFolder(),
+        args.event as EventDraft,
+        typeof args.file === "string" ? args.file : undefined,
+      );
+    case "update_calendar_event":
+      updateEvent(
+        vaultRoot(str("vaultId")),
+        calendarFolder(),
+        args.before as CalendarEvent,
+        args.event as EventDraft,
+        args.only === true,
+      );
+      return null;
+    case "delete_calendar_event":
+      deleteEvent(
+        vaultRoot(str("vaultId")),
+        calendarFolder(),
+        {
+          file: str("path"),
+          uid: str("uid"),
+          occurrence:
+            typeof args.occurrence === "string" ? args.occurrence : null,
+        },
+        args.only === true,
+      );
+      return null;
+    case "import_calendar": {
+      const root = vaultRoot(str("vaultId"));
+      const picked = await dialog.showOpenDialog({
+        title: "Import a calendar",
+        properties: ["openFile"],
+        filters: [{ name: "Calendar", extensions: ["ics"] }],
+      });
+      const source = picked.filePaths[0];
+      return picked.canceled || !source
+        ? null
+        : importCalendar(root, calendarFolder(), source);
+    }
+    case "export_calendars": {
+      const text = exportCalendars(vaultRoot(str("vaultId")), calendarFolder());
+      const { filePath } = await dialog.showSaveDialog({
+        title: "Export the calendar",
+        defaultPath: "Calendar.ics",
+        filters: [{ name: "Calendar", extensions: ["ics"] }],
+      });
+      if (!filePath) return false;
+      fs.writeFileSync(filePath, text);
+      return true;
+    }
     case "note_todo_to_issue": {
       const root = vaultRoot(str("vaultId"));
       const db = dbPath(str("vaultId"));
@@ -550,12 +768,68 @@ export async function handleCommand(
       indexSavedFile(db, root, str("path"));
       return result;
     }
+    case "check_vault":
+      return checkVault(vaultRoot(str("vaultId")));
+    case "has_other_settings":
+      return hasOtherSettings(vaultRoot(str("vaultId")));
+    case "start_recording":
+      return startRecording(
+        str("vaultId"),
+        vaultRoot(str("vaultId")),
+        str("attachmentFolder"),
+        str("name"),
+        str("data"),
+      );
+    // The last sound can come after the Vault has closed.
+    case "append_recording":
+      appendRecording(str("vaultId"), str("path"), str("data"));
+      return null;
+    case "end_recording":
+      endRecording(str("vaultId"), str("path"), args.keep === true);
+      return null;
+    case "note_opened":
+      vaultRoot(str("vaultId"));
+      rememberNote(str("vaultId"), str("path"));
+      return null;
     case "load_settings":
       return loadSettings(appState.configDir);
     case "save_settings":
       saveSettings(appState.configDir, args.settings as CopperSettings);
       syncSpellChecker();
       return null;
+    case "export_settings": {
+      const { filePath } = await dialog.showSaveDialog({
+        title: "Export settings",
+        defaultPath: "Copper settings.json",
+        filters: [{ name: "Copper settings", extensions: ["json"] }],
+      });
+      if (!filePath) return false;
+      fs.writeFileSync(
+        filePath,
+        settingsFile(loadSettings(appState.configDir)),
+      );
+      return true;
+    }
+    case "import_settings": {
+      const picked = await dialog.showOpenDialog({
+        title: "Import settings",
+        properties: ["openFile"],
+        filters: [{ name: "Copper settings", extensions: ["json"] }],
+      });
+      const source = picked.filePaths[0];
+      if (picked.canceled || !source) return false;
+      if (fs.statSync(source).size > 1024 * 1024)
+        throw CopperError.invalid("This file has no Copper settings");
+      saveSettings(
+        appState.configDir,
+        readSettingsFile(
+          fs.readFileSync(source, "utf8"),
+          loadSettings(appState.configDir),
+        ),
+      );
+      syncSpellChecker();
+      return true;
+    }
     case "load_sketch_library":
       return loadSketchLibrary(appState.configDir);
     case "save_sketch_library":
@@ -661,20 +935,12 @@ export async function handleCommand(
       );
       return null;
     case "delete_project": {
-      const { default: trash } = await import("trash");
+      const root = vaultRoot(str("vaultId"));
       await deleteProject(
-        vaultRoot(str("vaultId")),
+        root,
         dbPath(str("vaultId")),
         str("id"),
-        async (absolute) => {
-          try {
-            await trash([absolute]);
-          } catch (error) {
-            throw CopperError.io(
-              `Could not move project to system Trash: ${error instanceof Error ? error.message : String(error)}`,
-            );
-          }
-        },
+        moveToTrash(root),
       );
       return null;
     }
@@ -719,20 +985,12 @@ export async function handleCommand(
         str("path"),
       );
     case "delete_journal_entry": {
-      const { default: trash } = await import("trash");
+      const root = vaultRoot(str("vaultId"));
       return deleteJournalEntry(
-        vaultRoot(str("vaultId")),
+        root,
         dbPath(str("vaultId")),
         str("path"),
-        async (absolute) => {
-          try {
-            await trash([absolute]);
-          } catch (error) {
-            throw CopperError.io(
-              `Could not move entry to system Trash: ${error instanceof Error ? error.message : String(error)}`,
-            );
-          }
-        },
+        moveToTrash(root),
       );
     }
     case "git_enable": {

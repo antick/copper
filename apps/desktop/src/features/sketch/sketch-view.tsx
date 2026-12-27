@@ -10,6 +10,7 @@ import {
   type SketchScene,
 } from "@/features/sketch/sketch-file";
 
+import { sketchJson, withSketchJson } from "@/features/sketch/sketch-note";
 import { useSketchLibrary } from "@/features/sketch/use-sketch-library";
 
 import "./sketch.css";
@@ -38,10 +39,11 @@ export function SketchView({
   path: string;
 }) {
   const file = useDrawingFile(vaultId, path);
+  const lastLoaded = useRef<string>(undefined);
   const parsed = useMemo(() => {
     if (file.contents === undefined) return null;
     try {
-      return { scene: parseSketch(file.contents) };
+      return { scene: parseSketch(sketchJson(path, file.contents)) };
     } catch (cause) {
       return {
         error:
@@ -50,7 +52,13 @@ export function SketchView({
             : "The sketch could not be read.",
       };
     }
-  }, [file.contents]);
+  }, [file.contents, path]);
+  /** What the file says now, so that the text around a drawing stays. */
+  const written = useRef("");
+  if (file.contents !== undefined && lastLoaded.current !== file.contents) {
+    lastLoaded.current = file.contents;
+    written.current = file.contents;
+  }
 
   if (file.loading) {
     return (
@@ -91,7 +99,10 @@ export function SketchView({
         key={file.generation}
         scene={parsed.scene}
         readOnly={file.state === "conflict"}
-        onChange={file.change}
+        onChange={(json) => {
+          written.current = withSketchJson(path, written.current, json);
+          file.change(written.current);
+        }}
         onHold={file.hold}
         onRelease={file.release}
       />

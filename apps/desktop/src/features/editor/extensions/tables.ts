@@ -221,8 +221,18 @@ export function reshapeTable(
   const rows = insert.split("\n").length - 1;
   const columns = tableCells(insert.split("\n")[0]).length;
   const next = {
-    row: change.kind === "insert-row" ? Math.max(1, change.at) : row,
-    column: change.kind === "insert-column" ? change.at : column,
+    row:
+      change.kind === "insert-row"
+        ? Math.max(1, change.at)
+        : change.kind === "move-row"
+          ? change.to
+          : row,
+    column:
+      change.kind === "insert-column"
+        ? change.at
+        : change.kind === "move-column"
+          ? change.to
+          : column,
   };
   focusTableCell(
     view,
@@ -295,6 +305,35 @@ function onCellKey(view: EditorView, cell: HTMLElement, event: KeyboardEvent) {
     event.preventDefault();
     event.stopPropagation();
   };
+  if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+    const steps: Record<string, TableChange> = {
+      ArrowUp: { kind: "move-row", from: row, to: row - 1 },
+      ArrowDown: { kind: "move-row", from: row, to: row + 1 },
+      ArrowLeft: { kind: "move-column", from: column, to: column - 1 },
+      ArrowRight: { kind: "move-column", from: column, to: column + 1 },
+    };
+    const change = steps[event.key];
+    if (change) {
+      done();
+      reshapeTable(view, { frame, row, column }, change);
+      return;
+    }
+  }
+  if (event.shiftKey && event.key.startsWith("Arrow")) {
+    const range = caretOffset(cell);
+    const length = cell.textContent?.length ?? 0;
+    const leaves =
+      event.key === "ArrowUp" ||
+      event.key === "ArrowDown" ||
+      (event.key === "ArrowLeft" ? range?.from === 0 : range?.to === length);
+    // At the edge of its text, Shift goes on to select whole cells.
+    if (leaves) {
+      done();
+      startCells(view, frame, { row, column });
+      stepCells(frame, event.key);
+      return;
+    }
+  }
   const mod = event.metaKey || event.ctrlKey;
   const key = event.key.toLowerCase();
   if (mod && (key === "z" || key === "y")) {
@@ -363,6 +402,391 @@ function onCellKey(view: EditorView, cell: HTMLElement, event: KeyboardEvent) {
       done();
       if (column + 1 < columns) go(row, column + 1, 0);
       else if (row + 1 < rows) go(row + 1, 0, 0);
+  }
+}
+
+/** Cells that are selected together, from where the selection started. */
+interface CellRange {
+  anchor: { row: number; column: number };
+  head: { row: number; column: number };
+}
+const cellRanges = new WeakMap<HTMLElement, CellRange>();
+
+function rangeBox({ anchor, head }: CellRange) {
+  return {
+    top: Math.min(anchor.row, head.row),
+    bottom: Math.max(anchor.row, head.row),
+    left: Math.min(anchor.column, head.column),
+    right: Math.max(anchor.column, head.column),
+  };
+}
+
+function drawCells(frame: HTMLElement) {
+  const range = cellRanges.get(frame);
+  const box = range && rangeBox(range);
+  for (const cell of frame.querySelectorAll<HTMLElement>("[data-row]")) {
+    const { row, column } = placeOf(cell);
+    const chosen =
+      box !== undefined &&
+      row >= box.top &&
+      row <= box.bottom &&
+      column >= box.left &&
+      column <= box.right;
+    cell.toggleAttribute("data-chosen", chosen);
+    if (chosen) cell.setAttribute("aria-selected", "true");
+    else cell.removeAttribute("aria-selected");
+  }
+}
+
+/** Selects whole cells. The keys go to the table from then on. */
+function startCells(
+  view: EditorView,
+  frame: HTMLElement,
+  anchor: CellRange["anchor"],
+  head = anchor,
+) {
+  const editing = editedCell(view);
+  if (editing) saveCell(view, editing);
+  cellRanges.set(frame, { anchor, head });
+  frame.tabIndex = -1;
+  frame.focus({ preventScroll: true });
+  window.getSelection()?.removeAllRanges();
+  drawCells(frame);
+}
+
+function endCells(frame: HTMLElement) {
+  if (cellRanges.delete(frame)) drawCells(frame);
+}
+
+function stepCells(frame: HTMLElement, key: string) {
+  const range = cellRanges.get(frame);
+  const table = shown.get(frame);
+  if (!range || !table) return;
+  const rows = table.text.split("\n").length - 2;
+  const { row, column } = range.head;
+  const within = (value: number, most: number) =>
+    Math.min(most, Math.max(0, value));
+  cellRanges.set(frame, {
+    ...range,
+    head: {
+      row: within(
+        row + (key === "ArrowDown" ? 1 : key === "ArrowUp" ? -1 : 0),
+        rows,
+      ),
+      column: within(
+        column + (key === "ArrowRight" ? 1 : key === "ArrowLeft" ? -1 : 0),
+        table.align.length - 1,
+      ),
+    },
+  });
+  drawCells(frame);
+}
+
+/** The text of the selected cells, by row. */
+function chosenCells(frame: HTMLElement): string[][] | null {
+  const range = cellRanges.get(frame);
+  const table = shown.get(frame);
+  if (!range || !table) return null;
+  const { top, bottom, left, right } = rangeBox(range);
+  return table.text
+    .split("\n")
+    .filter((_, index) => index !== 1)
+    .slice(top, bottom + 1)
+    .map((line) => {
+      const cells = tableCells(line);
+      return Array.from(
+        { length: right - left + 1 },
+        (_, index) => cells[left + index]?.text ?? "",
+      );
+    });
+}
+
+function onFrameKey(
+  view: EditorView,
+  frame: HTMLElement,
+  event: KeyboardEvent,
+) {
+  const range = cellRanges.get(frame);
+  if (!range) return;
+  const { top, bottom, left, right } = rangeBox(range);
+  const done = () => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  if (event.metaKey || event.ctrlKey) {
+    const key = event.key.toLowerCase();
+    if (key !== "z" && key !== "y") return;
+    done();
+    (key === "y" || event.shiftKey ? redo : undo)(view);
+  } else if (event.key.startsWith("Arrow")) {
+    done();
+    if (event.shiftKey) stepCells(frame, event.key);
+    else {
+      endCells(frame);
+      const cell = cellAt(frame, range.head.row, range.head.column);
+      if (cell) startCell(view, cell);
+    }
+  } else if (event.key === "Escape" || event.key === "Enter") {
+    done();
+    endCells(frame);
+    const cell = cellAt(frame, range.anchor.row, range.anchor.column);
+    if (cell) startCell(view, cell);
+  } else if (event.key === "Backspace" || event.key === "Delete") {
+    done();
+    fillCells(
+      view,
+      frame,
+      { row: top, column: left },
+      Array.from({ length: bottom - top + 1 }, () =>
+        Array.from({ length: right - left + 1 }, () => ""),
+      ),
+    );
+  }
+}
+
+/** Writes text into cells as one undo step and selects them. */
+function fillCells(
+  view: EditorView,
+  frame: HTMLElement,
+  at: { row: number; column: number },
+  cells: string[][],
+) {
+  const table = shown.get(frame);
+  if (!table || view.state.readOnly || !cells.length) return;
+  const from = view.posAtDOM(frame);
+  const insert = changeTable(table.text, { kind: "fill", ...at, cells });
+  if (insert === null || insert === table.text) return;
+  view.dispatch({
+    changes: { from, to: from + table.text.length, insert },
+    annotations: isolateHistory.of("full"),
+    userEvent: "input.table",
+  });
+  // A larger table is drawn again.
+  const next = [
+    ...view.contentDOM.querySelectorAll<HTMLElement>(".cm-copper-table-frame"),
+  ].find((item) => view.posAtDOM(item) === from);
+  if (next)
+    startCells(view, next, at, {
+      row: at.row + cells.length - 1,
+      column: at.column + Math.max(...cells.map((row) => row.length)) - 1,
+    });
+}
+
+/** The rows of copied HTML that is one table and nothing else. */
+function htmlCells(html: string): string[][] | null {
+  if (!html.includes("<table")) return null;
+  const { body } = new DOMParser().parseFromString(html, "text/html");
+  const table = body.querySelector("table");
+  if (!table) return null;
+  const rows = [...table.rows].map((row) =>
+    [...row.cells].map((cell) => (cell.textContent ?? "").trim()),
+  );
+  for (const part of [table, ...body.querySelectorAll("style, script")])
+    part.remove();
+  return body.textContent?.trim() ? null : rows;
+}
+
+/**
+ * Cells on the clipboard, or null when there is only one. Lines of plain text
+ * are cells for selected cells only: in a cell that someone writes in, they are
+ * a passage, unless tabs divide each line alike.
+ */
+export function copiedCells(
+  data: DataTransfer,
+  writing: boolean,
+): string[][] | null {
+  const copied = htmlCells(data.getData("text/html"));
+  const rows =
+    copied ??
+    data
+      .getData("text/plain")
+      .replace(/\r\n?/g, "\n")
+      .replace(/\n$/, "")
+      .split("\n")
+      .map((line) => line.split("\t"));
+  const [first = []] = rows;
+  if (
+    writing &&
+    !copied &&
+    !(
+      first.length > 1 &&
+      rows.every((row) => row[0] && row.length === first.length)
+    )
+  )
+    return null;
+  return rows.length > 1 || first.length > 1 ? rows : null;
+}
+
+const htmlTable = (cells: string[][]) => {
+  const table = document.createElement("table");
+  for (const line of cells) {
+    const row = table.insertRow();
+    for (const text of line) row.insertCell().textContent = text;
+  }
+  return table.outerHTML;
+};
+
+/** Selecting, copying and pasting cells, and dragging rows and columns. */
+function cellTools(view: EditorView, frame: HTMLElement) {
+  frame.addEventListener("copy", (event) => copyCells(event, false));
+  frame.addEventListener("cut", (event) => copyCells(event, true));
+  function copyCells(event: ClipboardEvent, cut: boolean) {
+    const cells = chosenCells(frame);
+    const range = cellRanges.get(frame);
+    if (!cells || !range || !event.clipboardData) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.clipboardData.setData(
+      "text/plain",
+      cells.map((row) => row.join("\t")).join("\n"),
+    );
+    event.clipboardData.setData("text/html", htmlTable(cells));
+    const { top, left } = rangeBox(range);
+    if (cut)
+      fillCells(
+        view,
+        frame,
+        { row: top, column: left },
+        cells.map((row) => row.map(() => "")),
+      );
+  }
+  frame.addEventListener("paste", (event) => {
+    const range = cellRanges.get(frame);
+    const cells =
+      event.clipboardData && copiedCells(event.clipboardData, !range);
+    const editing = editedCell(view);
+    // The browser puts ordinary text at the cursor of the cell.
+    if (view.state.readOnly || (!range && !cells)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const at = range
+      ? { row: rangeBox(range).top, column: rangeBox(range).left }
+      : editing && placeOf(editing);
+    const one = event.clipboardData?.getData("text/plain") ?? "";
+    if (at) fillCells(view, frame, at, cells ?? [[one]]);
+  });
+  frame.addEventListener("focusout", (event) => {
+    if (event.target === frame) endCells(frame);
+  });
+  frame.addEventListener("keydown", (event) => {
+    if (event.target === frame) onFrameKey(view, frame, event);
+  });
+  // Dragging over other cells selects them all.
+  frame.addEventListener("pointerdown", (event) => {
+    const cell = (event.target as Element).closest<HTMLElement>("[data-row]");
+    if (!cell || event.button !== 0) return;
+    const anchor = placeOf(cell);
+    if (event.shiftKey) {
+      const editing = editedCell(view);
+      const start = cellRanges.get(frame)?.anchor;
+      if (!start && !(editing && frame.contains(editing))) return;
+      event.preventDefault();
+      window.setTimeout(() =>
+        startCells(view, frame, start ?? placeOf(editing ?? cell), anchor),
+      );
+      return;
+    }
+    endCells(frame);
+    const move = (next: PointerEvent) => {
+      const over = document
+        .elementFromPoint(next.clientX, next.clientY)
+        ?.closest<HTMLElement>("[data-row]");
+      if (!over || !frame.contains(over)) return;
+      if (over === cell && !cellRanges.has(frame)) return;
+      next.preventDefault();
+      startCells(view, frame, anchor, placeOf(over));
+    };
+    const stop = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", stop);
+      window.removeEventListener("pointercancel", stop);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", stop);
+    window.addEventListener("pointercancel", stop);
+  });
+
+  for (const way of ["row", "column"] as const) {
+    const grip = document.createElement("button");
+    grip.type = "button";
+    grip.className = `cm-copper-table-grip cm-copper-table-grip-${way}`;
+    grip.title =
+      way === "row"
+        ? "Drag to move the row (Alt+↑ or ↓ in a cell)"
+        : "Drag to move the column (Alt+← or → in a cell)";
+    grip.setAttribute("aria-hidden", "true");
+    // The keys in a cell do the same.
+    grip.tabIndex = -1;
+    grip.hidden = true;
+    let index = 0;
+    frame.addEventListener("pointermove", (event) => {
+      if (event.buttons) return;
+      const cell = (event.target as Element).closest<HTMLElement>("[data-row]");
+      if (!cell) return;
+      const place = placeOf(cell);
+      index = place[way];
+      // The header stays the first row.
+      grip.hidden =
+        view.state.readOnly ||
+        (way === "row" ? index < 1 : (shown.get(frame)?.align.length ?? 0) < 2);
+      const box = cell.getBoundingClientRect();
+      const home = frame.getBoundingClientRect();
+      if (way === "row") {
+        grip.style.top = `${box.top - home.top}px`;
+        grip.style.height = `${box.height}px`;
+      } else {
+        grip.style.left = `${box.left - home.left}px`;
+        grip.style.width = `${box.width}px`;
+      }
+    });
+    grip.addEventListener("mousedown", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+    });
+    grip.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      event.stopPropagation();
+      const from = index;
+      let to = from;
+      const mark = (on: boolean) => {
+        for (const cell of frame.querySelectorAll<HTMLElement>("[data-row]")) {
+          const place = placeOf(cell)[way];
+          cell.toggleAttribute("data-dragged", on && place === from);
+          if (on && place === to && to !== from)
+            cell.dataset.drop = to > from ? "after" : "before";
+          else delete cell.dataset.drop;
+        }
+      };
+      mark(true);
+      const move = (next: PointerEvent) => {
+        const over = document
+          .elementFromPoint(next.clientX, next.clientY)
+          ?.closest<HTMLElement>("[data-row]");
+        if (!over || !frame.contains(over)) return;
+        to = Math.max(way === "row" ? 1 : 0, placeOf(over)[way]);
+        mark(true);
+      };
+      const end = (last: PointerEvent) => {
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", end);
+        window.removeEventListener("pointercancel", end);
+        mark(false);
+        if (last.type === "pointerup" && to !== from)
+          reshapeTable(
+            view,
+            {
+              frame,
+              row: way === "row" ? from : 0,
+              column: way === "row" ? 0 : from,
+            },
+            { kind: `move-${way}`, from, to },
+          );
+      };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", end);
+      window.addEventListener("pointercancel", end);
+    });
+    frame.append(grip);
   }
 }
 
@@ -466,8 +890,9 @@ class TableWidget extends WidgetType {
         );
       }),
     );
+    cellTools(view, frame);
     frame.addEventListener("mousedown", (event) => {
-      if (event.button !== 0) return;
+      if (event.button !== 0 || event.shiftKey) return;
       const target = event.target as Element;
       const link = target.closest<HTMLElement>("[data-wiki],[data-href]");
       if (link && (event.metaKey || event.ctrlKey)) {

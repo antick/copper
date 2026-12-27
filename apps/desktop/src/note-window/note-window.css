@@ -1,0 +1,42 @@
+.copper-note-window {
+  display: flex;
+  overflow: hidden;
+  height: 100vh;
+  box-sizing: border-box;
+  flex-direction: column;
+  border: 1px solid var(--border-strong);
+  background: var(--editor-bg);
+  color: var(--text-primary);
+}
+.copper-note-window > header {
+  display: flex;
+  height: 38px;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 0 6px 0 14px;
+  -webkit-app-region: drag;
+}
+.copper-note-window > header strong {
+  overflow: hidden;
+  min-width: 0;
+  flex: 1;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.copper-note-window > header button {
+  -webkit-app-region: no-drag;
+}
+.copper-note-window-body {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+}
+.copper-note-window[data-float] .copper-format-bar:not(.copper-selection-bar),
+.copper-note-window[data-float] .copper-note-outline {
+  display: none;
+}

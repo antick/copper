@@ -228,6 +228,16 @@ A line with only `![[Note]]`, `![[Note#Heading]]` or `![[Note#^id]]` SHALL show 
 - **WHEN** the source note is deleted, or a missing one is created
 - **THEN** the embed says that it is missing, or shows the new text
 
+#### Scenario: Link to a file that is not a note
+
+- **WHEN** the user follows `[[report.pdf]]` or `[[report.pdf#page=3]]` and the Vault has that file
+- **THEN** the file opens, at the page if the link names one
+
+#### Scenario: Note with a name like that of another file
+
+- **WHEN** a note is called "Node.js" and the Vault has no other file with that name
+- **THEN** links and embeds lead to the note and follow it when it gets another name
+
 ### Requirement: Links to paragraphs
 
 Typing two opening round brackets SHALL offer paragraphs of the Vault by their text. Choosing one SHALL insert a link to it and add a block id to that paragraph when it has none.
@@ -274,3 +284,12 @@ Renaming a property SHALL show how many notes change, change its name in each no
 
 - **WHEN** a saved view groups, sorts, filters or shows the renamed property
 - **THEN** it uses the new name, and undo gives it the old one back
+
+### Requirement: Links to missing notes
+
+The properties pane SHALL list links to notes that do not exist and SHALL create such a note on request.
+
+#### Scenario: Create the note
+
+- **WHEN** the user clicks a link to a missing note in the pane
+- **THEN** Copper creates the note with that name and opens it

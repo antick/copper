@@ -1,12 +1,14 @@
 import type { ReactNode } from "react";
+import { placeItems } from "@/features/file-tree/file-place-items";
 import { FileTreeContextMenu } from "@/features/file-tree/file-tree-menu";
-import type { SupportedFileKind } from "@/features/file-tree/types";
+import { kindOfName } from "../../../shared/file-kinds";
 
 export interface NoteFileActions {
   onRename: (path: string, returnFocus?: () => void) => void;
   onArchive: (path: string) => void;
   onRestore: (path: string) => void;
   onTrash: (path: string) => void;
+  vaultId?: string;
 }
 
 export function NoteContextMenu({
@@ -24,7 +26,7 @@ export function NoteContextMenu({
   return (
     <FileTreeContextMenu
       isFolder={false}
-      fileKind={fileKindOfPath(path)}
+      fileKind={kindOfName(path)}
       archived={path.startsWith("Archive/")}
       onOpen={onPin ? () => onPin(path) : undefined}
       onNewNote={() => undefined}
@@ -33,15 +35,9 @@ export function NoteContextMenu({
       onArchive={() => actions.onArchive(path)}
       onRestore={() => actions.onRestore(path)}
       onTrash={() => actions.onTrash(path)}
+      places={actions.vaultId ? placeItems(actions.vaultId, path) : undefined}
     >
       {children}
     </FileTreeContextMenu>
   );
-}
-
-function fileKindOfPath(path: string): SupportedFileKind {
-  if (/\.pdf$/i.test(path)) return "pdf";
-  if (/\.canvas$/i.test(path)) return "canvas";
-  if (/\.excalidraw$/i.test(path)) return "sketch";
-  return "markdown";
 }

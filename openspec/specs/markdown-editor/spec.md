@@ -166,6 +166,11 @@ it in the editor, while a plain click keeps placing the cursor.
 - **WHEN** the user Cmd/Ctrl+clicks an http or https link
 - **THEN** it opens in the system browser, and links with other schemes do nothing
 
+#### Scenario: Picture that is a link
+
+- **WHEN** the user opens or removes the link of `[![pic](p.png)](https://a.b)`
+- **THEN** the web address opens, and without the link the picture stays
+
 #### Scenario: Plain click
 
 - **WHEN** the user clicks a link without the modifier
@@ -224,12 +229,17 @@ a template into a note that already has text SHALL leave out the template's prop
 
 The system SHALL offer a mode that shows only the note being written, fades everything but the
 current sentence or paragraph, keeps the cursor in the middle of the screen while typing, and ends
-with Escape.
+with Escape. Text SHALL fade more the further it is from the current line.
 
 #### Scenario: Leave
 
 - **WHEN** the user presses Escape and no menu or search in the note is open
 - **THEN** the normal window comes back with the cursor where it was
+
+#### Scenario: Far from the cursor
+
+- **WHEN** a line is many lines away from the current one
+- **THEN** it is fainter than a line near the cursor
 
 ### Requirement: Editor context menu
 
@@ -550,6 +560,11 @@ Live preview SHALL draw formulas and Mermaid diagrams where the cursor is not in
 - **WHEN** the source stops being valid
 - **THEN** the last drawing stays and the reason is shown
 
+#### Scenario: Formula on its own line
+
+- **WHEN** the user puts a formula from the middle of a sentence on its own line
+- **THEN** the text before and after it stays in its own paragraphs and the formula is drawn
+
 ### Requirement: Edit tables in place
 
 The user SHALL be able to edit a table cell without showing the Markdown, move between cells with Tab, Shift+Tab, Enter and the arrow keys, add and delete rows and columns, and align a column. Every structure change SHALL be one undo step.
@@ -669,3 +684,285 @@ Each paragraph, heading, list item and table cell SHALL follow the direction of 
 
 - **WHEN** a note has an Arabic paragraph below an English one
 - **THEN** only the Arabic paragraph is right-to-left
+
+### Requirement: Several cursors
+
+The editor SHALL accept several cursors and selections, added with Alt and a click, above or below with the keyboard, or at the next match of a word. The status bar SHALL show how many there are, and Escape SHALL leave one.
+
+#### Scenario: Type in two places
+
+- **WHEN** the user types with two cursors
+- **THEN** the text appears at both, and one undo removes it from both
+
+#### Scenario: Format several selections
+
+- **WHEN** the user makes several selected words bold
+- **THEN** all of them are bold and stay selected, and the same command takes it away again
+
+### Requirement: Shortcuts that the user chooses
+
+The user SHALL be able to change, turn off and reset the shortcut of each command of the app and the editor, SHALL see which command loses a key, and SHALL see all working keys on one sheet. Vim keys SHALL be available as an option.
+
+#### Scenario: Key already used
+
+- **WHEN** the user gives "New note" the key of "Save"
+- **THEN** "New note" uses it, "Save" has none, and the page says so
+
+#### Scenario: Keys for tabs while writing on a Mac
+
+- **WHEN** the user presses Command, Shift and a bracket in a note on a Mac
+- **THEN** the next or previous tab opens and no text folds
+
+#### Scenario: Reset a key that is used
+
+- **WHEN** the user then resets the shortcut of "Save"
+- **THEN** "Save" has its first key again, "New note" has none, and the page says so
+
+#### Scenario: Open editor
+
+- **WHEN** the key of a format changes while a note is open
+- **THEN** the new key works in that note at once
+
+#### Scenario: Keyboard of another country
+
+- **WHEN** the user presses Ctrl and the minus key on a keyboard that has it where others have `/`
+- **THEN** the shortcut of `/` does not run, because the sign that a key types counts
+
+### Requirement: One part of a note
+
+The user SHALL be able to show only a section, a list item or chosen lines, with the headings above them as a way back. The hidden text SHALL stay in the note. Folds SHALL still be there when the note opens again, and the user SHALL be able to fold to a heading level.
+
+#### Scenario: Delete at the edge of a zoomed section
+
+- **WHEN** only a section is on screen and the user deletes at its start or its end
+- **THEN** the hidden text around it stays as it is
+
+#### Scenario: Zoom into a section
+
+- **WHEN** the user zooms into a section and selects everything
+- **THEN** only the text of that section is selected
+
+#### Scenario: Folds after a restart
+
+- **WHEN** the user folds a section and opens the note again later
+- **THEN** the section is folded, also when text above it changed, a callout in the note starts closed or the note got another name
+
+### Requirement: Source and result together
+
+The user SHALL be able to see the Markdown of a note beside its result. The result SHALL follow the text and the place of the editor.
+
+#### Scenario: Scroll
+
+- **WHEN** the user scrolls the Markdown
+- **THEN** the result shows the same part
+
+### Requirement: Work with table cells
+
+The user SHALL be able to drag rows and columns, move them with keys, select several cells, and copy, clear and paste them. Cells from a spreadsheet SHALL go into the cells of the table, and the table SHALL grow for them.
+
+#### Scenario: Paste a passage into a cell
+
+- **WHEN** the user pastes text with line breaks, without a table or tabs between its words, while writing in a cell
+- **THEN** the text goes into that cell at the cursor and the other cells stay as they are
+
+#### Scenario: Paste a larger range
+
+- **WHEN** the user pastes three rows into the last row of a table
+- **THEN** the table gets two more rows
+
+### Requirement: Note check
+
+The user SHALL be able to check a note for broken links, missing pictures, headings that skip a level, footnotes without text, and Markdown that does not work, SHALL go to each place, and SHALL correct mistakes that have one clear correction.
+
+#### Scenario: Correct a to-do
+
+- **WHEN** a line starts with `-[ ]`
+- **THEN** the check offers to add the missing space
+
+#### Scenario: Code in a link, heading or list item
+
+- **WHEN** a link, a heading or the start of a list item holds code
+- **THEN** the code counts as text, and a correction keeps it
+
+### Requirement: Move parts of notes
+
+The user SHALL be able to move a section or selected text to a new note or another note, split a note at its headings, and merge a note into another one. Relative links SHALL keep their targets. After a merge, links to the old note SHALL lead to the new one and the old note SHALL be in Archive with its comments. Footnotes SHALL go with the text that uses them. A heading that a file name can't hold SHALL stay as the title of its new note.
+
+#### Scenario: Notes with the same name
+
+- **WHEN** the user moves, splits or merges notes and another note has the same name
+- **THEN** each new link opens the right note, and links to the other note stay as they are
+
+#### Scenario: Both notes have the same footnote
+
+- **WHEN** the user merges a note into one that also has a footnote `1`
+- **THEN** the added footnote gets a free number, and both keep their own text
+
+#### Scenario: Two footnotes with one number in a note
+
+- **WHEN** the user moves or splits a note that has two texts for footnote `1`
+- **THEN** the text that shows goes with its use, and the other one stays where it was
+
+#### Scenario: Footnote at the end of the note
+
+- **WHEN** the user moves a section whose footnote has its text elsewhere in the note
+- **THEN** the text goes with the section, and it also stays where the note still uses it
+
+#### Scenario: Section to a new note
+
+- **WHEN** the user moves a section to a new note
+- **THEN** a link to that note takes its place
+
+#### Scenario: Note changed meanwhile
+
+- **WHEN** the note changes while the name is asked for
+- **THEN** no text is taken away and Copper says so
+
+### Requirement: Callouts that close
+
+A callout with `-` after its type SHALL start closed and one with `+` SHALL start open, in the editor, in reading mode and in exports. Opening one SHALL NOT change the note.
+
+#### Scenario: Closed callout
+
+- **WHEN** a note holds `> [!tip]- Title`
+- **THEN** only the title shows until the user opens it
+
+#### Scenario: Closed callout on paper
+
+- **WHEN** a note with a closed callout or closed long code is exported as PDF, printed or saved as a picture
+- **THEN** the result holds all of its text
+
+#### Scenario: Callout in a code block
+
+- **WHEN** a code block shows how to write a closed callout
+- **THEN** the lines of the example stay open
+
+### Requirement: Link and picture tools
+
+A click on a link SHALL offer to open, edit, copy and remove it. Changing its words SHALL keep its title and the cells of a table around it. An address that is pasted over words SHALL make them a link. A picture SHALL have a menu to view, copy, resize, describe and remove it.
+
+#### Scenario: Paste an address over words
+
+- **WHEN** the user selects a word and pastes a web address
+- **THEN** the word becomes a link to it
+
+#### Scenario: Paste an address inside a link or formula
+
+- **WHEN** the selected text is part of a link, an address or a formula
+- **THEN** the address takes its place as plain text
+
+### Requirement: Text commands
+
+The editor SHALL offer commands to highlight text, clear formatting, change letter case, select, copy and delete blocks and sentences, and copy text as Markdown, plain text or HTML. Keys that a command starts with SHALL NOT type a letter or an accent on that system. Tab SHALL move list items in and out and leave other text to the page. Selected text SHALL show a bar with formats, which the user can turn off.
+
+#### Scenario: Tab in plain text
+
+- **WHEN** the user presses Tab in a paragraph
+- **THEN** the focus moves on and the text stays
+
+#### Scenario: Tab in a numbered list
+
+- **WHEN** the user presses Tab on the second item of a numbered list
+- **THEN** the item and all in it move below the first item, also in reading mode and exports
+- **AND** the numbers of both lists go on without a gap
+
+#### Scenario: Tab in a list in a quote or callout
+
+- **WHEN** the user presses Tab or Shift+Tab on an item of a list in a quote or callout
+- **THEN** the item moves in or out inside the quote, and the quote marks stay
+
+#### Scenario: Tab with paragraphs or a first item
+
+- **WHEN** the user selects paragraphs, or the first item of a list, and presses Tab
+- **THEN** no text gets spaces that would make it a code block
+
+#### Scenario: Delete the last item of a list
+
+- **WHEN** the user deletes the last item of a list and a paragraph follows the list
+- **THEN** the paragraph stays apart from the list
+
+#### Scenario: Sentence in a list or table
+
+- **WHEN** the user deletes a sentence in a list item, a heading or a table cell
+- **THEN** the other items, lines and cells stay
+
+#### Scenario: Sentence among other marks
+
+- **WHEN** the deleted sentence is in a callout, a footnote or bold text, or before the name of a paragraph
+- **THEN** the title, the footnote and the name stay, and no mark is left without its other half
+
+#### Scenario: Whole lines are selected
+
+- **WHEN** a selection ends at the start of a line and a command deletes, copies, moves or shows the selected lines
+- **THEN** that line is left alone
+
+#### Scenario: Links and pictures among the words
+
+- **WHEN** the user changes the letter case or clears the formatting of text with links, pictures or code
+- **THEN** addresses, file names and pictures stay as they are
+
+### Requirement: Formula editor
+
+The user SHALL be able to write and change formulas the way they look, with their LaTeX beside them.
+
+#### Scenario: Change a formula
+
+- **WHEN** the cursor is in a formula and the user opens the editor
+- **THEN** the formula is there, and saving changes only that formula
+
+### Requirement: Help while writing
+
+The editor SHALL offer emoji after a colon and two letters, SHALL show a footnote when the pointer rests on its number, SHALL show the color that inline code names, and SHALL show an example of each block in the `/` menu. Reading mode SHALL close code longer than 30 lines, with a button for the rest.
+
+#### Scenario: Time of day
+
+- **WHEN** the user types `10:30`
+- **THEN** no emoji are offered
+
+### Requirement: Comments, versions and cuts in the Vault
+
+Comments on passages, other versions of a phrase, and text that the user moved to the cuts SHALL be saved in the Vault beside the notes, SHALL follow renamed notes, and SHALL NOT change the Markdown of the note. Comments SHALL show in the margin. Comments from earlier Copper versions SHALL move into the Vault.
+
+#### Scenario: Other computer
+
+- **WHEN** a synced Vault brings a new comment and the user returns to Copper
+- **THEN** the comment shows in the open note
+
+#### Scenario: Removed on another computer
+
+- **WHEN** the last comment or cut of a note was removed on another computer while Copper was closed
+- **THEN** Copper removes its copy at the next start and does not write it to the Vault again
+
+#### Scenario: Comment in another window
+
+- **WHEN** the user comments on a note in a window of its own and returns to the main window
+- **THEN** both windows show the comment and it is in the Vault
+
+#### Scenario: Damaged file
+
+- **WHEN** the file with the comments of a note cannot be read
+- **THEN** Copper keeps its copy of these comments
+
+#### Scenario: Another version of a phrase
+
+- **WHEN** the user writes another version of a phrase and then picks the first one
+- **THEN** the first text is in the note again and the second one is kept
+
+#### Scenario: Cuts
+
+- **WHEN** the user moves a paragraph to the cuts
+- **THEN** it leaves the note, and one click puts it at the cursor
+
+### Requirement: Writing checks without AI
+
+The user SHALL be able to check a note for long sentences, repeated words and, in English, passive voice, fillers, adverbs and hard words, without sending text anywhere.
+
+#### Scenario: Code
+
+- **WHEN** a note holds a long code block
+- **THEN** the check says nothing about it
+
+#### Scenario: Something between two equal words
+
+- **WHEN** code, a formula, an address or a format mark stands between two equal words, as in ``"`a` and `b` and `c`"``
+- **THEN** they are no repeated word, and no correction removes what stands between them

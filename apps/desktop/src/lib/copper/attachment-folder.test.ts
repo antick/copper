@@ -87,6 +87,24 @@ describe("folders in settings after a rename", () => {
       renameSettingFolders(settings, "Work/attachments", "Pictures"),
     ).toEqual({ ...settings, attachmentFolder: "Pictures" });
   });
+  it("follows the folders of calendars and daily notes, and a template", () => {
+    const own = {
+      calendarFolder: "Calendar",
+      dailyFolder: "Daily",
+      dailyTemplate: "Templates/Day.md",
+    };
+    const renamed = (from: string, to: string) =>
+      renameSettingFolders(own, from, to);
+    expect(renamed("Calendar", "Planning").calendarFolder).toBe("Planning");
+    expect(renamed("Daily", "Notes/Days").dailyFolder).toBe("Notes/Days");
+    expect(
+      renamed("Templates/Day.md", "Templates/Today.md").dailyTemplate,
+    ).toBe("Templates/Today.md");
+    expect(renamed("Templates", "Forms").dailyTemplate).toBe("Forms/Day.md");
+    // Daily notes can be at the top of the Vault.
+    const top = { ...own, dailyFolder: "" };
+    expect(renameSettingFolders(top, "Work", "Job")).toBe(top);
+  });
   it("saves nothing when no setting names the folder", () => {
     expect(renameSettingFolders(settings, "Wor", "Job")).toBe(settings);
     expect(renameSettingFolders(settings, "Trips/a.md", "Trips/b.md")).toBe(

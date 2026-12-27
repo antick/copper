@@ -72,5 +72,6 @@ export function useAssistantRun<T extends { text: string }>() {
     [cancel],
   );
 
-  return { ...state, start, cancel };
+  const reset = useCallback(() => setState({ status: "idle", text: "" }), []);
+  return { ...state, start, cancel, reset };
 }

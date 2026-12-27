@@ -27,7 +27,7 @@ interface BoardActions {
   onOpen: (path: string) => void;
   onPin: (path: string) => void;
   onMove: (path: string, value: string) => void;
-  onNewNote: (value: string) => void;
+  onNewNote?: (value: string) => void;
   fileActions?: NoteFileActions;
 }
 
@@ -174,14 +174,16 @@ function BoardColumn({
           Show more
         </button>
       ) : null}
-      <button
-        type="button"
-        className="copper-note-view-new"
-        aria-label={`New note in ${label}`}
-        onClick={() => actions.onNewNote(value)}
-      >
-        <Plus size={13} aria-hidden /> New note
-      </button>
+      {actions.onNewNote ? (
+        <button
+          type="button"
+          className="copper-note-view-new"
+          aria-label={`New note in ${label}`}
+          onClick={() => actions.onNewNote?.(value)}
+        >
+          <Plus size={13} aria-hidden /> New note
+        </button>
+      ) : null}
     </section>
   );
 }

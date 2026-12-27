@@ -14,6 +14,27 @@ export interface Passage {
   from: number;
   quote: string;
   instruction: string;
+  /** Other texts for this phrase. A row with them is no comment. */
+  versions?: string[];
+  /** The phrase is being written, so text at its end belongs to it. */
+  open?: boolean;
+}
+
+/** A phrase with other versions follows every change inside it. */
+function changedPhrase(row: Passage, tr: Transaction): Passage {
+  if (row.from < 0) return row;
+  const { newDoc, changes } = tr;
+  const end = row.from + row.quote.length;
+  const from = changes.mapPos(row.from, -1);
+  let to = changes.mapPos(end, -1);
+  changes.iterChangedRanges((fromA, toA, _fromB, toB) => {
+    const written = row.open || (fromA < end && toA >= end);
+    if (fromA <= end && toA >= end && fromA >= row.from && written)
+      to = Math.max(to, toB);
+  });
+  const quote = newDoc.sliceString(from, to);
+  if (from === row.from && quote === row.quote) return row;
+  return { ...row, from, quote };
 }
 
 export function selectedPassage(view: EditorView): Passage | null {
@@ -114,7 +135,15 @@ export const passages = StateField.define<Passage[]>({
           movedPassage(row, tr.startState.doc, tr.newDoc, effect.value),
         );
     }
-    if (!tr.docChanged || !rows.length) return rows;
+    if (!rows.length) return rows;
+    const { main } = tr.newSelection;
+    const left = (row: Passage) =>
+      row.open &&
+      (main.head < row.from || main.head > row.from + row.quote.length);
+    if (!tr.docChanged)
+      return tr.selection && rows.some(left)
+        ? rows.map((row) => (left(row) ? { ...row, open: false } : row))
+        : rows;
     const sync = tr.annotation(Transaction.remote)
       ? syncPositions(tr.startState.doc.toString(), tr.newDoc.toString())
       : null;
@@ -122,6 +151,11 @@ export const passages = StateField.define<Passage[]>({
     const mapped = rows.map((row) => {
       // Never search for another occurrence if this one was edited.
       if (row.from < 0) return row;
+      if (row.versions && !sync) {
+        const next = changedPhrase(row, tr);
+        moved ||= next !== row;
+        return next;
+      }
       if (sync) {
         const from = sync(row);
         if (from === row.from) return row;
@@ -142,17 +176,25 @@ export const passages = StateField.define<Passage[]>({
     EditorView.decorations.from(field, (rows) =>
       Decoration.set(
         rows
-          .filter((row) => row.from >= 0)
+          .filter((row) => row.from >= 0 && row.quote)
           .map((row) =>
             Decoration.mark({
-              class: "cm-copper-passage",
-              attributes: { title: row.instruction },
+              class: row.versions ? "cm-copper-phrase" : "cm-copper-passage",
+              attributes: {
+                title: row.versions
+                  ? `${row.versions.length + 1} versions`
+                  : row.instruction,
+              },
             }).range(row.from, row.from + row.quote.length),
           ),
         true,
       ),
     ),
 });
+
+/** Window events: a page saved its copy, or the copy changed elsewhere. */
+export const MARKS_SAVED = "copper:marks-saved";
+export const MARKS_RELOAD = "copper:marks-changed";
 
 export function loadPassages(saved: string | null, doc?: Text): Passage[] {
   const rows: unknown = JSON.parse(saved ?? "[]");
@@ -163,13 +205,16 @@ export function loadPassages(saved: string | null, doc?: Text): Passage[] {
         row &&
         typeof row.id === "string" &&
         typeof row.quote === "string" &&
-        row.quote.trim() &&
+        (row.quote.trim() || row.versions) &&
         Number.isSafeInteger(row.from) &&
-        typeof row.instruction === "string",
+        typeof row.instruction === "string" &&
+        (row.versions === undefined ||
+          (Array.isArray(row.versions) &&
+            row.versions.every((text: unknown) => typeof text === "string"))),
     )
   )
     throw new Error("Invalid annotations");
-  return rows.map((row) =>
+  return rows.map(({ open: _open, ...row }) =>
     !doc || matches(doc, row) ? row : { ...row, from: -1 },
   );
 }
@@ -181,6 +226,12 @@ export function installPassages(
   error: (message: string) => void,
 ) {
   const compartment = new Compartment();
+  let loading = false;
+  /**
+   * Another window changed the note, and its comments are here before its text.
+   * Their places fit once the text has come too.
+   */
+  let ahead = false;
   let saved: string | null;
   let initial: Passage[];
   try {
@@ -193,9 +244,18 @@ export function installPassages(
   const listener = EditorView.updateListener.of((update) => {
     const rows = update.state.field(passages, false);
     const previous = update.startState.field(passages, false);
+    if (
+      ahead &&
+      update.docChanged &&
+      update.transactions.some((tr) => tr.annotation(Transaction.remote))
+    ) {
+      if (rows) changed(rows);
+      show(true);
+      return;
+    }
     if (!rows || previous === rows) return;
     changed(rows);
-    if (!previous) return;
+    if (!previous || loading) return;
     try {
       if (localStorage.getItem(key) !== saved) {
         error(
@@ -207,6 +267,7 @@ export function installPassages(
       if (next === null) localStorage.removeItem(key);
       else localStorage.setItem(key, next);
       saved = next;
+      window.dispatchEvent(new CustomEvent(MARKS_SAVED, { detail: key }));
     } catch {
       error("Couldn’t save annotations on this device.");
     }
@@ -219,7 +280,38 @@ export function installPassages(
       replacePassages.of(initial),
     ],
   });
+  function show(wait: boolean) {
+    const now = localStorage.getItem(key);
+    if ((now === saved && !ahead) || !view.dom.isConnected) return;
+    try {
+      const rows = loadPassages(now, view.state.doc);
+      saved = now;
+      ahead =
+        wait &&
+        loadPassages(now).some(
+          (row, index) => row.from >= 0 && rows[index].from < 0,
+        );
+      if (ahead) return;
+      loading = true;
+      view.dispatch({ effects: replacePassages.of(rows) });
+    } catch {
+      error("Couldn’t read the comments of this note.");
+    } finally {
+      loading = false;
+    }
+  }
+  const reload = (event: Event) => {
+    if ((event as CustomEvent<string>).detail === key) show(false);
+  };
+  // Browsers send this event to every window but the one that wrote.
+  const elsewhere = (event: StorageEvent) => {
+    if (event.key === key) show(true);
+  };
+  window.addEventListener(MARKS_RELOAD, reload);
+  window.addEventListener("storage", elsewhere);
   return () => {
+    window.removeEventListener("storage", elsewhere);
+    window.removeEventListener(MARKS_RELOAD, reload);
     if (view.dom.isConnected)
       view.dispatch({ effects: compartment.reconfigure([]) });
   };

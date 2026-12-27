@@ -10,6 +10,7 @@ import { messageOf } from "@/lib/message-of";
 import { fileName } from "@/lib/paths";
 import type { UnusedImage } from "../../../shared/unused-image";
 import "./unused-images.css";
+import { fileSize } from "../../../shared/file-size";
 
 const SHOW_EVENT = "copper:unused-images";
 export const showUnusedImages = () =>
@@ -17,18 +18,6 @@ export const showUnusedImages = () =>
 
 const countOf = (count: number) =>
   `${count} ${count === 1 ? "image" : "images"}`;
-
-export function fileSize(bytes: number) {
-  if (bytes < 1000) return `${bytes} B`;
-  const units = ["KB", "MB", "GB"];
-  let size = bytes / 1000;
-  let unit = 0;
-  while (size >= 999.5 && unit < units.length - 1) {
-    size /= 1000;
-    unit++;
-  }
-  return `${size < 10 ? size.toFixed(1) : Math.round(size)} ${units[unit]}`;
-}
 
 /** Lists images that nothing shows, and moves chosen ones to the Trash. */
 export function UnusedImagesDialog({ vaultId }: { vaultId: string }) {

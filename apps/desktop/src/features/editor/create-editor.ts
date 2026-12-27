@@ -14,6 +14,7 @@ import {
   Transaction,
 } from "@codemirror/state";
 import {
+  crosshairCursor,
   drawSelection,
   EditorView,
   placeholder as editorPlaceholder,
@@ -23,6 +24,7 @@ import {
   lineNumbers,
   rectangularSelection,
 } from "@codemirror/view";
+import { editorCommandKeys } from "@/features/editor/editor-commands";
 import { copperHighlightStyle } from "@/features/editor/editor-highlight";
 import { copperEditorTheme } from "@/features/editor/editor-theme";
 import { editorTypography } from "@/features/editor/editor-typography";
@@ -38,20 +40,29 @@ import {
 import { dropCap } from "@/features/editor/extensions/drop-cap";
 import { dropFiles } from "@/features/editor/extensions/drop-files";
 import { fenceBlocksField } from "@/features/editor/extensions/fence-blocks";
+import { partOfNote } from "@/features/editor/extensions/focus-range";
 import { folding } from "@/features/editor/extensions/folding";
 import { formattedCopy } from "@/features/editor/extensions/formatted-copy";
 import { frontmatterErrors } from "@/features/editor/extensions/frontmatter-errors";
 import { images } from "@/features/editor/extensions/images";
 import {
+  foldedText,
+  lastingFolds,
+} from "@/features/editor/extensions/lasting-folds";
+import {
   type EditorLink,
   linkClicks,
 } from "@/features/editor/extensions/link-clicks";
+import { linkPopup } from "@/features/editor/extensions/link-popup";
 import {
   type LinkPreview,
   linkPreviews,
 } from "@/features/editor/extensions/link-previews";
 import { links } from "@/features/editor/extensions/links";
-import { embedLoader } from "@/features/editor/extensions/live-blocks";
+import {
+  type EmbedKind,
+  embedLoader,
+} from "@/features/editor/extensions/live-blocks";
 import { livePreview } from "@/features/editor/extensions/live-preview";
 import { markdownLanguageSupport } from "@/features/editor/extensions/markdown";
 import { performanceMode } from "@/features/editor/extensions/performance-mode";
@@ -70,11 +81,11 @@ import {
 import { textDirection } from "@/features/editor/extensions/text-direction";
 import { wikiLinks } from "@/features/editor/extensions/wiki-links";
 import { localImageLoader } from "@/features/editor/image-widget";
-import { markdownFormattingKeymap } from "@/features/editor/markdown-format";
 import {
   OUTLINE_EVENT,
   SELECTION_EVENT,
 } from "@/features/editor/outline-event";
+import { privateText } from "@/features/editor/private-mode";
 import type { EmbedView } from "@/features/embeds/embed-view";
 
 /** Keys of the editor library that Copper uses for its own commands. */
@@ -103,13 +114,15 @@ export interface CreateCopperEditorOptions {
   parent: HTMLElement;
   doc: string;
   path?: string;
+  /** Names the note on this computer, to remember its folds. */
+  notePlace?: string;
   mode?: "markdown" | "source";
   onDocChanged?: (contents: string) => void;
   loadImage?: (path: string) => Promise<string>;
   /** Turns a question in a calculation into a formula. */
   askFormula?: (question: string, above: string) => Promise<string>;
   /** Shows the note that a line such as `![[Note]]` names. */
-  embed?: (target: string, resized: () => void) => EmbedView;
+  embed?: (target: string, resized: () => void, kind: EmbedKind) => EmbedView;
   onDropPaths?: (paths: string[]) => void;
   /** Images pasted from the clipboard. */
   onPasteImages?: (images: File[]) => void;
@@ -131,6 +144,8 @@ export interface CreateCopperEditorOptions {
   spellCheck?: boolean;
   /** A small field: no line handles, folding or `/` menu. */
   compact?: boolean;
+  /** Keys of the Vim editor. */
+  vim?: boolean;
   ariaLabel?: string;
   placeholder?: string;
 }
@@ -139,6 +154,7 @@ export function createCopperEditor({
   parent,
   doc,
   path,
+  notePlace,
   mode = "markdown",
   onDocChanged,
   onDropPaths,
@@ -156,6 +172,7 @@ export function createCopperEditor({
   calculate = true,
   spellCheck = true,
   compact = false,
+  vim = false,
   ariaLabel,
   placeholder,
 }: CreateCopperEditorOptions): EditorView {
@@ -167,6 +184,8 @@ export function createCopperEditor({
   const quiet = new Compartment();
   const sums = new Compartment();
   const spelling = new Compartment();
+  const modal = new Compartment();
+  const veil = new Compartment();
   const state = EditorState.create({
     doc,
     extensions: [
@@ -180,6 +199,9 @@ export function createCopperEditor({
           onBoards,
         ),
       ),
+      // Its keys come before all others.
+      modal.of([]),
+      veil.of([]),
       editable.of([]),
       quiet.of([]),
       sums.of(markdown && calculate ? calculations : []),
@@ -195,7 +217,11 @@ export function createCopperEditor({
       highlightActiveLine(),
       history(),
       drawSelection(),
+      EditorState.allowMultipleSelections.of(true),
+      // Ctrl or Cmd with a click follows links, so Alt adds a cursor.
+      EditorView.clickAddsSelectionRange.of((event) => event.altKey),
       rectangularSelection(),
+      crosshairCursor(),
       indentOnInput(),
       bracketMatching(),
       markdown ? closingPairs : [],
@@ -231,10 +257,14 @@ export function createCopperEditor({
       markdown && onDropPaths ? dropFiles(onDropPaths) : [],
       markdown ? richPaste(onPasteImages) : [],
       markdown && onRewrite ? rewrites(onRewrite) : [],
-      markdown && onOpenLink ? linkClicks(onOpenLink) : [],
+      markdown && onOpenLink
+        ? [linkClicks(onOpenLink), compact ? [] : linkPopup]
+        : [],
       markdown && onPreviewLink ? linkPreviews(onPreviewLink) : [],
+      markdown ? editorCommandKeys() : [],
+      markdown && !compact ? [partOfNote, foldedText] : [],
+      markdown && !compact && notePlace ? lastingFolds(notePlace) : [],
       keymap.of([
-        ...(markdown ? markdownFormattingKeymap : []),
         ...(markdown ? blockMoveKeymap : []),
         ...editorKeymap,
         ...historyKeymap,
@@ -263,11 +293,14 @@ export function createCopperEditor({
     quiet,
     sums,
     spelling,
+    modal,
+    veil,
     markdown,
     completions,
     compact,
     onBoards,
   });
+  if (vim) setCopperEditorVim(view, true);
   if (!markdown && path) {
     void loadSourceLanguage(path).then((support) => {
       if (support && view.dom.isConnected) {
@@ -301,6 +334,9 @@ const presentations = new WeakMap<
     quiet: Compartment;
     sums: Compartment;
     spelling: Compartment;
+    modal: Compartment;
+    veil: Compartment;
+    vim?: boolean;
     markdown: boolean;
     completions: EditorCompletions;
     compact: boolean;
@@ -365,6 +401,29 @@ export function setCopperEditorSpellCheck(view: EditorView, on: boolean) {
   if (presentation?.markdown)
     view.dispatch({
       effects: presentation.spelling.reconfigure(spellChecking(on)),
+    });
+}
+
+/** Turns the keys of the Vim editor on or off. They load on first use. */
+export function setCopperEditorVim(view: EditorView, on: boolean) {
+  const presentation = presentations.get(view);
+  if (!presentation || presentation.vim === on) return;
+  presentation.vim = on;
+  void (on ? import("@/features/editor/extensions/vim-keys") : undefined)?.then(
+    ({ vimKeys }) => {
+      if (presentation.vim && view.dom.isConnected)
+        view.dispatch({ effects: presentation.modal.reconfigure(vimKeys()) });
+    },
+  );
+  if (!on) view.dispatch({ effects: presentation.modal.reconfigure([]) });
+}
+
+/** Blurs all text but the sentence being written, or shows it again. */
+export function setCopperEditorPrivate(view: EditorView, on: boolean) {
+  const presentation = presentations.get(view);
+  if (presentation)
+    view.dispatch({
+      effects: presentation.veil.reconfigure(on ? privateText : []),
     });
 }
 

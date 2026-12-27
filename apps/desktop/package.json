@@ -15,6 +15,9 @@
     "postinstall": "electron-builder install-app-deps",
     "test": "vitest run --config vite.config.ts && vitest run --config vitest.native.config.ts",
     "test:startup": "node scripts/test-startup.mjs",
+    "test:export": "node scripts/test-export.mjs",
+    "test:windows": "node scripts/test-note-windows.mjs",
+    "test:speed": "node scripts/test-speed.mjs",
     "test:watch": "vitest --config vite.config.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.electron.json",
     "lint": "biome check .",
@@ -52,17 +55,24 @@
     "@radix-ui/react-separator": "1.1.15",
     "@radix-ui/react-tabs": "1.1.21",
     "@radix-ui/react-tooltip": "1.2.16",
+    "@replit/codemirror-vim": "6.4.0",
     "@tanstack/react-query": "5.102.6",
     "@tanstack/react-router": "1.170.32",
     "@tanstack/react-virtual": "3.14.10",
     "better-sqlite3": "13.0.3",
     "chokidar": "5.0.0",
+    "docx": "9.21.0",
     "electron-updater": "6.8.9",
     "emoji-picker-react": "4.19.1",
+    "fflate": "0.8.4",
+    "ignore": "7.0.18",
     "lucide-react": "0.541.0",
+    "lz-string": "1.5.0",
+    "mathlive": "0.111.4",
     "motion": "12.43.0",
     "react": "19.2.8",
     "react-dom": "19.2.8",
+    "rrule": "2.8.1",
     "trash": "10.1.1",
     "yaml": "2.9.0"
   },
@@ -110,6 +120,14 @@
     "appId": "app.copper.desktop",
     "buildVersion": "0.4.0",
     "productName": "Copper",
+    "protocols": [
+      {
+        "name": "Copper link",
+        "schemes": [
+          "copper"
+        ]
+      }
+    ],
     "directories": {
       "output": "release"
     },
@@ -151,7 +169,8 @@
       "extendInfo": {
         "CFBundleIconFile": "Copper.icns",
         "CFBundleName": "Copper",
-        "CFBundleDisplayName": "Copper"
+        "CFBundleDisplayName": "Copper",
+        "NSMicrophoneUsageDescription": "Copper records sound for a note when you start a recording."
       },
       "hardenedRuntime": true,
       "artifactName": "Copper-${version}-mac-${arch}.${ext}",
@@ -196,7 +215,8 @@
       ],
       "mimeTypes": [
         "text/markdown",
-        "text/x-markdown"
+        "text/x-markdown",
+        "x-scheme-handler/copper"
       ]
     },
     "appImage": {

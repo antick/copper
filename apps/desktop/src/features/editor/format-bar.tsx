@@ -27,7 +27,6 @@ import { editedCell, markCell } from "@/features/editor/extensions/tables";
 import {
   applyMarkdownFormat,
   insertTable,
-  keyLabel,
   type LineKind,
   toggleLines,
   turnLinesInto,
@@ -35,6 +34,7 @@ import {
 import { SELECTION_EVENT } from "@/features/editor/outline-event";
 import { guessPlatform } from "@/lib/copper/platform";
 import { isMacPlatform } from "@/lib/platform";
+import { keyLabel } from "../../../shared/key-names";
 import "./format-bar.css";
 
 const STYLES: { id: LineKind; label: string; keys?: string }[] = [

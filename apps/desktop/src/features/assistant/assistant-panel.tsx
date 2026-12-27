@@ -1,10 +1,9 @@
 import {
   keepPreviousData,
-  type QueryClient,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { Check, LoaderCircle, Plus, Sparkles, X } from "lucide-react";
+import { Check, Plus, Sparkles, X } from "lucide-react";
 import {
   type ReactNode,
   useCallback,
@@ -15,6 +14,17 @@ import {
 } from "react";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
+import {
+  errorText,
+  noteFor,
+  type PanelProps,
+  RunError,
+  Running,
+  readNote,
+  readSources,
+  useWrite,
+  WriteButton,
+} from "@/features/assistant/assistant-parts";
 import {
   type AssistantTarget,
   closeAssistant,
@@ -27,11 +37,16 @@ import {
   sourceLinks,
   summaryBlock,
   webLinks,
-  withoutFrontmatter,
   withTag,
 } from "@/features/assistant/note-insertions";
 import { useAssistantState } from "@/features/assistant/queries";
 import { useAssistantRun } from "@/features/assistant/use-assistant-run";
+import {
+  AskView,
+  DraftView,
+  EditView,
+  IdeasView,
+} from "@/features/assistant/writing-views";
 import { createDiagramBoard } from "@/features/boards/create-diagram-board";
 import { MarkdownBlock } from "@/features/boards/markdown-block";
 import { withDocumentWriteLock } from "@/features/editor/document-write-lock";
@@ -43,7 +58,6 @@ import {
 } from "@/features/file-tree/types";
 import { journalNotePath } from "@/features/journal/journal-notes";
 import { changeNote } from "@/features/library/change-note";
-import { companionNote } from "@/features/library/companion-note";
 import { useSettings } from "@/features/settings/settings-provider";
 import { vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
@@ -76,16 +90,6 @@ import {
 } from "../../../shared/vault-links";
 import "./assistant.css";
 
-const isPdf = (path: string) => /\.pdf$/i.test(path);
-
-interface PanelProps {
-  vaultId: string;
-  /** Opens any Vault file, or a Journal entry in Journal. */
-  onOpenPath: (path: string) => void;
-  onMoveNote: (from: string, to: string) => Promise<void>;
-  onOpenSettings: () => void;
-}
-
 export function AssistantPanel({
   hidden = false,
   ...props
@@ -102,6 +106,10 @@ export function AssistantPanel({
     organize: "Organize",
     entry: "Organize",
     links: "Summarize links",
+    ask: "Ask your notes",
+    ideas: "Think further",
+    draft: "Write a draft",
+    edit: "Edit with AI",
     diagram: "Draw as board",
   };
   const subject =
@@ -109,7 +117,7 @@ export function AssistantPanel({
       ? "Journal entry"
       : target.kind === "entries"
         ? target.title
-        : fileName(target.path);
+        : fileName(target.path ?? "");
   return (
     <aside
       className="copper-assistant"
@@ -152,6 +160,14 @@ function TargetView({
       return (
         <SummaryView entries={target.entries} title={target.title} {...props} />
       );
+    case "ask":
+      return <AskView path={target.path} {...props} />;
+    case "ideas":
+      return <IdeasView path={target.path} {...props} />;
+    case "draft":
+      return <DraftView path={target.path} {...props} />;
+    case "edit":
+      return <EditView path={target.path} {...props} />;
     case "links":
       return <LinksView path={target.path} {...props} />;
     case "organize":
@@ -183,175 +199,6 @@ function ProviderFooter({ onOpenSettings }: { onOpenSettings: () => void }) {
       )}
     </footer>
   );
-}
-
-function RunError({
-  message,
-  code,
-  onRetry,
-  onOpenSettings,
-}: {
-  message: string;
-  code?: string;
-  onRetry: () => void;
-  onOpenSettings: () => void;
-}) {
-  const settings = ["auth", "setup", "signed_out", "plan"].some(
-    (item) => code === `assistant_${item}`,
-  );
-  return (
-    <div className="copper-assistant-error" role="alert">
-      <p>{message}</p>
-      <div className="copper-assistant-actions">
-        {code === "assistant_plan_limit" ? (
-          <a className="copper-settings-action" href={CHATGPT_USAGE_URL}>
-            Manage usage
-          </a>
-        ) : null}
-        <button
-          type="button"
-          className="copper-settings-action"
-          onClick={onRetry}
-        >
-          Try again
-        </button>
-        {settings ? (
-          <button
-            type="button"
-            className="copper-settings-action"
-            onClick={onOpenSettings}
-          >
-            Open settings
-          </button>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
-function Running({ label, onCancel }: { label: string; onCancel: () => void }) {
-  return (
-    <div className="copper-assistant-actions" role="status">
-      <LoaderCircle
-        className="copper-assistant-spinner"
-        size={14}
-        aria-hidden
-      />
-      <span>{label}</span>
-      <button
-        type="button"
-        className="copper-settings-action"
-        onClick={onCancel}
-      >
-        Cancel
-      </button>
-    </div>
-  );
-}
-
-const errorText = (error: unknown) =>
-  error instanceof Error ? error.message : String(error);
-
-/** A write the user asked for, with its outcome. */
-function useWrite() {
-  const [state, setState] = useState<{
-    busy?: boolean;
-    error?: string;
-    path?: string;
-  }>({});
-  const run = useCallback(async (write: () => Promise<string>) => {
-    setState({ busy: true });
-    try {
-      setState({ path: await write() });
-    } catch (error) {
-      setState({ error: errorText(error) });
-    }
-  }, []);
-  const reset = useCallback(() => setState({}), []);
-  return { ...state, run, reset };
-}
-
-function WriteButton({
-  write,
-  label,
-  done = "Added to",
-  onWrite,
-  onOpenPath,
-}: {
-  write: ReturnType<typeof useWrite>;
-  label: string;
-  /** What the note says before the name of the file. */
-  done?: string;
-  onWrite: () => Promise<string>;
-  onOpenPath: (path: string) => void;
-}) {
-  const { path } = write;
-  return (
-    <>
-      {path ? (
-        <div className="copper-assistant-actions" role="status">
-          <Check size={14} aria-hidden />
-          <span>
-            {done} {fileName(path)}
-          </span>
-          <button
-            type="button"
-            className="copper-settings-action"
-            onClick={() => onOpenPath(path)}
-          >
-            Open
-          </button>
-        </div>
-      ) : (
-        <button
-          type="button"
-          className="copper-settings-action copper-assistant-primary"
-          disabled={write.busy}
-          onClick={() => void write.run(onWrite)}
-        >
-          {label}
-        </button>
-      )}
-      {write.error ? (
-        <p className="copper-assistant-error" role="alert">
-          Couldn’t save: {write.error}
-        </p>
-      ) : null}
-    </>
-  );
-}
-
-/** The note an answer about a file belongs in: the note, or a PDF's note. */
-async function noteFor(
-  queryClient: QueryClient,
-  vaultId: string,
-  path: string,
-): Promise<string> {
-  if (!isPdf(path)) return path;
-  return companionNote(queryClient, vaultId, path);
-}
-
-async function readNote(vaultId: string, path: string): Promise<string> {
-  await flushOpenDocuments(vaultId);
-  const [contents] = await copper.files.read(vaultId, path);
-  return contents;
-}
-
-async function readSources(
-  vaultId: string,
-  path: string,
-): Promise<AssistantSource[]> {
-  if (isPdf(path)) {
-    const { pdfSources } = await import("@/features/assistant/pdf-text");
-    return pdfSources(vaultId, path);
-  }
-  return [
-    {
-      title: fileName(path),
-      path,
-      text: withoutFrontmatter(await readNote(vaultId, path)),
-    },
-  ];
 }
 
 function entrySource(entry: JournalEntry): AssistantSource {
@@ -393,6 +240,8 @@ function SummaryView({
         : [...(entries ?? [])].reverse().map(entrySource);
       signal.throwIfAborted();
       const result = await copper.assistant.run({
+        vaultId,
+        origin: [],
         requestId,
         task: "summary",
         template,
@@ -525,12 +374,14 @@ function ExplainView({
     () =>
       void start((requestId) =>
         copper.assistant.run({
+          vaultId,
+          origin: [path],
           requestId,
           task: "explain",
           sources: [{ title: fileName(path), path, text: quote }],
         }),
       ),
-    [start, path, quote],
+    [start, path, quote, vaultId],
   );
   // Runs once, not again when the file moves.
   const firstRun = useRef(explain);
@@ -615,7 +466,13 @@ function DiagramView({
     void start(async (requestId, signal) => {
       const sources = await readSources(vaultId, path);
       signal.throwIfAborted();
-      return copper.assistant.run({ requestId, task: "diagram", sources });
+      return copper.assistant.run({
+        vaultId,
+        origin: [path],
+        requestId,
+        task: "diagram",
+        sources,
+      });
     });
   }, [path, reset, start, vaultId]);
   // Runs once, not again when the file moves.
@@ -723,7 +580,7 @@ function LinkRow({
   const write = useWrite();
   const start = () =>
     void run.start((requestId) =>
-      copper.assistant.summarizeLink(requestId, url),
+      copper.assistant.summarizeLink(vaultId, path, requestId, url),
     );
   async function insert(): Promise<string> {
     const { result } = run;
@@ -834,6 +691,8 @@ function OrganizeView({
           .getQueryData<SearchHit[]>(vaultKeys.notes(vaultId, "all"))
           ?.flatMap((note) => note.tags) ?? [];
       const request: AssistantRequest = {
+        vaultId,
+        origin: path ? [path] : [],
         requestId,
         task: "organize",
         sources: entry

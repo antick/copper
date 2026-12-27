@@ -10,12 +10,15 @@ import {
   type NotePage,
   PROPERTIES_NAV,
 } from "@/components/shell/note-pages";
+import { showNotice } from "@/components/shell/notice";
 import {
   openAssistant,
   selectedText,
 } from "@/features/assistant/assistant-store";
 import { REWRITE_SELECTION_EVENT } from "@/features/editor/copper-editor";
+import { togglePrivateMode } from "@/features/editor/private-mode";
 import { toggleQuietMode } from "@/features/editor/quiet-mode";
+import { requestRecording } from "@/features/editor/recording";
 import { requestNoteExport } from "@/features/export/use-note-export";
 import { showNoteHistory } from "@/features/git/note-history-dialog";
 import { toggleNoteMap } from "@/features/link-map/note-map";
@@ -32,8 +35,11 @@ import {
   type TaskTabsState,
 } from "@/features/tasks/task-tabs";
 import { showUnusedImages } from "@/features/unused-images/unused-images-dialog";
+import { openGettingStarted } from "@/features/welcome/getting-started";
+import { requestApp } from "@/lib/app-requests";
 import { copper } from "@/lib/copper";
 import type { WorkspaceMode } from "@/lib/copper/settings";
+import { messageOf } from "@/lib/message-of";
 
 function dispatchTaskEvent(name: string) {
   window.dispatchEvent(new Event(name));
@@ -65,6 +71,8 @@ export function useAppShellCommands({
   onRenameFile,
   onOpenVault,
   onOpenAssistantSettings,
+  vaultId,
+  onDailyNote,
 }: {
   session: SessionState;
   taskTabs: TaskTabsState;
@@ -91,6 +99,9 @@ export function useAppShellCommands({
   onRenameFile?: () => void;
   onOpenVault: () => void;
   onOpenAssistantSettings: () => void;
+  vaultId?: string;
+  /** Opens the note of today, or the one before or after the open one. */
+  onDailyNote: (step: -1 | 0 | 1) => void;
 }) {
   useEffect(() => {
     const openTasks = (event: string) => {
@@ -181,6 +192,12 @@ export function useAppShellCommands({
         setSettingsOpen(false);
         setWorkspaceMode((mode) => (mode === "journal" ? "notes" : "journal"));
       }),
+      registerCommand("toggle-calendar", () => {
+        setSettingsOpen(false);
+        setWorkspaceMode((mode) =>
+          mode === "calendar" ? "notes" : "calendar",
+        );
+      }),
       registerCommand("new-journal-entry", () => {
         setSettingsOpen(false);
         setWorkspaceMode("journal");
@@ -211,6 +228,36 @@ export function useAppShellCommands({
       registerCommand("open-link-map", () => onOpenPage(MAP_NAV)),
       registerCommand("open-properties", () => onOpenPage(PROPERTIES_NAV)),
       registerCommand("note-map", toggleNoteMap),
+      registerCommand("private-mode", togglePrivateMode),
+      ...([0, -1, 1] as const).map((step) =>
+        registerCommand(
+          step === 0
+            ? "daily-note"
+            : step < 0
+              ? "previous-daily-note"
+              : "next-daily-note",
+          () => onDailyNote(step),
+        ),
+      ),
+      ...([false, true] as const).map((float) =>
+        registerCommand(float ? "float-note" : "open-note-window", () => {
+          if (vaultId && session.activePath)
+            void copper.system
+              .openNoteWindow(vaultId, session.activePath, float)
+              .catch((cause: unknown) =>
+                showNotice({ text: messageOf(cause) }),
+              );
+        }),
+      ),
+      registerCommand("check-vault", () => requestApp("check-vault", {})),
+      registerCommand("getting-started", () => {
+        if (vaultId) void openGettingStarted(vaultId);
+      }),
+      registerCommand("record-sound", requestRecording),
+      registerCommand("tab-layouts", () => requestApp("show-layouts", {})),
+      registerCommand("keyboard-shortcuts", () =>
+        requestApp("show-shortcuts", {}),
+      ),
       registerCommand("unused-images", showUnusedImages),
       registerCommand("note-history", () => {
         if (workspaceMode === "notes" && session.activePath)
@@ -252,6 +299,15 @@ export function useAppShellCommands({
         if (session.activePath)
           openAssistant({ kind: "diagram", path: session.activePath });
       }),
+      registerCommand("assistant-ask", () =>
+        openAssistant({ kind: "ask", path: session.activePath }),
+      ),
+      ...(["ideas", "draft", "edit"] as const).map((kind) =>
+        registerCommand(`assistant-${kind}`, () => {
+          if (session.activePath)
+            openAssistant({ kind, path: session.activePath });
+        }),
+      ),
       registerCommand("assistant-links", () => {
         if (session.activePath)
           openAssistant({ kind: "links", path: session.activePath });

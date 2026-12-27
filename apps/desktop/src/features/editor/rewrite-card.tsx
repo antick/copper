@@ -11,9 +11,40 @@ import {
 import { copper } from "@/lib/copper";
 import type { AssistantResult } from "../../../shared/assistant";
 
+const LANGUAGES = [
+  "English",
+  "German",
+  "French",
+  "Spanish",
+  "Italian",
+  "Portuguese",
+  "Dutch",
+  "Polish",
+  "Hindi",
+  "Japanese",
+  "Korean",
+  "Chinese",
+];
+
+/** What the slider asks for. */
+export const shortenTo = (percent: number) =>
+  `Shorten it to about ${percent} percent of its length. Keep the most important points${percent <= 30 ? " only" : " and the order"}.`;
+
 const PRESETS = [
   { label: "Shorter", instruction: "Make it shorter and keep the meaning." },
   { label: "Clearer", instruction: "Make it clearer and easier to read." },
+  {
+    label: "Friendlier",
+    instruction: "Make the tone warmer and friendlier. Keep the content.",
+  },
+  {
+    label: "More formal",
+    instruction: "Make the tone more formal and precise. Keep the content.",
+  },
+  {
+    label: "As a list",
+    instruction: "Turn it into a clear bullet list. Keep every point.",
+  },
   {
     label: "Fix spelling and grammar",
     instruction: "Fix spelling, grammar and punctuation. Change nothing else.",
@@ -25,11 +56,16 @@ export function RewriteCard({
   view,
   rewrite,
   title,
+  vaultId,
+  path,
 }: {
   view: EditorView;
   rewrite: Rewrite;
   title: string;
+  vaultId: string;
+  path: string;
 }) {
+  const [length, setLength] = useState(50);
   const [instruction, setInstruction] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const accept = useRef<HTMLButtonElement>(null);
@@ -51,6 +87,8 @@ export function RewriteCard({
     setInstruction(text);
     void run.start((requestId) =>
       copper.assistant.run({
+        vaultId,
+        origin: [path],
         requestId,
         task: "rewrite",
         instruction: text.trim(),
@@ -158,6 +196,42 @@ export function RewriteCard({
                   {preset.label}
                 </button>
               ))}
+              <span className="copper-rewrite-length">
+                <input
+                  type="range"
+                  min={10}
+                  max={90}
+                  step={10}
+                  value={length}
+                  aria-label="Length to shorten to"
+                  aria-valuetext={`${length} percent`}
+                  onChange={(event) => setLength(Number(event.target.value))}
+                />
+                <button
+                  type="button"
+                  className="copper-settings-action"
+                  onClick={() => ask(shortenTo(length))}
+                >
+                  Shorten to {length}%
+                </button>
+              </span>
+              <select
+                className="copper-settings-action"
+                aria-label="Translate to"
+                value=""
+                onChange={(event) =>
+                  ask(
+                    `Translate it to ${event.target.value}. Keep the Markdown and the names.`,
+                  )
+                }
+              >
+                <option value="" disabled>
+                  Translate to…
+                </option>
+                {LANGUAGES.map((language) => (
+                  <option key={language}>{language}</option>
+                ))}
+              </select>
               <button
                 type="button"
                 className="copper-text-button"

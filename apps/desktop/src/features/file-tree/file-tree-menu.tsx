@@ -1,5 +1,6 @@
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import { type ReactNode, useRef } from "react";
+import type { PlaceItem } from "@/features/file-tree/file-place-items";
 import type { SupportedFileKind } from "@/features/file-tree/types";
 
 export function FileTreeContextMenu({
@@ -19,7 +20,9 @@ export function FileTreeContextMenu({
   onNewDrawing,
   onStyle,
   onExport,
+  onCombine,
   onHide,
+  places = [],
 }: {
   children: ReactNode;
   isFolder: boolean;
@@ -36,8 +39,12 @@ export function FileTreeContextMenu({
   onOpenLibraryNote?: () => void;
   onNewDrawing?: (kind: "canvas" | "sketch") => void;
   onExport?: (returnFocus: () => void) => void;
+  /** Shows the notes of a folder as one page. */
+  onCombine?: () => void;
   onStyle?: (returnFocus: () => void) => void;
   onHide?: () => void;
+  /** Entries for the place of the file, such as moving it. */
+  places?: PlaceItem[];
 }) {
   const trigger = useRef<HTMLSpanElement>(null);
   const returnFocus = () => trigger.current?.focus();
@@ -83,6 +90,14 @@ export function FileTreeContextMenu({
                   Export notes…
                 </ContextMenu.Item>
               )}
+              {onCombine ? (
+                <ContextMenu.Item
+                  className="copper-menu-item"
+                  onSelect={onCombine}
+                >
+                  Write as one page
+                </ContextMenu.Item>
+              ) : null}
               {onNewDrawing ? (
                 <>
                   <ContextMenu.Item
@@ -124,6 +139,21 @@ export function FileTreeContextMenu({
                 >
                   Hide folder
                 </ContextMenu.Item>
+              ) : null}
+              {places.length ? (
+                <>
+                  <ContextMenu.Separator className="copper-menu-separator" />
+                  {places.map(({ label, run }) => (
+                    <ContextMenu.Item
+                      key={label}
+                      className="copper-menu-item"
+                      onSelect={() => run(returnFocus)}
+                    >
+                      {label}
+                    </ContextMenu.Item>
+                  ))}
+                  <ContextMenu.Separator className="copper-menu-separator" />
+                </>
               ) : null}
               {!isFolder && fileKind === "markdown" ? (
                 <ContextMenu.Item

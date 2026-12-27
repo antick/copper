@@ -98,6 +98,7 @@ import {
   openCapture,
   syncCaptureShortcut,
 } from "./capture";
+import { hidesOnClose, installQuietWindows } from "./quiet-windows";
 
 const windows = () => mocks.FakeWindow.all;
 const sender = () => {
@@ -115,6 +116,7 @@ beforeEach(() => {
   mocks.shortcut = "";
   syncCaptureShortcut();
   installCapture(vi.fn());
+  installQuietWindows();
 });
 
 it("gives the capture window only what it needs, in its own Vault", async () => {
@@ -188,6 +190,19 @@ it("stays ready behind other windows and leaves with the last one", async () => 
   expect(capture.destroyed).toBe(false);
   await captureInvoke(sender(), "capture_close", {});
   expect(capture.destroyed).toBe(process.platform !== "darwin");
+});
+
+it("leaves no hidden window behind when the last one closes", async () => {
+  const main = new mocks.FakeWindow();
+  const floating = new mocks.FakeWindow();
+  hidesOnClose(floating as never);
+  openCapture();
+  windows()[2].show();
+  // Both are hidden, and neither keeps the other.
+  await captureInvoke(sender(), "capture_close", {});
+  expect(windows()).toHaveLength(3);
+  main.destroy();
+  if (process.platform !== "darwin") expect(windows()).toEqual([]);
 });
 
 it("closes without an error when Copper quits", () => {

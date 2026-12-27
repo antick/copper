@@ -2,6 +2,22 @@ import { copperInvoke } from "@/lib/copper/invoke";
 import type { CurrencyRates } from "../../../shared/currency-rates";
 import type { TerminalCommand } from "../../../shared/terminal-command";
 
+/** Opens a note in a window of its own, or lets it float over other apps. */
+export const openNoteWindow = (vaultId: string, path: string, float = false) =>
+  copperInvoke<null>("open_note_window", { vaultId, path, float });
+
+/** What a note window does with itself. Says whether it stays on top. */
+export const noteWindow = (action: "close" | "pin" | "main", path?: string) =>
+  copperInvoke<boolean>("note_window", { action, ...(path ? { path } : {}) });
+
+/** Searches or makes a note in the main window, which can do both. */
+export const inMainWindow = (action: "search" | "create", text: string) =>
+  copperInvoke<boolean>("note_window", { action, text });
+
+/** Whether the shortcut of the floating note works on this desktop. */
+export const floatingShortcut = () =>
+  copperInvoke<boolean>("floating_shortcut");
+
 export interface AppInfo {
   name: string;
   version: string;

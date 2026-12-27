@@ -1,5 +1,6 @@
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { MEDIA_SCHEME } from "../../shared/vault-media";
 
 export function rendererLocation(
   directory: string,
@@ -45,6 +46,7 @@ export function contentSecurityPolicy(developmentUrl?: string): string {
     `script-src 'self'${dev ? " 'unsafe-inline'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' blob: data: https:",
+    `media-src blob: ${MEDIA_SCHEME}:`,
     "font-src 'self' data:",
     `connect-src ${connections}`,
     "object-src 'none'",

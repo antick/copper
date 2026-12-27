@@ -85,3 +85,64 @@ such as `tags`, can't be renamed.
 **Find unused images…** in the command palette lists pictures that no note, board, sketch, Journal entry
 or issue names. A picture that shares its file name with one in use is not listed. Copper checks again
 before it moves the chosen ones to your system Trash.
+
+## Write several notes as one page
+
+Right-click a folder and choose **Write as one page**, or select several files and use the same button. Copper makes a note that lists them:
+
+```markdown
+---
+combined: true
+---
+
+- [[First chapter]]
+- [[Second chapter]]
+  - [[The harbor]]
+  - What the storm sounds like
+```
+
+The page shows all these notes one after another. Type in any of them. Each one is saved in its own file, and the arrow keys go from one to the next.
+
+The outline beside the page is the list. Drag an entry, or press `Alt` with an arrow key, to move it with everything below it. A line without a link is a plan, and **Create the note** makes a note of it. No file gets another name when you change the order.
+
+**List** shows the Markdown. **Export…** makes one document of the page.
+
+## Fact cards
+
+A `card` block shows the properties of the note, with the picture from `picture`, `image`, `cover` or `photo`:
+
+````markdown
+```card
+```
+````
+
+Name another note and choose what to show:
+
+````markdown
+```card
+note: [[Ada]]
+show: born, known for
+```
+````
+
+## Export
+
+**Word, ePub and styles…** in the three-dot menu of a note exports it as PDF, HTML, Word, ePub or a website. Right-click a folder and choose **Export notes…** to put several notes in one document.
+
+- **Page** looks like Copper's PDF export.
+- **Manuscript** has wide lines in a typewriter font.
+- **Book** has small pages with a serif font.
+
+A website has one page for each note. Links between the notes work, and it needs no server. Formulas are text in Word files.
+
+## Links from other apps
+
+**Copy link for other apps** in the menu of a file gives a `copper://` address. It opens the file from a calendar, a browser or a to-do app on this computer. You can also write such links:
+
+| Link | Opens |
+| --- | --- |
+| `copper://open?vault=Home&path=Plan.md` | A file, with `&heading=Budget` at a heading |
+| `copper://search?query=beans` | A search |
+| `copper://today` | The Today page |
+
+A link can only show things. It never changes your files.

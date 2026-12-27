@@ -1,0 +1,58 @@
+.copper-fact-card {
+  width: min(280px, 100%);
+  margin: 8px 0;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--elevated-bg);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.reader .copper-fact-card {
+  float: right;
+  margin: 0 0 14px 22px;
+}
+.copper-fact-card img {
+  display: block;
+  width: 100%;
+  max-height: 240px;
+  object-fit: cover;
+}
+.copper-fact-card > :is(strong, button) {
+  display: block;
+  width: 100%;
+  padding: 12px 14px 4px;
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 650;
+  text-align: left;
+}
+.copper-fact-card > button:hover {
+  color: var(--accent);
+}
+.copper-fact-card > p {
+  margin: 0;
+  padding: 0 14px 12px;
+  color: var(--text-secondary);
+}
+.copper-fact-card dl {
+  margin: 0;
+  padding: 4px 14px 12px;
+}
+.copper-fact-card dl > div {
+  display: grid;
+  grid-template-columns: 40% minmax(0, 1fr);
+  gap: 10px;
+  padding: 4px 0;
+}
+.copper-fact-card dt {
+  color: var(--text-secondary);
+}
+.copper-fact-card dt::first-letter {
+  text-transform: uppercase;
+}
+.copper-fact-card dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

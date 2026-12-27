@@ -4,8 +4,13 @@ declare global {
       pathForFile?: (file: File) => string;
       spelling?: (word: string) => string[] | null;
       setFocusSaving?: (pending: boolean) => void;
+      run?: string;
+      setRecording?: (active: boolean) => void;
       packaged: boolean;
       capture?: boolean;
+      /** This page makes an export for the terminal, and nobody sees it. */
+      exports?: boolean;
+      note?: import("../../shared/note-window").NoteWindowTarget;
       updatesSupported: boolean;
       invoke: <T>(
         command: string,

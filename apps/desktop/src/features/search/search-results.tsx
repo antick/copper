@@ -1,5 +1,9 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { useEffect, useRef } from "react";
+import { type MouseEvent, useEffect, useMemo, useRef } from "react";
+import {
+  FileSelectionBar,
+  useFileSelection,
+} from "@/features/file-tree/file-selection";
 import {
   NoteContextMenu,
   type NoteFileActions,
@@ -40,6 +44,12 @@ export function SearchResults({
   vaultId?: string;
 }) {
   const progress = useTodoProgress(vaultId);
+  const selection = useFileSelection(
+    useMemo(() => notes.map(({ path }) => path), [notes]),
+    selectedPath,
+  );
+  // Only lists with file menus can change files.
+  const chosen = fileActions ? selection : undefined;
   const parentRef = useRef<HTMLDivElement>(null);
   const virtualizer = useVirtualizer({
     count: notes.length,
@@ -78,9 +88,12 @@ export function SearchResults({
               fileActions={fileActions}
               vaultId={vaultId}
               progress={progress.get(note.path)}
+              chosen={chosen?.chosen.has(note.path)}
+              onPick={chosen?.pick}
             />
           ))}
         </div>
+        {chosen ? <FileSelectionBar {...chosen} /> : null}
       </div>
     );
   }
@@ -115,12 +128,15 @@ export function SearchResults({
                   fileActions={fileActions}
                   vaultId={vaultId}
                   progress={progress.get(note.path)}
+                  chosen={chosen?.chosen.has(note.path)}
+                  onPick={chosen?.pick}
                 />
               </div>
             </div>
           );
         })}
       </div>
+      {chosen ? <FileSelectionBar {...chosen} /> : null}
     </div>
   );
 }
@@ -135,7 +151,11 @@ function NoteRow({
   fileActions,
   vaultId,
   progress,
+  chosen,
+  onPick,
 }: {
+  chosen?: boolean;
+  onPick?: (event: MouseEvent, path: string) => boolean;
   index: number;
   note: SearchHit;
   selected: boolean;
@@ -154,8 +174,10 @@ function NoteRow({
         className="copper-note-row"
         data-row-index={index}
         data-selected={selected}
+        data-chosen={chosen || undefined}
         aria-current={selected ? "true" : undefined}
         onClick={(event) => {
+          if (onPick?.(event, note.path)) return;
           if (!onDoubleClick || event.detail < 2) onOpen(note.path);
         }}
         onDoubleClick={() => (onDoubleClick ?? onPin)?.(note.path)}

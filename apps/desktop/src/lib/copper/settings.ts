@@ -36,11 +36,17 @@ import {
 import { normalizeAccelerator } from "../../../shared/accelerator";
 import { normalizeAccent } from "../../../shared/accent-color";
 import { isJournalTagPath } from "../../../shared/journal";
+import {
+  defaultPreferences,
+  normalizePreferences,
+  type Preferences,
+} from "../../../shared/preferences";
 import { groupFields, type TabGroup } from "../../../shared/tab-group";
+import { normalizeLayouts, type TabLayout } from "../../../shared/tab-layouts";
 
 export type NavigationLayout = "note-list" | "tree";
 
-export interface CopperSettings extends EditorTypography {
+export interface CopperSettings extends EditorTypography, Preferences {
   theme: "light" | "dark" | "system";
   lightTheme: LightThemeId;
   darkTheme: DarkThemeId;
@@ -82,7 +88,12 @@ export type SessionTabInput =
       group?: TabGroup;
     };
 
-export type WorkspaceMode = "notes" | "tasks" | "journal" | "focus";
+export type WorkspaceMode =
+  | "notes"
+  | "tasks"
+  | "journal"
+  | "focus"
+  | "calendar";
 export type JournalView = "all" | "today" | "pinned" | "open" | "archived";
 export const JOURNAL_VIEWS: readonly JournalView[] = [
   "all",
@@ -178,6 +189,7 @@ export interface VaultSession {
   folderStyles: FolderStyles;
   /** Journal shows a month calendar in place of the activity grid. */
   journalCalendar: boolean;
+  layouts: TabLayout[];
 }
 
 export interface UnnormalizedVaultSession {
@@ -202,6 +214,7 @@ export interface UnnormalizedVaultSession {
   pinnedSearches?: unknown;
   folderStyles?: unknown;
   journalCalendar?: unknown;
+  layouts?: unknown;
 }
 
 export const defaultSettings: CopperSettings = {
@@ -224,6 +237,7 @@ export const defaultSettings: CopperSettings = {
   issueIdPrefix: DEFAULT_ISSUE_ID_PREFIX,
   captureShortcut: "",
   captureCopiedText: false,
+  ...defaultPreferences,
 };
 
 export function normalizeSettings(
@@ -233,6 +247,7 @@ export function normalizeSettings(
   return {
     ...merged,
     ...normalizeEditorTypography(merged),
+    ...normalizePreferences(merged),
     formatBar: merged.formatBar !== false,
     calculations: merged.calculations !== false,
     spellCheck: merged.spellCheck !== false,
@@ -433,7 +448,8 @@ export function normalizeVaultSession(
     workspaceMode:
       session?.workspaceMode === "tasks" ||
       session?.workspaceMode === "journal" ||
-      session?.workspaceMode === "focus"
+      session?.workspaceMode === "focus" ||
+      session?.workspaceMode === "calendar"
         ? session.workspaceMode
         : "notes",
     tasksView,
@@ -455,6 +471,7 @@ export function normalizeVaultSession(
     ),
     folderStyles: normalizeFolderStyles(session?.folderStyles),
     journalCalendar: session?.journalCalendar === true,
+    layouts: normalizeLayouts(session?.layouts),
   };
 }
 
@@ -630,3 +647,8 @@ export function saveSession(
     session: normalizeVaultSession(session),
   });
 }
+
+/** Asks for a place and saves all settings there. */
+export const exportFile = () => copperInvoke<boolean>("export_settings", {});
+/** Asks for a file and replaces the settings with it. */
+export const importFile = () => copperInvoke<boolean>("import_settings", {});

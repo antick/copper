@@ -1,17 +1,16 @@
 import fs from "node:fs";
 import path from "node:path";
+import {
+  type FileKind,
+  fileExtension,
+  isTextKind,
+  kindOfName,
+  mimeTypeOf,
+} from "../../../shared/file-kinds";
 import { MAX_PDF_FILE_SIZE, MAX_SUPPORTED_FILE_SIZE } from "../constants";
 import { CopperError } from "../errors";
 
-export type FileKind =
-  | "markdown"
-  | "text"
-  | "code"
-  | "data"
-  | "image"
-  | "pdf"
-  | "canvas"
-  | "sketch";
+export { type FileKind, isTextKind };
 
 export interface FileClassification {
   kind: FileKind;
@@ -23,117 +22,24 @@ export function isHiddenName(name: string): boolean {
   return name.startsWith(".");
 }
 
-export function isTextKind(kind: FileKind): boolean {
-  return kind !== "image" && kind !== "pdf";
-}
-
 /** Largest file size allowed for a kind. */
 export function maxFileSize(kind: FileKind | undefined): number {
+  // Sound and video are played in parts and never read as a whole.
+  if (kind === "audio" || kind === "video") return Number.POSITIVE_INFINITY;
   return kind === "pdf" ? MAX_PDF_FILE_SIZE : MAX_SUPPORTED_FILE_SIZE;
 }
-
-const TEXT_EXT = new Set(["txt", "text", "log", "csv", "tsv"]);
-const DATA_EXT = new Set([
-  "json",
-  "jsonc",
-  "yaml",
-  "yml",
-  "toml",
-  "xml",
-  "ini",
-  "cfg",
-  "conf",
-]);
-const CODE_EXT = new Set([
-  "mdx",
-  "js",
-  "jsx",
-  "mjs",
-  "cjs",
-  "ts",
-  "tsx",
-  "css",
-  "scss",
-  "less",
-  "html",
-  "htm",
-  "py",
-  "rb",
-  "rs",
-  "go",
-  "java",
-  "kt",
-  "kts",
-  "c",
-  "h",
-  "cpp",
-  "cc",
-  "cxx",
-  "hpp",
-  "cs",
-  "php",
-  "sh",
-  "bash",
-  "zsh",
-  "fish",
-  "sql",
-  "graphql",
-  "gql",
-  "vue",
-  "svelte",
-]);
 
 export function classifyKnownName(
   name: string,
 ): FileClassification | undefined {
-  if (isHiddenName(name)) {
-    return undefined;
-  }
-  const ext = path.extname(name).slice(1).toLowerCase();
-  if (!ext) {
-    return undefined;
-  }
-  if (ext === "md" || ext === "markdown") {
-    return { kind: "markdown", typeLabel: ext.toUpperCase() };
-  }
-  if (ext === "canvas") {
-    return { kind: "canvas", typeLabel: "CANVAS" };
-  }
-  if (ext === "excalidraw") {
-    return { kind: "sketch", typeLabel: "EXCALIDRAW" };
-  }
-  if (TEXT_EXT.has(ext)) {
-    return { kind: "text", typeLabel: ext.toUpperCase() };
-  }
-  if (DATA_EXT.has(ext)) {
-    return { kind: "data", typeLabel: ext.toUpperCase() };
-  }
-  if (CODE_EXT.has(ext)) {
-    return { kind: "code", typeLabel: ext.toUpperCase() };
-  }
-  if (ext === "png") {
-    return { kind: "image", typeLabel: "PNG", mimeType: "image/png" };
-  }
-  if (ext === "jpg" || ext === "jpeg") {
-    return {
-      kind: "image",
-      typeLabel: ext.toUpperCase(),
-      mimeType: "image/jpeg",
-    };
-  }
-  if (ext === "gif") {
-    return { kind: "image", typeLabel: "GIF", mimeType: "image/gif" };
-  }
-  if (ext === "webp") {
-    return { kind: "image", typeLabel: "WEBP", mimeType: "image/webp" };
-  }
-  if (ext === "bmp") {
-    return { kind: "image", typeLabel: "BMP", mimeType: "image/bmp" };
-  }
-  if (ext === "pdf") {
-    return { kind: "pdf", typeLabel: "PDF", mimeType: "application/pdf" };
-  }
-  return undefined;
+  const kind = isHiddenName(name) ? undefined : kindOfName(name);
+  if (!kind) return undefined;
+  const mimeType = mimeTypeOf(name);
+  return {
+    kind,
+    typeLabel: fileExtension(name).toUpperCase(),
+    ...(mimeType ? { mimeType } : {}),
+  };
 }
 
 export function classifyFile(filePath: string): FileClassification | undefined {
@@ -194,7 +100,11 @@ export function validateImageSignature(
       bytes.subarray(0, 4).equals(Buffer.from("RIFF")) &&
       bytes.subarray(8, 12).equals(Buffer.from("WEBP"))) ||
     (classification.mimeType === "image/bmp" &&
-      bytes.subarray(0, 2).equals(Buffer.from("BM")));
+      bytes.subarray(0, 2).equals(Buffer.from("BM"))) ||
+    (classification.mimeType === "image/avif" &&
+      /^ftypavi[fs]$/.test(bytes.subarray(4, 12).toString("latin1"))) ||
+    (classification.mimeType === "image/svg+xml" &&
+      /<svg[\s>]/i.test(bytes.subarray(0, 64 * 1024).toString("utf8")));
   if (!valid) {
     throw CopperError.invalid(
       "Image contents do not match the supported file type",
@@ -209,7 +119,7 @@ export function validatePdfSignature(bytes: Buffer): void {
   }
 }
 
-function isUtf8(bytes: Buffer): boolean {
+export function isUtf8(bytes: Buffer): boolean {
   try {
     const decoded = bytes.toString("utf8");
     return Buffer.from(decoded, "utf8").equals(bytes);

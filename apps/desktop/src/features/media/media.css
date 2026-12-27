@@ -1,0 +1,91 @@
+.copper-media {
+  display: flex;
+  min-height: 0;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 0;
+  padding: 24px;
+}
+.copper-media audio {
+  width: min(560px, 100%);
+}
+.copper-media video {
+  max-width: 100%;
+  min-height: 0;
+  max-height: 100%;
+  border-radius: 8px;
+  background: #000;
+}
+.copper-media figcaption {
+  display: flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 14px;
+  color: var(--text-tertiary);
+  font-size: 12px;
+}
+.copper-media figcaption strong {
+  overflow: hidden;
+  min-width: 0;
+  color: var(--text-secondary);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.copper-media figcaption label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.copper-media select {
+  border: 1px solid var(--border-subtle);
+  border-radius: 5px;
+  background: var(--elevated-bg);
+  color: var(--text-primary);
+  font: inherit;
+}
+.copper-media[data-embedded] {
+  height: auto;
+  align-items: stretch;
+  gap: 6px;
+  padding: 6px 0;
+}
+.copper-media[data-embedded] audio {
+  width: 100%;
+}
+.copper-media[data-embedded] video {
+  max-height: 60vh;
+}
+.copper-media[data-embedded] figcaption {
+  justify-content: space-between;
+}
+.copper-other-file {
+  display: grid;
+  height: 100%;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  padding: 24px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  text-align: center;
+}
+.copper-other-file strong {
+  color: var(--text-primary);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.copper-other-file div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+/* The embed around it already names the file. */
+.copper-media[data-embedded] figcaption strong {
+  display: none;
+}

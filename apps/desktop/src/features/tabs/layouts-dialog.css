@@ -1,0 +1,39 @@
+.copper-layouts {
+  max-height: 40dvh;
+  margin: 0 0 18px;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.copper-layouts li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.copper-layouts li > button:first-child {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  text-align: left;
+}
+.copper-layouts li > button:first-child:hover {
+  background: var(--hover-bg);
+}
+.copper-layouts strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+.copper-layouts small {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.copper-layouts-empty {
+  color: var(--text-secondary);
+  font-size: 13px;
+}

@@ -9,13 +9,18 @@ import {
 import { renderedHeading } from "../features/editor/heading-resolver";
 import { embedLinks } from "../features/embeds/embed-content";
 import type { EmbedView } from "../features/embeds/embed-view";
+import { PictureStage } from "../features/media/picture-stage";
 import {
   calcControls,
   codeControls,
+  colorCode,
   DIAGRAM_SWITCHED,
   diagramBlock,
   fadeWideBlocks,
+  linkTags,
+  openAround,
   pictureControls,
+  shortenCode,
 } from "./blocks";
 import { blockKey, compareBlocks } from "./changes";
 import { equationPeeks } from "./equations";
@@ -63,6 +68,7 @@ export function Reader({
   beforeJump,
   wiki,
   embed,
+  tag,
   showProperties = false,
 }: {
   track?: (
@@ -74,7 +80,9 @@ export function Reader({
   /** Opens a wiki link, such as `Note#Heading`. */
   wiki?: (target: string) => void;
   /** Shows the note that `![[Note]]` names. Without it a link stays. */
-  embed?: (target: string) => EmbedView;
+  embed?: (target: string, kind?: "embed" | "query" | "card") => EmbedView;
+  /** Opens the notes with a tag. Without it tags stay text. */
+  tag?: (tag: string) => void;
   /** Lists the properties of a file that has no panel for them. */
   showProperties?: boolean;
   source: string;
@@ -131,8 +139,24 @@ export function Reader({
   /** A short note over the text that goes away by itself. */
   const [note, setNote] = useState("");
   const [zoom, enlarge] = useState("");
-  const callbacks = useRef({ image, link, track, beforeJump, wiki, embed });
-  callbacks.current = { image, link, track, beforeJump, wiki, embed };
+  const callbacks = useRef({
+    image,
+    link,
+    track,
+    beforeJump,
+    wiki,
+    embed,
+    tag,
+  });
+  callbacks.current = {
+    image,
+    link,
+    track,
+    beforeJump,
+    wiki,
+    embed,
+    tag,
+  };
   const jump = useCallback((id: string, initial = false) => {
     const root = article.current;
     if (!root || !id) return;
@@ -239,6 +263,24 @@ export function Reader({
         if (at >= 0) blocks[at] = view.dom;
         line.replaceWith(view.dom);
       }
+      for (const code of show
+        ? fragment.querySelectorAll(
+            "pre > code.language-query, pre > code.language-card",
+          )
+        : []) {
+        const view = show?.(
+          code.textContent ?? "",
+          code.classList.contains("language-card") ? "card" : "query",
+        );
+        const pre = code.parentElement;
+        if (!view || !pre) continue;
+        stops.push(view.destroy);
+        Object.assign(view.dom.dataset, pre.dataset);
+        const at = blocks.indexOf(pre);
+        if (at >= 0) blocks[at] = view.dom;
+        pre.replaceWith(view.dom);
+      }
+      if (callbacks.current.tag) linkTags(fragment);
       root.replaceChildren(fragment);
       index(headings);
       count({
@@ -273,11 +315,17 @@ export function Reader({
           stops.push(diagramBlock(code, report));
         else codeControls(code, report);
       }
+      for (const pre of root.querySelectorAll<HTMLElement>(
+        "pre:not(.diagram-source)",
+      ))
+        shortenCode(pre);
+      colorCode(root);
       calcControls(root, report);
       stops.push(fadeWideBlocks(root));
       for (const a of root.querySelectorAll("a")) {
         a.onclick = (e) => {
           e.preventDefault();
+          if (a.dataset.tag) return callbacks.current.tag?.(a.dataset.tag);
           const target = a.dataset.wiki;
           if (target?.startsWith("#")) return jump(target.slice(1));
           if (target) return callbacks.current.wiki?.(target);
@@ -426,7 +474,10 @@ export function Reader({
     const at = (from + step + ranges.length) % ranges.length;
     const range = ranges[at];
     const node = range.startContainer.parentElement;
-    if (node) folds.current?.reveal(node);
+    if (node) {
+      folds.current?.reveal(node);
+      openAround(node);
+    }
     const rect = range.getBoundingClientRect();
     const frame = scroll.getBoundingClientRect();
     if (rect.top < frame.top || rect.bottom > frame.bottom)
@@ -765,14 +816,17 @@ export function Reader({
         </div>
       )}
       {zoom && (
-        <button
-          type="button"
-          className="read-zoom"
-          aria-label="Close image"
-          onClick={() => enlarge("")}
+        <div
+          className="copper-picture-overlay"
+          role="dialog"
+          aria-label="Image"
         >
-          <img src={zoom} alt="Enlarged preview" />
-        </button>
+          <PictureStage
+            url={zoom}
+            label="Enlarged preview"
+            onClose={() => enlarge("")}
+          />
+        </div>
       )}
     </section>
   );

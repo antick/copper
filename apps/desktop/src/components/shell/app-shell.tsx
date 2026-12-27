@@ -4,12 +4,18 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useMemo,
   useReducer,
   useRef,
   useState,
 } from "react";
+import { registerCommand } from "@/app/commands/registry";
 import { ActivityRail } from "@/components/shell/activity-rail";
-import { isNotePage, type NotePage } from "@/components/shell/note-pages";
+import {
+  isNotePage,
+  type NotePage,
+  SEARCH_NAV,
+} from "@/components/shell/note-pages";
 import { NotesWorkspace } from "@/components/shell/notes-workspace";
 import { NoticeBar, showNotice } from "@/components/shell/notice";
 import { StatusBar } from "@/components/shell/status-bar";
@@ -25,8 +31,13 @@ import {
   useAssistant,
 } from "@/features/assistant/assistant-store";
 import { ASSISTANT_KEY, useAssistantSetup } from "@/features/assistant/queries";
+import { RequestGate } from "@/features/assistant/request-gate";
 import { loadRates } from "@/features/calculations/rates";
+import { CalendarWorkspace } from "@/features/calendar/calendar-workspace";
+import { followMarks } from "@/features/editor/note-marks";
 import { setQuietMode, useQuietMode } from "@/features/editor/quiet-mode";
+import { RecordingBar } from "@/features/editor/recording-bar";
+import { ExportDialogHost } from "@/features/export/export-dialog";
 import { useVaultTree } from "@/features/file-tree/queries";
 import {
   collectSupportedFilePaths,
@@ -55,6 +66,10 @@ import {
   favoriteHits,
   isArchivedPath,
 } from "@/features/search/notes-from-tree";
+import {
+  useSearchPageRequests,
+  useVaultSearchRequests,
+} from "@/features/search/open-search";
 import { useNoteList } from "@/features/search/queries";
 import {
   savedSearchIdOfNav,
@@ -67,6 +82,8 @@ import {
   useSaveSettings,
   useSettings,
 } from "@/features/settings/settings-provider";
+import { ShortcutSheet } from "@/features/shortcuts/shortcut-sheet";
+import { LayoutsDialog } from "@/features/tabs/layouts-dialog";
 import { RecentTabs } from "@/features/tabs/recent-tabs";
 import {
   editorPanes,
@@ -86,10 +103,16 @@ import {
   NewFromTemplateDialog,
   SAMPLE_TEMPLATE,
 } from "@/features/templates/new-from-template-dialog";
-import { templatePaths } from "@/features/templates/template";
+import { templatePaths, withoutTemplates } from "@/features/templates/template";
+import { TemplateQuestions } from "@/features/templates/template-questions";
 import { UnusedImagesDialog } from "@/features/unused-images/unused-images-dialog";
 import { WhatsNewCard } from "@/features/updates/whats-new";
-import { invalidateIndexedViews } from "@/features/vault/queries";
+import { invalidateIndexedViews, vaultKeys } from "@/features/vault/queries";
+import {
+  VaultCheckHost,
+  VaultGreeting,
+} from "@/features/vault-check/vault-check-dialog";
+import { useAppRequest } from "@/lib/app-requests";
 import { copper } from "@/lib/copper";
 import {
   normalizeHiddenFolders,
@@ -106,6 +129,8 @@ import { guessPlatform } from "@/lib/copper/platform";
 import type { SavedSearch } from "@/lib/copper/saved-searches";
 import type { WorkspaceMode } from "@/lib/copper/settings";
 import type { IssueColumnId } from "@/lib/copper/task-settings";
+import { kindOfName } from "../../../shared/file-kinds";
+import { linkedFile } from "../../../shared/find-vault-file";
 import {
   isArchivedJournalPath,
   isJournalSourcePath,
@@ -251,6 +276,36 @@ export function AppShell({
     setViewOpen(true);
   }
 
+  useVaultSearchRequests((query) => {
+    setVaultSearchQuery(query);
+    setVaultSearchOpen(true);
+  });
+  useSearchPageRequests(() => openPage(SEARCH_NAV));
+  useAppRequest(
+    "new-note",
+    ({ title, contents, folder: place }) =>
+      void noteActions.createNamedNote(title, contents, place),
+  );
+  // The newest list is read when the command runs, not when it registers.
+  const randomNote = useRef<() => void>(() => undefined);
+  randomNote.current = () => {
+    const others = withoutTemplates(
+      allNotes.data ?? [],
+      settings.templatesFolder,
+    ).filter(({ path }) => path !== selectedPath);
+    const note = others[Math.floor(Math.random() * others.length)];
+    if (note) noteActions.openPreview(note.path);
+  };
+  useEffect(
+    () => registerCommand("random-note", () => randomNote.current()),
+    [],
+  );
+  useAppRequest("open-settings", ({ page }) => {
+    setSettingsPage(page as SettingsPath);
+    setSettingsOpen(true);
+  });
+  useAppRequest("open-note", ({ path }) => openLinkedPath(path));
+
   /** Opens an issue file in Tasks, or false when it is not an issue. */
   async function openIssueFile(path: string) {
     if (!vaultId) return false;
@@ -337,7 +392,11 @@ export function AppShell({
     if (quiet.on && !canWriteQuietly) setQuietMode(false);
   }, [quiet.on, canWriteQuietly]);
   // The main process leaves hidden folders out, so ask it again.
-  const hiddenKey = (settings.hiddenFolders ?? []).join("\n");
+  const hiddenKey = [
+    ...(settings.hiddenFolders ?? []),
+    settings.showEveryFile,
+    settings.useGitignore,
+  ].join("\n");
   const lastHidden = useRef(hiddenKey);
   useEffect(() => {
     if (lastHidden.current === hiddenKey) return;
@@ -345,6 +404,8 @@ export function AppShell({
     void queryClient.invalidateQueries({
       queryKey: ["vault", vaultId, "notes"],
     });
+    if (vaultId)
+      void queryClient.invalidateQueries({ queryKey: vaultKeys.tree(vaultId) });
   }, [hiddenKey, queryClient, vaultId]);
   useEffect(() => {
     // The main process decides when to download. Asking often only matters
@@ -425,6 +486,7 @@ export function AppShell({
               : saved.rightCollapsed,
           favorites: saved.favorites ?? [],
           split: saved.notesSplit,
+          layouts: saved.layouts ?? [],
         },
       });
       if (activePath) {
@@ -437,6 +499,7 @@ export function AppShell({
       void unlisten.then((stop) => stop());
     };
   }, [noteActions.restoreHistory, savedSearches.restore, vaultId, queryClient]);
+  useEffect(() => (vaultId ? followMarks(vaultId) : undefined), [vaultId]);
   useEffect(() => {
     if (!vaultId || restoredVaultId !== vaultId) return;
     const key = `viewer-note:${vaultId}`;
@@ -450,6 +513,25 @@ export function AppShell({
     window.addEventListener("viewer-note", open);
     return () => window.removeEventListener("viewer-note", open);
   }, [vaultId, restoredVaultId, noteActions]);
+
+  const openNote = activeIsMarkdown ? selectedPath : undefined;
+  useEffect(() => {
+    if (vaultId && openNote && !openNote.startsWith("."))
+      void copper.files.noteOpened(vaultId, openNote).catch(() => undefined);
+  }, [vaultId, openNote]);
+
+  // A reminder opens the Today page.
+  useEffect(() => {
+    if (!vaultId || restoredVaultId !== vaultId) return;
+    function show() {
+      if (!sessionStorage.getItem(`calendar-today:${vaultId}`)) return;
+      setSettingsOpen(false);
+      setWorkspaceMode("calendar");
+    }
+    show();
+    window.addEventListener("calendar-today", show);
+    return () => window.removeEventListener("calendar-today", show);
+  }, [vaultId, restoredVaultId]);
 
   useEffect(() => {
     if (
@@ -518,6 +600,7 @@ export function AppShell({
         pinnedSearches: savedSearches.pinnedIds,
         folderStyles,
         journalCalendar,
+        layouts: session.layouts ?? [],
       });
     }, 250);
     return () => window.clearTimeout(timer);
@@ -581,6 +664,8 @@ export function AppShell({
     onRenameFile: canRenameFile ? noteActions.renameActiveFile : undefined,
     onOpenVault: () => void navigate({ to: "/welcome" }),
     onOpenAssistantSettings: openAssistantSettings,
+    vaultId,
+    onDailyNote: (step) => void noteActions.openDailyNote(step),
   });
 
   const searchPalette = useCallback(
@@ -651,6 +736,25 @@ export function AppShell({
     setSettingsOpen(false);
     setWorkspaceMode("focus");
   }
+  /** Opens the note or file that a link in an entry or an event means. */
+  function openLinkTarget(target: string) {
+    const files = collectSupportedFilePaths(vaultTree.data);
+    const path =
+      linkedFile(files, "", target.split("#")[0].trim()) ??
+      resolveNoteLink(journalLinkableNotes(files, allNotes.data ?? []), target);
+    if (!path) return false;
+    noteActions.openPinned(path);
+    return true;
+  }
+  const recentNotes = useMemo(
+    () =>
+      workspaceMode === "calendar"
+        ? [...(allNotes.data ?? [])]
+            .sort((a, b) => (b.mtimeNs ?? 0) - (a.mtimeNs ?? 0))
+            .slice(0, 6)
+        : [],
+    [workspaceMode, allNotes.data],
+  );
   const shell = (
     <div
       className="copper-shell"
@@ -671,6 +775,15 @@ export function AppShell({
           platform={appInfo.data?.platform ?? guessPlatform()}
           focusActive={!settingsOpen && workspaceMode === "focus"}
           onOpenFocus={vaultId ? showFocus : undefined}
+          calendarActive={!settingsOpen && workspaceMode === "calendar"}
+          onOpenCalendar={
+            vaultId
+              ? () => {
+                  setSettingsOpen(false);
+                  setWorkspaceMode("calendar");
+                }
+              : undefined
+          }
           notesActive={!settingsOpen && workspaceMode === "notes"}
           tasksActive={!settingsOpen && workspaceMode === "tasks"}
           journalActive={!settingsOpen && workspaceMode === "journal"}
@@ -702,6 +815,18 @@ export function AppShell({
             collapsed={session.leftCollapsed}
             toggle={() => updateSession({ type: "toggle-left" })}
           />
+        ) : workspaceMode === "calendar" && vaultId ? (
+          <CalendarWorkspace
+            key={vaultId}
+            vaultId={vaultId}
+            collapsed={session.leftCollapsed}
+            toggle={() => updateSession({ type: "toggle-left" })}
+            recent={recentNotes}
+            onOpenNote={openLinkedPath}
+            onOpenLink={openLinkTarget}
+            onOpenIssue={openIssue}
+            onDailyNote={() => void noteActions.openDailyNote(0)}
+          />
         ) : workspaceMode === "journal" && vaultId ? (
           <JournalWorkspace
             key={vaultId}
@@ -712,18 +837,7 @@ export function AppShell({
             onToggleLeft={() => updateSession({ type: "toggle-left" })}
             navigation={journalView}
             onNavigate={dispatchJournalView}
-            onOpenNote={(target) => {
-              const path = resolveNoteLink(
-                journalLinkableNotes(
-                  collectSupportedFilePaths(vaultTree.data),
-                  allNotes.data ?? [],
-                ),
-                target,
-              );
-              if (!path) return false;
-              noteActions.openPinned(path);
-              return true;
-            }}
+            onOpenNote={openLinkTarget}
             onCreateNote={async (title, body) => {
               const path = journalNotePath(
                 title,
@@ -934,6 +1048,9 @@ export function AppShell({
           ...(workspaceMode === "notes" && activeIsMarkdown
             ? []
             : ([
+                "open-note-window",
+                "float-note",
+                "record-sound",
                 "note-history",
                 "board-from-outline",
                 "export-note-pdf",
@@ -967,6 +1084,9 @@ export function AppShell({
           selectedText(selectedPath)
             ? []
             : (["assistant-rewrite"] as const)),
+          ...(assistant.ready && workspaceMode === "notes"
+            ? []
+            : (["assistant-ask"] as const)),
           ...(canWriteQuietly ? [] : (["quiet-writing"] as const)),
           ...(assistant.ready && workspaceMode === "notes" && activeIsMarkdown
             ? []
@@ -974,6 +1094,9 @@ export function AppShell({
                 "assistant-organize",
                 "assistant-links",
                 "assistant-diagram",
+                "assistant-ideas",
+                "assistant-draft",
+                "assistant-edit",
               ] as const)),
           ...(workspaceMode === "notes" && session.closed?.length
             ? []
@@ -993,6 +1116,7 @@ export function AppShell({
                 "close-split",
               ] as const)),
         ]}
+        editorCommands={workspaceMode === "notes" && activeIsMarkdown}
         open={commandOpen || quickOpen}
         onClose={() => {
           setCommandOpen(false);
@@ -1053,8 +1177,52 @@ export function AppShell({
           onClose={() => setClipOpen(false)}
         />
       ) : null}
+      {vaultId ? (
+        <>
+          <VaultCheckHost
+            vaultId={vaultId}
+            favorites={session.favorites}
+            onFavorites={(paths) => {
+              for (const path of paths)
+                updateSession({ type: "toggle-favorite", path });
+            }}
+          />
+          <VaultGreeting
+            key={vaultId}
+            vaultId={vaultId}
+            notes={
+              restoredVaultId === vaultId && indexState === "idle"
+                ? allNotes.isPending
+                  ? undefined
+                  : allNotes.data?.length
+                : undefined
+            }
+          />
+        </>
+      ) : null}
+      {vaultId ? <ExportDialogHost vaultId={vaultId} /> : null}
       {vaultId ? <NoteHistoryDialog vaultId={vaultId} /> : null}
       {vaultId ? <UnusedImagesDialog vaultId={vaultId} /> : null}
+      <ShortcutSheet />
+      <LayoutsDialog
+        session={session}
+        onSave={(name) => updateSession({ type: "save-layout", name })}
+        onRemove={(name) => updateSession({ type: "remove-layout", name })}
+        onOpen={(name) => {
+          const files = new Set([
+            ...collectSupportedFilePaths(vaultTree.data),
+            ...(allNotes.data ?? []).map(({ path }) => path),
+          ]);
+          activateNotes();
+          updateSession({
+            type: "open-layout",
+            name,
+            exists: (path) => files.has(path) || isTaskSourcePath(path),
+          });
+        }}
+      />
+      <TemplateQuestions />
+      <RequestGate />
       <RecentTabs
         key={vaultId}
         session={session}
@@ -1071,6 +1239,7 @@ export function AppShell({
           setSettingsOpen(true);
         }}
       />
+      {vaultId ? <RecordingBar vaultId={vaultId} /> : null}
       <NoticeBar />
     </div>
   );
@@ -1086,12 +1255,6 @@ function fileKindForPath(
   path: string | undefined,
   classified: SupportedFileKind | undefined,
 ): SupportedFileKind | undefined {
-  if (classified) return classified;
-  if (!path) return undefined;
-  // New files open before the tree refreshes, so fall back to the extension.
-  if (/\.(md|markdown)$/i.test(path)) return "markdown";
-  if (/\.canvas$/i.test(path)) return "canvas";
-  if (/\.excalidraw$/i.test(path)) return "sketch";
-  if (/\.pdf$/i.test(path)) return "pdf";
-  return undefined;
+  // New files open before the tree refreshes, so fall back to the name.
+  return classified ?? (path ? kindOfName(path) : undefined);
 }

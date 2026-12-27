@@ -1,6 +1,14 @@
 /** Paragraphs, links, property names and images for the browser preview. */
 
 import {
+  addEvent,
+  type CalendarEvent,
+  changeEvent,
+  type EventDraft,
+  eventsBetween,
+  removeEvent,
+} from "../../shared/calendar";
+import {
   findTermLines,
   isExact,
   lineExcerpt,
@@ -10,8 +18,9 @@ import type { LinkMap } from "../../shared/link-map";
 import { createNoteResolver } from "../../shared/link-resolver";
 import { noteParagraphs } from "../../shared/note-blocks";
 import { wikiLinkParts } from "../../shared/note-links";
+import { parseNoteQuery, textClauses } from "../../shared/note-query";
 import type { PropertyRename } from "../../shared/property-names";
-import { searchTerms } from "../../shared/search-terms";
+import { tagPlaces } from "../../shared/tags";
 
 export const PREVIEW_TOOL_UNHANDLED = Symbol("unhandled");
 
@@ -83,6 +92,137 @@ export function dispatchPreviewTool(
       });
       return { nodes, links: [...links.values()] } satisfies LinkMap;
     }
+    case "calendar_events": {
+      const events = [...files]
+        .filter(([path]) => path.endsWith(".ics"))
+        .flatMap(([path, text]) =>
+          eventsBetween(text, path, String(args.from), String(args.to)),
+        );
+      return {
+        events,
+        files: [...files.keys()].filter((path) => path.endsWith(".ics")),
+        problems: [],
+        notes: notes.flatMap(([path, contents]) => {
+          const uid = /^event: "(.+)"$/m.exec(contents)?.[1];
+          return uid ? [{ uid, path, title: titleOf(path, contents) }] : [];
+        }),
+      };
+    }
+    case "create_calendar_event": {
+      const file = String(args.file ?? "Calendar/Events.ics");
+      const uid = crypto.randomUUID();
+      files.set(
+        file,
+        addEvent(files.get(file) ?? "", uid, args.event as EventDraft),
+      );
+      return { file, uid };
+    }
+    case "update_calendar_event": {
+      const before = args.before as CalendarEvent;
+      files.set(
+        before.file,
+        changeEvent(
+          files.get(before.file) ?? "",
+          before,
+          args.event as EventDraft,
+          args.only === true,
+        ),
+      );
+      return null;
+    }
+    case "delete_calendar_event": {
+      const file = String(args.path);
+      files.set(
+        file,
+        removeEvent(
+          files.get(file) ?? "",
+          args as unknown as CalendarEvent,
+          args.only === true,
+        ),
+      );
+      return null;
+    }
+    case "import_calendar":
+    case "export_site":
+      return null;
+    case "export_file":
+      return "saved";
+    case "has_other_settings":
+      return true;
+    case "check_vault":
+      return {
+        notes: notes.length,
+        others: files.size - notes.length,
+        findings: [
+          {
+            label: "Notes with links to notes that don’t exist yet",
+            count: 1,
+            paths: ["Data/writing.md"],
+          },
+        ],
+        settings: [
+          {
+            name: "dailyFolder",
+            label: "Folder for daily notes",
+            value: "Journal/Days",
+            shown: "Journal/Days",
+          },
+          { name: "vimKeys", label: "Vim keys", value: true, shown: "On" },
+        ],
+        favorites: ["Data/writing.md"],
+      };
+    case "note_opened":
+    case "append_recording":
+    case "end_recording":
+      return null;
+    case "start_recording":
+      return `attachments/${String(args.name)}.webm`;
+    case "export_calendars":
+    case "export_settings":
+    case "import_settings":
+      return false;
+    case "list_tags": {
+      const counts = new Map<string, number>();
+      for (const [, contents] of notes)
+        for (const tag of new Set(tagPlaces(contents).map((item) => item.tag)))
+          counts.set(tag, (counts.get(tag) ?? 0) + 1);
+      return [...counts].map(([tag, count]) => ({ tag, count }));
+    }
+    case "load_vault_assistant":
+      return {
+        folders: ["Private"],
+        readOnly: ["Projects"],
+        tags: ["health"],
+        styleNote: "",
+      };
+    case "save_vault_assistant":
+      return args.rules;
+    case "load_note_marks":
+      return [
+        {
+          path: "Data/writing.md",
+          marks: {
+            passages: [
+              {
+                id: "demo",
+                from: 17,
+                quote: "Select some",
+                instruction: "Say why this helps.",
+              },
+            ],
+            cuts: [
+              { id: "cut", text: "A sentence that may come back.", when: 0 },
+            ],
+          },
+        },
+      ];
+    case "save_note_marks":
+      return null;
+    case "mcp_setup":
+      return '{\n  "mcpServers": {\n    "copper": {\n      "command": "/usr/bin/copper",\n      "args": ["mcp"]\n    }\n  }\n}';
+    case "load_synonyms":
+    case "save_synonyms":
+      return args.groups ?? [];
     case "search_passages": {
       const query = String(args.query);
       const options = {
@@ -91,7 +231,9 @@ export function dispatchPreviewTool(
         pattern: args.pattern === true,
       };
       const limit = args.path ? 1_000 : 20;
-      const words = searchTerms(query);
+      const words = textClauses(parseNoteQuery(query))
+        .filter(({ not }) => !not)
+        .map(({ value }) => value);
       const find = (text: string) => {
         if (!isExact(options)) return findTermLines(text, words, limit);
         const expression = searchExpression(query, options);

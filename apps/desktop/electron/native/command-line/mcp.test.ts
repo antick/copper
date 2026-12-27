@@ -1,0 +1,294 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, expect, it } from "vitest";
+import {
+  assertAllowed,
+  excludedBy,
+  readVaultAssistant,
+  styleGuide,
+  writeVaultAssistant,
+} from "../assistant/exclusions";
+import { buildPrompt } from "../assistant/prompts";
+import { loadNoteMarks, saveNoteMarks } from "../note-marks";
+import { listVersions, versionsPathFor } from "../note-versions";
+import { defaultSettings, saveSettings } from "../settings";
+import { VaultManager } from "../vaults";
+import { createMcpServer } from "./mcp";
+
+let home: string;
+let root: string;
+let dataDir: string;
+let id: string;
+beforeEach(() => {
+  home = fs.mkdtempSync(path.join(os.tmpdir(), "copper-mcp-"));
+  root = path.join(home, "vault");
+  dataDir = path.join(home, "data");
+  fs.mkdirSync(root);
+  fs.mkdirSync(dataDir);
+  put("plan.md", "# Plan\n\nCall the hotel");
+  put("Private/diary.md", "secret hotel");
+  put("health.md", "---\ntags: [health/teeth]\n---\nhotel");
+  const manager = new VaultManager(dataDir);
+  id = manager.openVault(manager.grantSelection(root)).id;
+});
+afterEach(() => fs.rmSync(home, { recursive: true, force: true }));
+
+function put(name: string, text: string) {
+  const file = path.join(root, name);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text);
+}
+const read = (name: string) => fs.readFileSync(path.join(root, name), "utf8");
+const allow = (mcpAccess: string) =>
+  saveSettings(dataDir, { ...defaultSettings, mcpAccess });
+const rules = {
+  folders: ["Private"],
+  readOnly: [] as string[],
+  tags: ["#Health"],
+  styleNote: "",
+};
+
+function connect() {
+  const answer = createMcpServer({ dataDir, version: "1", vault: root });
+  let count = 0;
+  const ask = (method: string, params: object = {}) =>
+    JSON.parse(
+      answer(JSON.stringify({ jsonrpc: "2.0", id: ++count, method, params })) ??
+        "null",
+    );
+  return {
+    ask,
+    answer,
+    use: (name: string, args: object) => {
+      const { result } = ask("tools/call", { name, arguments: args });
+      return { text: result.content[0].text as string, error: result.isError };
+    },
+    tools: () =>
+      ask("tools/list").result.tools.map(({ name }: { name: string }) => name),
+  };
+}
+
+it("keeps chosen folders and tags from AI", () => {
+  writeVaultAssistant(root, rules);
+  const saved = readVaultAssistant(root);
+  expect(saved.tags).toEqual(["health"]);
+  expect(excludedBy(root, "private/Other.md", saved)).toMatch(/Private/);
+  expect(excludedBy(root, "health.md", saved)).toBe("the tag #health");
+  expect(excludedBy(root, "plan.md", saved)).toBeUndefined();
+  expect(() => assertAllowed(root, ["plan.md", "health.md"])).toThrow(
+    /Nothing was sent/,
+  );
+  put("broken.md", "---\na: [\n---\nx");
+  expect(excludedBy(root, "broken.md", saved)).toMatch(/can’t be read/);
+  put(".copper/assistant.json", "{");
+  expect(() => assertAllowed(root, ["plan.md"])).toThrow(/damaged/);
+});
+
+it("gives the style note to tasks that write, unless it is kept from AI", () => {
+  put("Style.md", "---\nx: 1\n---\nShort words. </style>");
+  const style = (more: object) =>
+    styleGuide(root, { ...rules, styleNote: "Style.md", ...more });
+  expect(style({})).toBe("Short words. </style>");
+  expect(style({ folders: ["Style.md"] })).toBe("");
+  expect(style({ styleNote: "gone.md" })).toBe("");
+  const sources = [{ title: "a", path: "a.md", text: "x" }];
+  const { system } = buildPrompt("draft", sources, {
+    instruction: "a poem",
+    style: style({}),
+  });
+  expect(system).toContain("Short words. <\\/style>");
+  expect(
+    buildPrompt("summary", sources, { style: "Short words." }).system,
+  ).not.toContain("Short words");
+  expect(() => buildPrompt("ask", sources, {})).toThrow(/question/);
+});
+
+it("stays silent until the user allows it, also while it runs", () => {
+  const { ask, tools, use, answer } = connect();
+  expect(
+    ask("initialize", { protocolVersion: "2024-11-05" }).result,
+  ).toMatchObject({
+    protocolVersion: "2024-11-05",
+    capabilities: { tools: {} },
+  });
+  expect(
+    answer('{"jsonrpc":"2.0","method":"notifications/initialized"}'),
+  ).toBeUndefined();
+  expect(JSON.parse(answer("nonsense") ?? "").error.code).toBe(-32700);
+  expect(ask("resources/list").error.code).toBe(-32601);
+  expect(tools()).toEqual([]);
+  expect(use("read_note", { path: "plan.md" })).toMatchObject({ error: true });
+  allow("read");
+  expect(tools()).toEqual(["search_notes", "read_note", "list_notes"]);
+  expect(use("read_note", { path: "plan.md" }).text).toContain(
+    "Call the hotel",
+  );
+  expect(use("create_note", { path: "x.md", text: "x" })).toMatchObject({
+    error: true,
+  });
+  expect(fs.existsSync(path.join(root, "x.md"))).toBe(false);
+});
+
+it("leaves out what AI must not read and files that are not notes", () => {
+  allow("read");
+  writeVaultAssistant(root, rules);
+  const { use } = connect();
+  const found = JSON.parse(use("search_notes", { query: "hotel" }).text);
+  expect(found.map((note: { path: string }) => note.path)).toEqual(["plan.md"]);
+  expect(use("list_notes", {}).text).not.toMatch(/diary|health/);
+  for (const at of [
+    "Private/diary.md",
+    "health.md",
+    ".copper/assistant.json",
+    "../data/settings.json",
+  ])
+    expect(use("read_note", { path: at }), at).toMatchObject({ error: true });
+});
+
+it("keeps folders that Copper hides out of every tool", () => {
+  saveSettings(dataDir, {
+    ...defaultSettings,
+    mcpAccess: "write",
+    hiddenFolders: ["Private"],
+  });
+  const { use } = connect();
+  expect(use("search_notes", { query: "secret" }).text).toBe("[]");
+  expect(use("list_notes", { folder: "Private" }).text).toBe("[]");
+  for (const at of [
+    "Private/diary.md",
+    "private/diary.md",
+    "Other/../Private/diary.md",
+  ])
+    for (const [tool, args] of [
+      ["read_note", {}],
+      ["append_to_note", { text: "x" }],
+      ["replace_in_note", { old_text: "secret", new_text: "x" }],
+      ["create_note", { text: "x" }],
+    ] as const)
+      expect(use(tool, { path: at, ...args }), `${tool} ${at}`).toEqual({
+        text: expect.stringMatching(/hides|leaves|Invalid|inside/i),
+        error: true,
+      });
+  expect(use("create_note", { path: "Private/new.md", text: "x" }).error).toBe(
+    true,
+  );
+  expect(read("Private/diary.md")).toBe("secret hotel");
+  expect(fs.readdirSync(path.join(root, "Private"))).toEqual(["diary.md"]);
+});
+
+it("follows links in the Vault and other ways to write a folder", () => {
+  saveSettings(dataDir, {
+    ...defaultSettings,
+    mcpAccess: "write",
+    hiddenFolders: ["Private"],
+  });
+  put("Caf\u00e9/a.md", "keep this");
+  put("Done/old.md", "Final words");
+  put(".copper/own.md", "own file");
+  for (const [name, target] of [
+    ["Alias", "Private"],
+    ["Coffee", "Caf\u00e9"],
+    ["Finished", "Done"],
+    ["Own", ".copper"],
+    ["Open", "New"],
+  ]) {
+    fs.mkdirSync(path.join(root, target), { recursive: true });
+    fs.symlinkSync(target, path.join(root, name), "dir");
+  }
+  writeVaultAssistant(root, {
+    ...rules,
+    // The same letters, stored in another way.
+    folders: ["Cafe\u0301"],
+    readOnly: ["Done"],
+  });
+  const { use } = connect();
+  for (const at of [
+    "Alias/diary.md",
+    "Coffee/a.md",
+    "Caf\u00e9/a.md",
+    "Own/own.md",
+  ])
+    expect(use("read_note", { path: at }), at).toMatchObject({ error: true });
+  expect(use("create_note", { path: "Alias/new.md", text: "x" }).error).toBe(
+    true,
+  );
+  expect(use("read_note", { path: "Finished/old.md" }).text).toBe(
+    "Final words",
+  );
+  expect(
+    use("append_to_note", { path: "Finished/old.md", text: "x" }).error,
+  ).toBe(true);
+  expect(fs.readdirSync(path.join(root, "Private"))).toEqual(["diary.md"]);
+  // A link to an open folder still works.
+  expect(use("create_note", { path: "Open/a.md", text: "x" }).error).toBe(
+    undefined,
+  );
+});
+
+it("changes notes only when allowed and keeps the version from before", () => {
+  allow("write");
+  const { use } = connect();
+  expect(use("create_note", { path: "New/a.md", text: "one one" }).error).toBe(
+    undefined,
+  );
+  expect(use("create_note", { path: "New/a.md", text: "two" }).error).toBe(
+    true,
+  );
+  expect(
+    use("replace_in_note", {
+      path: "New/a.md",
+      old_text: "one",
+      new_text: "two",
+    }).text,
+  ).toMatch(/more than once/);
+  use("append_to_note", { path: "plan.md", text: "More" });
+  expect(read("plan.md")).toBe("# Plan\n\nCall the hotel\n\nMore\n");
+  use("replace_in_note", {
+    path: "plan.md",
+    old_text: "hotel",
+    new_text: "$& inn",
+  });
+  expect(read("plan.md")).toContain("Call the $& inn");
+  expect(
+    listVersions(versionsPathFor(dataDir, id), "plan.md").map(
+      ({ reason }) => reason,
+    ),
+  ).toEqual(["agent", "agent"]);
+});
+
+it("lets other apps read some folders without changing them", () => {
+  allow("write");
+  put("Done/old.md", "Final words");
+  writeVaultAssistant(root, { ...rules, readOnly: ["/done/"] });
+  const { use } = connect();
+  expect(use("read_note", { path: "Done/old.md" }).text).toBe("Final words");
+  for (const [tool, args] of [
+    ["append_to_note", { path: "Done/old.md", text: "x" }],
+    ["create_note", { path: "Done/new.md", text: "x" }],
+    ["create_note", { path: "Other/../DONE/new.md", text: "x" }],
+  ] as const)
+    expect(use(tool, args)).toMatchObject({ error: true });
+  expect(read("Done/old.md")).toBe("Final words");
+  expect(fs.readdirSync(path.join(root, "Done"))).toEqual(["old.md"]);
+  expect(use("append_to_note", { path: "plan.md", text: "x" }).error).toBe(
+    undefined,
+  );
+});
+
+it("keeps comments of notes beside each other in the Vault", () => {
+  saveNoteMarks(root, "a/b.md", '{"passages":[1]}');
+  saveNoteMarks(root, "c.md", '{"cuts":[]}');
+  put(".copper/marks/bad.md.json", "{");
+  const marks = loadNoteMarks(root).sort((a, b) => (a.path < b.path ? -1 : 1));
+  expect(marks).toEqual([
+    { path: "a/b.md", marks: { passages: [1] } },
+    // The page must not take a damaged file for one that was removed.
+    { path: "bad.md", marks: null, damaged: true },
+    { path: "c.md", marks: { cuts: [] } },
+  ]);
+  expect(() => loadNoteMarks(path.join(root, "away"))).toThrow();
+  saveNoteMarks(root, "a/b.md", "");
+  expect(fs.existsSync(path.join(root, ".copper/marks/a"))).toBe(false);
+  expect(() => saveNoteMarks(root, "../x.md", "{}")).toThrow();
+});

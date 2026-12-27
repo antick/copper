@@ -294,3 +294,109 @@
     box-shadow: -8px 0 24px rgba(0, 0, 0, 0.14);
   }
 }
+
+.copper-assistant-form {
+  display: grid;
+  gap: 8px;
+}
+
+.copper-assistant-form label {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.copper-assistant-form textarea,
+.copper-assistant-lines {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: var(--editor-bg);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.copper-assistant-notes {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+
+.copper-assistant-notes legend {
+  margin-bottom: 6px;
+  color: var(--text-tertiary);
+  font-size: 12px;
+}
+
+.copper-assistant-notes label {
+  display: flex;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.copper-assistant-notes small {
+  display: block;
+  color: var(--text-tertiary);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.copper-assistant-change {
+  display: grid;
+  gap: 6px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  padding: 10px 12px;
+  background: var(--elevated-bg);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.copper-assistant-change :is(del, ins) {
+  overflow-wrap: anywhere;
+  text-decoration: none;
+  white-space: pre-wrap;
+}
+
+.copper-assistant-change del {
+  color: var(--text-tertiary);
+  text-decoration: line-through;
+}
+
+.copper-assistant-setup {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+
+.copper-assistant-setup pre,
+.copper-request-preview pre {
+  overflow: auto;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--pane-bg);
+  font: 12px / 1.5 var(--font-mono, monospace);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.copper-request-preview {
+  overflow: auto;
+  max-height: 56vh;
+}
+
+.copper-request-preview + footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}

@@ -10,6 +10,10 @@ import {
   type AssistantState,
   type ClaudeCodeStatus,
 } from "../../../shared/assistant";
+import type {
+  RequestPreview,
+  VaultAssistant,
+} from "../../../shared/vault-assistant";
 
 export const state = () => copperInvoke<AssistantState>("assistant_state");
 
@@ -42,14 +46,54 @@ export const chatGpt = (
     { action, ...(clientId ? { clientId } : {}) },
   );
 
-export const run = (request: AssistantRequest) =>
-  copperInvoke<AssistantResult>("assistant_run", { ...request });
+type Gate = (preview: RequestPreview) => Promise<boolean>;
+let gate: Gate | undefined;
 
-export const summarizeLink = (requestId: string, url: string) =>
-  copperInvoke<AssistantResult & { title: string }>(
+/** Asks the user before each request while the setting for it is on. */
+export function askBeforeRequests(next: Gate | undefined) {
+  gate = next;
+}
+
+/** Shows a request first when the user wants that. Throws when it must not go. */
+async function passGate(command: string, args: Record<string, unknown>) {
+  if (!gate) return;
+  if (!(await gate(await copperInvoke<RequestPreview>(command, args)))) {
+    // The text that was shown is not needed anymore.
+    void cancel(String(args.requestId));
+    throw Object.assign(new Error("Nothing was sent."), {
+      code: "assistant_canceled",
+    });
+  }
+}
+
+export async function run(request: AssistantRequest): Promise<AssistantResult> {
+  await passGate("assistant_preview", { ...request });
+  return copperInvoke<AssistantResult>("assistant_run", { ...request });
+}
+
+export const vaultRules = (vaultId: string) =>
+  copperInvoke<VaultAssistant>("load_vault_assistant", { vaultId });
+
+export const saveVaultRules = (vaultId: string, rules: VaultAssistant) =>
+  copperInvoke<VaultAssistant>("save_vault_assistant", { vaultId, rules });
+
+/** Settings text that lets another AI app start Copper. */
+export const mcpSetup = (vaultId?: string) =>
+  copperInvoke<string>("mcp_setup", vaultId ? { vaultId } : {});
+
+export async function summarizeLink(
+  vaultId: string,
+  path: string,
+  requestId: string,
+  url: string,
+) {
+  const request = { vaultId, path, requestId, url };
+  await passGate("assistant_preview_link", request);
+  return copperInvoke<AssistantResult & { title: string }>(
     "assistant_summarize_link",
-    { requestId, url },
+    request,
   );
+}
 
 export const cancel = (requestId: string) =>
   copperInvoke<null>("assistant_cancel", { requestId });

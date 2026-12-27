@@ -10,21 +10,25 @@ import {
   TASK_ARCHIVE_DIR,
   TASKS_DIR,
 } from "../../../shared/task-paths";
+import type { TextEncodingId } from "../../../shared/text-encoding";
 import { atomicWrite } from "../atomic-write";
 import { ARCHIVE_DIR, MAX_SUPPORTED_FILE_SIZE } from "../constants";
 import { CopperError } from "../errors";
 import { normalizeRelative, resolveInVault, toPosix } from "../path";
 import { assertNoActiveTaskIdentityCollision } from "../tasks/restore-identity";
+import { keepForm, plainForm } from "../text-form";
 import {
   classifyFile,
   classifyKnownName,
   type FileClassification,
   isTextKind,
+  isUtf8,
   maxFileSize,
   validateImageSignature,
   validatePdfSignature,
   validateTextBytes,
 } from "./classification";
+import { decodeText, guessEncoding } from "./encoding";
 import { type DiskRevision, revisionFromPath } from "./revision";
 
 export interface BinaryFileMetadata {
@@ -119,6 +123,7 @@ export function createFolder(root: string, relativeInput: string): string {
   return toPosix(relative);
 }
 
+/** Reads UTF-8 text with plain line endings. Saving restores the file's own. */
 export function readFile(
   root: string,
   relativeInput: string,
@@ -133,9 +138,52 @@ export function readFile(
     );
   }
   const bytes = fs.readFileSync(absolute);
-  const contents = validateTextBytes(bytes);
+  const contents = plainForm(validateTextBytes(bytes));
   const posix = toPosix(relative);
   return [contents, revisionFromPath(absolute, posix, bytes)];
+}
+
+/**
+ * Reads text for the editor, with plain line endings. A file that is not UTF-8
+ * is decoded, and its revision names the encoding so nothing saves over it.
+ */
+export function readText(
+  root: string,
+  relativeInput: string,
+  encoding?: TextEncodingId,
+): [string, DiskRevision & { encoding?: TextEncodingId }] {
+  const { relative, absolute, classification } = supportedExistingFile(
+    root,
+    relativeInput,
+  );
+  if (!isTextKind(classification.kind)) {
+    throw CopperError.invalid(
+      "Images and PDFs must be opened with their viewers",
+    );
+  }
+  const bytes = fs.readFileSync(absolute);
+  const revision = revisionFromPath(absolute, toPosix(relative), bytes);
+  if (isUtf8(bytes)) return [plainForm(validateTextBytes(bytes)), revision];
+  const used = encoding ?? guessEncoding(bytes);
+  return [plainForm(decodeText(bytes, used)), { ...revision, encoding: used }];
+}
+
+/** Writes a file in another encoding again as UTF-8. */
+export function convertToUtf8(
+  root: string,
+  relativeInput: string,
+  encoding: TextEncodingId,
+  expectedHash: string,
+): DiskRevision {
+  const { relative, absolute } = supportedExistingFile(root, relativeInput);
+  const bytes = fs.readFileSync(absolute);
+  const text = decodeText(bytes, encoding);
+  atomicWrite(absolute, text, () => {
+    if (revisionFromPath(absolute, relative).hash !== expectedHash)
+      throw new CopperError(DOCUMENT_CONFLICT_CODE, DOCUMENT_CONFLICT_MESSAGE);
+    beforeOverwrite?.(root, toPosix(relative), bytes, text, "encoding");
+  });
+  return revisionFromPath(absolute, toPosix(relative));
 }
 
 export function binaryMetadata(
@@ -190,19 +238,76 @@ export function saveFile(
   if (Buffer.byteLength(contents, "utf8") > MAX_SUPPORTED_FILE_SIZE) {
     throw CopperError.invalid("File exceeds the 25 MiB supported-file limit");
   }
-  atomicWrite(absolute, contents, () => {
+  const previous = fs.readFileSync(absolute);
+  const written = keepForm(validateTextBytes(previous), contents);
+  atomicWrite(absolute, written, () => {
     if (
       expectedHash !== undefined &&
       revisionFromPath(absolute, toPosix(relative)).hash !== expectedHash
     ) {
       throw new CopperError(DOCUMENT_CONFLICT_CODE, DOCUMENT_CONFLICT_MESSAGE);
     }
+    beforeOverwrite?.(root, toPosix(relative), previous, written);
   });
   return revisionFromPath(
     absolute,
     toPosix(relative),
-    Buffer.from(contents, "utf8"),
+    Buffer.from(written, "utf8"),
   );
+}
+
+type OverwriteHook = (
+  root: string,
+  relative: string,
+  previous: Buffer,
+  next: string,
+  reason?: "encoding",
+) => void;
+let beforeOverwrite: OverwriteHook | undefined;
+
+/** Hears of each file that is about to change, with what it says now. */
+export function onBeforeOverwrite(hook: OverwriteHook | undefined): void {
+  beforeOverwrite = hook;
+}
+
+/**
+ * True when both names lead to one entry, as `plan.md` and `Plan.md` do on
+ * disks that ignore letter case.
+ */
+function isSameEntry(from: string, to: string): boolean {
+  return (
+    from.toLowerCase() === to.toLowerCase() &&
+    !fs.lstatSync(to).isSymbolicLink() &&
+    fs.realpathSync.native(from) === fs.realpathSync.native(to)
+  );
+}
+
+/** Copies a file beside itself under a free name. */
+export function duplicateFile(root: string, relativeInput: string): string {
+  const relative = normalizeRelative(relativeInput);
+  const absolute = resolveInVault(root, relative);
+  if (!fs.statSync(absolute, { throwIfNoEntry: false })?.isFile())
+    throw CopperError.notFound("Vault file does not exist");
+  const folder = path.posix.dirname(relative);
+  const name = path.posix.basename(relative);
+  const extension = /(\.excalidraw)?\.[^.]+$/i.exec(name)?.[0] ?? "";
+  const stem = name.slice(0, name.length - extension.length);
+  for (let n = 1; ; n += 1) {
+    const copy = path.posix.join(
+      folder,
+      `${stem} copy${n === 1 ? "" : ` ${n}`}${extension}`,
+    );
+    try {
+      fs.copyFileSync(
+        absolute,
+        resolveInVault(root, copy),
+        fs.constants.COPYFILE_EXCL,
+      );
+      return copy;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    }
+  }
 }
 
 export function renamePath(root: string, from: string, to: string): string {
@@ -220,8 +325,15 @@ export function renamePath(root: string, from: string, to: string): string {
   if (!fs.existsSync(fromAbs)) {
     throw CopperError.notFound("Vault item does not exist");
   }
-  const toAbs = resolveInVault(root, toRel);
-  if (fs.existsSync(toAbs)) {
+  // Resolving the new name could give back the old one's letter case.
+  const toAbs = path.join(
+    resolveInVault(root, path.posix.dirname(toRel)),
+    path.posix.basename(toRel),
+  );
+  if (
+    fs.lstatSync(toAbs, { throwIfNoEntry: false }) &&
+    !isSameEntry(fromAbs, toAbs)
+  ) {
     throw CopperError.invalid("Destination already exists");
   }
   fs.mkdirSync(path.dirname(toAbs), { recursive: true });
@@ -283,4 +395,26 @@ export async function trashPath(
     throw CopperError.notFound("Vault item does not exist");
   }
   await trashBackend(absolute);
+}
+
+/** The Trash inside a Vault, for disks where the system has none. */
+export const VAULT_TRASH = ".trash";
+
+/** Moves an item to the Vault's own Trash and returns its new place. */
+export function moveToVaultTrash(root: string, absolute: string): string {
+  const base = resolveInVault(root, "");
+  const relative = toPosix(path.relative(base, absolute));
+  const { dir, name, ext } = path.posix.parse(relative);
+  for (let number = 1; ; number++) {
+    const place = path.posix.join(
+      VAULT_TRASH,
+      dir,
+      `${name}${number > 1 ? ` ${number}` : ""}${ext}`,
+    );
+    const target = resolveInVault(root, place);
+    if (fs.lstatSync(target, { throwIfNoEntry: false })) continue;
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.renameSync(absolute, target);
+    return place;
+  }
 }

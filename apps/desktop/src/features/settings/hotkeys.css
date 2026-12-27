@@ -1,0 +1,88 @@
+.copper-hotkey-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+}
+.copper-hotkey-tools label {
+  display: flex;
+  width: min(260px, 100%);
+  height: 28px;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 0 8px;
+  color: var(--text-tertiary);
+}
+.copper-hotkey-tools label:focus-within {
+  border-color: var(--accent);
+}
+.copper-hotkey-tools input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12.5px;
+}
+.copper-hotkey-table td p {
+  margin: 3px 0 0;
+  color: var(--text-tertiary);
+  font-size: 11.5px;
+}
+.copper-hotkey-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.copper-hotkey-key {
+  min-width: 34px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 2px 8px;
+  background: var(--elevated-bg);
+  color: var(--text-secondary);
+  font: inherit;
+  white-space: nowrap;
+}
+.copper-hotkey-key:hover,
+.copper-hotkey-key[data-changed] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.copper-hotkey-edit .copper-icon-button {
+  width: 22px;
+  height: 22px;
+  opacity: 0;
+}
+tr:is(:hover, :focus-within) .copper-hotkey-edit .copper-icon-button {
+  opacity: 1;
+}
+.copper-shortcut-sheet {
+  display: grid;
+  overflow: auto;
+  max-height: 60vh;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 2px 28px;
+  margin: 0;
+}
+.copper-shortcut-sheet div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+  font-size: 13px;
+}
+.copper-shortcut-sheet dt {
+  color: var(--text-secondary);
+}
+.copper-shortcut-sheet dd {
+  margin: 0;
+  color: var(--text-primary);
+  white-space: nowrap;
+}

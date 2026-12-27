@@ -1,6 +1,6 @@
 # Command line
 
-`copper` can work with a Vault from a terminal, a script or an AI agent on the same computer. It answers in the terminal and opens no window. Copper can be open or closed.
+`copper` can work with a Vault from a terminal, a script or an AI agent on the same computer. It answers in the terminal. Only `copper open` shows a window. Copper can be open or closed.
 
 It works on macOS and Linux. It is not available on Windows.
 
@@ -23,6 +23,9 @@ Copper never replaces a file that it did not add. The Linux `.deb` package alrea
 | `copper issue "Call Sam" --due 2026-12-31` | Adds an issue. It also takes `--body`, `--priority`, `--label` and `--project`. |
 | `copper journal "A thought"` | Adds a Journal entry. |
 | `copper board --title Plan < boxes.json` | Adds a board from boxes and arrows. |
+| `copper open "Inbox/Plan.md"` | Shows a file in Copper. `--heading` goes to a heading. |
+| `copper export Book --format epub` | Exports a note, a folder or several notes. |
+| `copper mcp` | Lets another AI app use notes. See [Assistant](assistant.md#other-ai-apps). |
 | `copper help` | Shows all options. |
 
 Notes, Journal entries and boards also take their text from another program:
@@ -32,6 +35,21 @@ git log --oneline -5 | copper note --title "This week"
 ```
 
 A command uses the Vault you used last. Choose another one with `--vault` and its name, path or id.
+
+## Export
+
+```sh
+copper export Trip.md                       # Trip.pdf
+copper export Trip.md -o trip.docx          # the ending chooses the format
+copper export Book --format epub --style book
+copper export Notes --format site -o public
+```
+
+The formats are `pdf`, `html`, `docx`, `epub` and `site`. The styles are `page`, `manuscript` and `book`. `--contents` starts a single note with a list of its headings.
+
+Copper prints the path of the new file. It does not replace a file unless you add `--force`. It can run while Copper is open, and on Linux without a display.
+
+A path can start at the Vault or at the folder you are in. Inside a Vault, the command uses that Vault.
 
 ## Boards
 
@@ -61,5 +79,5 @@ Copper places the cards. `shape` and `label` are optional.
 ## What it can reach
 
 - Only Vaults that you opened in Copper, and only files inside them.
-- It adds files. It never deletes them or changes their text.
+- It adds files. It never deletes them or changes their text. Only `copper mcp` can change notes, when you allow it.
 - `read` can print any text file in the Vault, also in folders that you hid. `search` leaves hidden folders out.

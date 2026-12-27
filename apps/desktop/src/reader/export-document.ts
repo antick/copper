@@ -1,4 +1,6 @@
+import { parse as parseYaml } from "yaml";
 import { wantsDropCap } from "../../shared/drop-cap";
+import { cardFacts, parseFactCard } from "../../shared/fact-card";
 import { drawDiagram } from "../features/diagrams/diagram";
 import { renderedHeadingResolver } from "../features/editor/heading-resolver";
 import { detachContent, embedLinks } from "../features/embeds/embed-content";
@@ -7,6 +9,7 @@ import {
   embedTarget,
   notePart,
 } from "../features/embeds/note-part";
+import { takeMathSource } from "../lib/math-source";
 import { pictureData } from "../lib/picture-data";
 import { renderDocument } from "./render";
 
@@ -51,12 +54,10 @@ function escapeHtml(text: string) {
     .replaceAll('"', "&quot;");
 }
 
+/** `:body` stands for the page, or for a part of the window in a preview. */
 const EXPORT_STYLES = `
-@page { margin: 18mm 16mm; }
-:root { color-scheme: light; }
-body { max-width: 46rem; margin: 2.5rem auto; padding: 0 1.25rem; color: #1f1d1a; background: #fff;
+:body { max-width: 46rem; margin: 2.5rem auto; padding: 0 1.25rem; color: #1f1d1a; background: #fff;
   font: 16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; }
-@media print { body { max-width: none; margin: 0; padding: 0; } }
 h1, h2, h3, h4, h5, h6 { line-height: 1.25; margin: 1.6em 0 0.6em; break-after: avoid; }
 h1.export-title { margin-top: 0; }
 a { color: #773e25; }
@@ -98,6 +99,58 @@ li > input[type="checkbox"] { margin-right: 0.4em; }
 .hljs-deletion { color: #a0302a; }
 `;
 
+const LOOKS: Record<ExportLook, string> = {
+  page: "",
+  manuscript: `
+:body { max-width: 40rem; font: 12pt/2 "Courier Prime", "Courier New", Courier, monospace; color: #000; }
+article p { margin: 0; text-indent: 3em; }
+article :is(li, blockquote, td, th) p, article p:has(> img:only-child) { text-indent: 0; }
+h1, h2, h3, h4, h5, h6 { font-size: 12pt; font-weight: 400; text-align: center; margin: 2em 0; }
+h1 { text-transform: uppercase; }
+hr { border: 0; text-align: center; }
+hr::before { content: "#"; }
+a { color: inherit; }
+`,
+  book: `
+:body { max-width: 34rem; font: 11.5pt/1.55 "Lora Variable", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; color: #111; }
+article p { margin: 0; text-align: justify; hyphens: auto; }
+article p + p { text-indent: 1.5em; }
+article :is(li, blockquote, td, th) p { text-align: start; }
+h1 { font-weight: 500; font-size: 1.9em; text-align: center; margin: 3em 0 2em; }
+h2, h3 { font-weight: 600; font-size: 1.15em; margin: 1.8em 0 0.7em; }
+h4, h5, h6 { font-weight: 400; font-style: italic; font-size: 1em; }
+hr { border: 0; text-align: center; margin: 1.5em 0; }
+hr::before { content: "* * *"; }
+a { color: inherit; }
+`,
+};
+const PAGES: Record<ExportLook, string> = {
+  page: "@page { margin: 18mm 16mm; }",
+  manuscript:
+    "@page { margin: 25mm; } @media print { article + article { break-before: page; } }",
+  book: "@page { size: 148mm 210mm; margin: 18mm 17mm 20mm; } @media print { article + article { break-before: page; } }",
+};
+
+export const EXPORT_LOOKS = ["page", "manuscript", "book"] as const;
+export type ExportLook = (typeof EXPORT_LOOKS)[number];
+export interface ExportOptions {
+  look?: ExportLook;
+  /** Starts a single note with a list of its headings. */
+  contents?: boolean;
+}
+
+/** Nobody can open a closed callout on paper, so all of its text is there. */
+const OPEN_ON_PAPER =
+  "details::details-content { content-visibility: visible; block-size: auto; }";
+
+/** The styles of an export for a whole page or for a preview in the window. */
+export function exportStyles(look: ExportLook = "page", root = "body") {
+  const styles = `${EXPORT_STYLES}${LOOKS[look]}`.replaceAll(":body", root);
+  return root === "body"
+    ? `${PAGES[look]}\n:root { color-scheme: light; }${styles}\n@media print { body { max-width: none; margin: 0; padding: 0; } ${OPEN_ON_PAPER} }\n`
+    : styles;
+}
+
 interface ExportNote {
   /** Vault path, to notice notes that show each other. */
   path?: string;
@@ -105,23 +158,64 @@ interface ExportNote {
   image: (ref: string) => Promise<string | undefined>;
   /** Reads a note that this one shows with `![[Note]]`. */
   note?: (name: string) => Promise<ExportNote | undefined>;
+  /** Where a link to a note leads. Without it, such links become text. */
+  link?: (name: string) => Promise<string | undefined>;
+  /** The same for the address of a file. Without it, such links stay. */
+  file?: (address: string) => string | undefined;
+  /** Titles that a live list shows now, for a file that can't update. */
+  liveList?: (source: string) => Promise<string[]>;
 }
-interface ExportSource extends ExportNote {
+export interface ExportSource extends ExportNote {
   title: string;
 }
 
-export async function buildExportDocument(note: ExportSource) {
-  return wrapDocument(note.title, (await renderArticle(note)).innerHTML);
+export async function buildExportDocument(
+  note: ExportSource,
+  options: ExportOptions = {},
+) {
+  const article = await renderExportArticle(note);
+  if (!options.look && !options.contents)
+    return wrapDocument(note.title, article.innerHTML);
+  const contents = options.contents ? headingList(article) : null;
+  if (contents) {
+    const title = article.querySelector("h1");
+    if (title && title === article.firstElementChild) title.after(contents);
+    else article.prepend(contents);
+  }
+  return wrapDocument(note.title, article.outerHTML, options.look);
+}
+
+/** Links to the headings of a note, or null when there are too few. */
+function headingList(article: HTMLElement) {
+  const [, ...rest] = article.querySelectorAll<HTMLElement>("h1,h2,h3");
+  const headings =
+    article.firstElementChild?.tagName === "H1"
+      ? rest
+      : [...article.querySelectorAll<HTMLElement>("h1,h2,h3")];
+  if (headings.length < 2) return null;
+  const top = Math.min(...headings.map(({ tagName }) => Number(tagName[1])));
+  const nav = document.createElement("nav");
+  nav.className = "contents";
+  for (const [at, heading] of headings.entries()) {
+    heading.id ||= `part-${at + 1}`;
+    const link = document.createElement("a");
+    link.setAttribute("href", `#${heading.id}`);
+    link.dataset.level = String(Number(heading.tagName[1]) - top);
+    link.textContent = heading.textContent;
+    nav.append(link);
+  }
+  return nav;
 }
 
 export async function buildCollectionDocument(
   title: string,
   notes: AsyncIterable<ExportSource & { label: string }>,
+  options: ExportOptions = {},
 ) {
   const list = document.createElement("ol");
   const articles: string[] = [];
   for await (const note of notes) {
-    const article = await renderArticle(note);
+    const article = await renderExportArticle(note);
     article.id = `note-${articles.length + 1}`;
     // Keep repeated heading names, footnotes and references local to each note.
     for (const node of article.querySelectorAll("[id]"))
@@ -144,8 +238,25 @@ export async function buildCollectionDocument(
   return wrapDocument(
     title,
     `<h1 class="export-title">${escapeHtml(title)}</h1><nav><h2>Contents</h2>${list.outerHTML}</nav>${articles.join("\n")}`,
+    options.look,
   );
 }
+
+/** The properties of a note, or nothing when they can't be read. */
+function parseProperties(source: string): Record<string, unknown> {
+  const text = /^---\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)/.exec(source)?.[1];
+  try {
+    const value: unknown = parseYaml(text ?? "");
+    return value && typeof value === "object" && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Links that lead to their place. A note around them must not read them again. */
+const placed = new WeakSet<Element>();
 
 /** Puts the text of other notes in the place of `![[Note]]`. */
 async function fillEmbeds(
@@ -172,12 +283,72 @@ async function fillEmbeds(
     if (line?.tagName === "P") line.replaceWith(quote);
     else link.replaceWith(quote);
   }
+  for (const code of root.querySelectorAll("pre > code.language-card")) {
+    const card = parseFactCard(code.textContent ?? "");
+    const about = card.note ? await from.note?.(card.note) : from;
+    const { rows, picture } = cardFacts(
+      card,
+      about ? parseProperties(about.source) : {},
+    );
+    const box = document.createElement("table");
+    box.className = "fact-card";
+    for (const { name, value } of rows) {
+      const row = box.insertRow();
+      const head = document.createElement("th");
+      head.textContent = name;
+      row.append(head);
+      row.insertCell().textContent = value.replace(
+        /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g,
+        (_, to, as) => as ?? to,
+      );
+    }
+    const url = picture
+      ? await about?.image(picture).then(embeddableImage, () => undefined)
+      : undefined;
+    const parts: HTMLElement[] = [box];
+    if (url) {
+      const image = document.createElement("img");
+      image.src = url;
+      image.alt = card.note;
+      parts.unshift(image);
+    }
+    code.parentElement?.replaceWith(...parts);
+  }
+  for (const code of root.querySelectorAll("pre > code.language-query")) {
+    const names = await from.liveList?.(code.textContent ?? "");
+    if (!names) continue;
+    const list = document.createElement("ul");
+    for (const name of names) {
+      const item = document.createElement("li");
+      item.textContent = name;
+      list.append(item);
+    }
+    code.parentElement?.replaceWith(list);
+  }
+  if (from.file)
+    for (const link of root.querySelectorAll("a[href]:not([data-wiki])")) {
+      const address = link.getAttribute("href") ?? "";
+      if (placed.has(link) || /^(?:[a-z][a-z\d+.-]*:|#)/i.test(address))
+        continue;
+      const href = from.file(address);
+      if (href) {
+        link.setAttribute("href", href);
+        placed.add(link);
+      } else link.replaceWith(...link.childNodes);
+    }
   // Other notes are not part of the file, so links to them become text.
-  for (const link of root.querySelectorAll("a[data-wiki]"))
-    link.replaceWith(...link.childNodes);
+  for (const link of root.querySelectorAll<HTMLElement>("a[data-wiki]")) {
+    const href = await from.link?.(link.dataset.wiki ?? "");
+    if (href) {
+      link.setAttribute("href", href);
+      link.removeAttribute("data-wiki");
+      placed.add(link);
+    } else link.replaceWith(...link.childNodes);
+  }
 }
 
-async function renderArticle(note: ExportSource) {
+/** A note as HTML with everything in it, before it goes into a document. */
+export async function renderExportArticle(note: ExportSource) {
   const { title, source, image } = note;
   const { fragment } = renderDocument(stripFrontmatter(source), {
     dropCap: wantsDropCap(source),
@@ -244,6 +415,11 @@ async function finish(container: HTMLElement, image: ExportNote["image"]) {
   // Browsers render MathML natively, so the exported file needs no KaTeX fonts.
   for (const visual of container.querySelectorAll(".katex-html"))
     visual.remove();
+  // The source of a formula becomes its description.
+  for (const math of container.querySelectorAll("math")) {
+    const source = takeMathSource(math);
+    if (source) math.setAttribute("alttext", source);
+  }
 
   for (const element of container.querySelectorAll("img")) {
     const ref = element.getAttribute("data-local");
@@ -261,7 +437,7 @@ async function finish(container: HTMLElement, image: ExportNote["image"]) {
   }
 }
 
-function wrapDocument(title: string, html: string) {
+export function wrapDocument(title: string, html: string, look?: ExportLook) {
   return [
     "<!doctype html>",
     '<html lang="en">',
@@ -270,7 +446,7 @@ function wrapDocument(title: string, html: string) {
     `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: https:; style-src 'unsafe-inline'">`,
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     `<title>${escapeHtml(title)}</title>`,
-    `<style>${EXPORT_STYLES}</style>`,
+    `<style>${exportStyles(look)}</style>`,
     "</head>",
     "<body>",
     html,

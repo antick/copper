@@ -44,6 +44,11 @@ try {
     );
   }
   await page.getByText("FocusTest", { exact: true }).first().click();
+  // This card is for people who update. It covers controls in a small window.
+  await page
+    .getByRole("button", { name: "Close what is new" })
+    .click({ timeout: 4000 })
+    .catch(() => {});
   await click("Focus");
   await assertStableHover("Start");
   await click("Start");

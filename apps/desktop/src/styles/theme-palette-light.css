@@ -385,3 +385,47 @@
     --timeline-rail: CanvasText;
   }
 }
+
+:root[data-color-theme="contrast-light"] {
+  color-scheme: light;
+  --app-bg: #ffffff;
+  --pane-bg: #ffffff;
+  --list-bg: #ffffff;
+  --editor-bg: #ffffff;
+  --elevated-bg: #ffffff;
+  --hover-bg: #e6ecfa;
+  --active-bg: #d2ddf6;
+  --selected-bg: #cbd9f8;
+  --nav-selected-bg: #cbd9f8;
+  --nav-selected-fg: #000000;
+  --text-primary: #000000;
+  --text-secondary: #1f1f1f;
+  --text-tertiary: #333333;
+  --text-inverse: #ffffff;
+  --border-subtle: #595959;
+  --border-strong: #000000;
+  --accent: #0a3fb8;
+  --accent-hover: #062b80;
+  --accent-muted: #cbd9f8;
+  --destructive: #a30000;
+  --success: #00522b;
+  --warning: #6b3600;
+  --selection: #a9c2f7;
+  --pill-green-bg: #ffffff;
+  --pill-green-fg: #00522b;
+  --pill-orange-bg: #ffffff;
+  --pill-orange-fg: #6b3600;
+  --pill-red-bg: #ffffff;
+  --pill-red-fg: #a30000;
+  --pill-purple-bg: #ffffff;
+  --pill-purple-fg: #5a1a8c;
+  --pill-blue-bg: #ffffff;
+  --pill-blue-fg: #0a3fb8;
+  --syntax-heading: #000000;
+  --syntax-comment: #333333;
+  --syntax-link: #0a3fb8;
+  --syntax-code: #000000;
+  --syntax-emphasis: #000000;
+  --shadow-card: 0 0 0 1px #000000;
+  --shadow-card-selected: 0 0 0 2px #0a3fb8;
+}

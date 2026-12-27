@@ -16,6 +16,8 @@ const mocks = vi.hoisted(() => ({
   enable: vi.fn(async () => true),
   read: vi.fn(),
   save: vi.fn(),
+  versions: vi.fn(),
+  versionText: vi.fn(),
 }));
 vi.mock("@/lib/copper", () => ({
   copper: {
@@ -25,7 +27,12 @@ vi.mock("@/lib/copper", () => ({
       version: mocks.version,
       enable: mocks.enable,
     },
-    files: { read: mocks.read, save: mocks.save },
+    files: {
+      read: mocks.read,
+      save: mocks.save,
+      versions: mocks.versions,
+      versionText: mocks.versionText,
+    },
     search: { indexFile: async () => undefined },
   },
 }));
@@ -33,6 +40,7 @@ vi.mock("@/lib/copper", () => ({
 const rev = (hash: string) => ({ path: "a.md", hash, size: 1, mtimeNs: 1 });
 beforeEach(() => {
   for (const mock of Object.values(mocks)) mock.mockReset();
+  mocks.versions.mockResolvedValue([]);
   mocks.status.mockResolvedValue({ kind: "git" });
   mocks.history.mockResolvedValue([
     {
@@ -79,6 +87,31 @@ describe("version history", () => {
       within(dialog).getByRole("button", { name: "This version" }),
     );
     expect(await within(dialog).findByText("First text")).toBeVisible();
+  });
+
+  it("restores a version that Copper kept, without Git", async () => {
+    const user = userEvent.setup();
+    mocks.status.mockResolvedValue({ kind: "not_git" });
+    mocks.versions.mockResolvedValue([
+      { id: 3, saved: 1_798_000_000_000, size: 9, reason: "edit" },
+    ]);
+    mocks.versionText.mockResolvedValue("# A\nold line");
+    mocks.read.mockResolvedValue(["# A\nnew line", rev("now")]);
+    mocks.save.mockResolvedValue(rev("restored"));
+    const dialog = await open();
+    const removed = await within(dialog).findByText("old line");
+    expect(removed.closest("del")).not.toBeNull();
+    expect(within(dialog).getByText("new line").closest("ins")).not.toBeNull();
+    await user.click(within(dialog).getByRole("button", { name: "Restore" }));
+    await waitFor(() =>
+      expect(mocks.save).toHaveBeenCalledWith(
+        "v",
+        "a.md",
+        "# A\nold line",
+        "now",
+      ),
+    );
+    expect(mocks.history).not.toHaveBeenCalled();
   });
 
   it("restores with the revision on disk and can undo it", async () => {
@@ -145,7 +178,7 @@ describe("version history", () => {
     mocks.status.mockResolvedValue({ kind: "not_git" });
     const dialog = await open();
     expect(
-      await within(dialog).findByText(/not a Git repository/),
+      await within(dialog).findByText(/No versions yet\. Copper keeps one/),
     ).toBeVisible();
   });
 });

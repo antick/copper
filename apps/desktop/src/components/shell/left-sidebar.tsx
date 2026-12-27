@@ -29,6 +29,7 @@ import { useNoteList } from "@/features/search/queries";
 import { SavedSearchNavList } from "@/features/search/saved-search-nav-list";
 import type { SavedSearchesModel } from "@/features/search/use-saved-searches";
 import { useSettings } from "@/features/settings/settings-provider";
+import { TagSection } from "@/features/tags/tag-section";
 import { withoutTemplates } from "@/features/templates/template";
 import type { SavedSearch } from "@/lib/copper/saved-searches";
 import type { SearchHit } from "@/lib/copper/search";
@@ -214,6 +215,7 @@ export function LeftSidebar({
             />
           </>
         ) : null}
+        <TagSection vaultId={vaultId} />
         <div className="copper-section-heading">
           <div className="copper-section-label">Folders</div>
           <DropdownMenu.Root>

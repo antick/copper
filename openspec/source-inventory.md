@@ -23,6 +23,7 @@ plans distinguishable from implementation evidence.
 - [docs/library.md](../docs/library.md)
 - [docs/writing.md](../docs/writing.md)
 - [docs/assistant.md](../docs/assistant.md)
+- [docs/calendar.md](../docs/calendar.md)
 - [docs/INSTALL.md](../docs/INSTALL.md)
 - [docs/release/github.md](../docs/release/github.md)
 - [docs/release/linux.md](../docs/release/linux.md)
@@ -284,7 +285,7 @@ plans distinguishable from implementation evidence.
 - [Tab groups](../apps/desktop/shared/tab-group.ts) and [session tests](../apps/desktop/src/features/tabs/session-reducer.test.ts)
 - [Folding](../apps/desktop/src/reader/sections.ts), [equation references](../apps/desktop/src/reader/equations.ts) and [reader tests](../apps/desktop/src/reader/reader.test.tsx)
 - [Annotations](../apps/desktop/src/features/editor/passage-notes.ts), [review](../apps/desktop/src/features/editor/passage-review.ts) and [tests](../apps/desktop/src/features/editor/passage-notes.test.tsx)
-- [Rename review and undo](../apps/desktop/electron/native/rename.ts), [tests](../apps/desktop/electron/native/rename.test.ts) and [folder export](../apps/desktop/src/features/export/folder-export-dialog.tsx)
+- [Rename review and undo](../apps/desktop/electron/native/rename.ts), [tests](../apps/desktop/electron/native/rename.test.ts) and [folder export](../apps/desktop/src/features/export/export-dialog.tsx)
 - [Heading labels](../apps/desktop/src/features/editor/heading-resolver.ts), [math block recognition](../apps/desktop/shared/heading-blocks.ts), [outline tests](../apps/desktop/src/components/shell/search-history.test.tsx) and [section attribution tests](../apps/desktop/electron/native/backlinks.test.ts)
 - [Heading clipboard action](../apps/desktop/src/features/editor/copper-editor.tsx), [clipboard tests](../apps/desktop/src/components/shell/search-history.test.tsx) and [reader anchor clicks](../apps/desktop/src/reader/reader.test.tsx)
 - [Local export anchors](../apps/desktop/src/reader/export-document.ts), [footnote IDs](../apps/desktop/src/reader/render.ts), [export tests](../apps/desktop/src/features/export/note-export.test.ts) and [outline tests](../apps/desktop/src/reader/reader.test.tsx)
@@ -317,3 +318,48 @@ plans distinguishable from implementation evidence.
 - [PDF areas](../apps/desktop/src/features/library/pdf-area.ts) and [tests](../apps/desktop/src/features/library/pdf-reader.test.tsx)
 - [What is new](../apps/desktop/src/features/updates/whats-new.tsx) and [tests](../apps/desktop/src/features/updates/whats-new.test.tsx)
 - [Accent color](../apps/desktop/shared/accent-color.ts) and [tests](../apps/desktop/src/features/settings/accent-picker.test.tsx)
+
+## Calendar
+
+- [Calendar file format](../apps/desktop/shared/calendar.ts)
+- [Calendar file tests](../apps/desktop/electron/native/calendar-file.test.ts)
+- [Calendar service](../apps/desktop/electron/native/calendar.ts)
+- [Calendar and reminder tests](../apps/desktop/electron/native/calendar.test.ts)
+- [Reminders](../apps/desktop/shared/reminders.ts)
+- [Calendar workspace](../apps/desktop/src/features/calendar/calendar-workspace.tsx)
+- [Calendar tests](../apps/desktop/src/features/calendar/calendar.test.tsx)
+
+## Combined notes
+
+- [Outline of a combined note](../apps/desktop/shared/note-parts.ts)
+- [Outline tests](../apps/desktop/electron/native/note-parts.test.ts)
+- [Combined page](../apps/desktop/src/features/combined/combined-pane.tsx)
+- [Combined page tests](../apps/desktop/src/features/combined/combined.test.tsx)
+
+## Vault import
+
+- [Vault check](../apps/desktop/electron/native/vault-check.ts)
+- [Vault check tests](../apps/desktop/electron/native/vault-check.test.ts)
+- [Vault check dialog](../apps/desktop/src/features/vault-check/vault-check-dialog.tsx)
+
+## Files, windows and exports added with search, files and editing
+
+- [Search language](../apps/desktop/shared/note-query.ts)
+- [Live lists](../apps/desktop/shared/live-list.ts)
+- [Vault tags](../apps/desktop/electron/native/vault-tags.ts)
+- [Versions without Git](../apps/desktop/electron/native/note-versions.ts)
+- [AI exclusions](../apps/desktop/electron/native/assistant/exclusions.ts)
+- [MCP server](../apps/desktop/electron/native/command-line/mcp.ts)
+- [MCP tests](../apps/desktop/electron/native/command-line/mcp.test.ts)
+- [Open and export commands](../apps/desktop/electron/native/command-line/app-commands.ts)
+- [Terminal exports](../apps/desktop/electron/main/export-job.ts)
+- [Note windows](../apps/desktop/electron/main/note-window.ts)
+- [Note window check in the real app](../apps/desktop/scripts/test-note-windows.mjs)
+- [Window place](../apps/desktop/electron/main/window-state.ts)
+- [Word export](../apps/desktop/src/features/export/docx-export.ts)
+- [ePub export](../apps/desktop/src/features/export/epub-export.ts)
+- [Website export](../apps/desktop/src/features/export/site-export.ts)
+- [Export format tests](../apps/desktop/src/features/export/more-formats.test.ts)
+- [Own themes](../apps/desktop/shared/own-theme.ts)
+- [Tab layouts](../apps/desktop/shared/tab-layouts.ts)
+- [Settings transfer](../apps/desktop/electron/native/settings-transfer.ts)

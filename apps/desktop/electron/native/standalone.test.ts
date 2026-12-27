@@ -28,7 +28,10 @@ it("preserves unopened bytes and refuses stale edits", () => {
   fs.mkdirSync(root, { recursive: true });
   fs.writeFileSync(file, "abc\r\n");
   const doc = readDocument(file);
-  expect(doc.text).toBe("abc\r\n");
+  // The viewer works with plain endings. Saving the same text writes nothing.
+  expect(doc.text).toBe("abc\n");
+  saveDocument(file, doc.hash, doc.text);
+  expect(fs.readFileSync(file, "utf8")).toBe("abc\r\n");
   saveDocument(file, doc.hash, "updated");
   expect(() => saveDocument(file, doc.hash, "stale")).toThrow(/changed/);
   expect(fs.readFileSync(file, "utf8")).toBe("updated");

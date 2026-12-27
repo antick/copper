@@ -27,3 +27,24 @@ export function terminalCommand(action?: string): TerminalCommand {
     supported,
   };
 }
+
+/** How another AI app starts Copper to read notes, as its settings want it. */
+export function mcpSetup(vault?: string): string {
+  const program = process.env.APPIMAGE ?? process.execPath;
+  return JSON.stringify(
+    {
+      mcpServers: {
+        copper: {
+          command: program,
+          args: [
+            ...(isPackagedApp() ? [] : [app.getAppPath()]),
+            "mcp",
+            ...(vault ? ["--vault", vault] : []),
+          ],
+        },
+      },
+    },
+    null,
+    2,
+  );
+}

@@ -1,9 +1,12 @@
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, describe, expect, it } from "vitest";
-import { openIndex } from "./db";
+import { buildLockPath, openIndex } from "./db";
 import { INDEX_SCHEMA_VERSION, schemaVersion } from "./schema";
 
 const temps: string[] = [];
@@ -14,7 +17,68 @@ afterEach(() => {
   }
 });
 
+/** Holds the lock and puts a finished index in place a little later. */
+const OTHER = `
+const [sqlite, lock, from, to] = process.argv.slice(1);
+const db = new (require(sqlite))(lock);
+db.exec("BEGIN IMMEDIATE");
+process.stdout.write("ready");
+setTimeout(() => {
+  require("node:fs").renameSync(from, to);
+  process.exit();
+}, 300);`;
+
 describe("openIndex", () => {
+  it("waits for another process that builds the index", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "copper-db-"));
+    temps.push(dir);
+    const theirs = path.join(dir, "theirs.db");
+    const built = openIndex(theirs);
+    built.exec("CREATE TABLE mine (id)");
+    built.close();
+    const dbPath = path.join(dir, "index.db");
+    const other = spawn(process.execPath, [
+      "-e",
+      OTHER,
+      createRequire(import.meta.url).resolve("better-sqlite3"),
+      buildLockPath(dbPath),
+      theirs,
+      dbPath,
+    ]);
+    try {
+      await once(other.stdout, "data");
+      expect(() => openIndex(dbPath, { timeout: 20 })).toThrow("locked");
+      const db = openIndex(dbPath);
+      expect(db.prepare("SELECT count(*) AS n FROM mine").get()).toEqual({
+        n: 0,
+      });
+      db.close();
+    } finally {
+      other.kill();
+    }
+  });
+
+  it("does not use the log of an index that was removed", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "copper-db-"));
+    temps.push(dir);
+    const dbPath = path.join(dir, "index.db");
+    const old = openIndex(dbPath);
+    old.exec("CREATE TABLE leftover (id)");
+    // The log of a process that stopped while it wrote.
+    const log = fs.readFileSync(`${dbPath}-wal`);
+    old.close();
+    fs.unlinkSync(dbPath);
+    fs.writeFileSync(`${dbPath}-wal`, log);
+    fs.writeFileSync(`${dbPath}.new`, "stopped half way");
+    const db = openIndex(dbPath);
+    expect(schemaVersion(db)).toBe(INDEX_SCHEMA_VERSION);
+    expect(
+      db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'leftover'").get(),
+    ).toBeUndefined();
+    db.close();
+    expect(fs.readdirSync(dir).sort()).toEqual(["index.db", "index.db.build"]);
+  });
+
   it.each([1, 15, 16, 17, 18, 19, 20])(
     "rebuilds an outdated version %i index",
     (version) => {
@@ -58,7 +122,7 @@ describe("openIndex", () => {
     db.close();
   });
 
-  it("creates task and Journal tables at schema version 22", () => {
+  it("creates task and Journal tables at the current schema version", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "copper-db-tasks-"));
     temps.push(dir);
     const db = openIndex(path.join(dir, "index.db"));
@@ -69,8 +133,9 @@ describe("openIndex", () => {
         )
         .all() as Array<{ name: string }>
     ).map((row) => row.name);
-    expect(INDEX_SCHEMA_VERSION).toBe(22);
-    expect(schemaVersion(db)).toBe(22);
+    // Another number builds the index of every user again.
+    expect(INDEX_SCHEMA_VERSION).toBe(23);
+    expect(schemaVersion(db)).toBe(INDEX_SCHEMA_VERSION);
     expect(names).toEqual(
       expect.arrayContaining([
         "tasks",

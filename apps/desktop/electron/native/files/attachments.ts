@@ -23,17 +23,44 @@ export function importAttachment(
     attachmentFolder,
     parsed.name || "attachment",
     parsed.ext,
+    fs.statSync(source).size,
+    () => fs.readFileSync(source),
     (destination) =>
       fs.copyFileSync(source, destination, fs.constants.COPYFILE_EXCL),
   );
 }
 
-/** Writes a new file under a free name and returns its Vault path. */
-function addToFolder(
+/** A file of the folder with exactly these contents. */
+function sameFile(
+  directory: string,
+  extension: string,
+  size: number,
+  contents: () => Buffer,
+): string | undefined {
+  if (size > MAX_PASTED_IMAGE_BYTES) return undefined;
+  let bytes: Buffer | undefined;
+  return fs.readdirSync(directory).find((name) => {
+    if (path.extname(name).toLowerCase() !== extension.toLowerCase())
+      return false;
+    const file = path.join(directory, name);
+    const metadata = fs.lstatSync(file);
+    if (!metadata.isFile() || metadata.size !== size) return false;
+    bytes ??= contents();
+    return bytes.equals(fs.readFileSync(file));
+  });
+}
+
+/**
+ * Writes a new file under a free name and returns its Vault path. A file that
+ * is already in the folder is used again.
+ */
+export function addToFolder(
   root: string,
   attachmentFolder: string,
   stem: string,
   extension: string,
+  size: number,
+  contents: () => Buffer,
   write: (destination: string) => void,
 ): string {
   const validation = validateAttachmentFolder(attachmentFolder);
@@ -43,6 +70,8 @@ function addToFolder(
   const folder = validation.folder;
   const destDir = resolveInVault(root, folder);
   fs.mkdirSync(destDir, { recursive: true });
+  const known = sameFile(destDir, extension, size, contents);
+  if (known) return toPosix(path.join(folder, known));
   for (let n = 1; ; n += 1) {
     const name = `${stem}${n === 1 ? "" : `-${n}`}${extension}`;
     const relative = toPosix(path.join(folder, name));
@@ -114,6 +143,8 @@ export function savePastedImage(
     attachmentFolder,
     stem || "pasted-image",
     path.extname(type),
+    bytes.length,
+    () => bytes,
     (destination) => fs.writeFileSync(destination, bytes, { flag: "wx" }),
   );
 }

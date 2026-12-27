@@ -1468,10 +1468,10 @@ textarea,
   z-index: 71;
   top: 10vh;
   left: 50%;
-  display: grid;
-  width: min(640px, calc(100% - 32px));
+  display: flex;
+  width: min(680px, calc(100% - 32px));
   max-height: min(680px, 80vh);
-  grid-template-rows: auto auto minmax(0, 1fr);
+  flex-direction: column;
   transform: translateX(-50%);
   overflow: hidden;
   overscroll-behavior: contain;
@@ -1500,11 +1500,16 @@ textarea,
   font-size: 13px;
 }
 
-.copper-vault-search-save {
-  flex-shrink: 0;
-  padding: 4px 2px;
+.copper-vault-search-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: -6px 14px 10px;
+}
+
+.copper-vault-search-actions .copper-text-button {
+  padding: 3px 0;
   font-size: 12px;
-  white-space: nowrap;
 }
 
 .copper-vault-search-input {
@@ -1526,13 +1531,17 @@ textarea,
 }
 
 .copper-vault-search-results {
-  min-height: 160px;
+  display: flex;
+  min-height: 0;
+  flex: 0 1 auto;
+  flex-direction: column;
   overflow: hidden;
   border-top: 1px solid var(--border-subtle);
 }
 
 .copper-vault-search-results > .copper-scroll {
-  max-height: calc(min(680px, 80vh) - 104px);
+  min-height: 0;
+  flex: 0 1 auto;
 }
 
 .copper-settings-overlay {

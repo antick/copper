@@ -1,14 +1,8 @@
 import { isHiddenPath } from "@/lib/copper/attachment-folder";
+import type { FileKind } from "../../../shared/file-kinds";
 
-export type SupportedFileKind =
-  | "markdown"
-  | "text"
-  | "code"
-  | "data"
-  | "image"
-  | "pdf"
-  | "canvas"
-  | "sketch";
+/** Every kind of file that the Vault lists. */
+export type SupportedFileKind = FileKind;
 
 export interface FileTreeNode {
   name: string;

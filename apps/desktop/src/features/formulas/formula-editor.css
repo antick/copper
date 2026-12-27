@@ -1,0 +1,56 @@
+.copper-formula-editor {
+  display: grid;
+  gap: 14px;
+}
+.copper-formula-editor > label {
+  display: grid;
+  gap: 5px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.copper-formula-editor textarea {
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: var(--editor-bg);
+  color: var(--text-primary);
+  font: 13px / 1.5 var(--font-mono, monospace);
+  resize: vertical;
+}
+.copper-math-field {
+  min-height: 64px;
+  color: var(--text-tertiary);
+}
+.copper-math-field math-field {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: var(--editor-bg);
+  color: var(--text-primary);
+  font-size: 24px;
+  --caret-color: var(--accent);
+  --selection-background-color: var(--accent-muted);
+  --selection-color: var(--text-primary);
+  --placeholder-color: var(--text-tertiary);
+}
+.copper-math-field math-field:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.copper-formula-editor footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.copper-formula-block {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-end: auto;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+}

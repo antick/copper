@@ -9,7 +9,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { NOTE_RESTORED_EVENT } from "@/features/library/companion-note";
+import { NOTE_MOVED_EVENT } from "@/features/editor/note-moved";
 import { requestPdfPage } from "@/features/library/pdf-page-requests";
 import { PdfReader } from "@/features/library/pdf-reader";
 
@@ -261,7 +261,7 @@ it("shows an archived note's highlights and restores it to add one", async () =>
   mocks.contents =
     "# Paper\n\n## Highlights\n\n> cat ran\n> [p. 1](paper.pdf#page=1)\n";
   const restored = vi.fn();
-  window.addEventListener(NOTE_RESTORED_EVENT, restored, { once: true });
+  window.addEventListener(NOTE_MOVED_EVENT, restored, { once: true });
   const { select, user } = await setup();
   await screen.findByRole("button", { name: "Highlights (1)" });
   expect(screen.getByRole("button", { name: "Restore note" })).toBeEnabled();

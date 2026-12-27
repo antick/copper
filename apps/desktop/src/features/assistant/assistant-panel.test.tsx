@@ -14,6 +14,7 @@ import type { AssistantEvent } from "../../../shared/assistant";
 
 const mock = vi.hoisted(() => ({
   hidden: [] as string[],
+  passages: vi.fn(async () => [{ path: "b.md", title: "Trip" }]),
   emit: (_event: unknown): void => undefined,
   run: vi.fn(),
   cancel: vi.fn(async () => null),
@@ -76,7 +77,7 @@ vi.mock("@/lib/copper", () => ({
         notePath: "Library/paper.md",
       }),
     },
-    search: { indexFile: async () => undefined },
+    search: { indexFile: async () => undefined, passages: mock.passages },
     tasks: { createIssue: mock.createIssue },
   },
 }));
@@ -107,8 +108,112 @@ const answer = (text: string) => ({ text, model: "gpt", provider: "chatgpt" });
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mock.read.mockReset();
+  mock.read.mockResolvedValue(["---\ntags: [old]\n---\nBody", { hash: "h" }]);
   mock.hidden = ["Private"];
   act(() => closeAssistant());
+});
+
+describe("writing with the assistant", () => {
+  it("sends only the notes that were chosen, and cites them", async () => {
+    const user = setup({ kind: "ask", path: "a.md" });
+    await user.type(
+      screen.getByLabelText("Your question"),
+      "When is the trip?",
+    );
+    await user.click(screen.getByRole("button", { name: "Find notes" }));
+    expect(mock.passages).toHaveBeenCalledWith("v", "trip", { any: true });
+    expect(mock.run).not.toHaveBeenCalled();
+    await user.click(await screen.findByRole("checkbox", { name: /^a/ }));
+    mock.run.mockResolvedValueOnce(answer("On Friday [1]."));
+    await user.click(screen.getByRole("button", { name: "Ask with 1 note" }));
+    await screen.findByText(/On Friday/);
+    expect(mock.run.mock.lastCall?.[0]).toMatchObject({
+      vaultId: "v",
+      origin: ["b.md"],
+      task: "ask",
+      instruction: "When is the trip?",
+      sources: [{ path: "b.md", text: "Body" }],
+    });
+    expect(screen.getByRole("link", { name: "b.md" })).toBeVisible();
+  });
+
+  it("changes a note one accepted change at a time", async () => {
+    const disk = { text: "---\nx: 1\n---\none\ntwo\nthree" };
+    mock.read.mockImplementation(async () => [disk.text, { hash: disk.text }]);
+    mock.save.mockImplementation((async (
+      _vault: string,
+      _path: string,
+      contents: string,
+    ) => {
+      disk.text = contents;
+      return { hash: contents };
+    }) as never);
+    const user = setup({ kind: "edit", path: "a.md" });
+    mock.run.mockResolvedValueOnce(answer("ONE more\ntwo\nTHREE"));
+    await user.click(screen.getByRole("button", { name: "Fix mistakes" }));
+    await screen.findByText(/2 of 2 changes left/);
+    expect(mock.save).not.toHaveBeenCalled();
+    await user.click(screen.getAllByRole("button", { name: "Accept" })[0]);
+    await screen.findByText(/1 of 2 changes left/);
+    expect(disk.text).toBe("---\nx: 1\n---\nONE more\ntwo\nthree");
+    await user.click(screen.getByRole("button", { name: "Accept" }));
+    await screen.findByText("All changes are decided.");
+    expect(disk.text).toBe("---\nx: 1\n---\nONE more\ntwo\nTHREE");
+  });
+
+  it("finds no change in an answer without the last line break", async () => {
+    mock.read.mockResolvedValue(["\n# A\n\none\n\n", { hash: "h" }]);
+    const user = setup({ kind: "edit", path: "a.md" });
+    mock.run.mockResolvedValueOnce(answer("# A\n\none"));
+    await user.click(screen.getByRole("button", { name: "Fix mistakes" }));
+    expect(await screen.findByText("The model changed nothing.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
+  });
+
+  it.each([
+    ["one\n\n\ntwo", "one\n\ntwo", "Remove empty lines"],
+    ["one\ntwo", "one\n\ntwo", "Add empty lines"],
+  ])("says what a change without words does", async (before, after, label) => {
+    mock.read.mockResolvedValue([before, { hash: "h" }]);
+    const user = setup({ kind: "edit", path: "a.md" });
+    mock.run.mockResolvedValueOnce(answer(after));
+    await user.click(screen.getByRole("button", { name: "Fix mistakes" }));
+    expect(await screen.findByText(label)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Accept" }));
+    await screen.findByText("All changes are decided.");
+    expect(mock.save).toHaveBeenCalledWith("v", "a.md", after, "h");
+  });
+
+  it("accepts all changes and keeps the rest of the file", async () => {
+    mock.read.mockResolvedValue([
+      "---\nx: 1\n---\n\none\n![[a.png]]\nthree\n",
+      { hash: "h" },
+    ]);
+    const user = setup({ kind: "edit", path: "a.md" });
+    mock.run.mockResolvedValueOnce(answer("ONE\n![[a.png]]\nTHREE"));
+    await user.click(screen.getByRole("button", { name: "Fix mistakes" }));
+    await screen.findByText(/2 of 2 changes left/);
+    await user.click(screen.getByRole("button", { name: "Accept all" }));
+    await screen.findByText("All changes are decided.");
+    expect(mock.save).toHaveBeenCalledExactlyOnceWith(
+      "v",
+      "a.md",
+      "---\nx: 1\n---\n\nONE\n![[a.png]]\nTHREE\n",
+      "h",
+    );
+  });
+
+  it("changes nothing when the note is different by now", async () => {
+    mock.read.mockResolvedValueOnce(["one", { hash: "h" }]);
+    const user = setup({ kind: "edit", path: "a.md" });
+    mock.run.mockResolvedValueOnce(answer("two"));
+    await user.click(screen.getByRole("button", { name: "Make it clearer" }));
+    mock.read.mockResolvedValue(["other", { hash: "h" }]);
+    await user.click(await screen.findByRole("button", { name: "Accept" }));
+    expect(await screen.findByText(/changed since this answer/)).toBeVisible();
+    expect(mock.save).not.toHaveBeenCalled();
+  });
 });
 
 describe("AssistantPanel", () => {

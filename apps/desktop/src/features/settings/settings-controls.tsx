@@ -36,7 +36,7 @@ export function SettingsSection({
   children: ReactNode;
 }) {
   return (
-    <section className="copper-settings-section">
+    <section className="copper-settings-section" data-setting={title}>
       <div className="copper-settings-section-heading">
         <h3>{title}</h3>
         {description ? <p>{description}</p> : null}
@@ -56,7 +56,7 @@ export function SettingsRow({
   control: ReactNode;
 }) {
   return (
-    <div className="copper-settings-row">
+    <div className="copper-settings-row" data-setting={label}>
       <div className="copper-settings-row-copy">
         <div className="copper-settings-row-label">{label}</div>
         {description ? <p>{description}</p> : null}

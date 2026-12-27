@@ -1,3 +1,5 @@
+import { defaultPreferences } from "../../../shared/preferences";
+
 // The bridge accepts data, never executable callbacks or renderer trust flags.
 type Rule = (value: unknown) => boolean;
 const text: Rule = (value) => typeof value === "string";
@@ -38,6 +40,15 @@ const sha256: Rule = (value) =>
 const vault = { vaultId: sha256 };
 const file = { ...vault, path: text };
 const entity = { ...vault, id: text };
+const draft = object({
+  title: text,
+  start: text,
+  end: text,
+  repeat: nullable(text),
+  place: text,
+  notes: text,
+  remind: nullable(number),
+});
 const issueFields = {
   title: optional(text),
   status: optional(text),
@@ -58,6 +69,18 @@ const projectFields = {
   workflow: optional(workflow),
   body: optional(text),
 };
+const preferences = Object.fromEntries(
+  Object.entries(defaultPreferences).map(([name, value]) => [
+    name,
+    optional(
+      typeof value === "boolean"
+        ? boolean
+        : typeof value === "number"
+          ? number
+          : text,
+    ),
+  ]),
+);
 const settings = object({
   theme: text,
   lightTheme: text,
@@ -80,6 +103,7 @@ const settings = object({
   issueIdPrefix: text,
   captureShortcut: optional(text),
   captureCopiedText: optional(boolean),
+  ...preferences,
 });
 const sessionTabs = list(
   object({
@@ -133,8 +157,48 @@ const session = object({
   ),
   folderStyles: optional(record),
   journalCalendar: optional(boolean),
+  layouts: optional(
+    list(
+      object({
+        name: text,
+        panes: list(object({ paths: strings, active: optional(text) })),
+        focus: number,
+      }),
+    ),
+  ),
   pinnedSearches: optional(strings),
 });
+
+const assistantRequest: Record<string, Rule> = {
+  ...vault,
+  requestId: text,
+  /** Files that the text comes from, which main checks. */
+  origin: strings,
+  task: (value) =>
+    [
+      "summary",
+      "explain",
+      "organize",
+      "diagram",
+      "rewrite",
+      "formula",
+      "ask",
+      "ideas",
+      "draft",
+    ].includes(value as string),
+  template: optional(text),
+  instruction: optional(text),
+  sources: list(
+    object({
+      title: text,
+      path: text,
+      page: optional(number),
+      text,
+    }),
+  ),
+  folders: optional(strings),
+  tags: optional(strings),
+};
 
 const commands: Record<string, Record<string, Rule>> = {
   export_note: {
@@ -142,6 +206,15 @@ const commands: Record<string, Record<string, Rule>> = {
     name: text,
     html: text,
   },
+  export_job: {},
+  finish_export: { error: optional(text) },
+  export_file: {
+    format: (value) => value === "docx" || value === "epub",
+    name: text,
+    /** Base64, because commands only carry plain data. */
+    data: text,
+  },
+  export_site: { name: text, pages: list(object({ path: text, html: text })) },
   viewer: {
     action: text,
     id: optional(text),
@@ -149,6 +222,9 @@ const commands: Record<string, Record<string, Rule>> = {
     hash: optional(text),
   },
   app_info: {},
+  open_note_window: { ...file, float: boolean },
+  note_window: { action: text, path: optional(text), text: optional(text) },
+  floating_shortcut: {},
   stay_on_top: { on: optional(boolean) },
   edit_selection: {
     action: (value) =>
@@ -162,7 +238,10 @@ const commands: Record<string, Record<string, Rule>> = {
   close_vault: vault,
   vault_tree: vault,
   resolve_path: file,
-  read_file: file,
+  read_file: { ...file, encoding: optional(text) },
+  convert_to_utf8: { ...file, encoding: text, expectedHash: sha256 },
+  list_note_versions: file,
+  note_version_text: { ...file, version: number, encoding: optional(text) },
   binary_file_metadata: file,
   read_binary_file: file,
   save_file: { ...file, contents: text, expectedHash: optional(text) },
@@ -174,11 +253,16 @@ const commands: Record<string, Record<string, Rule>> = {
     from: text,
     to: text,
     review: optional(text),
+    after: optional(text),
     undo: optional(text),
   },
   archive_file: file,
   restore_file: file,
   trash_path: file,
+  duplicate_file: file,
+  file_facts: file,
+  show_in_folder: file,
+  open_in_app: file,
   import_attachment: { ...vault, sourcePath: text, attachmentFolder: text },
   save_pasted_image: {
     ...vault,
@@ -226,15 +310,21 @@ const commands: Record<string, Record<string, Rule>> = {
     wholeWord: optional(boolean),
     pattern: optional(boolean),
     path: optional(text),
+    any: optional(boolean),
   },
+  load_synonyms: vault,
+  save_synonyms: { ...vault, groups: list(strings) },
   suggest_links: { ...vault, query: text, path: text },
   suggest_paragraphs: { ...vault, query: text, path: text },
   link_map: vault,
   rename_property: { ...vault, from: text, to: text },
   undo_property_rename: { ...vault, token: text },
+  list_tags: vault,
+  rename_tag: { ...vault, from: text, to: text },
+  undo_tag_rename: { ...vault, token: text },
   unused_images: vault,
   trash_unused_images: { ...vault, paths: strings },
-  list_note_records: { ...vault, query: optional(text) },
+  list_note_records: { ...vault, query: optional(text), self: optional(text) },
   note_path_by_title: { ...vault, title: text },
   list_notes: { ...vault, folder: optional(text) },
   read_properties: file,
@@ -261,8 +351,42 @@ const commands: Record<string, Record<string, Rule>> = {
       priority: optional(nullable(text)),
     }),
   },
+  calendar_events: { ...vault, from: text, to: text },
+  create_calendar_event: { ...vault, file: optional(text), event: draft },
+  update_calendar_event: {
+    ...vault,
+    before: object({
+      file: text,
+      uid: text,
+      occurrence: nullable(text),
+      start: text,
+    }),
+    event: draft,
+    only: boolean,
+  },
+  delete_calendar_event: {
+    ...file,
+    uid: text,
+    occurrence: nullable(text),
+    only: boolean,
+  },
+  import_calendar: vault,
+  export_calendars: vault,
   note_todo_to_issue: { ...file, line: number, raw: text },
+  check_vault: vault,
+  has_other_settings: vault,
+  start_recording: {
+    ...vault,
+    attachmentFolder: text,
+    name: text,
+    data: text,
+  },
+  append_recording: { ...file, data: text },
+  end_recording: { ...file, keep: boolean },
+  note_opened: file,
   load_settings: {},
+  export_settings: {},
+  import_settings: {},
   save_settings: { settings },
   load_sketch_library: {},
   save_sketch_library: { items: list(record) },
@@ -337,31 +461,23 @@ const commands: Record<string, Record<string, Rule>> = {
   assistant_test: { provider: text },
   assistant_claude_status: {},
   assistant_chatgpt: { action: text, clientId: optional(text) },
-  assistant_run: {
-    requestId: text,
-    task: (value) =>
-      [
-        "summary",
-        "explain",
-        "organize",
-        "diagram",
-        "rewrite",
-        "formula",
-      ].includes(value as string),
-    template: optional(text),
-    instruction: optional(text),
-    sources: list(
-      object({
-        title: text,
-        path: text,
-        page: optional(number),
-        text,
-      }),
-    ),
-    folders: optional(strings),
-    tags: optional(strings),
+  load_vault_assistant: vault,
+  save_vault_assistant: {
+    ...vault,
+    rules: object({
+      folders: strings,
+      readOnly: strings,
+      tags: strings,
+      styleNote: text,
+    }),
   },
-  assistant_summarize_link: { requestId: text, url: text },
+  load_note_marks: vault,
+  save_note_marks: { ...file, marks: text },
+  mcp_setup: { vaultId: optional(text) },
+  assistant_preview: assistantRequest,
+  assistant_preview_link: { ...file, requestId: text, url: text },
+  assistant_run: assistantRequest,
+  assistant_summarize_link: { ...file, requestId: text, url: text },
   assistant_cancel: { requestId: text },
   assistant_run_routine: { id: text },
   check_for_update: {},

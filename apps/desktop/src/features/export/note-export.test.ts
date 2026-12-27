@@ -18,8 +18,8 @@ import {
 } from "@/features/editor/document-drafts";
 import {
   buildNoteExport,
-  exportFolder,
   exportNote,
+  exportNotes,
   readNoteForExport,
   stripFrontmatter,
 } from "@/features/export/note-export";
@@ -36,6 +36,23 @@ beforeEach(() => {
   files.binaryMetadata.mockResolvedValue({ mimeType: "image/png" });
   files.readBinary.mockResolvedValue(new Uint8Array([1, 2, 3]));
 });
+
+/** Exports the notes of a folder with their paths in it as names. */
+const exportFolder = (
+  vault: string,
+  folder: string,
+  paths: string[],
+  format: "pdf" | "html",
+) =>
+  exportNotes(
+    vault,
+    folder,
+    paths.map((path) => ({
+      path,
+      label: path.slice(folder.length + 1).replace(/\.md$/, ""),
+    })),
+    format,
+  );
 
 describe("note export helpers", () => {
   it("removes front matter only at the start of the note", () => {

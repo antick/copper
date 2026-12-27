@@ -51,10 +51,18 @@ async function boot() {
 }
 
 export async function openDocument(payload: unknown) {
-  const { path, issue, note } = payload as {
+  const { path, issue, note, today, heading, search, create } = payload as {
     path: string;
     issue?: string;
     note?: string;
+    /** Goes to this heading of the note. */
+    heading?: string;
+    /** Opens the search with these words. */
+    search?: string;
+    /** Makes a note with this name. */
+    create?: string;
+    /** Shows the Today page. */
+    today?: boolean;
   };
   try {
     const { copper } = await import("@/lib/copper");
@@ -68,6 +76,25 @@ export async function openDocument(payload: unknown) {
       to: "/vault/$vaultId",
       params: { vaultId: vault.id },
     });
+    if (today) {
+      sessionStorage.setItem(`calendar-today:${vault.id}`, "yes");
+      window.dispatchEvent(new CustomEvent("calendar-today"));
+    }
+    if (search) {
+      const { openVaultSearch } = await import("@/features/search/open-search");
+      // The workspace listens after it is drawn.
+      setTimeout(() => openVaultSearch(search), 400);
+    }
+    if (create) {
+      const { requestApp } = await import("@/lib/app-requests");
+      setTimeout(() => requestApp("new-note", { title: create }), 400);
+    }
+    if (note && heading) {
+      const { requestNoteHeading } = await import(
+        "@/features/editor/note-heading-requests"
+      );
+      requestNoteHeading(vault.id, note, heading);
+    }
     if (note) {
       sessionStorage.setItem(`viewer-note:${vault.id}`, note);
       window.dispatchEvent(new CustomEvent("viewer-note"));

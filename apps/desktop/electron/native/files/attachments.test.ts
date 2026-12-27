@@ -128,9 +128,13 @@ it("saves a pasted image by its contents under a free, safe name", () => {
     const save = (name: string, bytes = png) =>
       savePastedImage(root, "files", name, bytes.toString("base64"));
     expect(save("shot.html")).toBe("files/shot.png");
-    expect(save("../../shot.png")).toBe("files/shot-2.png");
-    expect(save('a:b?".png')).toBe("files/a b.png");
-    expect(save("...")).toBe("files/pasted-image.png");
+    // Other pictures, so that none of them is already there.
+    const other = (sign: string) => Buffer.concat([png, Buffer.from(sign)]);
+    expect(save("../../shot.png", other("1"))).toBe("files/shot-2.png");
+    expect(save('a:b?".png', other("2"))).toBe("files/a b.png");
+    expect(save("...", other("3"))).toBe("files/pasted-image.png");
+    expect(save("again.png")).toBe("files/shot.png");
+    expect(fs.readdirSync(path.join(root, "files"))).toHaveLength(4);
     expect(fs.readFileSync(path.join(root, "files/shot.png"))).toEqual(png);
     expect(() => save("x.png", Buffer.from("<svg>"))).toThrow(/can paste/);
     expect(() => save("x.png", Buffer.alloc(20 * 1024 * 1024 + 1))).toThrow(

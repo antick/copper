@@ -89,3 +89,16 @@
     margin-inline: 2px;
   }
 }
+
+.copper-selection-bar {
+  position: fixed;
+  z-index: 40;
+  right: auto;
+  bottom: auto;
+  margin: 0;
+  overflow: visible;
+}
+.copper-selection-bar button[aria-pressed="true"] {
+  background: var(--accent-muted);
+  color: var(--accent);
+}

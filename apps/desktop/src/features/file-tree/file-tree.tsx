@@ -1,9 +1,15 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useMemo, useRef, useState } from "react";
 import { showNotice } from "@/components/shell/notice";
-import { FolderExportDialog } from "@/features/export/folder-export-dialog";
+import { writeAsOnePage } from "@/features/combined/combined-notes";
 import { useFileNameDialog } from "@/features/file-tree/file-name-dialog";
 import { childPath, renamedPath } from "@/features/file-tree/file-names";
+import { FilePeek } from "@/features/file-tree/file-peek";
+import { placeItems } from "@/features/file-tree/file-place-items";
+import {
+  FileSelectionBar,
+  useFileSelection,
+} from "@/features/file-tree/file-selection";
 import { FileTreeContextMenu } from "@/features/file-tree/file-tree-menu";
 import { FileTreeRow } from "@/features/file-tree/file-tree-row";
 import { flattenVisibleTree } from "@/features/file-tree/flatten-visible-tree";
@@ -18,6 +24,8 @@ import {
   type VisibleTreeRow,
   withoutHiddenFolders,
 } from "@/features/file-tree/types";
+import { collectMarkdownNotes } from "@/features/search/notes-from-tree";
+import { requestApp } from "@/lib/app-requests";
 import type { FolderStyle, FolderStyles } from "@/lib/copper/folder-styles";
 
 const VIRTUALIZE_AFTER = 200;
@@ -60,10 +68,6 @@ export function FileTree({
     () => withoutHiddenFolders(fullTree, hiddenFolders ?? []),
     [fullTree, hiddenFolders],
   );
-  const [exporting, setExporting] = useState<{
-    folder: FileTreeNode;
-    returnFocus: () => void;
-  } | null>(null);
   const [styling, setStyling] = useState<{
     path: string;
     returnFocus: () => void;
@@ -96,6 +100,14 @@ export function FileTree({
     [tree, expanded, mode],
   );
 
+  const selection = useFileSelection(
+    useMemo(
+      () =>
+        rows.flatMap(({ node }) => (node.kind === "file" ? [node.path] : [])),
+      [rows],
+    ),
+    selectedPath,
+  );
   const noteCounts = useMemo(() => folderNoteCounts(tree), [tree]);
 
   const virtualizer = useVirtualizer({
@@ -243,6 +255,11 @@ export function FileTree({
         isRoot={row.node.path === ""}
         fileKind={row.node.fileKind}
         archived={row.node.path.startsWith("Archive/")}
+        places={
+          vaultId
+            ? placeItems(vaultId, row.node.path, row.node.kind === "directory")
+            : undefined
+        }
         onNewNote={(returnFocus) => requestNewNote(row.node.path, returnFocus)}
         onNewFolder={(returnFocus) =>
           requestNewFolder(row.node.path, returnFocus)
@@ -253,9 +270,35 @@ export function FileTree({
         onTrash={() => void requestTrash(row.node)}
         onExport={
           vaultId
-            ? (returnFocus) => setExporting({ folder: row.node, returnFocus })
+            ? (onReturnFocus) => {
+                const { name, path } = row.node;
+                const parts = collectMarkdownNotes(row.node).map((note) => ({
+                  path: note.path,
+                  label: note.path
+                    .slice(path ? path.length + 1 : 0)
+                    .replace(/\.(md|markdown)$/i, ""),
+                }));
+                if (parts.length)
+                  requestApp("export-notes", {
+                    title: name || "Notes",
+                    parts,
+                    collection: true,
+                    onReturnFocus,
+                  });
+                else showNotice({ text: "This folder has no Markdown notes." });
+              }
             : undefined
         }
+        onCombine={() => {
+          const paths = collectMarkdownNotes(row.node).map(({ path }) => path);
+          if (paths.length)
+            writeAsOnePage(
+              paths,
+              `${row.node.name || "All notes"} as one page`,
+              row.node.path,
+            );
+          else showNotice({ text: "This folder has no notes." });
+        }}
         onStyle={
           onFolderStyle
             ? (returnFocus) => setStyling({ path: row.node.path, returnFocus })
@@ -277,6 +320,8 @@ export function FileTree({
           row={row}
           selected={selectedPath === row.node.path}
           focused={focusedPath === row.node.path}
+          chosen={selection.chosen.has(row.node.path)}
+          onPick={(event) => selection.pick(event, row.node.path)}
           onSelect={() => {
             setFocusedPath(row.node.path);
             onSelect?.(row.node.path, row.node.kind);
@@ -317,14 +362,6 @@ export function FileTree({
   return (
     <>
       {nameDialog}
-      {exporting && vaultId && (
-        <FolderExportDialog
-          vaultId={vaultId}
-          folder={exporting.folder}
-          onReturnFocus={exporting.returnFocus}
-          onClose={() => setExporting(null)}
-        />
-      )}
       {styling && onFolderStyle ? (
         <FolderStyleDialog
           name={styling.path.split("/").at(-1) ?? styling.path}
@@ -343,7 +380,10 @@ export function FileTree({
         className="copper-file-tree"
         tabIndex={0}
         onKeyDown={(event) => {
-          if (event.key === "ArrowDown") {
+          if (event.key === "Escape" && selection.chosen.size) {
+            event.preventDefault();
+            selection.clear();
+          } else if (event.key === "ArrowDown") {
             event.preventDefault();
             move(1);
           } else if (event.key === "ArrowUp") {
@@ -412,7 +452,9 @@ export function FileTree({
         ) : (
           rendered
         )}
+        <FileSelectionBar {...selection} />
       </div>
+      {vaultId ? <FilePeek vaultId={vaultId} tree={parentRef} /> : null}
     </>
   );
 }

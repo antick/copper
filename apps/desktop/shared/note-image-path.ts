@@ -1,3 +1,5 @@
+import { linkedPath } from "./vault-links";
+
 /**
  * Vault paths an image reference in a note can mean, in the order to try them.
  * Standard Markdown resolves `![](icon.png)` from the note's folder. Images
@@ -5,7 +7,7 @@
  * are tried next. References that leave the Vault are refused.
  */
 export function noteImageCandidates(notePath: string, ref: string) {
-  const clean = decodeURIComponent(ref.split(/[?#]/)[0] ?? "");
+  const clean = linkedPath(ref.split(/[?#]/)[0] ?? "");
   const resolve = (base: string[]) => {
     const parts = [...base];
     for (const piece of clean.split("/")) {
