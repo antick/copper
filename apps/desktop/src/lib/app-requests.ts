@@ -9,7 +9,7 @@ interface AppRequests {
   "new-note": { title: string; contents?: string; folder?: string };
   "open-note": { path: string };
   /** Asks for a folder and moves files or folders there. */
-  "move-files": { paths: string[] };
+  "move-files": { paths: string[]; onReturnFocus?: () => void };
   "duplicate-file": { path: string };
   "remove-files": { paths: string[]; to: "trash" | "archive" };
   /** Opens the choices for an export. */
@@ -18,6 +18,8 @@ interface AppRequests {
     parts: readonly { path: string; label: string }[];
     /** These are the notes of a folder or a list. */
     collection?: boolean;
+    /** Gives the focus back to where the export was asked for. */
+    onReturnFocus?: () => void;
   };
   "show-shortcuts": Record<string, never>;
   /** Looks for problems and settings to bring over. */

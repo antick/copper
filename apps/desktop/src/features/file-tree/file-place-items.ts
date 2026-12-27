@@ -9,7 +9,8 @@ import { writeAppLink } from "../../../shared/app-link";
 
 export interface PlaceItem {
   label: string;
-  run: () => void;
+  /** Takes how to give the focus back, for entries that open a dialog. */
+  run: (returnFocus?: () => void) => void;
 }
 
 const say = (work: Promise<unknown>) =>
@@ -44,7 +45,8 @@ export function placeItems(
         ]),
     {
       label: "Move to…",
-      run: () => requestApp("move-files", { paths: [path] }),
+      run: (onReturnFocus) =>
+        requestApp("move-files", { paths: [path], onReturnFocus }),
     },
     ...(isMarkdownPath(path)
       ? [

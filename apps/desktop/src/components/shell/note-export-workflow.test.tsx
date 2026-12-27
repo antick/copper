@@ -108,3 +108,27 @@ it("selects notes from a folder menu and exports a single document", async () =>
     ),
   );
 });
+
+it.each([
+  ["Export notes…", "treeitem"],
+  ["Move to…", "treeitem"],
+  ["Word, ePub and styles…", "button"],
+])(
+  "gives the focus back after the dialog of “%s” closes",
+  async (item, role) => {
+    const user = userEvent.setup();
+    renderShell({ realEditor: true });
+    const inTree = role === "treeitem";
+    if (!inTree) await openEditedNote("");
+    const from = await screen.findByRole(role, {
+      name: inTree ? "Projects" : "More file actions",
+    });
+    if (inTree) await user.pointer({ keys: "[MouseRight]", target: from });
+    else await user.click(from);
+    await user.click(await screen.findByRole("menuitem", { name: item }));
+    await screen.findByRole("dialog");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(from).toHaveFocus());
+  },
+);

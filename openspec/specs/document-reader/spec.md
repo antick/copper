@@ -214,6 +214,11 @@ The file tree SHALL show the start of a file after the pointer rests on its row,
 
 The user SHALL be able to export a note, a folder or a combined page as PDF, HTML, Word, ePub or a website. Pictures, diagrams and formulas SHALL be in the exported file. Word files SHALL have real headings, lists, tables and links, and numbered lists SHALL start at the number in the note. A website SHALL have one page for each note, the same list of pages on all of them, and working links between them. A website SHALL go into a new folder and SHALL NOT replace a file.
 
+#### Scenario: Leave the export dialog
+
+- **WHEN** the user closes the dialog that a menu of a folder or a note opened
+- **THEN** the keyboard focus goes back to that folder or menu button
+
 #### Scenario: Links in a website or book
 
 - **WHEN** a note in a website or an ePub links to another note in it

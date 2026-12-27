@@ -147,7 +147,7 @@ export function FileTreeContextMenu({
                     <ContextMenu.Item
                       key={label}
                       className="copper-menu-item"
-                      onSelect={run}
+                      onSelect={() => run(returnFocus)}
                     >
                       {label}
                     </ContextMenu.Item>

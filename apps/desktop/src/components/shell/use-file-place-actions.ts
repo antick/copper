@@ -100,7 +100,7 @@ export function useFilePlaceActions({
     showNotice({ text: ["Moved back.", ...problems].join(" ") });
   }
 
-  useAppRequest("move-files", ({ paths }) => {
+  useAppRequest("move-files", ({ paths, onReturnFocus }) => {
     if (!vaultId || !paths.length) return;
     const tree = queryClient.getQueryData<FileTreeNode>(
       vaultKeys.tree(vaultId),
@@ -118,6 +118,7 @@ export function useFilePlaceActions({
       description:
         "Choose a folder or type a new one. Type / for the top of the Vault. Links to the files keep working.",
       submitLabel: "Move",
+      onReturnFocus,
       suggestions: async () => folders.map((value) => ({ value, detail: "" })),
       onSubmit: async (text) => {
         const top = text === "/";

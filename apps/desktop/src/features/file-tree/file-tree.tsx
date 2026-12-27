@@ -270,7 +270,7 @@ export function FileTree({
         onTrash={() => void requestTrash(row.node)}
         onExport={
           vaultId
-            ? () => {
+            ? (onReturnFocus) => {
                 const { name, path } = row.node;
                 const parts = collectMarkdownNotes(row.node).map((note) => ({
                   path: note.path,
@@ -283,6 +283,7 @@ export function FileTree({
                     title: name || "Notes",
                     parts,
                     collection: true,
+                    onReturnFocus,
                   });
                 else showNotice({ text: "This folder has no Markdown notes." });
               }

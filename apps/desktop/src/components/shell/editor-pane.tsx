@@ -391,7 +391,9 @@ export function EditorPane({
                             <DropdownMenu.Item
                               key={label}
                               className="copper-menu-item"
-                              onSelect={run}
+                              onSelect={() =>
+                                run(() => menuTrigger.current?.focus())
+                              }
                             >
                               {label}
                             </DropdownMenu.Item>
@@ -569,6 +571,8 @@ export function EditorPane({
                                 requestApp("export-notes", {
                                   title: fileStem(path),
                                   parts: [{ path, label: fileStem(path) }],
+                                  onReturnFocus: () =>
+                                    menuTrigger.current?.focus(),
                                 })
                               }
                             >

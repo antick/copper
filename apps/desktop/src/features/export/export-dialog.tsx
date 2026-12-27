@@ -37,6 +37,7 @@ export function ExportDialogHost({ vaultId }: { vaultId: string }) {
     title: string;
     parts: readonly ExportPart[];
     collection?: boolean;
+    onReturnFocus?: () => void;
   }>();
   useAppRequest("export-notes", setAsked);
   return asked ? (
@@ -53,6 +54,7 @@ export function ExportDialog({
   title,
   parts,
   collection = false,
+  onReturnFocus,
   onClose,
 }: {
   vaultId: string;
@@ -60,6 +62,7 @@ export function ExportDialog({
   parts: readonly ExportPart[];
   /** These are the notes of a folder, even when there is only one. */
   collection?: boolean;
+  onReturnFocus?: () => void;
   onClose: () => void;
 }) {
   const settings = useSettings();
@@ -105,6 +108,7 @@ export function ExportDialog({
           ? `Combine notes from “${title}” into one document, or make a website of them.`
           : "Pictures, diagrams and formulas go into the file."
       }
+      onReturnFocus={onReturnFocus}
       onOpenChange={(open) => {
         if (!open && !busy) onClose();
       }}
