@@ -54,6 +54,11 @@ describe("note check", () => {
     expect(messages("## ##")).toEqual([
       ["This heading has no text.", undefined],
     ]);
+    expect(messages("- `string`[] is a list\n- `rows`[x].name")).toEqual([]);
+    const task = "-[ ]`run` it\n- [x]`stop`\n- [] `wait`";
+    expect(fixNote(task, checkNote(task))).toBe(
+      "- [ ] `run` it\n- [x] `stop`\n- [ ] `wait`",
+    );
     const text = "(the `x` page)[https://a.b] and [ ](https://c.d)";
     expect(fixNote(text, checkNote(text))).toBe(
       "[the `x` page](https://a.b) and [https://c.d](https://c.d)",

@@ -168,9 +168,10 @@ export function checkNote(source: string): NoteProblem[] {
       headings.set(name, index);
     }
 
+    // The whole line, because spaces in place of code would look like a to-do.
     const box =
       /^(\s*[-*+])(\[[ xX]?\]\s?|\s+\[\]\s?|\s+\[[ xX]\](?=\S)(?!\())/.exec(
-        text,
+        line.text,
       );
     if (box)
       add(

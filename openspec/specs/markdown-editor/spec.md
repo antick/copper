@@ -769,10 +769,10 @@ The user SHALL be able to check a note for broken links, missing pictures, headi
 - **WHEN** a line starts with `-[ ]`
 - **THEN** the check offers to add the missing space
 
-#### Scenario: Code in a link or heading
+#### Scenario: Code in a link, heading or list item
 
-- **WHEN** the text of a link or heading is code
-- **THEN** it counts as text, and a correction keeps it
+- **WHEN** a link, a heading or the start of a list item holds code
+- **THEN** the code counts as text, and a correction keeps it
 
 ### Requirement: Move parts of notes
 
