@@ -138,7 +138,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   },
   {
     page: "/settings/assistant",
-    label: "Let other apps use your notes",
+    label: "Let other apps use your notes and issues",
     words: "mcp server agents",
   },
   { page: "/settings/hotkeys", label: "Hotkeys", words: "keyboard shortcuts" },

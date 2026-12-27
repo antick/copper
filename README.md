@@ -16,6 +16,8 @@ folder. There is no account and no cloud. The SQLite search index lives in app d
 
 *Show notes inside notes, calculate and see your links on a map. See [Writing in notes](docs/writing.md).*
 
+*Repeat, link, filter and review your work. See [Tasks](docs/tasks.md).*
+
 *See events, due work and time blocks together. See [Calendar](docs/calendar.md).*
 
 ![A board with cards, a sticky note, a shape and an arrow to a note](docs/images/board.png)

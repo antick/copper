@@ -24,6 +24,7 @@ plans distinguishable from implementation evidence.
 - [docs/writing.md](../docs/writing.md)
 - [docs/assistant.md](../docs/assistant.md)
 - [docs/calendar.md](../docs/calendar.md)
+- [docs/tasks.md](../docs/tasks.md)
 - [docs/INSTALL.md](../docs/INSTALL.md)
 - [docs/release/github.md](../docs/release/github.md)
 - [docs/release/linux.md](../docs/release/linux.md)

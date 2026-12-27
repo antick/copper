@@ -73,11 +73,12 @@ A **writing style note** says how you write. Rewrites and drafts follow it, so i
 
 Copper can let another AI app on your computer search and read your notes through the Model Context Protocol (MCP). It is off until you turn it on in **Settings → Assistant**.
 
-1. Choose **Read notes** or **Read and change notes**.
+1. Choose **Read** or **Read and change**.
 2. Copy the setup text into the MCP settings of the other app.
 
 - Notes that you keep from AI and hidden folders stay out of reach.
 - Folders under **Only for reading** can't be changed.
-- Before each change, Copper keeps the version from before in the history of the note. The other app can add and change text. It can't delete or move notes.
+- The app can also list and read issues. With **Read and change** it can add, change and claim them, ask you a question and hand over finished work. See [Tasks](tasks.md#ai-tools). Issues with a label that matches a tag you keep from AI stay out of reach.
+- Before each change, Copper keeps the version from before in the history of the note. The history of an issue names the app. The other app can add and change text. It can't delete or move notes.
 - What the other app sends to its model is up to that app.
 - Turning it off works at once.

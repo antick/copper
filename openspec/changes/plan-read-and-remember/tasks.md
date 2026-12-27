@@ -1,13 +1,13 @@
 ## A. Tasks
-- [ ] 1 Repeating issues and to-dos
-- [ ] 2 Sub-issues
-- [ ] 3 Blocked by and blocks
-- [ ] 4 Ready now
-- [ ] 5 Filters and saved issue views
-- [ ] 6 Planned date
-- [ ] 7 Project review
-- [ ] 8 Issue activity
-- [ ] 9 Project, planned day, estimate and repeat in the capture line
+- [x] 1 Repeating issues and to-dos
+- [x] 2 Sub-issues
+- [x] 3 Blocked by and blocks
+- [x] 4 Ready now
+- [x] 5 Filters and saved issue views
+- [x] 6 Planned date
+- [x] 7 Project review
+- [x] 8 Issue activity
+- [x] 9 Project, planned day, estimate and repeat in the capture line
 
 ## B. PDF and reading
 - [ ] 10 Reading ruler
@@ -35,8 +35,8 @@
 - [ ] 28 Clean up a CSV file
 
 ## E. AI tools
-- [ ] 29 Work on issues from the command line and MCP
-- [ ] 30 Waiting on you
+- [x] 29 Work on issues from the command line and MCP
+- [x] 30 Waiting on you
 
 ## Finish
 - [ ] 31 Changelog, docs, specs, inventory and baseline

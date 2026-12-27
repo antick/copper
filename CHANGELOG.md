@@ -4,6 +4,14 @@
 
 ### Added
 
+- **Repeat issues and to-dos.** Finish one and Copper adds the next, with new dates and an unticked checklist. In a note, write `[repeat:: every week]`. See [docs/tasks.md](docs/tasks.md).
+- Split an issue into sub-issues, and say which issues block it. The list folds sub-issues and marks blocked work.
+- **Ready now** shows only issues that you can start. Filter issues by priority, label, project, due date and plan, and keep the filters as a view in the sidebar.
+- Plan a day for an issue apart from its due date. A missed plan moves to today and does not look overdue.
+- **Project review** reminds you to look at each project as often as you choose, and tells you when it has no next step.
+- An issue shows who changed it and when.
+- Type a project, a planned day, an estimate and a repeat at the end of a new issue's title, such as `Order paper ::Garden plan ~45m every 2 weeks`. Quick capture reads them too.
+- Let AI tools work on issues with `copper issue` or MCP. A tool claims an issue, so that no other takes it. **Waiting on you** collects their questions and finished work.
 - **Search for all words.** A search lists notes that hold every word, best match first. When no note has them all, Copper offers notes with any of them. Search also finds other forms of a word, synonyms of your Vault, and words in Chinese, Japanese and other languages without spaces.
 - Narrow a search with filters such as `tag:work`, `folder:Projects`, `has:todo`, `changed:7d`, `-word` and `OR`. **Filters** builds them for you. Open all results on one page.
 - Put a live list of notes in a note with a `query` block. It follows your notes, and exports keep the results.
@@ -128,6 +136,7 @@
 
 ### Changed
 
+- The estimate of an issue is saved in its file when you change it. It was only in Focus before.
 - A search with several words shows only notes that hold all of them. Before, one word was enough.
 - An identical picture that you paste again uses the file that is already in the folder.
 - `⌘K` and `⌘P`, or `Ctrl+K` and `Ctrl+P`, open one list of commands and notes. It finds the text of notes, works with the arrow keys and can create a note.
