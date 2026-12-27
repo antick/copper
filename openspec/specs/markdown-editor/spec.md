@@ -905,3 +905,8 @@ The user SHALL be able to check a note for long sentences, repeated words and, i
 
 - **WHEN** a note holds a long code block
 - **THEN** the check says nothing about it
+
+#### Scenario: Something between two equal words
+
+- **WHEN** code, a formula, an address or a format mark stands between two equal words, as in ``"`a` and `b` and `c`"``
+- **THEN** they are no repeated word, and no correction removes what stands between them

@@ -132,6 +132,9 @@ export function checkWriting(source: string): WritingReport {
       message,
       ...(fix === undefined ? {} : { fix }),
     });
+  /** Code or a mark inside looks like a space, and a fix would delete it. */
+  const isWhole = ({ index, 0: text }: RegExpExecArray) =>
+    source.startsWith(text, index);
   let words = 0;
   let sentences = 0;
   let count = 0;
@@ -172,7 +175,7 @@ export function checkWriting(source: string): WritingReport {
     /(?<![\p{L}\p{N}'’-])(\p{L}{2,})([ \t]+)\1(?![\p{L}\p{N}'’-])/giu,
   )) {
     // "had had" and "that that" can be right.
-    if (/^(?:had|that)$/i.test(match[1])) continue;
+    if (/^(?:had|that)$/i.test(match[1]) || !isWhole(match)) continue;
     add(
       match.index,
       match.index + match[0].length,
@@ -198,7 +201,8 @@ export function checkWriting(source: string): WritingReport {
           `“${match[0]}” may not be needed.`,
         );
     for (const [hard, easy] of Object.entries(SIMPLER))
-      for (const match of prose.matchAll(new RegExp(`\\b${hard}\\b`, "gi")))
+      for (const match of prose.matchAll(new RegExp(`\\b${hard}\\b`, "gi"))) {
+        if (!isWhole(match)) continue;
         add(
           match.index,
           match.index + match[0].length,
@@ -208,6 +212,7 @@ export function checkWriting(source: string): WritingReport {
             ? easy[0].toUpperCase() + easy.slice(1)
             : easy,
         );
+      }
     for (const match of prose.matchAll(/\b\p{L}{3,}ly\b/giu)) {
       if (NO_ADVERB.test(match[0])) continue;
       if (

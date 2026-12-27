@@ -313,6 +313,19 @@ describe("writing checks", () => {
       ["adverb", "quickly"],
     ]);
   });
+  it("takes no words together that have something between them", () => {
+    for (const source of [
+      "Set `a` and `b` and `c`.",
+      "The $x$ and $y$ and $z$ here.",
+      "See https://a.b and https://c.d and more.",
+      "It is **and** and.",
+      "Ask for <b>the</b> the.",
+      "One and %%two%% and.",
+      "The name of the field is prior_to and that is all of it.",
+    ])
+      expect(find(source)).toEqual([]);
+    expect(find("**and and** `a`")).toEqual([["repeat", "and and"]]);
+  });
   it("finds long sentences in every language and leaves code alone", () => {
     const long = `${"wort ".repeat(40).replace(/wort /g, (_, at) => `w${at} `)}ende.`;
     expect(find(`# ${long}\n\n${long} Kurz.`)).toEqual([["long", long]]);
