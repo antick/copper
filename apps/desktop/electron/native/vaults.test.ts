@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { canonicalizeDir } from "./path";
+import { loadSettings, saveSettings } from "./settings";
 import { VaultManager, vaultIdFor } from "./vaults";
 
 const temps: string[] = [];
@@ -28,6 +29,39 @@ describe("VaultManager", () => {
     expect(fs.existsSync(path.join(vault, ".copper"))).toBe(false);
     expect(manager.listRecent()).toHaveLength(1);
   });
+});
+
+it("never shows another process half of the Vaults or the settings", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "copper-vault-read-"));
+  temps.push(root);
+  const config = path.join(root, "config");
+  const manager = new VaultManager(config);
+  const open = (name: string) => {
+    fs.mkdirSync(path.join(root, name), { recursive: true });
+    manager.grantSelection(path.join(root, name));
+    return manager.openVault(path.join(root, name));
+  };
+  const first = open("first");
+  saveSettings(config, { ...loadSettings(config), mcpAccess: "read" });
+  const list = path.join(config, "recent-vaults.json");
+  // Processes that have the files open while Copper writes them again.
+  const readers = [list, path.join(config, "settings.json")].map((file) => ({
+    before: fs.readFileSync(file, "utf8"),
+    handle: fs.openSync(file, "r"),
+  }));
+  open("second");
+  saveSettings(config, { ...loadSettings(config), mcpAccess: "off" });
+  for (const { before, handle } of readers) {
+    expect(fs.readFileSync(handle, "utf8")).toBe(before);
+    fs.closeSync(handle);
+  }
+  expect(manager.listRecent()).toHaveLength(2);
+  // The Vault that is first already needs no new list.
+  open("first");
+  const { ino } = fs.statSync(list);
+  open("first");
+  expect(fs.statSync(list).ino).toBe(ino);
+  expect(manager.listRecent()[0]).toEqual(first);
 });
 
 it("knows which Vault the window shows", () => {

@@ -1,6 +1,8 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { isDeepStrictEqual } from "node:util";
+import { atomicWrite } from "./atomic-write";
 import { RECENT_VAULT_LIMIT } from "./constants";
 import { CopperError } from "./errors";
 import { canonicalizeDir } from "./path";
@@ -151,12 +153,13 @@ export class VaultManager {
   }
 
   private pushRecent(info: VaultInfo): void {
-    fs.mkdirSync(this.configDir, { recursive: true });
     const recent = this.readRecent();
+    if (isDeepStrictEqual(recent.vaults[0], info)) return;
     recent.vaults = [
       info,
       ...recent.vaults.filter((item) => item.id !== info.id),
     ].slice(0, RECENT_VAULT_LIMIT);
-    fs.writeFileSync(this.recentPath(), JSON.stringify(recent, null, 2));
+    // The command line can read the list at any moment.
+    atomicWrite(this.recentPath(), JSON.stringify(recent, null, 2));
   }
 }

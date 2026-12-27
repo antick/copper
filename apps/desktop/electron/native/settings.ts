@@ -42,6 +42,7 @@ import {
   normalizeOrderedIds,
 } from "../../src/lib/copper/task-settings";
 import { DARK_THEME_IDS, LIGHT_THEME_IDS } from "../../src/lib/copper/themes";
+import { atomicWrite } from "./atomic-write";
 import { CopperError } from "./errors";
 
 const LIGHT_THEMES = new Set<string>(LIGHT_THEME_IDS);
@@ -390,8 +391,8 @@ export function saveSettings(
       throw CopperError.invalid(validation.message);
     }
   }
-  fs.mkdirSync(configDir, { recursive: true });
-  fs.writeFileSync(
+  // The command line and other AI apps can read them at any moment.
+  atomicWrite(
     settingsPath(configDir),
     JSON.stringify(normalizeSettings(settings), null, 2),
   );
@@ -417,6 +418,5 @@ export function saveSession(
   session: Partial<VaultSession>,
 ): void {
   const file = sessionPath(dataDir, vaultId);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(normalizeSession(session), null, 2));
+  atomicWrite(file, JSON.stringify(normalizeSession(session), null, 2));
 }
