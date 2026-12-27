@@ -159,6 +159,8 @@ interface ExportNote {
   note?: (name: string) => Promise<ExportNote | undefined>;
   /** Where a link to a note leads. Without it, such links become text. */
   link?: (name: string) => Promise<string | undefined>;
+  /** The same for the address of a file. Without it, such links stay. */
+  file?: (address: string) => string | undefined;
   /** Titles that a live list shows now, for a file that can't update. */
   liveList?: (source: string) => Promise<string[]>;
 }
@@ -252,6 +254,9 @@ function parseProperties(source: string): Record<string, unknown> {
   }
 }
 
+/** Links that lead to their place. A note around them must not read them again. */
+const placed = new WeakSet<Element>();
+
 /** Puts the text of other notes in the place of `![[Note]]`. */
 async function fillEmbeds(
   root: ParentNode,
@@ -319,12 +324,24 @@ async function fillEmbeds(
     }
     code.parentElement?.replaceWith(list);
   }
+  if (from.file)
+    for (const link of root.querySelectorAll("a[href]:not([data-wiki])")) {
+      const address = link.getAttribute("href") ?? "";
+      if (placed.has(link) || /^(?:[a-z][a-z\d+.-]*:|#)/i.test(address))
+        continue;
+      const href = from.file(address);
+      if (href) {
+        link.setAttribute("href", href);
+        placed.add(link);
+      } else link.replaceWith(...link.childNodes);
+    }
   // Other notes are not part of the file, so links to them become text.
   for (const link of root.querySelectorAll<HTMLElement>("a[data-wiki]")) {
     const href = await from.link?.(link.dataset.wiki ?? "");
     if (href) {
       link.setAttribute("href", href);
       link.removeAttribute("data-wiki");
+      placed.add(link);
     } else link.replaceWith(...link.childNodes);
   }
 }

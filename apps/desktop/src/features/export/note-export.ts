@@ -63,6 +63,8 @@ function exportSource(
   path: string,
   source: string,
   find = noteFinder(vaultId),
+  /** Address of a note in an export that can link to it. */
+  lead?: (target: string | undefined) => string | undefined,
 ): Parameters<typeof buildExportDocument>[0] {
   return {
     title: noteTitle(path),
@@ -74,8 +76,21 @@ function exportSource(
       const text = await readSource(vaultId, target).catch(() => undefined);
       return text === undefined
         ? undefined
-        : exportSource(vaultId, target, text, find);
+        : exportSource(vaultId, target, text, find, lead);
     },
+    ...(lead
+      ? {
+          link: async (name) =>
+            lead(await find(name.split("#")[0] ?? "").catch(() => undefined)),
+          file: (address) =>
+            lead(
+              resolveVaultPath(
+                path.split("/").slice(0, -1).join("/"),
+                linkedPath(address.split("#")[0] ?? ""),
+              ) ?? undefined,
+            ),
+        }
+      : {}),
     liveList: async (block) => {
       const { query, show, limit } = parseLiveList(block);
       const notes = (await copper.search.records(vaultId, query, path)).filter(
@@ -151,14 +166,6 @@ export interface ExportChoice extends ExportOptions {
   collection?: boolean;
 }
 
-/**
- * Takes the address from a link that leads to nothing in the export. Its words
- * stay as text.
- */
-function unlink(link: HTMLAnchorElement) {
-  link.replaceWith(...link.childNodes);
-}
-
 /** Rendered notes. With places, links between them lead to those files. */
 async function renderParts(
   vaultId: string,
@@ -168,49 +175,27 @@ async function renderParts(
   const find = noteFinder(vaultId);
   const rendered = [];
   for (const { path, label } of parts) {
-    const source = exportSource(
-      vaultId,
-      path,
-      await readSource(vaultId, path),
-      find,
-    );
     const here = places?.get(path) ?? "";
-    /** Addresses of wiki links, which lead to a page already. */
-    const written = new Set<string>();
-    const place = (target: string | undefined) => {
-      const page = target && places?.get(target);
-      return page ? pageLink(here, page) : undefined;
-    };
-    const article = await renderExportArticle({
-      ...source,
-      ...(places
-        ? {
-            link: async (name) => {
-              const page = place(
-                await find(name.split("#")[0] ?? "").catch(() => undefined),
-              );
-              if (page) written.add(page);
-              return page;
-            },
-          }
-        : {}),
-    });
+    const article = await renderExportArticle(
+      exportSource(
+        vaultId,
+        path,
+        await readSource(vaultId, path),
+        find,
+        places
+          ? (target) => {
+              const page = target && places.get(target);
+              return page ? pageLink(here, page) : undefined;
+            }
+          : undefined,
+      ),
+    );
+    // A link inside the note can name a heading that is not there.
     if (places)
-      for (const link of article.querySelectorAll<HTMLAnchorElement>("a")) {
-        const ref = link.getAttribute("href") ?? "";
-        if (/^[a-z][a-z\d+.-]*:/i.test(ref) || written.has(ref)) continue;
-        if (ref.startsWith("#")) {
-          const id = CSS.escape(linkedPath(ref.slice(1)));
-          if (id && !article.querySelector(`#${id}`)) unlink(link);
-          continue;
-        }
-        const target = resolveVaultPath(
-          path.split("/").slice(0, -1).join("/"),
-          linkedPath(ref.split("#")[0] ?? ""),
-        );
-        const page = place(target ?? undefined);
-        if (page) link.setAttribute("href", page);
-        else unlink(link);
+      for (const link of article.querySelectorAll('a[href^="#"]')) {
+        const id = linkedPath(link.getAttribute("href")?.slice(1) ?? "");
+        if (id && !article.querySelector(`#${CSS.escape(id)}`))
+          link.replaceWith(...link.childNodes);
       }
     rendered.push({ path, label, article });
   }

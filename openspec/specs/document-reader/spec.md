@@ -212,7 +212,7 @@ The user SHALL be able to export a note, a folder or a combined page as PDF, HTM
 #### Scenario: Links in a website or book
 
 - **WHEN** a note in a website or an ePub links to another note in it
-- **THEN** the link opens the page or chapter of that note
+- **THEN** the link opens the page or chapter of that note, also from text of a third note that is shown there
 
 #### Scenario: Link to a note that is not exported
 

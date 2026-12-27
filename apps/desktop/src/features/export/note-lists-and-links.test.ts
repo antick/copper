@@ -18,19 +18,27 @@ const LINKS = `# Top
 
 [^1]: Foot
 `;
+const FILES = vi.hoisted<Record<string, string>>(() => ({
+  "In/A.md": "![[Shown]]\n\n[mine](C.md)\n",
+  "Out/Shown.md":
+    "[beside](C.md) [[Beta]] [lost](D.md) ![[Deep]]\n\n![[Deep]]\n",
+  "Out/More/Deep.md": "[up](../C.md)\n",
+}));
+FILES["A.md"] = LINKS;
 vi.mock("@/lib/copper", () => ({
   copper: {
     files: {
-      read: async (_vault: string, path: string) => [
-        path === "A.md" ? LINKS : "Text",
-        {},
-      ],
+      read: async (_vault: string, path: string) => [FILES[path] ?? "Text", {}],
       tree: async () => ({ children: [] }),
       exportSite: site,
       exportFile: book,
     },
     search: {
-      notes: async () => [{ path: "Beta.md", title: "Beta" }],
+      notes: async () => [
+        { path: "Beta.md", title: "Beta" },
+        { path: "Out/Shown.md", title: "Shown" },
+        { path: "Out/More/Deep.md", title: "Deep" },
+      ],
       records: async () =>
         ["Me.md", "B.md", "A.md"].map((path) => ({ path, title: path })),
     },
@@ -107,4 +115,25 @@ it("links the chapters of a book and leaves other links as text", async () => {
   const html = strFromU8(files["OEBPS/chapter-1.xhtml"]);
   expect(links(html)).toEqual(kept("chapter-2.xhtml", "chapter-3.xhtml"));
   expect(html).toMatch(/gone file lost nowhere/);
+});
+
+it("follows links in embedded notes from their own folder", async () => {
+  await exportAs(
+    "v",
+    "Site",
+    ["In/A.md", "In/C.md", "In/D.md", "Out/C.md", "Beta.md"].map((path) => ({
+      path,
+      label: path,
+    })),
+    { format: "site", look: "page" },
+  );
+  const pages = site.mock.calls.at(-1)?.[1] as { path: string; html: string }[];
+  const html = pages.find(({ path }) => path === "In/A.html")?.html ?? "";
+  expect(links(html)).toEqual([
+    ["beside", "../Out/C.html"],
+    ["Beta", "../Beta.html"],
+    ["up", "../Out/C.html"],
+    ["mine", "../In/C.html"],
+  ]);
+  expect(html).toContain(" lost ");
 });
