@@ -13,6 +13,11 @@ import {
   readDocumentDraft,
 } from "@/features/editor/document-drafts";
 import { withDocumentWriteLock } from "@/features/editor/document-write-lock";
+import {
+  convertToUtf8,
+  readAs,
+  readKeepingEncoding,
+} from "@/features/editor/file-encoding";
 import { fileKeys } from "@/features/editor/file-keys";
 import { useDocumentSave } from "@/features/editor/use-document-save";
 import { copper } from "@/lib/copper";
@@ -61,15 +66,7 @@ export function useEditorDocument(
   callbacks.current = { onSaveStatus };
   const query = useQuery({
     queryKey: fileKeys.detail(vaultId, path),
-    // A file that is not UTF-8 keeps the encoding that was picked for it.
-    queryFn: () =>
-      copper.files.read(
-        vaultId,
-        path,
-        client.getQueryData<[string, DiskRevision]>(
-          fileKeys.detail(vaultId, path),
-        )?.[1].encoding,
-      ),
+    queryFn: () => readKeepingEncoding(client, vaultId, path),
     refetchOnMount: "always",
   });
 
@@ -267,29 +264,6 @@ export function useEditorDocument(
     setError(null);
   }
 
-  /** Reads the file again as if it was written in another encoding. */
-  async function readAs(encoding: TextEncodingId) {
-    const payload = await copper.files.read(vaultId, path, encoding);
-    revision.current = payload[1];
-    client.setQueryData(fileKeys.detail(vaultId, path), payload);
-  }
-
-  async function convertToUtf8() {
-    const now = client.getQueryData<[string, DiskRevision]>(
-      fileKeys.detail(vaultId, path),
-    );
-    if (!now?.[1].encoding) return;
-    markCopperSave(vaultId, path);
-    const saved = await copper.files.convertToUtf8(
-      vaultId,
-      path,
-      now[1].encoding,
-      now[1].hash,
-    );
-    revision.current = saved;
-    client.setQueryData(fileKeys.detail(vaultId, path), [now[0], saved]);
-  }
-
   function discardRecovery(contents: string) {
     scheduleSave.cancel();
     clearDocumentDraft(key, contents);
@@ -314,8 +288,13 @@ export function useEditorDocument(
     reload,
     keep,
     encoding: query.data?.[1].encoding,
-    readAs,
-    convertToUtf8,
+    readAs: async (encoding: TextEncodingId) => {
+      revision.current = (await readAs(client, vaultId, path, encoding))[1];
+    },
+    convertToUtf8: async () => {
+      const done = await convertToUtf8(client, vaultId, path);
+      if (done) revision.current = done[1];
+    },
     discardRecovery,
     scheduleSave,
     draft,

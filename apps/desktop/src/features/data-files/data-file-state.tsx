@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { useDrawingFile } from "@/features/boards/use-drawing-file";
+import { EncodingBanner } from "@/features/editor/encoding-banner";
 import { UnavailableDocumentDraft } from "@/features/editor/unavailable-document-draft";
 import { fileName } from "@/lib/paths";
 
@@ -67,6 +68,13 @@ export function DataFileState({
         <div className="copper-file-conflict" role="status">
           Couldn’t save: {file.error}
         </div>
+      ) : null}
+      {file.encoding ? (
+        <EncodingBanner
+          encoding={file.encoding}
+          onPick={file.readAs}
+          onConvert={file.convertToUtf8}
+        />
       ) : null}
       {children(file.contents)}
     </>

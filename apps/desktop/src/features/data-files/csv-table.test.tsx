@@ -4,7 +4,11 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { DataFilePane } from "@/features/data-files/data-file-pane";
 
-const disk = vi.hoisted(() => ({ text: "", saved: [] as string[] }));
+const disk = vi.hoisted(() => ({
+  text: "",
+  saved: [] as string[],
+  encoding: undefined as string | undefined,
+}));
 vi.mock("@tanstack/react-virtual", () => ({
   useVirtualizer: ({ count }: { count: number }) => ({
     getVirtualItems: () =>
@@ -20,7 +24,17 @@ vi.mock("@tanstack/react-virtual", () => ({
 vi.mock("@/lib/copper", () => ({
   copper: {
     files: {
-      read: async () => [disk.text, { hash: disk.text }],
+      read: async (_vault: string, _path: string, encoding?: string) => [
+        disk.text,
+        {
+          hash: disk.text,
+          ...(disk.encoding ? { encoding: encoding ?? disk.encoding } : {}),
+        },
+      ],
+      convertToUtf8: async () => {
+        disk.encoding = undefined;
+        return { hash: "utf8" };
+      },
       save: async (_vault: string, _path: string, contents: string) => {
         disk.text = contents;
         disk.saved.push(contents);
@@ -46,6 +60,7 @@ const column = () =>
 beforeEach(() => {
   localStorage.clear();
   disk.saved = [];
+  disk.encoding = undefined;
   disk.text = 'Name,Age\nMina,9\n"Sam",10\nAda,\n';
 });
 
@@ -125,4 +140,25 @@ it("shows a tree, and says why a broken file has none", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "can’t be shown as a tree",
   );
+});
+
+it("shows a file that is not UTF-8, and edits it only after the conversion", async () => {
+  const user = userEvent.setup();
+  disk.encoding = "windows-1252";
+  const { unmount } = show();
+  await user.dblClick(await screen.findByRole("button", { name: "9" }));
+  expect(screen.queryByRole("textbox", { name: "Cell" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Row" })).toBeDisabled();
+  await user.selectOptions(
+    screen.getByRole("combobox", { name: "Text encoding" }),
+    "windows-1251",
+  );
+  await user.click(screen.getByRole("button", { name: "Convert to UTF-8" }));
+  await waitFor(() =>
+    expect(screen.queryByText(/not UTF-8/)).not.toBeInTheDocument(),
+  );
+  await user.dblClick(screen.getByRole("button", { name: "9" }));
+  await user.type(screen.getByRole("textbox", { name: "Cell" }), "0{Enter}");
+  unmount();
+  await waitFor(() => expect(disk.saved.at(-1)).toContain("Mina,90"));
 });

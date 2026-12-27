@@ -47,7 +47,7 @@ export function CsvTable({ vaultId, path }: { vaultId: string; path: string }) {
           contents={contents}
           vaultId={vaultId}
           path={path}
-          readOnly={file.state === "conflict"}
+          readOnly={file.state === "conflict" || Boolean(file.encoding)}
           onChange={file.change}
         />
       )}

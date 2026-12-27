@@ -6,10 +6,17 @@ import {
   keepDocumentDraft,
   readDocumentDraft,
 } from "@/features/editor/document-drafts";
+import {
+  convertToUtf8,
+  readAs,
+  readKeepingEncoding,
+} from "@/features/editor/file-encoding";
 import { fileKeys } from "@/features/editor/file-keys";
 import { copper } from "@/lib/copper";
 import type { FlushDocumentsDetail } from "@/lib/copper/events";
+import type { DiskRevision } from "@/lib/copper/files";
 import { DOCUMENT_CONFLICT_CODE } from "../../../shared/document-save";
+import type { TextEncodingId } from "../../../shared/text-encoding";
 
 export const DRAWING_SAVE_DELAY_MS = 600;
 
@@ -39,7 +46,7 @@ export function useDrawingFile(vaultId: string, path: string) {
   const key = documentDraftKey(vaultId, path);
   const query = useQuery({
     queryKey: fileKeys.detail(vaultId, path),
-    queryFn: () => copper.files.read(vaultId, path),
+    queryFn: () => readKeepingEncoding(queryClient, vaultId, path),
     refetchOnMount: "always",
     refetchOnWindowFocus: false,
   });
@@ -210,6 +217,15 @@ export function useDrawingFile(vaultId: string, path: string) {
     }));
   }, [key, path, queryClient, vaultId]);
 
+  /** Shows what was read again, although nothing changed on disk. */
+  const show = useCallback(([contents, revision]: [string, DiskRevision]) => {
+    hash.current = revision.hash;
+    setLoaded((current) => ({
+      contents,
+      generation: (current?.generation ?? 0) + 1,
+    }));
+  }, []);
+
   useEffect(() => {
     mounted.current = true;
     const flushAll = (event: Event) => {
@@ -238,6 +254,14 @@ export function useDrawingFile(vaultId: string, path: string) {
     loadError: loaded ? null : query.error,
     loading: !loaded && !query.isError,
     generation: loaded?.generation ?? 0,
+    /** Set when the file is not UTF-8. Changes to it can't be saved. */
+    encoding: query.data?.[1].encoding,
+    readAs: async (encoding: TextEncodingId) =>
+      show(await readAs(queryClient, vaultId, path, encoding)),
+    convertToUtf8: async () => {
+      const done = await convertToUtf8(queryClient, vaultId, path);
+      if (done) show(done);
+    },
     state,
     error,
     change,
