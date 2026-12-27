@@ -51,12 +51,14 @@ export function useFileSelection(
         return false;
       }
       event.preventDefault();
-      const start = anchor ?? current ?? path;
+      // A file can leave the list, such as when its folder is closed.
+      const start =
+        [anchor, current].find((item) => item && paths.includes(item)) ?? path;
       if (event.shiftKey) {
         const [from, to] = [paths.indexOf(start), paths.indexOf(path)].sort(
           (a, b) => a - b,
         );
-        const range = paths.slice(Math.max(0, from), to + 1);
+        const range = paths.slice(from, to + 1);
         setMarked(add ? [...new Set([...chosen, ...range])] : range);
         return true;
       }

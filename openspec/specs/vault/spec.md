@@ -158,6 +158,11 @@ The menus of a file SHALL offer to duplicate it, move it, copy its link and path
 - **WHEN** the user selects three notes and moves them to a folder
 - **THEN** the notes are there, links to them still work and one undo takes them back
 
+#### Scenario: Range from a file that is not in the list
+
+- **WHEN** the user clicks a file, closes its folder and selects up to another file with Shift
+- **THEN** the range does not start at the top of the list
+
 #### Scenario: Embedded file moves
 
 - **WHEN** a sound file that a note shows gets a new name
