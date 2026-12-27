@@ -801,6 +801,11 @@ A click on a link SHALL offer to open, edit, copy and remove it. Changing its wo
 - **WHEN** the user selects a word and pastes a web address
 - **THEN** the word becomes a link to it
 
+#### Scenario: Paste an address inside a link or formula
+
+- **WHEN** the selected text is part of a link, an address or a formula
+- **THEN** the address takes its place as plain text
+
 ### Requirement: Text commands
 
 The editor SHALL offer commands to highlight text, clear formatting, change letter case, select, copy and delete blocks and sentences, and copy text as Markdown, plain text or HTML. Tab SHALL move list items in and out and leave other text to the page. Selected text SHALL show a bar with formats, which the user can turn off.

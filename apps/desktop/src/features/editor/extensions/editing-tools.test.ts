@@ -181,22 +181,51 @@ describe("links", () => {
     await rename(text().lastIndexOf("Plan"), "Other");
     expect(text()).toBe(`${table.replace("Mine", "New")}\n[[Plan|Other]]\n`);
   });
-  it("makes a link when an address is pasted over words", () => {
-    edit("read this now");
-    const paste = (data: string) => {
-      const event = new Event("paste", { bubbles: true, cancelable: true });
-      Object.defineProperty(event, "clipboardData", {
-        value: {
-          getData: (type: string) => (type === "text/plain" ? data : ""),
-          files: [],
-          types: [],
-        },
-      });
-      view.contentDOM.dispatchEvent(event);
-    };
-    view.dispatch({ selection: { anchor: 5, head: 9 } });
-    paste("https://a.b/c");
-    expect(text()).toBe("read [this](https://a.b/c) now");
+  const pasteOver = (doc: string, words: string) => {
+    edit(doc);
+    const from = doc.indexOf(words);
+    view.dispatch({ selection: { anchor: from, head: from + words.length } });
+    const event = new Event("paste", { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "clipboardData", {
+      value: {
+        getData: (type: string) =>
+          type === "text/plain" ? "https://a.b/c" : "",
+        files: [],
+        types: [],
+      },
+    });
+    view.contentDOM.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  it.each([
+    ["read this now", "this"],
+    ["it costs $5 or $6 here", "or"],
+    ["see [[Plan]] and this", "this"],
+    ["read <b>this</b> now", "<b>this</b>"],
+  ])(
+    "makes a link when an address is pasted over words of %s",
+    (doc, words) => {
+      expect(pasteOver(doc, words)).toBe(true);
+      expect(text()).toBe(doc.replace(words, `[${words}](https://a.b/c)`));
+    },
+  );
+  it.each([
+    ["see [docs](old/page.md) x", "old/page.md"],
+    ["see [some docs](old.md) x", "docs"],
+    ["![map](map.png)", "map.png"],
+    ["see [[Note]] x", "Note"],
+    ["[ref]: www.old.com", "www.old.com"],
+    ["see <https://a.org/x> now", "a.org/x"],
+    ["see https://a.org/path now", "path"],
+    ["see https://a.org/path now", "https://a.org/path"],
+    ["a $x+y$ b", "x+y"],
+    ["a $$x+y$$ b", "x+y"],
+    ["$$\nx+y\n$$", "x+y"],
+    ['<a href="old.md">x</a>', "old.md"],
+  ])("leaves %s whole when an address is pasted inside", (doc, words) => {
+    // The editor's own paste then puts the address in as it is.
+    pasteOver(doc, words);
+    expect(text()).not.toContain(`[${words}](`);
   });
 });
 
