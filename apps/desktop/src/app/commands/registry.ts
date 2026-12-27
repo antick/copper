@@ -32,6 +32,9 @@ export type CommandId =
   | "toggle-right-sidebar"
   | "toggle-live-preview"
   | "rename-file"
+  | "lock-file"
+  | "unlock-file"
+  | "show-locks"
   | "search-in-file"
   | "settings"
   | "publish-vault-git"
@@ -175,6 +178,17 @@ export const commandDefinitions: CommandDefinition[] = [
     id: "rename-file",
     label: "Rename file",
     shortcut: { mac: "F2", default: "F2" },
+  },
+  { id: "lock-file", label: "Lock file", shortcut: { mac: "", default: "" } },
+  {
+    id: "unlock-file",
+    label: "Unlock file",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "show-locks",
+    label: "Show locked files and folders",
+    shortcut: { mac: "", default: "" },
   },
   {
     id: "search-in-file",

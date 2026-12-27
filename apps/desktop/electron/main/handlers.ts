@@ -86,6 +86,7 @@ import {
 import { saveWebClip } from "../native/library/web-clip";
 import { linkMap } from "../native/link-map";
 import { suggestLinks } from "../native/link-suggestions";
+import { assertUnlocked, readLocks, setLock } from "../native/locks";
 import { parseFrontmatter } from "../native/markdown/frontmatter";
 import { linkMentions, unlinkedMentions } from "../native/mentions";
 import { loadNoteMarks, saveNoteMarks } from "../native/note-marks";
@@ -103,6 +104,7 @@ import { resolveInVault } from "../native/path";
 import {
   appendRecording,
   endRecording,
+  isRecordingIn,
   startRecording,
 } from "../native/recordings";
 import { previewRename, renameWithLinks, undoRename } from "../native/rename";
@@ -416,6 +418,14 @@ export async function handleCommand(
       refreshRecentNotes();
       followReview(root, str("path"));
       return null;
+    }
+    case "list_locks":
+      return readLocks(vaultRoot(str("vaultId")));
+    case "set_lock": {
+      const root = vaultRoot(str("vaultId"));
+      if (args.locked === true && isRecordingIn(root, str("path")))
+        throw CopperError.invalid("A recording still runs here. End it first.");
+      return setLock(root, str("path"), args.locked === true);
     }
     case "duplicate_file":
       return duplicateFile(vaultRoot(str("vaultId")), str("path"));
@@ -766,6 +776,7 @@ export async function handleCommand(
         filters: [{ name: "Calendar", extensions: ["ics"] }],
       });
       if (!filePath) return false;
+      assertUnlocked(filePath);
       fs.writeFileSync(filePath, text);
       return true;
     }
@@ -817,6 +828,7 @@ export async function handleCommand(
         filters: [{ name: "Copper settings", extensions: ["json"] }],
       });
       if (!filePath) return false;
+      assertUnlocked(filePath);
       fs.writeFileSync(
         filePath,
         settingsFile(loadSettings(appState.configDir)),

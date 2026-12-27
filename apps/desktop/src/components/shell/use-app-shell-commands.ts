@@ -78,6 +78,7 @@ export function useAppShellCommands({
   onOpenAssistantSettings,
   vaultId,
   onDailyNote,
+  lock,
 }: {
   session: SessionState;
   taskTabs: TaskTabsState;
@@ -105,6 +106,8 @@ export function useAppShellCommands({
   onOpenVault: () => void;
   onOpenAssistantSettings: () => void;
   vaultId?: string;
+  /** The lock that keeps the open file as it is. */
+  lock?: string;
   /** Opens the note of today, or the one before or after the open one. */
   onDailyNote: (step: -1 | 0 | 1) => void;
 }) {
@@ -194,6 +197,14 @@ export function useAppShellCommands({
         setLivePreviewEnabled((value) => !value),
       ),
       ...(onRenameFile ? [registerCommand("rename-file", onRenameFile)] : []),
+      registerCommand("lock-file", () => {
+        if (session.activePath)
+          requestApp("set-lock", { path: session.activePath, locked: true });
+      }),
+      registerCommand("unlock-file", () => {
+        if (lock) requestApp("set-lock", { path: lock, locked: false });
+      }),
+      registerCommand("show-locks", () => requestApp("show-locks", {})),
       registerCommand("search-in-file", () =>
         dispatchTaskEvent("copper:search-document"),
       ),

@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { CopperError } from "./errors";
 import { addToFolder } from "./files/attachments";
-import { resolveInVault } from "./path";
+import { isInsideRoot, resolveInVault } from "./path";
 
 /**
  * Recordings that still grow, by Vault and path. Only these can be added to or
@@ -88,4 +88,10 @@ export function endRecording(
   } finally {
     growing.delete(keyOf(vaultId, relative));
   }
+}
+
+/** Whether a recording still grows at a place, which can't be locked then. */
+export function isRecordingIn(root: string, relative: string): boolean {
+  const place = resolveInVault(root, relative);
+  return [...growing.values()].some(({ file }) => isInsideRoot(place, file));
 }

@@ -49,6 +49,7 @@ type FolderLookProps = Pick<
   ComponentProps<typeof FileTree>,
   | "folderStyles"
   | "onFolderStyle"
+  | "onShowCards"
   | "hiddenFolders"
   | "onHideFolder"
   | "onLinksUpdated"

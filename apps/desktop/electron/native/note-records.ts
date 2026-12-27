@@ -62,23 +62,26 @@ export function noteRecords(
       .prepare(
         `SELECT f.id, f.path, f.title, f.mtime_ns AS mtimeNs,
                 f.frontmatter_json AS frontmatter,
-                COALESCE(substr(n.body, 1, 140), '') AS snippet
+                f.image,
+                COALESCE(substr(n.body, 1, 320), '') AS snippet
          FROM files f
          LEFT JOIN note_texts n ON n.id = f.id
          WHERE f.path NOT LIKE 'Archive/%'
            AND ${visibleNotes("f.path")}${visibleFolders(hidden, "f.path")}
          ORDER BY f.mtime_ns DESC`,
       )
-      .all() as (Omit<NoteRecord, "tags" | "properties"> & {
+      .all() as (Omit<NoteRecord, "tags" | "properties" | "image"> & {
       frontmatter: string | null;
+      image: string | null;
       id: number;
     })[];
-    const records = rows.flatMap(({ id, frontmatter, ...row }) =>
+    const records = rows.flatMap(({ id, frontmatter, image, ...row }) =>
       found && !place.has(row.path)
         ? []
         : [
             {
               ...row,
+              ...(image ? { image } : {}),
               snippet: found?.words.length
                 ? snippetOf(String(text.get(id) ?? ""), found.words)
                 : row.snippet,

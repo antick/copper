@@ -15,6 +15,7 @@ import { updateProperties, withProperties } from "../files/properties";
 import { readFile, saveFile } from "../files/service";
 import { openIndex } from "../index/db";
 import { indexFilePath, indexSavedFile } from "../index/indexer";
+import { assertMovable, assertUnlocked } from "../locks";
 import type { LinkPreview } from "../note-links";
 import { resolveInVault, toPosix } from "../path";
 
@@ -62,6 +63,7 @@ added: ${added}
 }
 
 function writeNew(absolute: string, contents: string): boolean {
+  assertUnlocked(absolute);
   try {
     fs.writeFileSync(absolute, contents, { flag: "wx" });
     return true;
@@ -103,6 +105,7 @@ export function importPdf(
   if (!validation.valid) throw CopperError.invalid(validation.message);
   const folder = validation.folder;
   const directory = resolveInVault(root, folder);
+  assertUnlocked(directory);
   fs.mkdirSync(directory, { recursive: true });
   const stem = path.parse(path.basename(source)).name || "document";
   for (let n = 1; ; n += 1) {
@@ -112,6 +115,8 @@ export function importPdf(
     const pdfAbsolute = resolveInVault(root, pdfPath);
     const noteAbsolute = resolveInVault(root, notePath);
     if (exists(pdfAbsolute) || exists(noteAbsolute)) continue;
+    assertUnlocked(pdfAbsolute);
+    assertUnlocked(noteAbsolute);
     try {
       fs.copyFileSync(source, pdfAbsolute, fs.constants.COPYFILE_EXCL);
     } catch (error) {
@@ -165,8 +170,11 @@ function restoreCompanionNote(root: string, archived: string): string {
     );
     const absolute = resolveInVault(root, target);
     if (exists(absolute)) continue;
+    const source = resolveInVault(root, archived);
+    assertMovable(source);
+    assertUnlocked(absolute);
     fs.mkdirSync(path.dirname(absolute), { recursive: true });
-    fs.renameSync(resolveInVault(root, archived), absolute);
+    fs.renameSync(source, absolute);
     return target;
   }
 }

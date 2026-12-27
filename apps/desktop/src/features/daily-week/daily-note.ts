@@ -1,7 +1,9 @@
-import { showNotice } from "@/components/shell/notice";
+import {
+  newNoteText,
+  readTemplate,
+} from "@/features/templates/folder-template";
 import { formatTemplateDate } from "@/features/templates/template";
 import { fillAsking } from "@/features/templates/template-questions";
-import { copper } from "@/lib/copper";
 import { fileStem } from "@/lib/paths";
 import { dailyNotePath } from "../../../shared/daily-note";
 import type { Preferences } from "../../../shared/preferences";
@@ -27,15 +29,8 @@ export async function dailyNoteStart(
   path: string,
   day: Date,
 ): Promise<string> {
-  if (!dailyTemplate) return "";
-  const template = await copper.files.read(vaultId, dailyTemplate).then(
-    ([text]) => text,
-    () => {
-      showNotice({
-        text: `The template “${dailyTemplate}” can’t be read, so the note starts empty.`,
-      });
-      return "";
-    },
-  );
-  return fillAsking(template, fileStem(path), day);
+  const title = fileStem(path);
+  // Without a template of their own, daily notes use the one of the folder.
+  if (!dailyTemplate) return newNoteText(vaultId, path, title, day);
+  return fillAsking(await readTemplate(vaultId, dailyTemplate), title, day);
 }

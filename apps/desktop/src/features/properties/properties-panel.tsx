@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { fileKeys } from "@/features/editor/file-keys";
 import { useFileNameDialog } from "@/features/file-tree/file-name-dialog";
+import { useLock } from "@/features/locks/locks";
 import {
   updateNoteProperties,
   usePropertyUses,
@@ -52,6 +53,7 @@ export function PropertiesPanel({
     },
   });
   // Names and values already in use are only read once a field needs them.
+  const locked = useLock(vaultId, path) !== undefined;
   const [suggesting, setSuggesting] = useState(false);
   const uses = usePropertyUses(vaultId, suggesting);
 
@@ -133,7 +135,7 @@ export function PropertiesPanel({
         </p>
       ) : null}
       <fieldset
-        disabled={update.isPending}
+        disabled={update.isPending || locked}
         className="copper-property-fields"
         onFocus={() => setSuggesting(true)}
       >
@@ -164,6 +166,7 @@ export function PropertiesPanel({
         <button
           type="button"
           className="copper-text-button"
+          disabled={locked}
           onClick={addProperty}
         >
           Add property

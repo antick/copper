@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import type React from "react";
 import { Fragment, useEffect, useRef, useState } from "react";
+import { LockMark } from "@/features/locks/lock-bar";
 import type { TabGroup } from "../../../shared/tab-group";
 import { GroupMenu } from "./group-menu";
 
@@ -17,6 +18,7 @@ export interface WorkspaceTab {
   /** Folder that tells tabs with the same name apart. */
   detail?: string;
   preview?: boolean;
+  locked?: boolean;
   group?: TabGroup;
   onGroup?: (path: string, group?: TabGroup, toggle?: boolean) => void;
   /** Moves the tab to a window of its own. */
@@ -140,7 +142,7 @@ export function TabStrip({
             type="button"
             role="tab"
             aria-selected={active}
-            aria-label={`${tab.label}${tab.detail ? ` in ${tab.detail}` : ""}, press Delete to close`}
+            aria-label={`${tab.label}${tab.detail ? ` in ${tab.detail}` : ""}${tab.locked ? ", locked" : ""}, press Delete to close`}
             className="copper-tab"
             style={
               group
@@ -233,6 +235,7 @@ export function TabStrip({
               }
             }}
           >
+            {tab.locked ? <LockMark size={11} /> : null}
             <span className="copper-tab-label">
               {tab.label}
               {tab.detail ? <small>{tab.detail}</small> : null}

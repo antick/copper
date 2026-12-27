@@ -22,6 +22,8 @@ export function FileTreeContextMenu({
   onExport,
   onCombine,
   onHide,
+  onTemplate,
+  onCards,
   places = [],
 }: {
   children: ReactNode;
@@ -43,6 +45,9 @@ export function FileTreeContextMenu({
   onCombine?: () => void;
   onStyle?: (returnFocus: () => void) => void;
   onHide?: () => void;
+  /** Chooses what new notes of a folder start with. */
+  onTemplate?: (returnFocus: () => void) => void;
+  onCards?: () => void;
   /** Entries for the place of the file, such as moving it. */
   places?: PlaceItem[];
 }) {
@@ -98,6 +103,14 @@ export function FileTreeContextMenu({
                   Write as one page
                 </ContextMenu.Item>
               ) : null}
+              {onCards ? (
+                <ContextMenu.Item
+                  className="copper-menu-item"
+                  onSelect={onCards}
+                >
+                  Show as cards
+                </ContextMenu.Item>
+              ) : null}
               {onNewDrawing ? (
                 <>
                   <ContextMenu.Item
@@ -130,6 +143,14 @@ export function FileTreeContextMenu({
                   onSelect={() => onStyle(returnFocus)}
                 >
                   Icon and color…
+                </ContextMenu.Item>
+              ) : null}
+              {isFolder && onTemplate ? (
+                <ContextMenu.Item
+                  className="copper-menu-item"
+                  onSelect={() => onTemplate(returnFocus)}
+                >
+                  Template for new notes…
                 </ContextMenu.Item>
               ) : null}
               {isFolder && onHide ? (

@@ -11,6 +11,7 @@ import {
 } from "../assistant/exclusions";
 import { buildPrompt } from "../assistant/prompts";
 import { indexPathFor } from "../index/db";
+import { setLock } from "../locks";
 import { loadNoteMarks, saveNoteMarks } from "../note-marks";
 import { listVersions, versionsPathFor } from "../note-versions";
 import { defaultSettings, saveSettings } from "../settings";
@@ -390,4 +391,33 @@ describe("issues", () => {
         { error: true, text: expect.stringContaining(message) },
       );
   });
+});
+
+it("lets other AI apps read a locked note, but not change it", () => {
+  allow("write");
+  setLock(root, "plan.md", true);
+  setLock(root, "Private", true);
+  const { use } = connect();
+  const refused = { error: true, text: expect.stringMatching(/is locked/) };
+  expect(use("append_to_note", { path: "Plan.MD", text: "x" }).error).toBe(
+    true,
+  );
+  expect(use("append_to_note", { path: "plan.md", text: "x" })).toEqual(
+    refused,
+  );
+  expect(
+    use("replace_in_note", {
+      path: "Private/../plan.md",
+      old_text: "hotel",
+      new_text: "x",
+    }),
+  ).toEqual(refused);
+  expect(use("create_note", { path: "Private/new.md", text: "x" })).toEqual({
+    error: true,
+    text: expect.stringMatching(/locked folder “Private”/),
+  });
+  expect(use("read_note", { path: "plan.md" }).text).toContain("hotel");
+  expect(read("plan.md")).toBe("# Plan\n\nCall the hotel");
+  // No version is kept of a change that did not happen.
+  expect(listVersions(versionsPathFor(dataDir, id), "plan.md")).toEqual([]);
 });

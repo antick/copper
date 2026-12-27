@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { assertUnlocked } from "../locks";
 import { toPosix } from "../path";
 import { runGit } from "./run";
 import {
@@ -94,6 +95,7 @@ function writeVaultFile(
   bytes: Buffer,
 ): void {
   const absolute = absoluteInVault(root, relativeFile);
+  assertUnlocked(absolute);
   fs.mkdirSync(path.dirname(absolute), { recursive: true });
   fs.mkdirSync(dirnameAbsolute(root, relativeFile), { recursive: true });
   fs.writeFileSync(absolute, bytes);
@@ -102,6 +104,7 @@ function writeVaultFile(
 function removeIfPresent(root: string, relativeFile: string): void {
   const absolute = absoluteInVault(root, relativeFile);
   if (fs.existsSync(absolute)) {
+    assertUnlocked(absolute);
     fs.unlinkSync(absolute);
   }
 }

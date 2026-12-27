@@ -18,6 +18,7 @@ import * as ContextMenu from "@radix-ui/react-context-menu";
 import {
   ExternalLink,
   FileText,
+  LayoutGrid,
   ListFilter,
   Pencil,
   Pin,
@@ -59,7 +60,9 @@ function SavedSearchRow({
       ? Table2
       : search.view === "board"
         ? SquareKanban
-        : ListFilter;
+        : search.view === "cards"
+          ? LayoutGrid
+          : ListFilter;
   // The search stops at its limit, so there can be more.
   const count =
     search.query && found !== undefined && found >= SEARCH_LIMIT

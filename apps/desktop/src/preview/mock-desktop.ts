@@ -17,6 +17,11 @@ import {
   seedPreviewJournal,
 } from "@/preview/preview-journal-service";
 import {
+  dispatchPreviewLock,
+  PREVIEW_LOCK_UNHANDLED,
+  previewLocks,
+} from "@/preview/preview-locks";
+import {
   parsePreviewFrontmatter,
   serializePreviewFrontmatter,
 } from "@/preview/preview-markdown";
@@ -37,6 +42,7 @@ import { PREVIEW_VAULT_TREE } from "@/preview/preview-vault-tree";
 import { mimeTypeOf } from "../../shared/file-kinds";
 import { parseFocus } from "../../shared/focus";
 import { localDay } from "../../shared/local-day";
+import { lockAround } from "../../shared/locks";
 import { readMentions, replaceMentions } from "../../shared/mentions";
 import { movedValue, type PropertyScalar } from "../../shared/moved-value";
 import { changeLinks, linkExcerpt } from "../../shared/note-links";
@@ -451,6 +457,8 @@ function dispatch(cmd: string, args?: Record<string, unknown>): unknown {
 
 function dispatchCommand(cmd: string, args?: Record<string, unknown>): unknown {
   const payload = (args ?? {}) as Record<string, unknown>;
+  const lockResult = dispatchPreviewLock(cmd, payload);
+  if (lockResult !== PREVIEW_LOCK_UNHANDLED) return lockResult;
   const taskResult = dispatchPreviewTask(
     cmd,
     payload,
@@ -638,6 +646,7 @@ function dispatchCommand(cmd: string, args?: Record<string, unknown>): unknown {
       const snapshot = JSON.stringify([...previewFiles]);
       const examples = [];
       const updated: string[] = [];
+      const locked: string[] = [];
       const next = new Map<string, string>();
       for (const [path, contents] of previewFiles) {
         const value = changeLinks(contents, {
@@ -655,6 +664,11 @@ function dispatchCommand(cmd: string, args?: Record<string, unknown>): unknown {
               : null;
           },
         });
+        if (contents !== value && lockAround(path, previewLocks())) {
+          locked.push(path);
+          next.set(path, contents);
+          continue;
+        }
         if (contents !== value) {
           updated.push(path);
           examples.push(linkExcerpt(contents, value));
@@ -662,7 +676,7 @@ function dispatchCommand(cmd: string, args?: Record<string, unknown>): unknown {
         next.set(moved(path), value);
       }
       if (cmd === "preview_rename")
-        return { review: snapshot, updated, examples, failed: 0 };
+        return { review: snapshot, updated, examples, failed: 0, locked };
       if (payload.review !== undefined && payload.review !== snapshot)
         throw new Error("The files changed.");
       let files = next;
@@ -691,7 +705,13 @@ function dispatchCommand(cmd: string, args?: Record<string, unknown>): unknown {
       previewFiles.clear();
       for (const [path, contents] of files) previewFiles.set(path, contents);
       NOTES = NOTES.map((note) => ({ ...note, path: moved(note.path) }));
-      return { path: to, updated, failed: 0, undo: previewUndo?.token };
+      return {
+        path: to,
+        updated,
+        failed: 0,
+        locked,
+        undo: previewUndo?.token,
+      };
     }
     case "export_note":
       throw new Error("Open Copper on desktop to save an export.");
@@ -712,6 +732,9 @@ function dispatchCommand(cmd: string, args?: Record<string, unknown>): unknown {
         )
         .map((note) => ({
           ...note,
+          ...(note.path.endsWith("/architecture.md")
+            ? { image: "Data/badge.svg" }
+            : {}),
           properties: frontmatterFor(note.path).values,
         }));
     }
@@ -856,7 +879,9 @@ function dispatchCommand(cmd: string, args?: Record<string, unknown>): unknown {
     case "link_mentions": {
       const path = String(payload.path);
       const name = previewName(path);
-      const linked = payload.sources as string[];
+      const sources = payload.sources as string[];
+      const isOpen = (source: string) => !lockAround(source, previewLocks());
+      const linked = sources.filter(isOpen);
       for (const source of linked)
         previewFiles.set(
           source,
@@ -866,7 +891,11 @@ function dispatchCommand(cmd: string, args?: Record<string, unknown>): unknown {
             (written) => `[[${name}|${written}]]`,
           ),
         );
-      return { linked, failed: 0 };
+      return {
+        linked,
+        failed: 0,
+        locked: sources.filter((source) => !isOpen(source)),
+      };
     }
     case "list_note_todos":
       return [...previewFiles].flatMap(([path, contents]) =>

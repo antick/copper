@@ -131,6 +131,8 @@ export interface RenameResult {
   failed: number;
   /** Links could not be looked for, so some may lead to the old name. */
   unchecked?: boolean;
+  /** Locked notes, whose links still lead to the old name. */
+  locked?: string[];
 }
 
 export type RenamePreview = Omit<RenameResult, "path" | "undo"> & {
@@ -181,6 +183,16 @@ export function saveMarks(
   marks: string,
 ): Promise<void> {
   return copperInvoke<void>("save_note_marks", { vaultId, path, marks });
+}
+
+/** Locked files and folders of the Vault. */
+export function locks(vaultId: string): Promise<string[]> {
+  return copperInvoke<string[]>("list_locks", { vaultId });
+}
+
+/** Locks or unlocks a file or folder and returns the new list. */
+export function setLock(vaultId: string, path: string, locked: boolean) {
+  return copperInvoke<string[]>("set_lock", { vaultId, path, locked });
 }
 
 /** Copies a file beside itself and returns the new Vault path. */
@@ -266,7 +278,7 @@ export function unusedImages(vaultId: string) {
 
 /** Moves images to the Trash, except the ones that are used by now. */
 export function trashUnusedImages(vaultId: string, paths: string[]) {
-  return copperInvoke<{ trashed: string[]; kept: string[] }>(
+  return copperInvoke<{ trashed: string[]; kept: string[]; locked?: string[] }>(
     "trash_unused_images",
     { vaultId, paths },
   );

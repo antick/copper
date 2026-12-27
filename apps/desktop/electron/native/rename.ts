@@ -8,6 +8,7 @@ import { readFile, renamePath, saveFile } from "./files/service";
 import { isIndexReady } from "./index/db";
 import { refreshVaultIndex } from "./index/indexer";
 import { followLibraryRename } from "./library/library";
+import { assertMovable, assertUnlocked, isLockError, isLocked } from "./locks";
 import {
   followLinkRename,
   type LinkEdit,
@@ -19,6 +20,8 @@ import { normalizeRelative, resolveInVault } from "./path";
 export interface RenameResult extends LinkRename {
   path: string;
   unchecked: boolean;
+  /** Locked notes, whose links still lead to the old name. */
+  locked: string[];
   undo?: string;
 }
 
@@ -104,7 +107,15 @@ function plan(
   } catch {
     preview.unchecked = true;
   }
-  return { ...preview, failed };
+  const locked = preview.edits
+    .map(({ source }) => source)
+    .filter((source) => isLocked(root, source));
+  return {
+    ...preview,
+    edits: preview.edits.filter(({ source }) => !locked.includes(source)),
+    locked,
+    failed,
+  };
 }
 
 function reviewKey(
@@ -120,6 +131,7 @@ function reviewKey(
       to,
       planResult.failed,
       planResult.unchecked,
+      planResult.locked,
     ]),
   );
   for (const edit of planResult.edits)
@@ -135,6 +147,7 @@ export function previewRename(
 ) {
   from = normalizeRelative(from);
   to = normalizeRelative(to);
+  assertRenamable(root, from, to);
   const changes = plan(root, dbPath, from, to, true);
   return {
     review: reviewKey(root, from, to, changes),
@@ -144,7 +157,14 @@ export function previewRename(
     ),
     failed: changes.failed,
     unchecked: changes.unchecked,
+    locked: changes.locked,
   };
+}
+
+/** Says so before a review, instead of after it. */
+function assertRenamable(root: string, from: string, to: string) {
+  assertMovable(resolveInVault(root, from));
+  assertUnlocked(resolveInVault(root, to));
 }
 
 function finish(root: string, dbPath: string, result: RenameResult) {
@@ -178,6 +198,7 @@ export function renameWithLinks(
     updated: [],
     failed: changes.failed,
     unchecked: changes.unchecked,
+    locked: changes.locked,
   };
   if (!after || !kept.some(({ token }) => token === after)) kept = [];
   const edits: Undo["edits"] = [];
@@ -238,6 +259,7 @@ export function undoRename(
     updated: [],
     failed: 0,
     unchecked: false,
+    locked: [],
   };
   kept = kept.filter((item) => item !== undo);
   changingLinks(() => {
@@ -245,8 +267,9 @@ export function undoRename(
       try {
         saveFile(root, edit.source, edit.contents, edit.hash);
         result.updated.push(edit.source);
-      } catch {
-        result.failed++;
+      } catch (error) {
+        if (isLockError(error)) result.locked.push(edit.source);
+        else result.failed++;
       }
     }
   });

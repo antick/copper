@@ -11,6 +11,9 @@ interface AppRequests {
   /** Asks for a folder and moves files or folders there. */
   "move-files": { paths: string[]; onReturnFocus?: () => void };
   "duplicate-file": { path: string };
+  "set-lock": { path: string; locked: boolean };
+  /** Lists the locked files and folders. */
+  "show-locks": Record<string, never>;
   "remove-files": { paths: string[]; to: "trash" | "archive" };
   /** Opens the choices for an export. */
   "export-notes": {

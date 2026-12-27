@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({
   flow: { current: undefined as unknown },
   read: vi.fn(),
   save: vi.fn(),
+  locks: [] as string[],
   hidden: ["Private"],
 }));
 // jsdom has no layout, so the canvas is replaced and its callbacks are called
@@ -72,6 +73,7 @@ vi.mock("@/features/settings/settings-provider", async (original) => {
 vi.mock("@/lib/copper", () => ({
   copper: {
     files: {
+      locks: async () => mocks.locks,
       read: mocks.read,
       save: mocks.save,
       tree: async () => ({
@@ -138,6 +140,7 @@ async function setup() {
 
 beforeEach(() => {
   localStorage.clear();
+  mocks.locks = [];
   mocks.read
     .mockReset()
     .mockResolvedValue([JSON.stringify(board), revision("h1")]);
@@ -502,4 +505,18 @@ it("leaves the keys of its menus and dialogs alone", async () => {
   // False when the key was taken, which would keep the focus on the button.
   expect(fireEvent.keyDown(file, { key: "Tab" })).toBe(true);
   expect(ids()).toEqual(["g", "in", "out"]);
+});
+
+it("shows a locked board without any way to change it", async () => {
+  mocks.locks = ["b.canvas"];
+  await setup();
+  expect(await screen.findByText("This board is locked.")).toBeVisible();
+  expect(flow().nodesDraggable).toBe(false);
+  expect(flow().nodesConnectable).toBe(false);
+  expect(flow().deleteKeyCode).toBeNull();
+  change({ type: "select", id: "in", selected: true });
+  expect(
+    screen.getByRole("button", { name: "Delete selected" }),
+  ).toBeDisabled();
+  expect(mocks.save).not.toHaveBeenCalled();
 });

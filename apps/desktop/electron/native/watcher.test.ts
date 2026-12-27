@@ -1,5 +1,6 @@
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { LOCKS_FILE } from "../../shared/locks";
 import { normalizeWatchPath } from "./watcher";
 
 describe("watcher", () => {
@@ -52,4 +53,12 @@ describe("watcher", () => {
       ),
     ).toBeUndefined();
   });
+});
+
+it("hears of locks, and of no other settings of Copper", () => {
+  const root = path.resolve("/vault");
+  const heard = (name: string) =>
+    normalizeWatchPath(root, path.join(root, name), "modified");
+  expect(heard(LOCKS_FILE)).toEqual({ type: "modified", path: LOCKS_FILE });
+  expect(heard(".copper/assistant.json")).toBeUndefined();
 });

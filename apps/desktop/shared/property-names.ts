@@ -27,5 +27,7 @@ export interface PropertyRename {
   /** Notes that already have the new name. */
   taken: string[];
   failed: string[];
+  /** Locked notes, which keep the old name. */
+  locked: string[];
   undo?: string;
 }

@@ -11,6 +11,7 @@ import {
 import { wantsCapture } from "../../shared/capture";
 import type { ViewerEvent } from "../../shared/viewer";
 import { safeExternalUrl } from "../../src/lib/safe-url";
+import { assertUnlocked } from "../native/locks";
 import {
   launchFiles,
   readDocument,
@@ -220,13 +221,14 @@ export function installViewer(
         });
         const folder = result.filePaths[0];
         if (!folder) return;
-        if (action === "copy")
-          fs.writeFileSync(
-            path.join(folder, path.basename(file)),
-            readDocument(file).text,
-            { flag: "wx", mode: 0o600 },
-          );
-        else if (typeof value !== "string" || !value.trim())
+        if (action === "copy") {
+          const copy = path.join(folder, path.basename(file));
+          assertUnlocked(copy);
+          fs.writeFileSync(copy, readDocument(file).text, {
+            flag: "wx",
+            mode: 0o600,
+          });
+        } else if (typeof value !== "string" || !value.trim())
           throw Error("Select text first");
         workspace(
           folder,

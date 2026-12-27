@@ -1,0 +1,496 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { LOCKS_FILE } from "../../shared/locks";
+import { atomicWrite } from "./atomic-write";
+import { importAttachment, savePastedImage } from "./files/attachments";
+import { updateProperties } from "./files/properties";
+import {
+  archiveFile,
+  convertToUtf8,
+  createFile,
+  createFolder,
+  duplicateFile,
+  moveToVaultTrash,
+  readFile,
+  renamePath,
+  restoreFile,
+  saveFile,
+  trashPath,
+} from "./files/service";
+import { publishGitVault } from "./git";
+import { gitSetup, makeLinkedClones } from "./git/git-fixture";
+import { indexVault } from "./index/indexer";
+import { createCompanionNote, importPdf } from "./library/library";
+import { saveWebClip } from "./library/web-clip";
+import {
+  assertMovable,
+  assertUnlocked,
+  isLocked,
+  readLocks,
+  setLock,
+} from "./locks";
+import { linkMentions } from "./mentions";
+import { noteRecords } from "./note-records";
+import { changeNoteTodo, todoToIssue } from "./note-todos";
+import { startRecording } from "./recordings";
+import { previewRename, renameWithLinks, undoRename } from "./rename";
+import { renameProperty } from "./rename-property";
+import { readDocument, saveDocument } from "./standalone";
+import { listIssues } from "./tasks/service";
+import { migrateTaskStorage } from "./tasks/storage";
+import { undoEdits } from "./undo-edits";
+import { trashUnusedImages } from "./unused-images";
+import { renameTag } from "./vault-tags";
+
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+let dir: string;
+let root: string;
+let db: string;
+beforeEach(() => {
+  dir = fs.realpathSync(
+    fs.mkdtempSync(path.join(os.tmpdir(), "copper-locks-")),
+  );
+  root = path.join(dir, "vault");
+  db = path.join(dir, "index.db");
+  fs.mkdirSync(root);
+});
+afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+function put(name: string, contents: string | Buffer = "text\n") {
+  const file = path.join(root, name);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, contents);
+}
+const read = (name: string) => fs.readFileSync(path.join(root, name), "utf8");
+const has = (name: string) => fs.existsSync(path.join(root, name));
+/** Every file of the Vault with its bytes, to prove that nothing changed. */
+const everything = () =>
+  Object.fromEntries(
+    (fs.readdirSync(root, { recursive: true }) as string[])
+      .filter((name) => fs.statSync(path.join(root, name)).isFile())
+      .sort()
+      .map((name) => [name, fs.readFileSync(path.join(root, name), "base64")]),
+  );
+const LOCKED = expect.objectContaining({ code: "locked" });
+const trash = async (absolute: string) => {
+  fs.rmSync(absolute, { recursive: true });
+};
+
+describe("the list of locks", () => {
+  it("adds and removes a lock, and leaves no empty file behind", () => {
+    put("a.md");
+    expect(setLock(root, "a.md", true)).toEqual(["a.md"]);
+    expect(setLock(root, "a.md", true)).toEqual(["a.md"]);
+    expect(JSON.parse(read(LOCKS_FILE))).toEqual({ locked: ["a.md"] });
+    expect(() => saveFile(root, "a.md", "new")).toThrow(
+      "“a.md” is locked. Unlock it first.",
+    );
+    expect(setLock(root, "a.md", false)).toEqual([]);
+    expect(has(LOCKS_FILE)).toBe(false);
+    saveFile(root, "a.md", "new");
+    expect(read("a.md")).toBe("new");
+  });
+
+  it("refuses the Vault, Copper's own data, hidden and missing files", () => {
+    put(".copper/tasks/issues/A-1.md");
+    put(".hidden/a.md");
+    for (const wrong of [
+      "",
+      "a/..",
+      ".copper",
+      ".copper/tasks",
+      ".hidden/a.md",
+      "gone.md",
+      "../vault",
+    ])
+      expect(() => setLock(root, wrong, true), wrong).toThrow();
+    expect(has(LOCKS_FILE)).toBe(false);
+  });
+
+  it.runIf(process.platform !== "win32")(
+    "does not lock a folder that holds Copper's data behind a link",
+    () => {
+      fs.mkdirSync(path.join(root, "Data/copper"), { recursive: true });
+      fs.symlinkSync(
+        path.join(root, "Data/copper"),
+        path.join(root, ".copper"),
+      );
+      expect(() => setLock(root, "Data", true)).toThrow(/own data/);
+    },
+  );
+
+  it("keeps Copper's own data open, also when the list names it", () => {
+    put(LOCKS_FILE, JSON.stringify({ locked: [".copper", "", "a.md"] }));
+    expect(readLocks(root)).toEqual(["a.md"]);
+    createFile(root, ".copper/journal/x.md", "x");
+    expect(has(".copper/journal/x.md")).toBe(true);
+  });
+
+  it.each(["{", "[]", '{"locked":"a.md"}', '{"locked":[1]}'])(
+    "stops every change while the list is damaged: %s",
+    (source) => {
+      put("a.md");
+      put(LOCKS_FILE, source);
+      expect(() => saveFile(root, "a.md", "new")).toThrow(/damaged/);
+      expect(() => setLock(root, "a.md", true)).toThrow(/damaged/);
+      expect(isLocked(root, "a.md")).toBe(true);
+      expect(read(LOCKS_FILE)).toBe(source);
+      expect(read("a.md")).toBe("text\n");
+    },
+  );
+});
+
+describe("other names of a locked item", () => {
+  it("knows other letter case, other Unicode forms and paths with ..", () => {
+    put("Café/Plan.md");
+    setLock(root, "Café/Plan.md", true);
+    for (const name of [
+      "Café/plan.MD",
+      "cafe\u0301/Plan.md",
+      "Other/../Café/Plan.md",
+      "Café//./Plan.md",
+      "Café\\Plan.md",
+    ])
+      expect(isLocked(root, name), name).toBe(true);
+    expect(isLocked(root, "Café/Plan.md.md")).toBe(false);
+    expect(isLocked(root, "Café/Planning.md")).toBe(false);
+    expect(setLock(root, "cafe\u0301/PLAN.md", false)).toEqual([]);
+  });
+
+  it.runIf(process.platform !== "win32")(
+    "follows links to a locked folder, and a lock on a link",
+    async () => {
+      put("Real/a.md");
+      put("Free/b.md");
+      fs.symlinkSync(path.join(root, "Real"), path.join(root, "Link"));
+      fs.symlinkSync(path.join(root, "Real/a.md"), path.join(root, "one.md"));
+      fs.symlinkSync(path.join(root, "Free"), path.join(root, "Door"));
+      setLock(root, "Real", true);
+      setLock(root, "Door", true);
+      const before = everything();
+      expect(() => saveFile(root, "Link/a.md", "x")).toThrow(LOCKED);
+      expect(() => saveFile(root, "one.md", "x")).toThrow(LOCKED);
+      expect(() => createFile(root, "Link/new/c.md", "x")).toThrow(LOCKED);
+      expect(() => renamePath(root, "Link", "Other")).toThrow(LOCKED);
+      await expect(trashPath(root, "Link", trash)).rejects.toEqual(LOCKED);
+      expect(() => saveFile(root, "Free/b.md", "x")).toThrow(LOCKED);
+      expect(everything()).toEqual(before);
+      expect(setLock(root, "Free", false)).toEqual(["Real"]);
+      saveFile(root, "Free/b.md", "x");
+    },
+  );
+
+  it.runIf(process.platform !== "win32")(
+    "knows a file by its number on the disk",
+    () => {
+      put("a.md");
+      fs.linkSync(path.join(root, "a.md"), path.join(root, "twin.md"));
+      setLock(root, "a.md", true);
+      expect(() => saveFile(root, "twin.md", "x")).toThrow(LOCKED);
+    },
+  );
+
+  it("obeys the locks of a Vault around this one", () => {
+    put("Inner/.copper/keep");
+    put("Inner/a.md");
+    setLock(root, "Inner", true);
+    expect(() => saveFile(path.join(root, "Inner"), "a.md", "x")).toThrow(
+      LOCKED,
+    );
+  });
+});
+
+describe("a locked file", () => {
+  beforeEach(() => {
+    put(
+      "L/a.md",
+      "---\nstatus: open\ntags: [old]\n---\n- [ ] call\nSee [[b]] Beta\n",
+    );
+    put("L/p.png", PNG);
+    put("L/x.pdf", "%PDF-1.4\n%%EOF");
+    put("Beta.md", "x\n");
+    setLock(root, "L", true);
+  });
+
+  it("stays as it is whatever tries to write, move or delete it", async () => {
+    const before = everything();
+    const note = path.join(root, "L/a.md");
+    const outside = path.join(dir, "new.pdf");
+    fs.writeFileSync(outside, "%PDF-1.4\n%%EOF");
+    const recording = Buffer.concat([
+      Buffer.from([0x1a, 0x45, 0xdf, 0xa3]),
+      Buffer.alloc(20),
+    ]).toString("base64");
+    const { hash } = readFile(root, "L/a.md")[1];
+    const document = readDocument(note);
+    const place = { path: "L/a.md", line: 5, raw: "- [ ] call" };
+    const tries: Record<string, () => unknown> = {
+      atomicWrite: () => atomicWrite(note, "x"),
+      saveFile: () => saveFile(root, "L/a.md", "x"),
+      convertToUtf8: () => convertToUtf8(root, "L/a.md", "windows-1252", hash),
+      createFile: () => createFile(root, "L/new.md", "x"),
+      createFolder: () => createFolder(root, "L/New"),
+      duplicateFile: () => duplicateFile(root, "L/a.md"),
+      moveOut: () => renamePath(root, "L/a.md", "a.md"),
+      moveIn: () => renamePath(root, "Beta.md", "L/b.md"),
+      renameFolder: () => renamePath(root, "L", "M"),
+      archiveFile: () => archiveFile(root, "L/a.md"),
+      trashPath: () => trashPath(root, "L/a.md", trash),
+      vaultTrash: () => moveToVaultTrash(root, note),
+      updateProperties: () =>
+        updateProperties(root, "L/a.md", { status: "done" }),
+      changeNoteTodo: () => changeNoteTodo(root, place, { done: true }),
+      importAttachment: () => importAttachment(root, "L/files", outside),
+      savePastedImage: () =>
+        savePastedImage(root, "L/files", "x.png", PNG.toString("base64")),
+      startRecording: () => startRecording("v", root, "L", "R", recording),
+      importPdf: () => importPdf(root, "L", outside, "2026-12-27"),
+      companionNote: () => createCompanionNote(root, "L/x.pdf", "2026-12-27"),
+      saveWebClip: () =>
+        saveWebClip(root, {
+          title: "Page",
+          folder: "L",
+          attachmentFolder: "attachments",
+          contents: "x",
+          pictures: [],
+        }),
+      saveDocument: () => saveDocument(note, document.hash, "x"),
+    };
+    for (const [name, run] of Object.entries(tries))
+      await expect((async () => run())(), name).rejects.toEqual(LOCKED);
+    expect(everything()).toEqual(before);
+    // It can still be read.
+    expect(readFile(root, "L/a.md")[0]).toContain("call");
+  });
+
+  it("does not get a note back from Archive", () => {
+    put("Archive/L/old.md");
+    expect(() => restoreFile(root, "Archive/L/old.md")).toThrow(LOCKED);
+    expect(has("Archive/L/old.md")).toBe(true);
+  });
+
+  it("leaves no issue behind when its to-do can't change", () => {
+    indexVault(db, root);
+    expect(() =>
+      todoToIssue(root, db, { path: "L/a.md", line: 5, raw: "- [ ] call" }),
+    ).toThrow(LOCKED);
+    expect(listIssues(db)).toEqual([]);
+  });
+
+  it("is named by a change of many notes", async () => {
+    put("c.md", "---\nstatus: open\ntags: [old]\n---\nBeta\n");
+    put("z.png", PNG);
+    indexVault(db, root);
+    const before = read("L/a.md");
+    expect(renameTag(root, db, "old", "new")).toMatchObject({
+      changed: ["c.md"],
+      failed: [],
+      locked: ["L/a.md"],
+    });
+    const renamed = renameProperty(root, db, "status", "state");
+    expect(renamed).toMatchObject({
+      changed: ["c.md"],
+      failed: [],
+      locked: ["L/a.md"],
+    });
+    setLock(root, "c.md", true);
+    expect(undoEdits(root, renamed.undo ?? "")).toEqual({
+      changed: [],
+      failed: [],
+      locked: ["c.md"],
+    });
+    expect(linkMentions(root, db, "Beta.md", ["L/a.md"])).toEqual({
+      linked: [],
+      failed: 0,
+      locked: ["L/a.md"],
+    });
+    expect(await trashUnusedImages(root, ["L/p.png", "z.png"], trash)).toEqual({
+      trashed: ["z.png"],
+      kept: [],
+      locked: ["L/p.png"],
+    });
+    expect(read("L/a.md")).toBe(before);
+  });
+});
+
+describe("a rename beside a locked note", () => {
+  beforeEach(() => {
+    put("locked.md", "See [[b]]\n");
+    put("open.md", "See [[b]]\n");
+    put(
+      "board.canvas",
+      JSON.stringify({
+        nodes: [
+          {
+            id: "1",
+            type: "file",
+            file: "b.md",
+            x: 0,
+            y: 0,
+            width: 9,
+            height: 9,
+          },
+        ],
+        edges: [],
+      }),
+    );
+    put("b.md");
+    setLock(root, "locked.md", true);
+    setLock(root, "board.canvas", true);
+    indexVault(db, root);
+  });
+
+  it("leaves the locked note and names it in the review and the result", () => {
+    const review = previewRename(root, db, "b.md", "c.md");
+    expect(review.updated).toEqual(["open.md"]);
+    expect(review.locked.sort()).toEqual(["board.canvas", "locked.md"]);
+    const board = read("board.canvas");
+    const result = renameWithLinks(root, db, "b.md", "c.md", review.review);
+    expect(result).toMatchObject({ updated: ["open.md"], failed: 0 });
+    expect(result.locked.sort()).toEqual(["board.canvas", "locked.md"]);
+    expect(read("locked.md")).toBe("See [[b]]\n");
+    expect(read("board.canvas")).toBe(board);
+    expect(read("open.md")).toBe("See [[c]]\n");
+    // A lock that comes after the rename also holds against its undo.
+    setLock(root, "c.md", true);
+    expect(() =>
+      undoRename(root, db, "c.md", "b.md", result.undo ?? ""),
+    ).toThrow(LOCKED);
+    setLock(root, "c.md", false);
+    setLock(root, "open.md", true);
+    expect(
+      undoRename(root, db, "c.md", "b.md", result.undo ?? ""),
+    ).toMatchObject({ path: "b.md", updated: [], locked: ["open.md"] });
+  });
+
+  it("asks for a new review when a note was locked meanwhile", () => {
+    const { review } = previewRename(root, db, "b.md", "c.md");
+    setLock(root, "open.md", true);
+    expect(() => renameWithLinks(root, db, "b.md", "c.md", review)).toThrow(
+      /Review/,
+    );
+    expect(has("b.md")).toBe(true);
+  });
+
+  it("refuses at the review when the item itself is locked", () => {
+    expect(() => previewRename(root, db, "locked.md", "c.md")).toThrow(LOCKED);
+  });
+});
+
+describe("a folder with a locked note inside", () => {
+  it("can't be moved, renamed or deleted, and names the note", async () => {
+    put("Work/Deep/a.md");
+    put("Work/b.md");
+    setLock(root, "Work/Deep/a.md", true);
+    const message = /“Work” holds “Work\/Deep\/a.md”, which is locked/;
+    expect(() => renamePath(root, "Work", "Job")).toThrow(message);
+    await expect(trashPath(root, "Work", trash)).rejects.toThrow(message);
+    expect(() => moveToVaultTrash(root, path.join(root, "Work"))).toThrow(
+      message,
+    );
+    // The rest of the folder is free.
+    renamePath(root, "Work/b.md", "Work/c.md");
+    createFile(root, "Work/Deep/new.md", "x");
+    expect(() => assertMovable(path.join(root, "Work/Deep"))).toThrow(LOCKED);
+    expect(() => assertUnlocked(path.join(root, "Work/Deep"))).not.toThrow();
+  });
+
+  it("is free again when the locked note is gone", () => {
+    put("Work/a.md");
+    setLock(root, "Work/a.md", true);
+    fs.rmSync(path.join(root, "Work/a.md"));
+    expect(renamePath(root, "Work", "Job")).toBe("Job");
+  });
+});
+
+it("opens a Vault with a locked task file from an older version", () => {
+  const issue = "---\ntype: issue\nid: A-1\nstatus: todo\n---\n# One\n";
+  put("Tasks/Issues/A-1.md", issue);
+  put("Tasks/Issues/A-2.md", issue.replace("A-1", "A-2"));
+  put("note.md", "[x](Tasks/Issues/A-2.md)\n");
+  setLock(root, "Tasks/Issues/A-1.md", true);
+  setLock(root, "note.md", true);
+  expect(migrateTaskStorage(root).map(({ from }) => from)).toEqual([
+    "Tasks/Issues/A-2.md",
+  ]);
+  expect(read("Tasks/Issues/A-1.md")).toBe(issue);
+  expect(read("note.md")).toBe("[x](Tasks/Issues/A-2.md)\n");
+});
+
+describe("Git", () => {
+  const push = (at: string, change: () => void) => {
+    change();
+    gitSetup(at, ["add", "-A"]);
+    gitSetup(at, ["commit", "-m", "x"]);
+    gitSetup(at, ["push"]);
+  };
+
+  it("does not bring in a change of a locked note", async () => {
+    const { local, remote } = makeLinkedClones();
+    try {
+      setLock(local, "README.md", true);
+      push(remote, () => {
+        fs.writeFileSync(path.join(remote, "README.md"), "theirs\n");
+      });
+      expect(await publishGitVault(local)).toMatchObject({
+        kind: "error",
+        reason: "locked",
+        changedPaths: ["README.md"],
+      });
+      const now = () => fs.readFileSync(path.join(local, "README.md"), "utf8");
+      expect(now()).toBe("# Vault\n");
+      setLock(local, "README.md", false);
+      expect((await publishGitVault(local)).kind).not.toBe("error");
+      expect(now()).toBe("theirs\n");
+    } finally {
+      fs.rmSync(path.dirname(local), { recursive: true, force: true });
+    }
+  });
+
+  it("takes a merge back that follows a note into a locked folder", async () => {
+    const { local, remote } = makeLinkedClones();
+    try {
+      const long = Array.from({ length: 30 }, (_, n) => `Line ${n}`).join("\n");
+      push(remote, () =>
+        fs.writeFileSync(path.join(remote, "a.md"), `${long}\n`),
+      );
+      gitSetup(local, ["pull"]);
+      push(remote, () =>
+        fs.writeFileSync(path.join(remote, "a.md"), `${long}\nMore\n`),
+      );
+      fs.mkdirSync(path.join(local, "L"));
+      fs.renameSync(path.join(local, "a.md"), path.join(local, "L/a.md"));
+      setLock(local, "L", true);
+      expect(await publishGitVault(local)).toMatchObject({
+        kind: "error",
+        reason: "locked",
+        changedPaths: ["L/a.md"],
+      });
+      expect(fs.readFileSync(path.join(local, "L/a.md"), "utf8")).toBe(
+        `${long}\n`,
+      );
+      expect(fs.existsSync(path.join(local, ".git/MERGE_HEAD"))).toBe(false);
+    } finally {
+      fs.rmSync(path.dirname(local), { recursive: true, force: true });
+    }
+  });
+});
+
+it("gives cards the first picture and enough text", () => {
+  put("a.png", PNG);
+  put("with.md", `![](a.png)\n${"word ".repeat(100)}`);
+  put("without.md", "x");
+  indexVault(db, root);
+  const [one, two] = ["with.md", "without.md"].map((name) =>
+    noteRecords(db).find(({ path }) => path === name),
+  );
+  expect(one).toMatchObject({ image: "a.png" });
+  expect(one?.snippet).toHaveLength(320);
+  expect(two).not.toHaveProperty("image");
+});

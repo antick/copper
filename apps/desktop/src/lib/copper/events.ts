@@ -11,6 +11,7 @@ import {
   isJournalStorageDirectory,
   isJournalStorageFile,
 } from "../../../shared/journal";
+import { LOCKS_FILE } from "../../../shared/locks";
 
 const dirtyDocuments = new Set<string>();
 const recentCopperSaves = new Map<string, number>();
@@ -140,6 +141,13 @@ async function indexEvents(vaultId: string, events: FileSystemEvent[]) {
 function reloadDocument(vaultId: string, event: FileSystemEvent) {
   if (event.type === "renamed") return;
   const { path } = event;
+  if (path === LOCKS_FILE) {
+    // Another window, another program or Git changed the locks.
+    void queryClient.invalidateQueries({
+      queryKey: ["vault", vaultId, "locks"],
+    });
+    return;
+  }
   if (event.type === "removed") {
     queryClient.removeQueries({ queryKey: fileKeys.detail(vaultId, path) });
     return;

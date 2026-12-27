@@ -29,7 +29,11 @@ import {
   type FileTreeNode,
 } from "@/features/file-tree/types";
 import { changeNote } from "@/features/library/change-note";
+import { LockBar } from "@/features/locks/lock-bar";
+import { useLock } from "@/features/locks/locks";
 import { useNoteList } from "@/features/search/queries";
+import { newNoteText } from "@/features/templates/folder-template";
+import { TemplateCanceled } from "@/features/templates/template-questions";
 import { vaultKeys } from "@/features/vault/queries";
 import { requestApp } from "@/lib/app-requests";
 import { copper } from "@/lib/copper";
@@ -98,7 +102,10 @@ export function CombinedPane({
         </fieldset>
       ) : null}
       {combined && !list && data ? (
-        <CombinedPage {...props} contents={data[0]} />
+        <>
+          <LockBar vaultId={props.vaultId} path={props.path} what="note" />
+          <CombinedPage {...props} contents={data[0]} />
+        </>
       ) : (
         editor
       )}
@@ -128,6 +135,7 @@ function CombinedPage({
   onOpen,
 }: CombinedProps & { contents: string }) {
   const queryClient = useQueryClient();
+  const locked = useLock(vaultId, path) !== undefined;
   const tree = useVaultTree(vaultId);
   const notes = useNoteList(vaultId, "all", "");
   const page = useRef<HTMLDivElement>(null);
@@ -197,7 +205,7 @@ function CombinedPage({
     change: (contents: string) => string,
     follow?: Pick<NotePart, "label">,
   ) {
-    if (busy) return;
+    if (busy || locked) return;
     setBusy(true);
     try {
       moved.current = follow?.label;
@@ -244,10 +252,12 @@ function CombinedPage({
     const whole = names.length > 1 || !folder || part.relative;
     const created = `${whole ? "" : `${folder}/`}${place}.md`;
     try {
-      await copper.files.createFile(vaultId, created, "");
+      const text = await newNoteText(vaultId, created);
+      await copper.files.createFile(vaultId, created, text);
       await indexSavedFile(vaultId, created);
       await queryClient.invalidateQueries({ queryKey: ["vault", vaultId] });
     } catch (cause) {
+      if (cause instanceof TemplateCanceled) return;
       showNotice({ text: `Couldn’t create the note: ${messageOf(cause)}` });
       return;
     }
@@ -312,7 +322,7 @@ function CombinedPage({
                 type="button"
                 data-part={part.at}
                 data-plan={part.reason === "plan" || undefined}
-                draggable
+                draggable={!locked}
                 style={{ paddingLeft: 8 + part.depth * 14 }}
                 title="Drag it, or hold Alt and press an arrow key"
                 onDragStart={(event) => {
@@ -362,6 +372,7 @@ function CombinedPage({
           <input
             aria-label="Add a note or a plan"
             placeholder="Add a note or a plan"
+            disabled={locked}
             list="copper-combined-names"
             value={name}
             onChange={(event) => setName(event.target.value)}
@@ -415,7 +426,7 @@ function CombinedPage({
               <PartTools
                 part={part}
                 parts={parts}
-                busy={busy}
+                busy={busy || locked}
                 onMove={(by) => move(part, by)}
                 onIndent={(by) => indent(part, by)}
                 onOpen={() => part.path && onOpen(part.path)}
@@ -443,7 +454,7 @@ function CombinedPage({
                   <button
                     type="button"
                     className="copper-text-button"
-                    disabled={busy}
+                    disabled={busy || locked}
                     onClick={() => void create(part)}
                   >
                     Create the note

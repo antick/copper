@@ -10,6 +10,7 @@ import { type TagNode, tagTree } from "@/features/tags/tag-tree";
 import { copper } from "@/lib/copper";
 import { flushOpenDocuments } from "@/lib/copper/events";
 import { messageOf } from "@/lib/message-of";
+import { leftLocked } from "../../../shared/locks";
 import type { TagRename } from "../../../shared/tags";
 import "./tags.css";
 
@@ -51,7 +52,7 @@ export function TagSection({ vaultId }: { vaultId?: string }) {
         result.failed.length
           ? ` ${notes(result.failed.length)} could not be changed.`
           : ""
-      }`,
+      }${result.locked?.length ? ` ${leftLocked(result.locked)}` : ""}`,
       ...(undo
         ? {
             action: {

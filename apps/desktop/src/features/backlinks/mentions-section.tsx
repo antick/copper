@@ -5,6 +5,7 @@ import { fileKeys } from "@/features/editor/file-keys";
 import { vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 import { flushOpenDocuments } from "@/lib/copper/events";
+import { leftLocked } from "../../../shared/locks";
 
 /** Notes that name the open note without linking to it. */
 export function MentionsSection({
@@ -37,11 +38,11 @@ export function MentionsSection({
     setLinking(true);
     try {
       await flushOpenDocuments(vaultId);
-      const { linked, failed } = await copper.backlinks.linkMentions(
-        vaultId,
-        path,
-        sources,
-      );
+      const {
+        linked,
+        failed,
+        locked = [],
+      } = await copper.backlinks.linkMentions(vaultId, path, sources);
       await Promise.all([
         ...linked.map((source) =>
           queryClient.invalidateQueries({
@@ -63,7 +64,7 @@ export function MentionsSection({
       const count = (notes: number) =>
         `${notes} ${notes === 1 ? "note" : "notes"}`;
       showNotice({
-        text: `Linked in ${count(linked.length)}.${failed ? ` Couldn’t change ${count(failed)}.` : ""}`,
+        text: `Linked in ${count(linked.length)}.${failed ? ` Couldn’t change ${count(failed)}.` : ""}${locked.length ? ` ${leftLocked(locked)}` : ""}`,
       });
     } catch (cause) {
       showNotice({

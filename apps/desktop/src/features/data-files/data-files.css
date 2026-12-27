@@ -246,3 +246,91 @@ span.copper-data-key {
 .copper-data-row .copper-text-button:focus-visible {
   opacity: 1;
 }
+.copper-csv {
+  position: relative;
+}
+.copper-csv tr[data-marked] {
+  background: var(--pill-orange-bg);
+}
+.copper-csv tr[data-marked] .copper-csv-cell {
+  color: var(--pill-orange-fg);
+  text-decoration: line-through;
+}
+.copper-csv-cell[data-marked] {
+  background: var(--pill-orange-bg);
+  color: var(--pill-orange-fg);
+}
+.copper-csv-clean {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin: 0 14px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  outline: 0;
+  background: var(--elevated-bg);
+  padding: 6px 8px 6px 12px;
+  font-size: 12.5px;
+}
+.copper-csv-clean:focus-visible {
+  border-color: var(--accent);
+}
+.copper-csv-clean fieldset {
+  display: flex;
+  overflow: auto;
+  max-height: 84px;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+.copper-csv-clean legend {
+  float: left;
+  color: var(--text-secondary);
+}
+.copper-csv-clean label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.copper-csv-clean p {
+  flex: 1 1 200px;
+  margin: 0;
+}
+.copper-csv-clean footer,
+.copper-csv-split {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.copper-csv-split {
+  flex: 1 0 100%;
+}
+.copper-csv-split > input {
+  width: 110px;
+  height: 28px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background: var(--editor-bg);
+  padding: 0 8px;
+  color: var(--text-primary);
+  font: inherit;
+}
+.copper-csv-split select {
+  width: auto;
+  max-width: 200px;
+  height: 28px;
+  min-height: 0;
+  padding-block: 0;
+  font-size: 12px;
+}
+@media (forced-colors: active) {
+  .copper-csv :is(tr, .copper-csv-cell)[data-marked] {
+    outline: 1px dashed Highlight;
+    outline-offset: -2px;
+  }
+}

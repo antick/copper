@@ -16,6 +16,7 @@ export type GitFailReason =
   | "auth"
   | "timeout"
   | "io"
+  | "locked"
   | "combine_failed";
 
 export type GitStatus =

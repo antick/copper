@@ -3,6 +3,7 @@ import path from "node:path";
 import { LEGACY_TASK_DIRECTORIES } from "../../../shared/task-paths";
 import { MAX_SUPPORTED_FILE_SIZE } from "../constants";
 import { CopperError } from "../errors";
+import { isLocked } from "../locks";
 import { parseFrontmatter } from "../markdown/frontmatter";
 import { resolveInVault } from "../path";
 import type { TaskPathMove } from "./storage-links";
@@ -54,6 +55,8 @@ export function planTaskMoves(root: string) {
   for (const directory of LEGACY_TASK_DIRECTORIES)
     for (const entry of files(root, directory.from)) {
       const from = `${directory.from}/${entry.name}`;
+      // The Vault still opens. The file moves once it is unlocked.
+      if (isLocked(root, from)) continue;
       const identity = taskIdentity(resolveInVault(root, from), directory.kind);
       if (!identity) continue;
       if (plannedIdentities.has(identity))

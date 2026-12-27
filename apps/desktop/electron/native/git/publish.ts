@@ -1,3 +1,4 @@
+import { isLocked } from "../locks";
 import {
   GIT_COPPER_TEMP_EXCLUDES,
   GIT_FORCE_FLAGS,
@@ -98,6 +99,22 @@ export async function publishGitVault(
 
     const mergeTarget = await resolveMergeTarget(root, branch, runner);
     if (mergeTarget) {
+      // What the remote changed since both had the same notes.
+      const incoming = lockedOf(
+        root,
+        await nameOnly(
+          root,
+          [
+            "diff",
+            "--name-only",
+            "-z",
+            "--no-renames",
+            `HEAD...${mergeTarget}`,
+          ],
+          runner,
+        ),
+      );
+      if (incoming.length) return errorResult("locked", incoming);
       const merged = await runner(
         root,
         ["merge", "--no-commit", "--no-edit", mergeTarget],
@@ -109,6 +126,21 @@ export async function publishGitVault(
           await runner(root, ["merge", "--abort"], { allowFailure: true });
         }
         return mapRunError(merged.stderr, merged.code);
+      }
+      if (startedMerge) {
+        // A change can also follow a file that was moved here.
+        const touched = lockedOf(
+          root,
+          await nameOnly(
+            root,
+            ["diff", "--name-only", "-z", "--no-renames", "HEAD"],
+            runner,
+          ),
+        );
+        if (touched.length) {
+          await runner(root, ["merge", "--abort"], { allowFailure: true });
+          return errorResult("locked", touched);
+        }
       }
       if (merged.code === 1 || (await hasUnmerged(root, runner))) {
         siblingPaths = await applyKeepBoth(root, host, runner);
@@ -176,6 +208,9 @@ export async function publishGitVault(
     throw error;
   }
 }
+
+const lockedOf = (root: string, paths: string[]) =>
+  paths.filter((path) => isLocked(root, path));
 
 function errorResult(
   reason: GitFailReason,

@@ -11,6 +11,7 @@ import {
 import { atomicWrite } from "../atomic-write";
 import { MAX_SUPPORTED_FILE_SIZE, SKIP_DIR_NAMES } from "../constants";
 import { CopperError } from "../errors";
+import { isLocked } from "../locks";
 import { resolveInVault } from "../path";
 import { rewriteTaskLinks, type TaskPathMove } from "./storage-links";
 import { planTaskMoves } from "./storage-plan";
@@ -46,7 +47,9 @@ export function migrateTaskStorage(root: string): TaskPathMove[] {
       const source = bytes.toString("utf8");
       if (!Buffer.from(source).equals(bytes)) continue;
       const to = moved.get(relative) ?? relative;
-      const next = rewriteTaskLinks(source, relative, to, moves);
+      const next = isLocked(root, relative)
+        ? source
+        : rewriteTaskLinks(source, relative, to, moves);
       if (source !== next || moved.has(relative))
         originals.set(relative, bytes);
       if (source !== next) rewrites.set(to, next);

@@ -13,6 +13,7 @@ import {
 import { validateNoteFolder } from "../../../src/lib/copper/attachment-folder";
 import { CopperError } from "../errors";
 import { safeStem, savePastedImage } from "../files/attachments";
+import { assertUnlocked, isLocked } from "../locks";
 import { resolveInVault, toPosix } from "../path";
 import { download, type PageOptions } from "../web-fetch";
 
@@ -63,6 +64,8 @@ export async function saveWebClip(
   const validation = validateNoteFolder(clip.folder);
   if (!validation.valid) throw CopperError.invalid(validation.message);
   const { folder } = validation;
+  // Before the pictures, so that a locked folder needs no download.
+  assertUnlocked(resolveInVault(root, `${folder}/note.md`));
   const wanted = clip.pictures.slice(0, MAX_CLIP_PICTURES);
   const pictures = await downloadPictures(
     wanted.map((picture) => picture.url),
@@ -103,17 +106,19 @@ export async function saveWebClip(
         path.join(folder, `${stem}${n === 1 ? "" : `-${n}`}.md`),
       );
       try {
-        fs.writeFileSync(resolveInVault(root, notePath), contents, {
-          flag: "wx",
-        });
+        const absolute = resolveInVault(root, notePath);
+        assertUnlocked(absolute);
+        fs.writeFileSync(absolute, contents, { flag: "wx" });
         return { path: notePath, missed };
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
       }
     }
   } catch (error) {
+    // A picture that was there before can be in a locked folder.
     for (const file of written)
-      fs.rmSync(resolveInVault(root, file), { force: true });
+      if (!isLocked(root, file))
+        fs.rmSync(resolveInVault(root, file), { force: true });
     throw error;
   }
 }

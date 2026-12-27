@@ -6,6 +6,7 @@ import {
 import { CopperError } from "./errors";
 import { readFile, saveFile } from "./files/service";
 import { openIndex } from "./index/db";
+import { isLockError } from "./locks";
 import { parseFrontmatter } from "./markdown/frontmatter";
 import { keepUndo, type NoteEdit } from "./undo-edits";
 import { visibleFolders, visibleNotes } from "./visible-notes";
@@ -78,7 +79,12 @@ export function renameProperty(
   } finally {
     db.close();
   }
-  const result: PropertyRename = { changed: [], taken: [], failed: [] };
+  const result: PropertyRename = {
+    changed: [],
+    taken: [],
+    failed: [],
+    locked: [],
+  };
   const edits: NoteEdit[] = [];
   for (const path of paths) {
     try {
@@ -92,8 +98,8 @@ export function renameProperty(
       const { hash } = saveFile(root, path, next, revision.hash);
       edits.push({ path, contents, hash });
       result.changed.push(path);
-    } catch {
-      result.failed.push(path);
+    } catch (error) {
+      (isLockError(error) ? result.locked : result.failed).push(path);
     }
   }
   const undo = keepUndo(root, edits);

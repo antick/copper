@@ -21,6 +21,7 @@ plans distinguishable from implementation evidence.
 ## Architecture and release docs
 
 - [docs/library.md](../docs/library.md)
+- [docs/files.md](../docs/files.md)
 - [docs/writing.md](../docs/writing.md)
 - [docs/assistant.md](../docs/assistant.md)
 - [docs/calendar.md](../docs/calendar.md)
@@ -328,6 +329,12 @@ plans distinguishable from implementation evidence.
 - [Calendar and reminder tests](../apps/desktop/electron/native/calendar.test.ts)
 - [Reminders](../apps/desktop/shared/reminders.ts)
 - [Calendar workspace](../apps/desktop/src/features/calendar/calendar-workspace.tsx)
+- [Lock checks](../apps/desktop/electron/native/locks.ts) and [tests](../apps/desktop/electron/native/locks.test.ts)
+- [Lock controls](../apps/desktop/src/features/locks/lock-bar.tsx)
+- [Folder templates](../apps/desktop/src/lib/copper/folder-templates.ts) and [tests](../apps/desktop/src/lib/copper/folder-templates.test.ts)
+- [Cards](../apps/desktop/src/features/note-views/note-cards.tsx) and [tests](../apps/desktop/src/features/note-views/note-cards.test.tsx)
+- [Column summary](../apps/desktop/shared/csv-summary.ts), [clean up](../apps/desktop/shared/csv-clean.ts) and [tests](../apps/desktop/src/features/data-files/csv-clean.test.ts)
+- [Folder tool tests](../apps/desktop/src/components/shell/folder-tools-workflow.test.tsx)
 - [Today sections](../apps/desktop/src/features/calendar/today-sections.tsx) and [tests](../apps/desktop/src/features/calendar/today-sections.test.tsx)
 - [Habit rules](../apps/desktop/shared/habits.ts), [section on Today](../apps/desktop/src/features/habits/habits-section.tsx) and [file tests](../apps/desktop/electron/native/habits.test.ts)
 - [Review schedule](../apps/desktop/shared/note-review.ts), [review page](../apps/desktop/src/features/review/review-pane.tsx) and [file tests](../apps/desktop/electron/native/review.test.ts)

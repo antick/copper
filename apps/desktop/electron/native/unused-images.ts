@@ -5,6 +5,7 @@ import MarkdownIt from "markdown-it";
 import type { UnusedImage } from "../../shared/unused-image";
 import { SKIP_DIR_NAMES } from "./constants";
 import { trashPath } from "./files/service";
+import { isLocked } from "./locks";
 import { toPosix } from "./path";
 
 const IMAGE = /\.(?:png|jpe?g|gif|webp|avif|bmp|svg)$/i;
@@ -126,17 +127,22 @@ export async function trashUnusedImages(
   root: string,
   chosen: readonly string[],
   trash: (absolute: string) => Promise<void>,
-): Promise<{ trashed: string[]; kept: string[] }> {
+): Promise<{ trashed: string[]; kept: string[]; locked: string[] }> {
   const unused = new Set(unusedImages(root).map((image) => image.path));
   const trashed: string[] = [];
   const kept: string[] = [];
+  const locked: string[] = [];
   for (const image of chosen) {
     if (!unused.has(image)) {
       kept.push(image);
       continue;
     }
+    if (isLocked(root, image)) {
+      locked.push(image);
+      continue;
+    }
     await trashPath(root, image, trash);
     trashed.push(image);
   }
-  return { trashed, kept };
+  return { trashed, kept, locked };
 }

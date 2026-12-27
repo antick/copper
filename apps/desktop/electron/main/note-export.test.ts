@@ -44,6 +44,7 @@ vi.mock("electron", () => ({
 }));
 
 import { validateInvocation } from "../../src/lib/copper/command-contract";
+import { setLock } from "../native/locks";
 import {
   allowedExportRequest,
   EXPORT_WINDOW_OPTIONS,
@@ -174,4 +175,17 @@ it("renders every PDF export in one shared session and clears it afterwards", as
   const callback = vi.fn();
   filter({ url: loaded }, callback);
   expect(callback).toHaveBeenCalledWith({ cancel: true });
+});
+
+it("does not write an export over a locked file", async () => {
+  fs.writeFileSync(path.join(folder, "kept.html"), "mine");
+  setLock(folder, "kept.html", true);
+  electron.showSaveDialog.mockResolvedValue({
+    canceled: false,
+    filePath: path.join(folder, "kept.html"),
+  });
+  await expect(
+    exportNote({} as never, { format: "html", name: "n", html: "x" }),
+  ).rejects.toThrow(/“kept.html” is locked/);
+  expect(fs.readFileSync(path.join(folder, "kept.html"), "utf8")).toBe("mine");
 });

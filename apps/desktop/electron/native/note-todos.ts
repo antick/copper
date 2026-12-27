@@ -14,7 +14,9 @@ import { CopperError } from "./errors";
 import type { DiskRevision } from "./files/revision";
 import { readFile, saveFile } from "./files/service";
 import { openIndex } from "./index/db";
+import { assertUnlocked } from "./locks";
 import { linkableNotes } from "./note-links";
+import { resolveInVault } from "./path";
 import { createIssue } from "./tasks/service";
 import type { TaskIssue } from "./tasks/types";
 import { visibleFolders, visibleNotes } from "./visible-notes";
@@ -92,6 +94,7 @@ export function todoToIssue(
   issueIdPrefix?: string,
 ): { issue: TaskIssue; note: [string, DiskRevision] } {
   const todo = parseTodo(place.raw, place.line);
+  assertUnlocked(resolveInVault(root, place.path));
   // Find the line first, so a to-do that is gone never leaves an issue.
   editLine(root, place, () => {});
   if (!todo) throw CopperError.invalid("This line is not a to-do");

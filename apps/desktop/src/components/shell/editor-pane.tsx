@@ -53,6 +53,7 @@ import { placeItems } from "@/features/file-tree/file-place-items";
 import type { SupportedFileKind } from "@/features/file-tree/types";
 import { FocusLink } from "@/features/focus/links";
 import { showNoteHistory } from "@/features/git/note-history-dialog";
+import { useLocks } from "@/features/locks/locks";
 import { ReviewItem } from "@/features/review/review-item";
 import { EditorTypographyControls } from "@/features/settings/editor-typography-controls";
 import { SettingsDialog } from "@/features/settings/settings-dialog";
@@ -64,6 +65,7 @@ import type { FolderStyles } from "@/lib/copper/folder-styles";
 import { messageOf } from "@/lib/message-of";
 import { fileStem } from "@/lib/paths";
 import { isEditorKind } from "../../../shared/file-kinds";
+import { lockAround } from "../../../shared/locks";
 import { isTaskSourcePath } from "../../../shared/task-paths";
 
 /** Drag data type that carries a note tab's path between editor panes. */
@@ -211,6 +213,8 @@ export function EditorPane({
   onDismissExportMessage?: () => void;
 }) {
   const markdown = fileKind === "markdown";
+  const locks = useLocks(vaultId);
+  const locked = Boolean(path && lockAround(path, locks));
   const folders = tabFolders(tabs.map((tab) => tab.path));
   const assistantReady = useAssistantReady();
   const [typographyOpen, setTypographyOpen] = useState(false);
@@ -253,6 +257,7 @@ export function EditorPane({
           label: tab.path.split("/").at(-1) ?? tab.path,
           detail: folders.get(tab.path),
           preview: tab.preview,
+          locked: lockAround(tab.path, locks) !== undefined,
           group: tab.group,
           onGroup: onGroupTab,
           onNewWindow:
@@ -388,17 +393,19 @@ export function EditorPane({
                       </DropdownMenu.SubTrigger>
                       <DropdownMenu.Portal>
                         <DropdownMenu.SubContent className="copper-menu">
-                          {placeItems(vaultId, path).map(({ label, run }) => (
-                            <DropdownMenu.Item
-                              key={label}
-                              className="copper-menu-item"
-                              onSelect={() =>
-                                run(() => menuTrigger.current?.focus())
-                              }
-                            >
-                              {label}
-                            </DropdownMenu.Item>
-                          ))}
+                          {placeItems(vaultId, path, false, locks).map(
+                            ({ label, run }) => (
+                              <DropdownMenu.Item
+                                key={label}
+                                className="copper-menu-item"
+                                onSelect={() =>
+                                  run(() => menuTrigger.current?.focus())
+                                }
+                              >
+                                {label}
+                              </DropdownMenu.Item>
+                            ),
+                          )}
                         </DropdownMenu.SubContent>
                       </DropdownMenu.Portal>
                     </DropdownMenu.Sub>
@@ -698,7 +705,7 @@ export function EditorPane({
           <DocumentTitle
             key={path}
             path={path}
-            onRename={onRename}
+            onRename={locked ? undefined : onRename}
             buttonRef={titleButton}
             folderStyles={folderStyles}
             onOpenFolder={onOpenFolder}

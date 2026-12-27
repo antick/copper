@@ -58,6 +58,8 @@ import {
 } from "@/features/journal/journal-notes";
 import { JournalWorkspace } from "@/features/journal/journal-workspace";
 import { ClipPageDialog } from "@/features/library/clip-page-dialog";
+import { useLock } from "@/features/locks/locks";
+import { LocksDialog } from "@/features/locks/locks-dialog";
 import {
   useMoveNote,
   useSavedSearchNotes,
@@ -102,6 +104,10 @@ import {
 } from "@/features/tasks/task-tabs";
 import { TasksWorkspace } from "@/features/tasks/tasks-workspace";
 import {
+  setFolderTemplates,
+  useFolderTemplates,
+} from "@/features/templates/folder-template";
+import {
   NewFromTemplateDialog,
   SAMPLE_TEMPLATE,
 } from "@/features/templates/new-from-template-dialog";
@@ -125,10 +131,12 @@ import {
   normalizeFolderStyles,
   renameFolderStyles,
 } from "@/lib/copper/folder-styles";
+import { renameFolderTemplates } from "@/lib/copper/folder-templates";
 import { indexSavedFile } from "@/lib/copper/index-saved";
 import { canGroupChange, type NoteView } from "@/lib/copper/note-views";
 import { guessPlatform } from "@/lib/copper/platform";
 import type { SavedSearch } from "@/lib/copper/saved-searches";
+import { renameSearchFolders } from "@/lib/copper/saved-searches";
 import type { WorkspaceMode } from "@/lib/copper/settings";
 import type {
   IssueColumnId,
@@ -143,6 +151,9 @@ import {
 import type { PropertyScalar } from "../../../shared/moved-value";
 import { isTaskSourcePath } from "../../../shared/task-paths";
 import type { TodayLayout } from "../../../shared/today-sections";
+
+/** The place of a folder that is shown as a view. */
+const FOLDER_VIEW_NAV = "folder-view";
 
 export { uniqueNotePath } from "@/components/shell/use-note-workspace-actions";
 
@@ -193,6 +204,9 @@ export function AppShell({
   const [templateOpen, setTemplateOpen] = useState(false);
   const [clipOpen, setClipOpen] = useState(false);
   const [folderStyles, setFolderStyles] = useState<FolderStyles>({});
+  const folderTemplates = useFolderTemplates();
+  /** A folder shown as a view, which is not saved. */
+  const [folderView, setFolderView] = useState<SavedSearch>();
   const [journalCalendar, setJournalCalendar] = useState(false);
   const [todayLayout, setTodayLayout] = useState<TodayLayout>();
   const [commandOpen, setCommandOpen] = useState(false);
@@ -268,7 +282,10 @@ export function AppShell({
     setVaultSearchQuery(search.query);
     setVaultSearchOpen(true);
   }
-  const activeSavedSearch = savedSearches.find(savedSearchIdOfNav(nav));
+  const activeSavedSearch =
+    nav === FOLDER_VIEW_NAV
+      ? folderView
+      : savedSearches.find(savedSearchIdOfNav(nav));
   const savedSearchResults = useSavedSearchNotes(vaultId, activeSavedSearch);
   const shownView =
     activeSavedSearch &&
@@ -335,8 +352,31 @@ export function AppShell({
     });
   }
 
+  /** Shows the notes of a folder as cards. */
+  function showFolderCards(path: string) {
+    showNotes();
+    setFolderView({
+      id: FOLDER_VIEW_NAV,
+      name: path.split("/").at(-1) || "All notes",
+      query: "",
+      view: "cards",
+      filters: path ? [{ property: "folder", test: "is", value: path }] : [],
+    });
+    setNav(FOLDER_VIEW_NAV);
+    setFolder("");
+    setSearchInput("");
+    setViewOpen(true);
+  }
+
   function changeView(search: SavedSearch, view: NoteView) {
-    savedSearches.changeView(search.id, view);
+    if (search.id === FOLDER_VIEW_NAV)
+      setFolderView({
+        id: search.id,
+        name: search.name,
+        query: search.query,
+        ...view,
+      });
+    else savedSearches.changeView(search.id, view);
     setViewOpen(true);
   }
 
@@ -383,6 +423,10 @@ export function AppShell({
     updateSession,
     onPathRenamed: (from, to) => {
       setFolderStyles((current) => renameFolderStyles(current, from, to));
+      setFolderTemplates((current) => renameFolderTemplates(current, from, to));
+      setFolderView(
+        (current) => current && renameSearchFolders([current], from, to)[0],
+      );
       savedSearches.renameFolder(from, to);
       const next = renameSettingFolders(settings, from, to);
       if (next !== settings) saveSettings.mutate(next);
@@ -480,6 +524,7 @@ export function AppShell({
       setTaskViews(saved.tasksViews ?? []);
       setTaskListColumnWidths(saved.tasksListColumnWidths);
       setFolderStyles(saved.folderStyles ?? {});
+      setFolderTemplates(saved.folderTemplates ?? {});
       setJournalCalendar(saved.journalCalendar ?? false);
       setTodayLayout(saved.todaySections);
       savedSearches.restore(
@@ -612,6 +657,7 @@ export function AppShell({
         savedSearches: savedSearches.searches,
         pinnedSearches: savedSearches.pinnedIds,
         folderStyles,
+        folderTemplates,
         journalCalendar,
         todaySections: todayLayout,
         layouts: session.layouts ?? [],
@@ -623,6 +669,7 @@ export function AppShell({
     savedSearches.searches,
     savedSearches.pinnedIds,
     folderStyles,
+    folderTemplates,
     journalCalendar,
     todayLayout,
     journalView,
@@ -636,6 +683,7 @@ export function AppShell({
     restoredVaultId,
   ]);
 
+  const lock = useLock(vaultId, selectedPath);
   const canRenameFile =
     workspaceMode === "notes" &&
     !settingsOpen &&
@@ -681,6 +729,7 @@ export function AppShell({
     onOpenVault: () => void navigate({ to: "/welcome" }),
     onOpenAssistantSettings: openAssistantSettings,
     vaultId,
+    lock,
     onDailyNote: (step) => void noteActions.openDailyNote(step),
   });
 
@@ -953,6 +1002,7 @@ export function AppShell({
                 setFolderStyles((current) =>
                   normalizeFolderStyles({ ...current, [path]: style }),
                 ),
+              onShowCards: showFolderCards,
               hiddenFolders: settings.hiddenFolders,
               onHideFolder: (path) => {
                 saveSettings.mutate({
@@ -1067,6 +1117,8 @@ export function AppShell({
       <CommandMenu
         canRenameFile={canRenameFile}
         unavailableCommands={[
+          ...(canRenameFile && !lock ? [] : (["lock-file"] as const)),
+          ...(canRenameFile && lock ? [] : (["unlock-file"] as const)),
           ...(workspaceMode === "notes" && activeIsMarkdown
             ? []
             : ([
@@ -1226,6 +1278,7 @@ export function AppShell({
       {vaultId ? <ExportDialogHost vaultId={vaultId} /> : null}
       {vaultId ? <NoteHistoryDialog vaultId={vaultId} /> : null}
       {vaultId ? <UnusedImagesDialog vaultId={vaultId} /> : null}
+      {vaultId ? <LocksDialog vaultId={vaultId} /> : null}
       <ShortcutSheet />
       <LayoutsDialog
         session={session}

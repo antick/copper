@@ -15,6 +15,11 @@
 - **Habits** on Today, with a streak and the last seven days. They can be for every day, some weekdays, a number of times in a week or every few days.
 - Read and write the daily notes of a week on one page.
 - Hide and reorder the sections of **Today**. It now also shows planned issues, notes and projects to review, and what waits on you.
+- **Lock** a note, file or folder so that Copper, its command line and connected AI tools can't change, move or delete it until you unlock it. Other programs can still change the file. See [docs/files.md](docs/files.md).
+- Choose a **template for a folder**. New notes there and in the folders below start from it.
+- Show a folder or saved view as **cards** with the first picture, the start of the text and tags.
+- See what a CSV column holds: its kind, empty and different values, smallest, largest, average, total and spread.
+- **Clean up** a CSV file: remove repeated rows, trim spaces or split a column. You see the change first and can undo it in one step.
 - Read a PDF line by line with a **reading ruler**. It dims what comes next, follows columns and moves with the arrow keys.
 - Show PDF pages in **dark colors**. Photos keep their colors, and files, saved pictures and exports stay the same.
 - Keep two places of a PDF open beside each other, each with its own page, zoom and search.

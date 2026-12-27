@@ -1,7 +1,8 @@
-import { List, Plus, SquareKanban, Table2 } from "lucide-react";
+import { LayoutGrid, List, Plus, SquareKanban, Table2 } from "lucide-react";
 import { useMemo } from "react";
 import type { NoteFileActions } from "@/features/file-tree/note-context-menu";
 import { NoteBoard } from "@/features/note-views/note-board";
+import { NoteCards } from "@/features/note-views/note-cards";
 import { NoteFilters } from "@/features/note-views/note-filters";
 import { NoteTable } from "@/features/note-views/note-table";
 import { usePropertyUses } from "@/features/note-views/queries";
@@ -22,9 +23,10 @@ const MODES = [
   { id: "list", label: "List", icon: List },
   { id: "table", label: "Table", icon: Table2 },
   { id: "board", label: "Board", icon: SquareKanban },
+  { id: "cards", label: "Cards", icon: LayoutGrid },
 ] as const;
 
-/** Switches a saved search between a list, a table and a board. */
+/** Switches a saved search between a list, a table, a board and cards. */
 export function NoteViewSwitch({
   mode,
   onChange,
@@ -57,7 +59,7 @@ export function NoteViewSwitch({
   );
 }
 
-/** A saved search shown as a table or a board of notes. */
+/** A saved search shown as a table, a board or cards. */
 export function NoteViewPane({
   vaultId,
   search,
@@ -146,6 +148,15 @@ export function NoteViewPane({
                 : {},
             )
           }
+          fileActions={fileActions}
+        />
+      ) : mode === "cards" ? (
+        <NoteCards
+          vaultId={vaultId}
+          notes={notes}
+          onOpen={onOpen}
+          onPin={onPin}
+          onNewNote={() => onNewNote({})}
           fileActions={fileActions}
         />
       ) : (

@@ -1,4 +1,6 @@
 import { Excalidraw, MainMenu, serializeAsJSON } from "@excalidraw/excalidraw";
+import { LockBar } from "@/features/locks/lock-bar";
+import { useLock } from "@/features/locks/locks";
 import "@excalidraw/excalidraw/index.css";
 import { useEffect, useMemo, useRef } from "react";
 import { useDocumentTheme } from "@/features/boards/use-document-theme";
@@ -39,6 +41,7 @@ export function SketchView({
   path: string;
 }) {
   const file = useDrawingFile(vaultId, path);
+  const locked = useLock(vaultId, path) !== undefined;
   const lastLoaded = useRef<string>(undefined);
   const parsed = useMemo(() => {
     if (file.contents === undefined) return null;
@@ -95,11 +98,13 @@ export function SketchView({
   }
   return (
     <div className="copper-sketch">
+      <LockBar vaultId={vaultId} path={path} what="sketch" />
       <SketchCanvas
         key={file.generation}
         scene={parsed.scene}
-        readOnly={file.state === "conflict"}
+        readOnly={locked || file.state === "conflict"}
         onChange={(json) => {
+          if (locked) return;
           written.current = withSketchJson(path, written.current, json);
           file.change(written.current);
         }}

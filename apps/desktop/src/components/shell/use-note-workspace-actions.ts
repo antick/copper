@@ -50,6 +50,7 @@ import type {
   SessionAction,
   SessionState,
 } from "@/features/tabs/session-reducer";
+import { newNoteText } from "@/features/templates/folder-template";
 import {
   fillAsking,
   TemplateCanceled,
@@ -67,6 +68,7 @@ import type { SearchHit } from "@/lib/copper/search";
 import { fileName, fileStem } from "@/lib/paths";
 import { dayOfNote, neighborDay } from "../../../shared/daily-note";
 import { outlineDiagram } from "../../../shared/diagram";
+import { leftLocked } from "../../../shared/locks";
 import { NOTE_MOVED_CHANNEL } from "../../../shared/note-window";
 import type { WebClipResult } from "../../../shared/web-clip";
 
@@ -297,9 +299,17 @@ export function useNoteWorkspaceActions({
     result: RenameResult,
     warning = "",
   ) {
-    const { updated, failed, unchecked } = result;
+    const { updated, failed, unchecked, locked = [] } = result;
     const token = result.undo;
-    if (!updated.length && !failed && !unchecked && !token && !warning) return;
+    if (
+      !updated.length &&
+      !failed &&
+      !unchecked &&
+      !token &&
+      !warning &&
+      !locked.length
+    )
+      return;
     const count = (notes: number) =>
       `${notes} ${notes === 1 ? "note" : "notes"}`;
     showNotice({
@@ -307,6 +317,7 @@ export function useNoteWorkspaceActions({
         `Renamed to “${fileName(to)}”.`,
         updated.length ? `Updated links in ${count(updated.length)}.` : "",
         failed ? `Couldn’t update ${count(failed)}.` : "",
+        leftLocked(locked),
         unchecked ? UNCHECKED : "",
         warning,
       ]
@@ -323,12 +334,11 @@ export function useNoteWorkspaceActions({
     if (!vaultId) return;
     try {
       await flushActiveDocument();
-      const { unchecked, failed } = await copper.files.rename(
-        vaultId,
-        to,
-        from,
-        { undo: token },
-      );
+      const {
+        unchecked,
+        failed,
+        locked = [],
+      } = await copper.files.rename(vaultId, to, from, { undo: token });
       queryClient.removeQueries({ queryKey: ["file", vaultId, to] });
       const warning = renameSessionPaths(to, from);
       const searchWarning = await rescanAfterMove(vaultId);
@@ -337,6 +347,7 @@ export function useNoteWorkspaceActions({
       showNotice({
         text: [
           `Renamed back to “${fileName(from)}”.${failed ? ` Couldn’t restore links in ${failed} notes.` : ""}${unchecked ? ` ${UNCHECKED}` : ""}`,
+          leftLocked(locked),
           warning,
           searchWarning,
         ]
@@ -400,12 +411,17 @@ export function useNoteWorkspaceActions({
       targetFolderOverride ?? (nav === "folder" ? folder : "");
     const path = uniqueNotePath(existing, targetFolder);
     try {
-      await copper.files.createFile(vaultId, path, contents);
+      await copper.files.createFile(
+        vaultId,
+        path,
+        contents || (await newNoteText(vaultId, path)),
+      );
       await indexSavedFile(vaultId, path);
       await refreshVaultData();
       openPinned(path);
     } catch (error) {
-      window.alert(operationError("Couldn’t create a note", error));
+      if (!(error instanceof TemplateCanceled))
+        window.alert(operationError("Couldn’t create a note", error));
     }
   }
 
@@ -428,19 +444,23 @@ export function useNoteWorkspaceActions({
     );
     const path = `${targetFolder}${journalNotePath(title, new Set(names))}`;
     try {
+      const template = contents ? "" : await newNoteText(vaultId, path, title);
       // A name the file can't have still shows in full as the title.
       await copper.files.createFile(
         vaultId,
         path,
-        fileStem(path) === title || contents.startsWith("---\n")
-          ? contents
-          : `# ${title}\n\n${contents}`,
+        template
+          ? template
+          : fileStem(path) === title || contents.startsWith("---\n")
+            ? contents
+            : `# ${title}\n\n${contents}`,
       );
       await indexSavedFile(vaultId, path);
       await refreshVaultData();
       openPinned(path);
     } catch (error) {
-      window.alert(operationError("Couldn’t create a note", error));
+      if (!(error instanceof TemplateCanceled))
+        window.alert(operationError("Couldn’t create a note", error));
     }
   }
 

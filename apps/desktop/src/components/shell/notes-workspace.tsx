@@ -200,7 +200,11 @@ export function NotesWorkspace({
   /** How folders look in the sidebar and above a note's title. */
   folderLooks?: Pick<
     ComponentProps<typeof LeftSidebar>,
-    "folderStyles" | "onFolderStyle" | "hiddenFolders" | "onHideFolder"
+    | "folderStyles"
+    | "onFolderStyle"
+    | "onShowCards"
+    | "hiddenFolders"
+    | "onHideFolder"
   >;
 }) {
   // Reading mode and save status belong to a pane, keyed by its stable id.

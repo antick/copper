@@ -4,6 +4,7 @@ import { SettingsButton } from "@/features/settings/settings-controls";
 import { SettingsDialog } from "@/features/settings/settings-dialog";
 import { copper } from "@/lib/copper";
 import type { RenamePreview } from "@/lib/copper/files";
+import { leftLocked } from "../../../shared/locks";
 import "./file-name-dialog.css";
 
 interface NameRequest {
@@ -28,7 +29,12 @@ export function useFileNameDialog() {
   } | null>(null);
   async function reviewRename(vaultId: string, from: string, to: string) {
     const preview = await copper.files.previewRename(vaultId, from, to);
-    if (!preview.updated.length && !preview.failed && !preview.unchecked)
+    if (
+      !preview.updated.length &&
+      !preview.failed &&
+      !preview.unchecked &&
+      !preview.locked?.length
+    )
       return preview.review;
     const accepted = await new Promise<boolean>((resolve) =>
       setImpact({ preview, from, to, resolve }),
@@ -73,6 +79,12 @@ export function useFileNameDialog() {
                   );
                 })}
               </ul>
+              {impact.preview.locked?.length ? (
+                <p>
+                  {leftLocked(impact.preview.locked)} Links there keep the old
+                  name.
+                </p>
+              ) : null}
               {impact.preview.failed || impact.preview.unchecked ? (
                 <p role="alert">
                   Some notes could not be checked. Their links may break.

@@ -37,6 +37,8 @@ export function gitReasonCopy(reason: GitFailReason): string {
       return "Git timed out";
     case "combine_failed":
       return "Couldn’t combine notes from the remote";
+    case "locked":
+      return "The remote changed a locked note. Unlock it to update";
     case "io":
       return "Couldn’t reach the Git remote";
     default:
@@ -77,6 +79,10 @@ export function gitSuccessLabel(
   result: GitPublishResult,
   host: GitHostKind,
 ): string {
+  if (result.kind === "error" && result.reason === "locked") {
+    const [first, ...more] = result.changedPaths;
+    return `The remote changed “${first}”${more.length ? ` and ${more.length} more` : ""}. Unlock to update`;
+  }
   if (result.kind === "error") {
     return gitReasonCopy(result.reason);
   }

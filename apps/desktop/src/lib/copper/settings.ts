@@ -49,6 +49,10 @@ import {
   normalizeTodayLayout,
   type TodayLayout,
 } from "../../../shared/today-sections";
+import {
+  type FolderTemplates,
+  normalizeFolderTemplates,
+} from "./folder-templates";
 
 export type NavigationLayout = "note-list" | "tree";
 
@@ -198,6 +202,7 @@ export interface VaultSession {
   savedSearches: SavedSearch[];
   pinnedSearches: string[];
   folderStyles: FolderStyles;
+  folderTemplates: FolderTemplates;
   /** Journal shows a month calendar in place of the activity grid. */
   journalCalendar: boolean;
   todaySections: TodayLayout;
@@ -226,6 +231,7 @@ export interface UnnormalizedVaultSession {
   savedSearches?: unknown;
   pinnedSearches?: unknown;
   folderStyles?: unknown;
+  folderTemplates?: unknown;
   journalCalendar?: unknown;
   todaySections?: unknown;
   layouts?: unknown;
@@ -487,6 +493,7 @@ export function normalizeVaultSession(
       savedSearches,
     ),
     folderStyles: normalizeFolderStyles(session?.folderStyles),
+    folderTemplates: normalizeFolderTemplates(session?.folderTemplates),
     journalCalendar: session?.journalCalendar === true,
     todaySections: normalizeTodayLayout(session?.todaySections),
     layouts: normalizeLayouts(session?.layouts),

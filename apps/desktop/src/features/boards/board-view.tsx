@@ -13,6 +13,8 @@ import {
   useReactFlow,
   ViewportPortal,
 } from "@xyflow/react";
+import { LockBar } from "@/features/locks/lock-bar";
+import { useLock } from "@/features/locks/locks";
 import "@xyflow/react/dist/style.css";
 import {
   Circle,
@@ -294,7 +296,8 @@ function BoardCanvas({
       ),
     [tree.data, hiddenFolders],
   );
-  const readOnly = saveState === "conflict";
+  const locked = useLock(vaultId, path) !== undefined;
+  const readOnly = locked || saveState === "conflict";
   const [snap, setSnap] = useState(
     () => localStorage.getItem(SNAP_KEY) !== "off",
   );
@@ -1093,6 +1096,7 @@ function BoardCanvas({
           pointer.current = null;
         }}
       >
+        <LockBar vaultId={vaultId} path={path} what="board" />
         <ReactFlow<BoardNode, BoardEdge>
           nodes={nodes}
           edges={edges}

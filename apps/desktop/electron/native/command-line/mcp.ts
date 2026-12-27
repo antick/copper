@@ -14,8 +14,15 @@ import { toCopperError } from "../errors";
 import { createFile, readFile, saveFile } from "../files/service";
 import { indexPathFor, isIndexReady } from "../index/db";
 import { indexSavedFiles, indexVault } from "../index/indexer";
+import { assertUnlocked } from "../locks";
 import { keepVersion, versionsPathFor } from "../note-versions";
-import { folderAround, normalizeRelative, placesOf, toPosix } from "../path";
+import {
+  folderAround,
+  normalizeRelative,
+  placesOf,
+  resolveInVault,
+  toPosix,
+} from "../path";
 import { notesInFolder, searchNotes } from "../search";
 import { loadSettings } from "../settings";
 import { readSynonyms } from "../synonyms";
@@ -264,6 +271,8 @@ export function createMcpServer(place: McpPlace) {
       const path = notePath();
       assertWritable(root, path, rules);
       const [now, { hash }] = readFile(root, path);
+      // Before a version is kept of a change that does not happen.
+      assertUnlocked(resolveInVault(root, path));
       const changed = next(now);
       keepVersion(
         versionsPathFor(place.dataDir, id),

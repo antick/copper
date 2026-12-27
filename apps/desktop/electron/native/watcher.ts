@@ -3,6 +3,7 @@ import {
   isJournalStorageDirectory,
   isJournalStorageFile,
 } from "../../shared/journal";
+import { LOCKS_FILE } from "../../shared/locks";
 import {
   isTaskSourcePath,
   isTaskStorageDirectory,
@@ -25,7 +26,8 @@ function relativize(root: string, filePath: string): string | undefined {
     !isTaskSourcePath(relative) &&
     !isTaskStorageDirectory(relative) &&
     !isJournalStorageFile(relative) &&
-    !isJournalStorageDirectory(relative)
+    !isJournalStorageDirectory(relative) &&
+    relative !== LOCKS_FILE
   ) {
     return undefined;
   }

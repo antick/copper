@@ -291,3 +291,53 @@ it("checks the review and the habits before they are written", async () => {
     raw,
   );
 });
+
+it("locks and unlocks through commands, and refuses every change meanwhile", async () => {
+  createFile(root, "Lease.md", "- [ ] sign\n");
+  createFile(root, "Data/a.csv", "a\n");
+  expect(await invoke("set_lock", { path: "Lease.md", locked: true })).toEqual([
+    "Lease.md",
+  ]);
+  await invoke("set_lock", { path: "Data", locked: true });
+  expect(await invoke("list_locks", {})).toEqual(["Data", "Lease.md"]);
+  const refused = expect.objectContaining({ code: "locked" });
+  for (const [command, args] of Object.entries({
+    save_file: { path: "Lease.md", contents: "x" },
+    create_file: { path: "Data/b.csv" },
+    create_folder: { path: "Data/New" },
+    duplicate_file: { path: "Data/a.csv" },
+    trash_path: { path: "Lease.md" },
+    archive_file: { path: "Lease.md" },
+    preview_rename: { from: "Lease.md", to: "x.md" },
+    rename_path: { from: "Data", to: "Other" },
+    update_properties: { path: "Lease.md", values: { a: 1 } },
+    move_note_property: { path: "Lease.md", name: "status", value: "done" },
+    change_note_todo: {
+      path: "Lease.md",
+      line: 1,
+      raw: "- [ ] sign",
+      change: { done: true },
+    },
+  }))
+    await expect(invoke(command, args), command).rejects.toEqual(refused);
+  expect(readFile(root, "Lease.md")[0]).toBe("- [ ] sign\n");
+  await invoke("set_lock", { path: "Lease.md", locked: false });
+  await invoke("save_file", { path: "Lease.md", contents: "signed" });
+});
+
+it("does not lock a place while a recording still grows there", async () => {
+  const sound = Buffer.concat([
+    Buffer.from([0x1a, 0x45, 0xdf, 0xa3]),
+    Buffer.alloc(20),
+  ]).toString("base64");
+  const path = await invoke("start_recording", {
+    attachmentFolder: "attachments",
+    name: "Talk",
+    data: sound,
+  });
+  await expect(
+    invoke("set_lock", { path: "attachments", locked: true }),
+  ).rejects.toThrow(/recording/);
+  await invoke("end_recording", { path, keep: true });
+  await invoke("set_lock", { path: "attachments", locked: true });
+});

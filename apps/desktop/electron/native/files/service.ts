@@ -14,6 +14,7 @@ import type { TextEncodingId } from "../../../shared/text-encoding";
 import { atomicWrite } from "../atomic-write";
 import { ARCHIVE_DIR, MAX_SUPPORTED_FILE_SIZE } from "../constants";
 import { CopperError } from "../errors";
+import { assertMovable, assertUnlocked } from "../locks";
 import { normalizeRelative, resolveInVault, toPosix } from "../path";
 import { assertNoActiveTaskIdentityCollision } from "../tasks/restore-identity";
 import { keepForm, plainForm } from "../text-form";
@@ -92,6 +93,8 @@ function moveWithoutOverwrite(
   if (fs.existsSync(destination)) {
     throw CopperError.invalid("Archive destination already exists");
   }
+  assertMovable(source);
+  assertUnlocked(destination);
   fs.mkdirSync(path.dirname(destination), { recursive: true });
   fs.renameSync(source, destination);
   return toPosix(destinationRel);
@@ -119,6 +122,8 @@ export function createFolder(root: string, relativeInput: string): string {
   const relative = normalizeRelative(relativeInput);
   rejectReservedArchiveCreation(relative);
   const absolute = resolveInVault(root, relative);
+  if (fs.existsSync(absolute)) return toPosix(relative);
+  assertUnlocked(absolute);
   fs.mkdirSync(absolute, { recursive: true });
   return toPosix(relative);
 }
@@ -297,12 +302,10 @@ export function duplicateFile(root: string, relativeInput: string): string {
       folder,
       `${stem} copy${n === 1 ? "" : ` ${n}`}${extension}`,
     );
+    const target = resolveInVault(root, copy);
+    assertUnlocked(target);
     try {
-      fs.copyFileSync(
-        absolute,
-        resolveInVault(root, copy),
-        fs.constants.COPYFILE_EXCL,
-      );
+      fs.copyFileSync(absolute, target, fs.constants.COPYFILE_EXCL);
       return copy;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
@@ -336,6 +339,8 @@ export function renamePath(root: string, from: string, to: string): string {
   ) {
     throw CopperError.invalid("Destination already exists");
   }
+  assertMovable(fromAbs);
+  assertUnlocked(toAbs);
   fs.mkdirSync(path.dirname(toAbs), { recursive: true });
   fs.renameSync(fromAbs, toAbs);
   return toPosix(toRel);
@@ -394,6 +399,7 @@ export async function trashPath(
   if (!fs.existsSync(absolute)) {
     throw CopperError.notFound("Vault item does not exist");
   }
+  assertMovable(absolute);
   await trashBackend(absolute);
 }
 
@@ -402,6 +408,7 @@ export const VAULT_TRASH = ".trash";
 
 /** Moves an item to the Vault's own Trash and returns its new place. */
 export function moveToVaultTrash(root: string, absolute: string): string {
+  assertMovable(absolute);
   const base = resolveInVault(root, "");
   const relative = toPosix(path.relative(base, absolute));
   const { dir, name, ext } = path.posix.parse(relative);

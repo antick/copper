@@ -76,5 +76,7 @@ export interface TagCount {
 export interface TagRename {
   changed: string[];
   failed: string[];
+  /** Locked notes, which keep the old tag. */
+  locked: string[];
   undo?: string;
 }

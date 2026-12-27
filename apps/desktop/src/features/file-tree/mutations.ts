@@ -66,9 +66,9 @@ export function useFileMutations(
   }
 
   const createFile = useMutation({
-    mutationFn: (path: string) =>
-      copper.files.createFile(vaultId ?? "", path, ""),
-    onSuccess: async (_result, path) => {
+    mutationFn: ({ path, contents }: { path: string; contents: string }) =>
+      copper.files.createFile(vaultId ?? "", path, contents),
+    onSuccess: async (_result, { path }) => {
       if (vaultId) await indexSavedFile(vaultId, path);
       invalidateTree();
     },

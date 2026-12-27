@@ -3,6 +3,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowDown, ArrowUp, Plus, Search } from "lucide-react";
 import {
   type KeyboardEvent,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -10,10 +11,18 @@ import {
 } from "react";
 import { useDrawingFile } from "@/features/boards/use-drawing-file";
 import {
+  type Cleaning,
+  CleanUpBar,
+  CleanUpMenu,
+  cleaned,
+} from "@/features/data-files/clean-up";
+import { ColumnSummaryCard } from "@/features/data-files/column-summary";
+import {
   chooseDelimiter,
   delimiterOf,
 } from "@/features/data-files/csv-delimiter";
 import { DataFileState } from "@/features/data-files/data-file-state";
+import { useLock } from "@/features/locks/locks";
 import { SettingsSelect } from "@/features/settings/settings-controls";
 import {
   type CsvTable as Csv,
@@ -30,6 +39,10 @@ import {
 
 const ROW = 30;
 const UNDO_STEPS = 100;
+/** How long the pointer rests on a name before its summary shows. */
+const REST_MS = 600;
+const LEAVE_MS = 200;
+const SUMMARY_WIDTH = 216;
 
 interface Place {
   row: number;
@@ -39,15 +52,18 @@ interface Place {
 /** Shows a CSV or TSV file as a table that can be sorted, filtered and edited. */
 export function CsvTable({ vaultId, path }: { vaultId: string; path: string }) {
   const file = useDrawingFile(vaultId, path);
+  const locked = useLock(vaultId, path) !== undefined;
   return (
-    <DataFileState file={file} path={path}>
+    <DataFileState file={file} path={path} vaultId={vaultId}>
       {(contents) => (
         <Sheet
           key={file.generation}
           contents={contents}
           vaultId={vaultId}
           path={path}
-          readOnly={file.state === "conflict" || Boolean(file.encoding)}
+          readOnly={
+            locked || file.state === "conflict" || Boolean(file.encoding)
+          }
           onChange={file.change}
         />
       )}
@@ -68,9 +84,26 @@ function Sheet({
   readOnly: boolean;
   onChange: (contents: string) => void;
 }) {
-  const [table, setTable] = useState<Csv>(() =>
+  const [saved, setTable] = useState<Csv>(() =>
     parseCsv(contents, delimiterOf(vaultId, path, contents)),
   );
+  const [cleaning, setCleaning] = useState<Cleaning>();
+  const [onlyMarked, setOnlyMarked] = useState(false);
+  const result = useMemo(
+    () => (cleaning ? cleaned(saved, cleaning) : undefined),
+    [saved, cleaning],
+  );
+  // New columns can be seen before the user agrees. Rows that go away and
+  // cells that change are marked where they stand.
+  const table = cleaning?.kind === "split" && result ? result.table : saved;
+  const still = readOnly || cleaning !== undefined;
+  const [summary, setSummary] = useState<{
+    column: number;
+    stays: boolean;
+    place: { top: number; left: number };
+  }>();
+  const rest = useRef<number>(undefined);
+  useEffect(() => () => window.clearTimeout(rest.current), []);
   const undo = useRef<Csv[]>([]);
   const redo = useRef<Csv[]>([]);
   const [filter, setFilter] = useState("");
@@ -78,6 +111,7 @@ function Sheet({
   const [at, setAt] = useState<Place>({ row: 1, column: 0 });
   const [editing, setEditing] = useState<string | null>(null);
   const host = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
   /** The cell that gets the focus once it is drawn. */
   const wanted = useRef<Place>(undefined);
   const [, setAsked] = useState(0);
@@ -86,6 +120,19 @@ function Sheet({
   const width = useMemo(
     () => table.rows.reduce((most, row) => Math.max(most, row.length), 0),
     [table.rows],
+  );
+  const savedNames = useMemo(
+    () =>
+      Array.from(
+        {
+          length: saved.rows.reduce(
+            (most, row) => Math.max(most, row.length),
+            0,
+          ),
+        },
+        (_, column) => nameOf(saved, column),
+      ),
+    [saved],
   );
   const columns = Array.from({ length: width }, (_, column) => column);
   const widths = useMemo(() => {
@@ -102,6 +149,8 @@ function Sheet({
   /** File rows in the order on screen. The first row holds the names. */
   const shown = useMemo(() => {
     const wanted = filter.trim().toLocaleLowerCase();
+    const marked =
+      onlyMarked && result?.marked.size ? result.marked : undefined;
     const rows = table.rows
       .map((cells, row) => ({ cells, row }))
       .slice(1)
@@ -109,7 +158,8 @@ function Sheet({
         ({ cells }) =>
           !wanted ||
           cells.some(({ value }) => value.toLocaleLowerCase().includes(wanted)),
-      );
+      )
+      .filter(({ row }) => !marked || marked.has(row));
     if (sort)
       rows.sort((a, b) => {
         const left = a.cells[sort.column]?.value ?? "";
@@ -119,7 +169,7 @@ function Sheet({
         return sort.down && left.trim() && right.trim() ? -order : order;
       });
     return rows.map(({ row }) => row);
-  }, [table.rows, filter, sort]);
+  }, [table.rows, filter, sort, onlyMarked, result]);
 
   const virtualizer = useVirtualizer({
     count: shown.length,
@@ -138,11 +188,65 @@ function Sheet({
     onChange(writeCsv(next));
   }
   function step(from: typeof undo, to: typeof undo) {
+    if (still) return;
     const next = from.current.pop();
     if (!next) return;
     to.current.push(table);
     setTable(next);
     onChange(writeCsv(next));
+  }
+  /** Columns get other places, so what belongs to one of them ends. */
+  function reshape(next: Csv) {
+    setSort(undefined);
+    setSummary(undefined);
+    change(next);
+  }
+  function clean(next: Cleaning) {
+    setSummary(undefined);
+    setEditing(null);
+    setCleaning(next);
+  }
+  function endCleaning(apply: boolean) {
+    setCleaning(undefined);
+    setOnlyMarked(false);
+    if (apply && result) {
+      if (cleaning?.kind === "split") reshape(result.table);
+      else change(result.table);
+    }
+    // The row that had the focus can be gone.
+    focusCell({ row: 0, column: at.column });
+  }
+  const focusOn = (part: string) =>
+    frame.current?.querySelector<HTMLElement>(part)?.focus();
+  function summarize(column: number, stays: boolean) {
+    window.clearTimeout(rest.current);
+    const box = frame.current?.getBoundingClientRect();
+    const cell = host.current
+      ?.querySelector(`[data-cell="0:${column}"]`)
+      ?.getBoundingClientRect();
+    if (!box || !cell) return;
+    setSummary({
+      column,
+      stays,
+      place: {
+        top: cell.bottom - box.top + 4,
+        left: Math.max(
+          4,
+          Math.min(cell.left - box.left, box.width - SUMMARY_WIDTH - 12),
+        ),
+      },
+    });
+  }
+  /** Shows a summary while the pointer rests on a name, or takes it away. */
+  function restOn(column?: number) {
+    window.clearTimeout(rest.current);
+    if (summary?.stays || still || editing !== null) return;
+    if (column === summary?.column) return;
+    rest.current = window.setTimeout(
+      () =>
+        column === undefined ? setSummary(undefined) : summarize(column, false),
+      column === undefined ? LEAVE_MS : REST_MS,
+    );
   }
   /** Reads the same text in another way. The file stays as it is. */
   function splitAt(sign: string) {
@@ -150,6 +254,7 @@ function Sheet({
     undo.current = [];
     redo.current = [];
     setSort(undefined);
+    setSummary(undefined);
     setAt({ row: 1, column: 0 });
     setTable(parseCsv(writeCsv(table), sign));
   }
@@ -214,7 +319,7 @@ function Sheet({
     else if (go) {
       event.preventDefault();
       move(...go);
-    } else if (readOnly) return;
+    } else if (still) return;
     else if (event.key === "Enter" || event.key === "F2") {
       event.preventDefault();
       setEditing(table.rows[at.row]?.[at.column]?.value ?? "");
@@ -237,6 +342,7 @@ function Sheet({
   /** The current column, or the last one after it was deleted. */
   const reachedColumn = Math.min(at.column, Math.max(0, width - 1));
 
+  const added = result?.added;
   function cell(row: number, column: number) {
     const value = table.rows[row]?.[column]?.value ?? "";
     const here = at.row === row && at.column === column;
@@ -284,11 +390,23 @@ function Sheet({
         type="button"
         className="copper-csv-cell"
         data-cell={`${row}:${column}`}
+        data-marked={
+          result?.cells?.has(`${row}:${column}`) ||
+          (added &&
+            column >= added.from &&
+            column < added.from + added.count) ||
+          undefined
+        }
+        aria-description={
+          result?.cells?.has(`${row}:${column}`)
+            ? "Has spaces around its text"
+            : undefined
+        }
         tabIndex={row === reached && column === reachedColumn ? 0 : -1}
         title={value.length > 40 ? value : undefined}
         onFocus={() => setAt({ row, column })}
         onDoubleClick={() => {
-          if (!readOnly) setEditing(value);
+          if (!still) setEditing(value);
         }}
         onKeyDown={onCellKey}
       >
@@ -298,7 +416,7 @@ function Sheet({
   }
 
   return (
-    <div className="copper-csv">
+    <div ref={frame} className="copper-csv">
       <div className="copper-file-view-tools">
         <label className="copper-file-filter">
           <Search size={13} aria-hidden="true" />
@@ -313,7 +431,7 @@ function Sheet({
         <button
           type="button"
           className="copper-text-button"
-          disabled={readOnly}
+          disabled={still}
           onClick={() => {
             const row = table.rows.length;
             change(withRow(table, row));
@@ -326,15 +444,22 @@ function Sheet({
         <button
           type="button"
           className="copper-text-button"
-          disabled={readOnly}
+          disabled={still}
           onClick={() =>
             change(withColumn(table, width, `Column ${width + 1}`))
           }
         >
           <Plus size={13} aria-hidden="true" /> Column
         </button>
+        <CleanUpMenu
+          disabled={still || body.length === 0}
+          column={reachedColumn}
+          onChoose={clean}
+          onChosen={() => focusOn(".copper-csv-clean")}
+        />
         <SettingsSelect
           aria-label="Separator"
+          disabled={cleaning !== undefined}
           title="What stands between two cells in the file"
           value={table.delimiter}
           onChange={({ target }) => splitAt(target.value)}
@@ -346,12 +471,49 @@ function Sheet({
           ))}
         </SettingsSelect>
         <span role="status">
-          {filter.trim()
+          {filter.trim() || onlyMarked
             ? `${shown.length} of ${body.length} rows`
             : `${body.length} ${body.length === 1 ? "row" : "rows"}`}
         </span>
       </div>
-      <div ref={host} className="copper-csv-scroll">
+      {cleaning && result ? (
+        <CleanUpBar
+          key={cleaning.kind}
+          cleaning={cleaning}
+          result={result}
+          names={savedNames}
+          filtered={Boolean(filter.trim())}
+          onlyMarked={onlyMarked}
+          onOnlyMarked={setOnlyMarked}
+          onChange={setCleaning}
+          onApply={() => endCleaning(true)}
+          onCancel={() => endCleaning(false)}
+        />
+      ) : null}
+      {summary ? (
+        <ColumnSummaryCard
+          key={`${summary.column}:${summary.stays}`}
+          table={saved}
+          column={summary.column}
+          name={nameOf(saved, summary.column)}
+          stays={summary.stays}
+          place={summary.place}
+          onPointerEnter={() => window.clearTimeout(rest.current)}
+          onPointerLeave={() => restOn()}
+          onClose={() => {
+            setSummary(undefined);
+            focusCell({ row: 0, column: summary.column });
+          }}
+        />
+      ) : null}
+      <div
+        ref={host}
+        className="copper-csv-scroll"
+        // The card stands below its column, which moves away.
+        onScroll={() => {
+          if (summary && !summary.stays) setSummary(undefined);
+        }}
+      >
         <table
           aria-rowcount={shown.length + 1}
           style={{ width: 44 + widths.reduce((sum, size) => sum + size, 0) }}
@@ -369,6 +531,10 @@ function Sheet({
                 <th
                   key={column}
                   scope="col"
+                  onPointerEnter={({ pointerType }) => {
+                    if (pointerType === "mouse") restOn(column);
+                  }}
+                  onPointerLeave={() => restOn()}
                   aria-sort={
                     sort?.column === column
                       ? sort.down
@@ -392,6 +558,15 @@ function Sheet({
                       )
                     }
                     items={[
+                      ...(cleaning
+                        ? []
+                        : ([
+                            [
+                              "Summary",
+                              () => summarize(column, true),
+                              () => focusOn(".copper-column-summary"),
+                            ],
+                          ] as MenuItem[])),
                       ["Sort up", () => setSort({ column, down: false })],
                       ["Sort down", () => setSort({ column, down: true })],
                       ...(sort
@@ -399,28 +574,25 @@ function Sheet({
                             ["Order of the file", () => setSort(undefined)],
                           ] as MenuItem[])
                         : []),
-                      ...(readOnly
+                      ...(still
                         ? []
                         : ([
                             [
                               "Insert column before",
                               () => {
-                                setSort(undefined);
-                                change(withColumn(table, column, ""));
+                                reshape(withColumn(table, column, ""));
                               },
                             ],
                             [
                               "Insert column after",
                               () => {
-                                setSort(undefined);
-                                change(withColumn(table, column + 1, ""));
+                                reshape(withColumn(table, column + 1, ""));
                               },
                             ],
                             [
                               "Delete column",
                               () => {
-                                setSort(undefined);
-                                change(withoutColumn(table, column));
+                                reshape(withoutColumn(table, column));
                               },
                             ],
                           ] as MenuItem[])),
@@ -439,12 +611,20 @@ function Sheet({
             {items.map((item) => {
               const row = shown[item.index];
               return (
-                <tr key={row} aria-rowindex={item.index + 2}>
+                <tr
+                  key={row}
+                  aria-rowindex={item.index + 2}
+                  data-marked={result?.rows?.has(row) || undefined}
+                >
                   <th scope="row">
                     <Menu
-                      label={`Row ${row}`}
+                      label={
+                        result?.rows?.has(row)
+                          ? `Row ${row}, repeats an earlier row`
+                          : `Row ${row}`
+                      }
                       trigger={row}
-                      disabled={readOnly}
+                      disabled={still}
                       items={[
                         ["Insert row above", () => change(withRow(table, row))],
                         [
@@ -476,7 +656,15 @@ function Sheet({
   );
 }
 
-type MenuItem = [label: string, run: () => void];
+type MenuItem = [
+  label: string,
+  run: () => void,
+  /** Gives the focus to what it opens, once the menu has closed. */
+  focus?: () => void,
+];
+
+const nameOf = (table: Csv, column: number) =>
+  table.rows[0]?.[column]?.value.trim() || `Column ${column + 1}`;
 
 function Menu({
   label,
@@ -489,6 +677,7 @@ function Menu({
   items: MenuItem[];
   disabled?: boolean;
 }) {
+  const next = useRef<() => void>(undefined);
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger
@@ -499,12 +688,24 @@ function Menu({
         {trigger}
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content className="copper-menu" align="start">
-          {items.map(([name, run]) => (
+        <DropdownMenu.Content
+          className="copper-menu"
+          align="start"
+          onCloseAutoFocus={(event) => {
+            if (!next.current) return;
+            event.preventDefault();
+            next.current();
+            next.current = undefined;
+          }}
+        >
+          {items.map(([name, run, focus]) => (
             <DropdownMenu.Item
               key={name}
               className="copper-menu-item"
-              onSelect={run}
+              onSelect={() => {
+                next.current = focus;
+                run();
+              }}
             >
               {name}
             </DropdownMenu.Item>

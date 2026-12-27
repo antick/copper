@@ -1,5 +1,6 @@
 /** Paragraphs, links, property names and images for the browser preview. */
 
+import { previewLocks } from "@/preview/preview-locks";
 import {
   addEvent,
   type CalendarEvent,
@@ -16,6 +17,7 @@ import {
 } from "../../shared/find-lines";
 import type { LinkMap } from "../../shared/link-map";
 import { createNoteResolver } from "../../shared/link-resolver";
+import { lockAround } from "../../shared/locks";
 import { noteParagraphs } from "../../shared/note-blocks";
 import { wikiLinkParts } from "../../shared/note-links";
 import { parseNoteQuery, textClauses } from "../../shared/note-query";
@@ -303,13 +305,22 @@ export function dispatchPreviewTool(
     case "rename_property": {
       const from = String(args.from);
       const to = String(args.to);
-      const result: PropertyRename = { changed: [], taken: [], failed: [] };
+      const result: PropertyRename = {
+        changed: [],
+        taken: [],
+        failed: [],
+        locked: [],
+      };
       const before = new Map<string, string>();
       const has = (block: string, name: string) =>
         block.split("\n").some((line) => line.startsWith(`${name}:`));
       for (const [path, contents] of notes) {
         const block = FRONTMATTER.exec(contents)?.[0] ?? "";
         if (!has(block, from)) continue;
+        if (lockAround(path, previewLocks())) {
+          result.locked.push(path);
+          continue;
+        }
         if (has(block, to)) {
           result.taken.push(path);
           continue;
@@ -334,6 +345,7 @@ export function dispatchPreviewTool(
         changed: [...before.keys()],
         taken: [],
         failed: [],
+        locked: [],
       } satisfies PropertyRename;
     }
     case "unused_images": {

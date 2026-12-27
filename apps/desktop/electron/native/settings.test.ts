@@ -109,6 +109,22 @@ describe("settings", () => {
     expect(loadSession(dir, "vault-1").tasksProjectView).toBe("issues");
   });
 
+  it("keeps the templates of folders and cards as a view", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "copper-templates-"));
+    temps.push(dir);
+    saveSession(dir, "vault-1", {
+      folderTemplates: { Meetings: "Templates/Meeting.md", Bad: 3 as never },
+      savedSearches: [{ id: "a", name: "A", query: "", view: "cards" }],
+    });
+    expect(loadSession(dir, "vault-1")).toMatchObject({
+      folderTemplates: { Meetings: "Templates/Meeting.md" },
+      savedSearches: [{ view: "cards" }],
+    });
+    expect(loadSession(dir, "vault-1").folderTemplates).not.toHaveProperty(
+      "Bad",
+    );
+  });
+
   it("persists a Notes split and drops invalid or duplicated split tabs", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "copper-split-"));
     temps.push(dir);

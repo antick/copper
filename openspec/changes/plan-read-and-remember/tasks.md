@@ -27,12 +27,12 @@
 - [x] 22 Arrange Today
 
 ## D. Notes and files
-- [ ] 23 Lock a note or folder
-- [ ] 24 Template for each folder
-- [ ] 25 Cards
+- [x] 23 Lock a note or folder
+- [x] 24 Template for each folder
+- [x] 25 Cards
 - [ ] 26 Recordings as text
-- [ ] 27 Column summary
-- [ ] 28 Clean up a CSV file
+- [x] 27 Column summary
+- [x] 28 Clean up a CSV file
 
 ## E. AI tools
 - [x] 29 Work on issues from the command line and MCP

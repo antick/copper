@@ -10,6 +10,7 @@ import {
 import { CopperError } from "./errors";
 import { readFile, saveFile } from "./files/service";
 import { openIndex } from "./index/db";
+import { isLockError } from "./locks";
 import { parseFrontmatter } from "./markdown/frontmatter";
 import { keepUndo, type NoteEdit } from "./undo-edits";
 import { visibleFolders, visibleNotes } from "./visible-notes";
@@ -114,6 +115,7 @@ export function renameTag(
   ];
   const edits: NoteEdit[] = [];
   const failed: string[] = [];
+  const locked: string[] = [];
   for (const path of paths)
     try {
       const [contents, revision] = readFile(root, path);
@@ -121,13 +123,14 @@ export function renameTag(
       if (next === contents) continue;
       const { hash } = saveFile(root, path, next, revision.hash);
       edits.push({ path, contents, hash });
-    } catch {
-      failed.push(path);
+    } catch (error) {
+      (isLockError(error) ? locked : failed).push(path);
     }
   const undo = keepUndo(root, edits);
   return {
     changed: edits.map(({ path }) => path),
     failed,
+    locked,
     ...(undo ? { undo } : {}),
   };
 }

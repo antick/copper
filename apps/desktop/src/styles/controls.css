@@ -17,7 +17,8 @@
   color: var(--text-primary);
 }
 
-.copper-icon-button:disabled {
+.copper-icon-button:disabled,
+.copper-text-button:disabled {
   opacity: 0.4;
 }
 

@@ -94,7 +94,7 @@ describe("mentions in a Vault", () => {
     indexVault(db, root);
     expect(
       linkMentions(root, db, "Garden plan.md", ["a.md", "missing.md"]),
-    ).toEqual({ linked: ["a.md"], failed: 1 });
+    ).toEqual({ linked: ["a.md"], failed: 1, locked: [] });
     expect(read("a.md")).toBe(
       "[[Garden plan]], the [[Garden plan|garden plan]].\n\n| [[Garden plan\\|garden plan]] |\n| - |\n| [[A]] [[Garden plan\\|garden plan]] [[B]] |\n| `a` [[Garden plan\\|garden plan]] `b` |\n",
     );

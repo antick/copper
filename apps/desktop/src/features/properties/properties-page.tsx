@@ -14,6 +14,7 @@ import {
   propertyUses,
 } from "@/lib/copper/note-views";
 import { messageOf } from "@/lib/message-of";
+import { leftLocked } from "../../../shared/locks";
 import {
   type PropertyRename,
   propertyNameProblem,
@@ -289,7 +290,7 @@ function RenameProperty({
           result.failed.length
             ? ` ${countOf(result.failed.length)} changed since and stayed.`
             : ""
-        }`,
+        }${result.locked?.length ? ` ${leftLocked(result.locked)}` : ""}`,
       });
     } catch (cause) {
       showNotice({ text: messageOf(cause) });
@@ -307,7 +308,7 @@ function RenameProperty({
         ? onRenameInViews?.(name, next)
         : undefined;
       await refresh(result);
-      const { changed, taken, failed, undo: token } = result;
+      const { changed, taken, failed, locked = [], undo: token } = result;
       showNotice({
         text: [
           `“${name}” is now “${next}” in ${countOf(changed.length)}${
@@ -319,6 +320,7 @@ function RenameProperty({
           failed.length
             ? `Couldn’t change ${countOf(failed.length)}: ${failed.slice(0, 3).join(", ")}${failed.length > 3 ? "…" : ""}`
             : "",
+          leftLocked(locked),
         ]
           .filter(Boolean)
           .join(" "),

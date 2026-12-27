@@ -34,6 +34,7 @@ import {
   withFreeFootnotes,
   withOwnFootnotes,
 } from "../../../shared/footnotes";
+import { leftLocked } from "../../../shared/locks";
 
 const EVENT = "copper:section-move";
 export type SectionMove = "to-new" | "to-note" | "split" | "merge";
@@ -285,11 +286,13 @@ export function useSectionMoves({
         );
         places.delete(path);
         let failed = 0;
+        const locked: string[] = [];
         for (const place of places)
           await changeNote(queryClient, vaultId, place, (contents) =>
             relinked(contents, place, path, target, links),
-          ).catch(() => {
-            failed += 1;
+          ).catch((cause: { code?: unknown }) => {
+            if (cause.code === "locked") locked.push(place);
+            else failed += 1;
           });
         const archived = await copper.files.archive(vaultId, path);
         await indexMovedFile(vaultId, path, archived);
@@ -301,6 +304,7 @@ export function useSectionMoves({
           text: [
             `Merged into “${fileStem(target)}”.`,
             failed ? `Couldn’t change the links in ${failed} notes.` : "",
+            leftLocked(locked),
             warning,
           ]
             .filter(Boolean)

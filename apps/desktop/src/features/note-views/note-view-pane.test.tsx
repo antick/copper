@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
@@ -46,7 +47,11 @@ function setup(view: Partial<SavedSearch>) {
       />
     );
   }
-  render(<View />);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <View />
+    </QueryClientProvider>,
+  );
   return { user: userEvent.setup(), onMove };
 }
 

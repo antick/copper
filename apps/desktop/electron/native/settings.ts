@@ -34,6 +34,10 @@ import {
   normalizeFolderStyles,
 } from "../../src/lib/copper/folder-styles";
 import {
+  type FolderTemplates,
+  normalizeFolderTemplates,
+} from "../../src/lib/copper/folder-templates";
+import {
   normalizePinnedSearches,
   normalizeSavedSearches,
   type SavedSearch,
@@ -141,6 +145,7 @@ export interface VaultSession {
   savedSearches: SavedSearch[];
   pinnedSearches: string[];
   folderStyles: FolderStyles;
+  folderTemplates: FolderTemplates;
   /** Journal shows a month calendar in place of the activity grid. */
   journalCalendar: boolean;
   todaySections: TodayLayout;
@@ -359,6 +364,7 @@ export function normalizeSession(
     savedSearches,
     pinnedSearches: normalizePinnedSearches(raw?.pinnedSearches, savedSearches),
     folderStyles: normalizeFolderStyles(raw?.folderStyles),
+    folderTemplates: normalizeFolderTemplates(raw?.folderTemplates),
     journalCalendar: raw?.journalCalendar === true,
     todaySections: normalizeTodayLayout(raw?.todaySections),
     layouts: normalizeLayouts(raw?.layouts),

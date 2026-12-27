@@ -4,6 +4,7 @@ import path from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { indexPathFor } from "../index/db";
+import { setLock } from "../locks";
 import { listIssues } from "../tasks/service";
 import { vaultIdFor } from "../vaults";
 import { addLauncher, isLauncher, removeLauncher } from "./launcher";
@@ -312,4 +313,19 @@ it("works on issues for the user", () => {
 it("still adds an issue with a title that starts like a command", () => {
   expect(json(["issue", "claim"]).title).toBe("claim");
   expect(json(["issue", "update the site"]).title).toBe("update the site");
+});
+
+it("adds nothing to a locked folder and says why", () => {
+  fs.mkdirSync(path.join(root, "Taxes"));
+  setLock(root, "Taxes", true);
+  const before = files();
+  const boxes = '{"nodes":[{"id":"a","text":"A"}],"edges":[]}';
+  for (const command of ["note", "board"])
+    expect(
+      json([command, "--title", "New", "--folder", "taxes"], boxes),
+    ).toMatchObject({ code: 1, ok: false, error: { code: "locked" } });
+  expect(run(["note", "x", "--folder", "Taxes"]).error).toContain(
+    "is in the locked folder “Taxes”",
+  );
+  expect(files()).toEqual(before);
 });

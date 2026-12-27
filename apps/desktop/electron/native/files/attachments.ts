@@ -6,6 +6,7 @@ import {
 } from "../../../shared/pasted-image";
 import { validateAttachmentFolder } from "../../../src/lib/copper/attachment-folder";
 import { CopperError } from "../errors";
+import { assertUnlocked } from "../locks";
 import { resolveInVault, toPosix } from "../path";
 import { classifyKnownName, validateImageSignature } from "./classification";
 
@@ -69,7 +70,10 @@ export function addToFolder(
   }
   const folder = validation.folder;
   const destDir = resolveInVault(root, folder);
-  fs.mkdirSync(destDir, { recursive: true });
+  if (!fs.existsSync(destDir)) {
+    assertUnlocked(destDir);
+    fs.mkdirSync(destDir, { recursive: true });
+  }
   const known = sameFile(destDir, extension, size, contents);
   if (known) return toPosix(path.join(folder, known));
   for (let n = 1; ; n += 1) {
@@ -82,7 +86,7 @@ export function addToFolder(
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     }
-    resolveInVault(root, relative);
+    assertUnlocked(resolveInVault(root, relative));
     try {
       write(destination);
       return relative;

@@ -103,6 +103,8 @@ import {
   requestPdfPage,
 } from "@/features/library/pdf-page-requests";
 import { LiveListView } from "@/features/live-lists/live-list";
+import { LockBar } from "@/features/locks/lock-bar";
+import { useLock } from "@/features/locks/locks";
 import { PictureStage } from "@/features/media/picture-stage";
 import { openVaultSearch, tagQuery } from "@/features/search/open-search";
 import { useSettings } from "@/features/settings/settings-provider";
@@ -196,7 +198,9 @@ export function CopperEditor({
     focused,
     onLink,
     onReady,
+    locked: false,
   });
+  const locked = useLock(vaultId, path) !== undefined;
   current.current = {
     document,
     settings,
@@ -204,6 +208,7 @@ export function CopperEditor({
     focused,
     onLink,
     onReady,
+    locked,
   };
   const { scheduleSave } = document;
 
@@ -240,7 +245,9 @@ export function CopperEditor({
       }
       setCopperEditorReadOnly(
         view,
-        detail.locked || Boolean(current.current.document.encoding),
+        detail.locked ||
+          current.current.locked ||
+          Boolean(current.current.document.encoding),
       );
     };
     window.addEventListener(DOCUMENT_WRITE_EVENT, write);
@@ -769,7 +776,9 @@ export function CopperEditor({
     setBoards(boardsOf(view.state));
     setCopperEditorReadOnly(
       view,
-      Boolean(payload[1].encoding) || isDocumentWriteLocked(vaultId, path),
+      Boolean(payload[1].encoding) ||
+        current.current.locked ||
+        isDocumentWriteLocked(vaultId, path),
     );
   }, [
     document.query.data,
@@ -790,9 +799,11 @@ export function CopperEditor({
     if (view)
       setCopperEditorReadOnly(
         view,
-        Boolean(document.encoding) || isDocumentWriteLocked(vaultId, path),
+        Boolean(document.encoding) ||
+          locked ||
+          isDocumentWriteLocked(vaultId, path),
       );
-  }, [view, document.encoding, vaultId, path]);
+  }, [view, document.encoding, locked, vaultId, path]);
 
   useLayoutEffect(() => {
     if (!document.missing) return;
@@ -874,6 +885,11 @@ export function CopperEditor({
       className="copper-editor-document"
       data-side-preview={sideBySide || undefined}
     >
+      <LockBar
+        vaultId={vaultId}
+        path={path}
+        what={fileKind === "markdown" ? "note" : "file"}
+      />
       <ExternalChangeBanner
         visible={document.conflict}
         onReload={document.reload}
@@ -1024,6 +1040,7 @@ export function CopperEditor({
       focused &&
       !reading &&
       !quietHere &&
+      !locked &&
       fileKind === "markdown" ? (
         <FormatBar view={view} />
       ) : null}
@@ -1031,6 +1048,7 @@ export function CopperEditor({
       settings.selectionBar &&
       focused &&
       !reading &&
+      !locked &&
       fileKind === "markdown" ? (
         <SelectionBar view={view} />
       ) : null}

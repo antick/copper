@@ -164,6 +164,7 @@ const session = object({
     ),
   ),
   folderStyles: optional(record),
+  folderTemplates: optional(record),
   journalCalendar: optional(boolean),
   todaySections: optional(object({ order: strings, hidden: strings })),
   layouts: optional(
@@ -270,6 +271,8 @@ const commands: Record<string, Record<string, Rule>> = {
   restore_file: file,
   trash_path: file,
   duplicate_file: file,
+  list_locks: vault,
+  set_lock: { ...file, locked: boolean },
   file_facts: file,
   show_in_folder: file,
   open_in_app: file,
