@@ -55,10 +55,13 @@ function foldedLines(state: EditorState): string[] {
 
 export function lastingFolds(note: string) {
   return ViewPlugin.define((view) => {
+    // Callouts that start closed fold first, and must not replace these.
+    const wanted = read().find(([name]) => name === note)?.[1] ?? [];
+    let restored = false;
     // The first drawing has to end before the folds can be put back.
     const timer = window.setTimeout(() => {
-      const wanted = read().find(([name]) => name === note)?.[1];
-      if (!wanted?.length) return;
+      restored = true;
+      if (!wanted.length) return;
       const left = [...wanted];
       const { state } = view;
       const effects: StateEffect<unknown>[] = [];
@@ -81,8 +84,14 @@ export function lastingFolds(note: string) {
               (effect) => effect.is(foldEffect) || effect.is(unfoldEffect),
             ),
           )
-        )
-          write(note, foldedLines(update.state));
+        ) {
+          const lines = foldedLines(update.state);
+          // Folds that are not back yet are kept too.
+          const waiting = restored
+            ? []
+            : wanted.filter((line) => !lines.includes(line));
+          write(note, [...lines, ...waiting]);
+        }
       },
       destroy: () => window.clearTimeout(timer),
     };

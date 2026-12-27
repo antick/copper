@@ -355,6 +355,32 @@ describe("parts of a note", () => {
     await new Promise((done) => setTimeout(done, 5));
     expect(folds()).toEqual([]);
   });
+
+  it("keeps the folds of a note with a callout that starts closed", async () => {
+    const folds = () => {
+      const lines: string[] = [];
+      foldedRanges(view.state).between(0, 1e9, (from) => {
+        lines.push(view.state.doc.lineAt(from).text);
+      });
+      return lines;
+    };
+    const open = async () => {
+      edit("# A\n\n> [!note]- More\n> Text\n\n# B\ntext", {
+        notePlace: "v:callout.md",
+      });
+      await new Promise((done) => setTimeout(done, 5));
+    };
+    await open();
+    expect(folds()).toEqual(["> [!note]- More"]);
+    view.dispatch({ selection: { anchor: view.state.doc.length } });
+    foldHere(view);
+    // The second time shows that opening it did not change what is kept.
+    for (const _ of [1, 2]) {
+      view.destroy();
+      await open();
+      expect(folds()).toEqual(["> [!note]- More", "# B"]);
+    }
+  });
 });
 
 it("writes rendered text as plain text", () => {

@@ -730,7 +730,7 @@ The user SHALL be able to show only a section, a list item or chosen lines, with
 #### Scenario: Folds after a restart
 
 - **WHEN** the user folds a section and opens the note again later
-- **THEN** the section is folded, also when text above it changed
+- **THEN** the section is folded, also when text above it changed or a callout in the note starts closed
 
 ### Requirement: Source and result together
 
