@@ -1,5 +1,5 @@
 import { strFromU8, unzipSync } from "fflate";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildDocx } from "@/features/export/docx-export";
 import { buildEpub } from "@/features/export/epub-export";
 import { buildSite, pageLink, sitePaths } from "@/features/export/site-export";
@@ -47,7 +47,39 @@ const text = (files: Record<string, Uint8Array>, name: string) => {
   return strFromU8(file);
 };
 
+afterEach(() => vi.restoreAllMocks());
+
 describe("Word", () => {
+  it("gives a picture the width from the note", async () => {
+    // The test page can't load pictures. This one is 1000 by 500.
+    const picture = HTMLImageElement.prototype;
+    vi.spyOn(picture, "naturalWidth", "get").mockReturnValue(1000);
+    vi.spyOn(picture, "naturalHeight", "get").mockReturnValue(500);
+    const decode = picture.decode;
+    picture.decode = async () => undefined;
+    try {
+      const source = "![[a.png|120]]\n\n![[a.png]]\n\n![[a.png|900]]\n";
+      const files = unzipSync(await buildDocx("Trip", [await render(source)]));
+      const EMU = 9525;
+      expect(
+        [
+          ...text(files, "word/document.xml").matchAll(
+            /<wp:extent cx="(\d+)" cy="(\d+)"/g,
+          ),
+        ].map(([, width, height]) => [
+          Number(width) / EMU,
+          Number(height) / EMU,
+        ]),
+      ).toEqual([
+        [120, 60],
+        [600, 300],
+        [600, 300],
+      ]);
+    } finally {
+      picture.decode = decode;
+    }
+  });
+
   it("writes headings, lists, tables and links as Word knows them", async () => {
     const files = unzipSync(await buildDocx("Trip", [await render()]));
     const xml = text(files, "word/document.xml");

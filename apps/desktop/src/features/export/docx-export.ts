@@ -102,7 +102,9 @@ export async function buildDocx(
       data = pictureData(loaded)?.split(",")[1];
     }
     if (!data) return [new TextRun(alt)];
-    const width = Math.min(MOST_WIDTH, loaded.naturalWidth || MOST_WIDTH);
+    // A note can give a picture a width of its own.
+    const wanted = Number(image.getAttribute("width")) || loaded.naturalWidth;
+    const width = Math.min(MOST_WIDTH, wanted || MOST_WIDTH);
     const height = Math.round(
       (width * (loaded.naturalHeight || width)) /
         (loaded.naturalWidth || width),
