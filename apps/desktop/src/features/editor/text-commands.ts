@@ -11,6 +11,12 @@ import {
   fenceBlocksOf,
   isPosInFence,
 } from "@/features/editor/extensions/fence-blocks";
+import {
+  changeWords,
+  isInKeptPart,
+  LETTERS_COUNT,
+  NOT_WORDS,
+} from "@/features/editor/kept-parts";
 
 /** The words a command works on: the selection, or the word at the cursor. */
 function target(state: EditorState, range: SelectionRange): SelectionRange {
@@ -20,13 +26,13 @@ function target(state: EditorState, range: SelectionRange): SelectionRange {
 function replaceRanges(
   view: EditorView,
   pick: (state: EditorState, range: SelectionRange) => SelectionRange,
-  change: (text: string) => string,
+  change: (state: EditorState, range: Span) => string,
 ): boolean {
   const { state } = view;
   if (state.readOnly) return false;
   const changes = state.changeByRange((range) => {
     const { from, to } = pick(state, range);
-    const insert = change(state.sliceDoc(from, to));
+    const insert = change(state, { from, to });
     return {
       changes: { from, to, insert },
       range: range.empty
@@ -75,11 +81,13 @@ export function clearFormatting(view: EditorView): boolean {
             state.doc.lineAt(range.head).to,
           )
         : range,
-    (text) =>
-      plainWords(text)
-        .split("\n")
-        .map((line) => line.replace(/^(\s*)(?:#{1,6}\s+|>\s?)/, "$1"))
-        .join("\n"),
+    (state, range) =>
+      changeWords(state, range, NOT_WORDS, (text) =>
+        plainWords(text)
+          .split("\n")
+          .map((line) => line.replace(/^(\s*)(?:#{1,6}\s+|>\s?)/, "$1"))
+          .join("\n"),
+      ),
   );
 }
 
@@ -111,12 +119,20 @@ export function inCase(text: string, kind: LetterCase): string {
   }, lower);
 }
 
+/** Changes letters, but not in code and addresses among the words. */
+const changeLetters = (view: EditorView, change: (text: string) => string) =>
+  replaceRanges(view, target, (state, range) =>
+    isInKeptPart(state, range, LETTERS_COUNT)
+      ? change(state.sliceDoc(range.from, range.to))
+      : changeWords(state, range, LETTERS_COUNT, change),
+  );
+
 export const changeCase = (kind: LetterCase) => (view: EditorView) =>
-  replaceRanges(view, target, (text) => inCase(text, kind));
+  changeLetters(view, (text) => inCase(text, kind));
 
 /** Goes through the three common cases, one for each press. */
 export function cycleCase(view: EditorView): boolean {
-  return replaceRanges(view, target, (text) =>
+  return changeLetters(view, (text) =>
     text === inCase(text, "upper") && text !== inCase(text, "lower")
       ? inCase(text, "lower")
       : text === inCase(text, "lower")

@@ -19,6 +19,7 @@ import {
   foldToLevel,
 } from "@/features/editor/extensions/lasting-folds";
 import {
+  changeCase,
   clearFormatting,
   deleteBlock,
   deleteSentence,
@@ -63,6 +64,15 @@ afterEach(() => {
   localStorage.clear();
 });
 
+/** Selects all of a note that has `|` in its text. */
+function editAll(doc: string) {
+  edit("");
+  view.dispatch({
+    changes: { from: 0, insert: doc },
+    selection: { anchor: 0, head: doc.length },
+  });
+}
+
 describe("words and formats", () => {
   it("takes marks and links away and keeps the words", () => {
     expect(
@@ -90,6 +100,36 @@ describe("words and formats", () => {
     expect(shown()).toBe("one |TWO| three");
     press("F3", { shiftKey: true });
     expect(shown()).toBe("one |two| three");
+  });
+  it("keeps pictures, embeds, formulas and code when it clears formats", () => {
+    const kept =
+      '![](a.png) ![[b.png|300]] ![**x**](c_d_.png "t") $a*b*c$ $$x**2**$$';
+    editAll(`**Big** ${kept} [[Plan]]\n\n\`\`\`\n**x**\n\`\`\`\n_end_`);
+    clearFormatting(view);
+    expect(view.state.doc.toString()).toBe(
+      `Big ${kept} Plan\n\n\`\`\`\n**x**\n\`\`\`\nend`,
+    );
+  });
+  it("changes the letters of words but not of addresses and code", () => {
+    const text = (a: string, b: string, c: string) =>
+      `---\nTag: Ab\n---\n${a} [${b}](https://a.org/Path?Id=Ab "Ti") [[My Note|${b}]] [[My Note]] ![${c}](Img/A.png) \`Code\` <Br> www.A.org/B $Ab$ ${a}[^Ab]\n\n[Ref]: Docs/A.md\n\n${c} ^Id-1`;
+    for (const [kind, [a, b, c]] of [
+      ["upper", ["SEE", "DOCS", "MAP"]],
+      ["lower", ["see", "docs", "map"]],
+    ] as const) {
+      editAll(text("See", "Docs", "Map"));
+      changeCase(kind)(view);
+      expect(view.state.doc.toString()).toBe(text(a, b, c));
+      view.destroy();
+    }
+    // A selection that ends inside an address, and an address alone.
+    edit("|See [Docs](Img/|A.md)");
+    changeCase("upper")(view);
+    expect(view.state.doc.toString()).toBe("SEE [DOCS](Img/A.md)");
+    view.destroy();
+    edit("`|Code|`");
+    changeCase("upper")(view);
+    expect(view.state.doc.toString()).toBe("`CODE`");
   });
   it("highlights with a key and takes it away again", () => {
     edit("a |word| here");

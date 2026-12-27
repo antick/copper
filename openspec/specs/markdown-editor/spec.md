@@ -684,6 +684,11 @@ The editor SHALL accept several cursors and selections, added with Alt and a cli
 - **WHEN** the user types with two cursors
 - **THEN** the text appears at both, and one undo removes it from both
 
+#### Scenario: Format several selections
+
+- **WHEN** the user makes several selected words bold
+- **THEN** all of them are bold and stay selected, and the same command takes it away again
+
 ### Requirement: Shortcuts that the user chooses
 
 The user SHALL be able to change, turn off and reset the shortcut of each command of the app and the editor, SHALL see which command loses a key, and SHALL see all working keys on one sheet. Vim keys SHALL be available as an option.
@@ -814,6 +819,11 @@ The editor SHALL offer commands to highlight text, clear formatting, change lett
 
 - **WHEN** the user presses Tab in a paragraph
 - **THEN** the focus moves on and the text stays
+
+#### Scenario: Links and pictures among the words
+
+- **WHEN** the user changes the letter case or clears the formatting of text with links, pictures or code
+- **THEN** addresses, file names and pictures stay as they are
 
 ### Requirement: Formula editor
 
