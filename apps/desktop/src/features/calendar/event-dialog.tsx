@@ -10,12 +10,13 @@ import {
   type CalendarEvent,
   dayOf,
   type EventDraft,
-  instantOfTime,
   isWholeDay,
+  joinRepeat,
   minutesBetween,
   moveDay,
   moveTime,
   repeatLabel,
+  splitRepeat,
 } from "../../../shared/calendar";
 import { localDay } from "../../../shared/local-day";
 import { wikiLinkParts } from "../../../shared/note-links";
@@ -39,30 +40,6 @@ const REMINDERS = [
   ["1440", "1 day before"],
   ["10080", "1 week before"],
 ] as const;
-
-const UNTIL = /;?UNTIL=(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?/i;
-/** A rule and its last day, which has a field of its own. */
-export function splitRepeat(repeat: string | null) {
-  const match = UNTIL.exec(repeat ?? "");
-  const day = match?.slice(1, 4).join("-") ?? "";
-  return {
-    rule: (repeat ?? "").replace(UNTIL, ""),
-    until: match?.[7]
-      ? localDay(new Date(`${day}T${match.slice(4, 7).join(":")}Z`))
-      : day,
-  };
-}
-export function joinRepeat(rule: string, until: string, whole: boolean) {
-  if (!rule) return null;
-  if (!until) return rule;
-  // Everything on the last day still belongs to the series.
-  const last = whole
-    ? until.replaceAll("-", "")
-    : new Date(instantOfTime(`${until}T23:59`))
-        .toISOString()
-        .replace(/[-:]|\.\d{3}/g, "");
-  return `${rule.replace(/;?COUNT=\d+/i, "")};UNTIL=${last}`;
-}
 
 export function newEvent(at: string): EventDraft {
   const whole = isWholeDay(at);
@@ -112,7 +89,8 @@ export function EventDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const whole = isWholeDay(draft.start);
-  const series = Boolean(event?.repeat);
+  // A series can also be a list of dates without a rule.
+  const series = Boolean(event?.occurrence);
   const { rule, until } = splitRepeat(draft.repeat);
   const set = (change: Partial<EventDraft>) => {
     setError("");
@@ -142,6 +120,8 @@ export function EventDialog({
     }
     if (draft.end < draft.start)
       return setError("The end is before the start.");
+    if (!event && rule && until && until < dayOf(draft.start))
+      return setError("The last day is before the first event.");
     void run(() =>
       onSave(draft, series && only, pickFile ? shownFile : undefined),
     );

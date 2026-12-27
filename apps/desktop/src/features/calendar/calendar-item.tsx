@@ -112,7 +112,7 @@ export function CalendarItemButton({
         <Icon size={12} strokeWidth={1.9} aria-hidden />
       )}
       <span className="copper-calendar-item-title">{item.title}</span>
-      {item.kind === "event" && item.event.repeat ? (
+      {item.kind === "event" && item.event.occurrence ? (
         <Repeat size={10} aria-hidden />
       ) : null}
       {whole || !item.start.startsWith(day) ? null : (

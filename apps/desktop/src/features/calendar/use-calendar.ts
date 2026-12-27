@@ -104,7 +104,7 @@ export function useCalendar(
           true,
         ),
       );
-      if (done && item.event.repeat)
+      if (done && item.event.occurrence)
         showNotice({
           text: "Only this event moved. Open it to change all of them.",
         });

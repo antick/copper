@@ -18,6 +18,7 @@ import {
   zoneNamed,
   zoneRules,
 } from "./calendar-zones";
+import { localDay } from "./local-day";
 
 /**
  * Times are local, as `YYYY-MM-DDTHH:mm`. An event for whole days has only
@@ -317,8 +318,36 @@ function eventOf(
   };
 }
 
-function ruleOf(block: Block, start: Moment): RRule | null {
-  const value = first(block, "RRULE")?.value;
+const UNTIL = /;?UNTIL=(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?/i;
+/** A rule and its last day, which has a field of its own. */
+export function splitRepeat(repeat: string | null) {
+  const match = UNTIL.exec(repeat ?? "");
+  const day = match?.slice(1, 4).join("-") ?? "";
+  return {
+    rule: (repeat ?? "").replace(UNTIL, "").replace(/^;/, ""),
+    until: match?.[7]
+      ? localDay(new Date(`${day}T${match.slice(4, 7).join(":")}Z`))
+      : day,
+  };
+}
+export function joinRepeat(rule: string, until: string, whole: boolean) {
+  if (!rule) return null;
+  if (!until) return rule;
+  // Everything on the last day still belongs to the series.
+  const last = whole
+    ? until.replaceAll("-", "")
+    : `${stamp(instantOfTime(`${until}T23:59`))}Z`;
+  return `${rule.replace(/;?COUNT=\d+/i, "")};UNTIL=${last}`;
+}
+
+/** Writes the last day as a day or as a time, like the events have it. */
+function withUntilLike(repeat: string | null, whole: boolean): string | null {
+  const { rule, until } = splitRepeat(repeat);
+  const isDay = !/UNTIL=\d{8}T/i.test(repeat ?? "");
+  return until && isDay !== whole ? joinRepeat(rule, until, whole) : repeat;
+}
+
+function readRule(value: string | undefined, start: Moment): RRule | null {
   if (!value) return null;
   try {
     const options = RRule.parseString(value);
@@ -329,12 +358,64 @@ function ruleOf(block: Block, start: Moment): RRule | null {
       options.until = new Date(
         start.zone ? wallIn(start.zone, until) : localWall(until),
       );
-    }
+    } else if (options.until && !start.whole && !/UNTIL=\d{8}T/i.test(value))
+      // A last day without a time counts to its end.
+      options.until = new Date(options.until.getTime() + DAY_MS - 1000);
     return new RRule({ ...options, tzid: null, dtstart: new Date(start.wall) });
   } catch {
     return null;
   }
 }
+
+const ruleOf = (block: Block, start: Moment) =>
+  readRule(first(block, "RRULE")?.value, start);
+
+/** More events than this are not counted one by one. */
+const COUNTED = 10_000;
+/** Ends a series that moved after as many events as it had before. */
+function withMovedUntil(
+  repeat: string,
+  old: { rule: string; start: Moment },
+  start: Moment,
+): string {
+  const { rule } = splitRepeat(repeat);
+  const before = readRule(old.rule, old.start);
+  const until = before?.options.until;
+  if (!before || !until) return repeat;
+  const count = before.all((_, at) => at < COUNTED).length;
+  const last =
+    count < COUNTED
+      ? readRule(`${rule};COUNT=${count}`, start)?.all().at(-1)?.getTime()
+      : until.getTime() + start.wall - old.start.wall;
+  if (!count || last === undefined) return repeat;
+  const written = start.whole
+    ? stamp(last, true)
+    : start.zone
+      ? `${stamp(instantOf(start.zone, last))}Z`
+      : stamp(last);
+  return `${rule};UNTIL=${written}`;
+}
+
+/** A last day before the first event would hide the whole series. */
+function assertHappens(repeat: string | null, start: Moment) {
+  if (!splitRepeat(repeat).until) return;
+  const rule = readRule(repeat ?? undefined, start);
+  if (rule && !rule.all((_, at) => at < 1).length)
+    throw new Error("The last day is before the first event");
+}
+
+/** Dates that a series has besides its rule. */
+const extraDates = (block: Block): Moment[] =>
+  block.properties.flatMap((property) =>
+    property.name === "RDATE"
+      ? property.value.split(",").flatMap((value) => {
+          const day = readMoment(startOf(value), property.params, block.zones);
+          return day ? [day] : [];
+        })
+      : [],
+  );
+/** An extra date can be written with its end, which Copper doesn't show. */
+const startOf = (value: string) => value.split("/")[0] ?? "";
 
 /** The events of a file that touch the days from `from` to `to`. */
 export function eventsBetween(
@@ -362,7 +443,8 @@ export function eventsBetween(
     const length = lengthOf(block, start);
     const id = momentOf(block, "RECURRENCE-ID");
     const rule = id ? null : ruleOf(block, start);
-    if (!rule) {
+    const extra = id ? [] : extraDates(block);
+    if (!rule && !extra.length) {
       const event = eventOf(
         file,
         block,
@@ -390,26 +472,22 @@ export function eventsBetween(
           if (day) skipped.add(keyOf(day));
         }
     // A zone can move a time by a day at most.
-    const times = rule.between(
-      new Date(wallOf(from) - length - DAY_MS),
-      new Date(wallOf(to) + 2 * DAY_MS),
-      true,
-      (_, count) => count < MOST,
-    );
-    const extra = block.properties.flatMap((property) =>
-      property.name === "RDATE"
-        ? property.value.split(",").flatMap((value) => {
-            const day = readMoment(value, property.params, block.zones);
-            return day ? [day] : [];
-          })
-        : [],
-    );
+    const times = rule
+      ? rule.between(
+          new Date(wallOf(from) - length - DAY_MS),
+          new Date(wallOf(to) + 2 * DAY_MS),
+          true,
+          (_, count) => count < MOST,
+        )
+      : [new Date(start.wall)];
     return [
       ...times.map((time): Moment => ({ ...start, wall: time.getTime() })),
       ...extra,
     ].flatMap((time) => {
       const key = keyOf(time);
       if (skipped.has(key)) return [];
+      // An extra date can be one that the rule has too.
+      skipped.add(key);
       const event = eventOf(
         file,
         block,
@@ -451,6 +529,19 @@ function writeMoment(
   return `${name};TZID=${zoneParameter(zone.name)}:${stamp(wallIn(zone, instant))}`;
 }
 
+/** The same time as a moment in the zone it is written in. */
+const momentFor = (time: string, zone: Zone | null | undefined): Moment => {
+  const whole = isWholeDay(time);
+  return {
+    wall:
+      whole || zone === null
+        ? wallOf(time)
+        : wallIn(zone ?? UTC, instantOfTime(time)),
+    whole,
+    zone: whole ? null : (zone ?? (zone === null ? null : UTC)),
+  };
+};
+
 function alarmLines(minutes: number, title: string) {
   return [
     "BEGIN:VALARM",
@@ -487,13 +578,16 @@ export function addEvent(
   now = Date.now(),
 ): string {
   const lines = source.trim() ? unfold(source) : [...HEAD, "END:VCALENDAR"];
-  const fields = linesFor(draft, draft.repeat ? localZone() : undefined);
+  const repeat = withUntilLike(draft.repeat, isWholeDay(draft.start));
+  const zone = repeat ? localZone() : undefined;
+  const fields = linesFor(draft, zone);
+  assertHappens(repeat, momentFor(draft.start, zone));
   const event = [
     "BEGIN:VEVENT",
     `UID:${uid}`,
     `DTSTAMP:${stamp(now)}Z`,
     ...Object.values(fields).filter((line) => line !== null),
-    ...(draft.repeat ? [`RRULE:${draft.repeat}`] : []),
+    ...(repeat ? [`RRULE:${repeat}`] : []),
     ...(draft.remind === null ? [] : alarmLines(draft.remind, draft.title)),
     "END:VEVENT",
   ];
@@ -677,18 +771,32 @@ export function changeEvent(
     minutesBetween(dayOf(firstTime), dayOf(start)) / 1440,
   );
   const oldRule = first(series, "RRULE")?.value ?? null;
-  const rule =
-    draft.repeat && draft.repeat === oldRule
-      ? shiftRule(draft.repeat, days)
-      : draft.repeat;
-  const zone = rule
+  const old = splitRepeat(oldRule);
+  const next = splitRepeat(draft.repeat);
+  // The last day can change in the same step as the first one.
+  const sameRule = draft.repeat !== null && next.rule === old.rule;
+  const shifted = sameRule ? shiftRule(draft.repeat ?? "", days) : draft.repeat;
+  const hasDates = extraDates(series).length > 0;
+  /** Only the end of a rule ends a series. One of single dates has none. */
+  const goesOn = shifted !== null || (oldRule === null && hasDates);
+  const zone = goesOn
     ? began.whole || began.zone === UTC || began.zone?.unknown
       ? localZone()
       : began.zone
     : undefined;
+  const begins = momentFor(start, zone);
+  const rule = withUntilLike(
+    shifted && oldRule && sameRule && next.until === old.until
+      ? start === firstTime
+        ? shifted
+        : withMovedUntil(shifted, { rule: oldRule, start: began }, begins)
+      : shifted,
+    whole,
+  );
+  if (rule !== oldRule && !hasDates) assertHappens(rule, begins);
   const shift = (property: Property, block: Block) => {
     const times = property.value.split(",").flatMap((value) => {
-      const moment = readMoment(value, property.params, block.zones);
+      const moment = readMoment(startOf(value), property.params, block.zones);
       if (!moment) return [];
       const time = textOf(
         moment.whole
@@ -698,7 +806,7 @@ export function changeEvent(
       );
       const next = sameKind
         ? moveTime(time, moved || minutesBetween(firstTime, start))
-        : `${dayOf(time)}${start.slice(10)}`;
+        : `${moveDay(time, days)}${start.slice(10)}`;
       return [writeMoment(property.name, next, undefined).split(":")[1] ?? ""];
     });
     return `${property.name}${whole ? ";VALUE=DATE" : ""}:${times.join(",")}`;
@@ -710,11 +818,20 @@ export function changeEvent(
         block,
         rewrite(lines, block, { "RECURRENCE-ID": shift(id, block) }),
       ];
-    const skips = block.properties.filter(({ name }) => name === "EXDATE");
-    const all = skips.flatMap((skip) => {
-      const line = shift(skip, block);
-      return line.slice(line.indexOf(":") + 1).split(",");
-    });
+    /** All skipped or extra dates in one line, or none when the series ends. */
+    const dates = (name: string) => {
+      const own = block.properties.filter((property) => property.name === name);
+      if (!own.length) return {};
+      const all = own.map((property) => {
+        const line = shift(property, block);
+        return line.slice(line.indexOf(":") + 1);
+      });
+      return {
+        [name]: goesOn
+          ? `${name}${whole ? ";VALUE=DATE" : ""}:${all.join(",")}`
+          : null,
+      };
+    };
     return [
       block,
       rewrite(
@@ -724,13 +841,8 @@ export function changeEvent(
           ...stampFields(block, now),
           ...linesFor({ ...draft, start, end }, zone),
           RRULE: rule ? `RRULE:${rule}` : null,
-          ...(skips.length
-            ? {
-                EXDATE: rule
-                  ? `EXDATE${whole ? ";VALUE=DATE" : ""}:${all.join(",")}`
-                  : null,
-              }
-            : {}),
+          ...dates("EXDATE"),
+          ...dates("RDATE"),
         },
         remindFor(block),
       ),
@@ -739,8 +851,8 @@ export function changeEvent(
   return join(
     replaceBlocks(
       lines,
-      // Without a rule there are no other events to change.
-      rule
+      // A series that ends has no other events to change.
+      goesOn
         ? changes
         : changes.map(([block, own]) =>
             block === series ? [block, own] : [block, []],

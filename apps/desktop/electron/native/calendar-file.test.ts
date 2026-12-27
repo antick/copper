@@ -6,6 +6,7 @@ import {
   type EventDraft,
   eventsBetween,
   isCalendarText,
+  joinRepeat,
   mergeCalendars,
   moveDay,
   moveTime,
@@ -150,6 +151,146 @@ describe("calendar files", () => {
       "Dentist 2026-12-31T16:00 2026-12-31T17:00",
       "Dentist 2027-01-07T16:00 2027-01-07T17:00",
     ]);
+  });
+
+  it("keeps every event of a series with a last day when it moves", () => {
+    const starts = (source: string) =>
+      all(source, "2026-12-01", "2027-12-31").map(({ start }) => start);
+    const move = (source: string, start: string, from = 0) => {
+      const event = all(source, "2026-12-01", "2027-12-31")[from];
+      if (!event) throw new Error("no event");
+      const end = moveTime(start, start.length > 10 ? 30 : 0);
+      return changeEvent(source, event, { ...event, start, end }, false);
+    };
+    const daily = addEvent(
+      "",
+      "a",
+      draft({ repeat: joinRepeat("FREQ=DAILY", "2026-12-30", false) }),
+    );
+    expect(starts(daily)).toHaveLength(3);
+    const later = move(daily, "2027-01-20T18:00");
+    expect(starts(later)).toEqual([
+      "2027-01-20T18:00",
+      "2027-01-21T18:00",
+      "2027-01-22T18:00",
+    ]);
+    // Again, from another event, over a clock change, and back.
+    const summer = move(later, "2027-07-21T18:30", 1);
+    expect(starts(summer)).toHaveLength(3);
+    expect(starts(move(summer, "2026-12-28T15:00"))).toEqual(starts(daily));
+    // As whole days, and with months of different lengths.
+    expect(starts(move(daily, "2027-01-01"))).toEqual([
+      "2027-01-01",
+      "2027-01-02",
+      "2027-01-03",
+    ]);
+    const monthly = addEvent(
+      "",
+      "a",
+      draft({
+        start: "2027-02-15",
+        end: "2027-02-15",
+        repeat: "FREQ=MONTHLY;UNTIL=20270415",
+      }),
+    );
+    expect(starts(move(monthly, "2027-03-15"))).toEqual([
+      "2027-03-15",
+      "2027-04-15",
+      "2027-05-15",
+    ]);
+  });
+
+  it("follows a last day that changes, and refuses one before the start", () => {
+    const weekly = addEvent(
+      "",
+      "a",
+      draft({
+        repeat: joinRepeat("FREQ=WEEKLY;BYDAY=MO", "2027-01-11", false),
+      }),
+    );
+    const [event] = all(weekly);
+    if (!event) throw new Error("no event");
+    const next = {
+      ...event,
+      start: "2026-12-29T15:00",
+      end: "2026-12-29T15:30",
+      repeat: joinRepeat("FREQ=WEEKLY;BYDAY=MO", "2027-01-05", false),
+    };
+    expect(all(changeEvent(weekly, event, next, false))).toMatchObject([
+      { start: "2026-12-29T15:00" },
+      { start: "2027-01-05T15:00" },
+    ]);
+    const early = joinRepeat("FREQ=WEEKLY", "2026-12-20", false);
+    const message = "The last day is before the first event";
+    expect(() => addEvent("", "a", draft({ repeat: early }))).toThrow(message);
+    expect(() =>
+      changeEvent(weekly, event, { ...event, repeat: early }, false),
+    ).toThrow(message);
+  });
+
+  it("shows dates that stand beside a rule or alone, and moves them", () => {
+    const file = (...lines: string[]) =>
+      [
+        "BEGIN:VCALENDAR",
+        "BEGIN:VEVENT",
+        "UID:a",
+        "SUMMARY:Dentist",
+        "DTSTART:20261228T150000",
+        "DTEND:20261228T153000",
+        ...lines,
+        "END:VEVENT",
+        "END:VCALENDAR",
+      ].join("\r\n");
+    const starts = (source: string) =>
+      all(source)
+        .map(({ start }) => start)
+        .sort();
+    const alone = file(
+      "RDATE:20261230T150000,20270104T150000",
+      "RDATE;VALUE=PERIOD:20270106T150000/PT1H",
+    );
+    expect(starts(alone)).toEqual([
+      "2026-12-28T15:00",
+      "2026-12-30T15:00",
+      "2027-01-04T15:00",
+      "2027-01-06T15:00",
+    ]);
+    const second = all(alone)[1];
+    if (!second) throw new Error("no event");
+    const time = { start: "2026-12-31T09:00", end: "2026-12-31T09:30" };
+    expect(
+      starts(changeEvent(alone, second, { ...second, ...time }, false)),
+    ).toEqual([
+      "2026-12-29T09:00",
+      "2026-12-31T09:00",
+      "2027-01-05T09:00",
+      "2027-01-07T09:00",
+    ]);
+    expect(
+      starts(changeEvent(alone, second, { ...second, ...time }, true)),
+    ).toEqual([
+      "2026-12-28T15:00",
+      "2026-12-31T09:00",
+      "2027-01-04T15:00",
+      "2027-01-06T15:00",
+    ]);
+    expect(starts(removeEvent(alone, second, true))).toHaveLength(3);
+
+    // The rule has the first extra date too, which shows once.
+    const both = file(
+      "RRULE:FREQ=WEEKLY;COUNT=2",
+      "RDATE:20270104T150000,20270106T150000",
+    );
+    const [event] = all(both);
+    if (!event) throw new Error("no event");
+    expect(starts(both)).toHaveLength(3);
+    const moved = { start: "2026-12-28T16:00", end: "2026-12-28T16:30" };
+    expect(
+      starts(changeEvent(both, event, { ...event, ...moved }, false)),
+    ).toEqual(["2026-12-28T16:00", "2027-01-04T16:00", "2027-01-06T16:00"]);
+    expect(
+      starts(changeEvent(both, event, { ...event, repeat: null }, false)),
+    ).toEqual(["2026-12-28T15:00"]);
   });
 
   it("stops a series and removes all of it", () => {

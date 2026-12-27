@@ -3,7 +3,6 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { CalendarWorkspace } from "@/features/calendar/calendar-workspace";
-import { joinRepeat, splitRepeat } from "@/features/calendar/event-dialog";
 import {
   type CalendarItem,
   calendarItems,
@@ -18,6 +17,8 @@ import {
   addEvent,
   type CalendarEvent,
   eventsBetween,
+  joinRepeat,
+  splitRepeat,
 } from "../../../shared/calendar";
 import { localDay } from "../../../shared/local-day";
 
@@ -191,6 +192,19 @@ describe("CalendarWorkspace", () => {
         screen.queryByRole("button", { name: /Event: Dentist/ }),
       ).toBeNull(),
     );
+  });
+
+  it("offers all dates of a series that has no rule", async () => {
+    const start = `${localDay().replaceAll("-", "")}T100000`;
+    files.set(
+      "Calendar/Events.ics",
+      `BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:a\nSUMMARY:Class\nDTSTART:${start}\nRDATE:20300101T100000\nEND:VEVENT\nEND:VCALENDAR\n`,
+    );
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: /Class/ }));
+    expect(
+      screen.getByRole("radio", { name: "All events of the series" }),
+    ).not.toBeChecked();
   });
 
   it("saves in the calendar that the dialog shows", async () => {
