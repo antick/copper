@@ -42,6 +42,11 @@ Events SHALL be kept in `.ics` files in a folder that the user chooses. Copper S
 - **WHEN** the user moves all events of a series that has a last day
 - **THEN** the series keeps the same number of events, and a last day before the first event is refused
 
+#### Scenario: Change without a new time
+
+- **WHEN** the user changes the name or the reminder of a series and not its time
+- **THEN** every event keeps its time, also in a series that is written in UTC
+
 #### Scenario: Extra dates
 
 - **WHEN** a file lists dates of an event beside its rule or without one

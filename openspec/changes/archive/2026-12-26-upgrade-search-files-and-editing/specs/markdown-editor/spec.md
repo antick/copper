@@ -137,6 +137,11 @@ Comments on passages, other versions of a phrase, and text that the user moved t
 - **WHEN** the last comment or cut of a note was removed on another computer while Copper was closed
 - **THEN** Copper removes its copy at the next start and does not write it to the Vault again
 
+#### Scenario: Comment in another window
+
+- **WHEN** the user comments on a note in a window of its own and returns to the main window
+- **THEN** both windows show the comment and it is in the Vault
+
 #### Scenario: Damaged file
 
 - **WHEN** the file with the comments of a note cannot be read
