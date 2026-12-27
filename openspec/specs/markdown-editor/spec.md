@@ -789,7 +789,7 @@ A callout with `-` after its type SHALL start closed and one with `+` SHALL star
 
 ### Requirement: Link and picture tools
 
-A click on a link SHALL offer to open, edit, copy and remove it. An address that is pasted over words SHALL make them a link. A picture SHALL have a menu to view, copy, resize, describe and remove it.
+A click on a link SHALL offer to open, edit, copy and remove it. Changing its words SHALL keep its title and the cells of a table around it. An address that is pasted over words SHALL make them a link. A picture SHALL have a menu to view, copy, resize, describe and remove it.
 
 #### Scenario: Paste an address over words
 

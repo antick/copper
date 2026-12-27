@@ -375,6 +375,11 @@ The assistant SHALL suggest changes to a whole note and SHALL show each one with
 - **WHEN** the user accepts the first of two changes
 - **THEN** the note holds that change and not the other one
 
+#### Scenario: Note with pictures
+
+- **WHEN** the note has pictures, embeds and HTML tags, and the answer leaves them as they are
+- **THEN** they are no changes, and pictures or tags that only the answer has become plain text
+
 ### Requirement: Drafts, ideas and style
 
 The assistant SHALL write drafts and list questions, gaps and next steps for a note, and SHALL translate or change the tone of selected text. Rewrites and drafts SHALL follow the style note of the Vault when there is one.
