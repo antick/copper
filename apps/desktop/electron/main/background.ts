@@ -15,8 +15,18 @@ import { appState } from "./state";
 
 let tray: Tray | undefined;
 
-export const startsInBackground = (args: readonly string[]) =>
-  args.includes(BACKGROUND_FLAG);
+/**
+ * Whether the computer started Copper, so that no window opens. macOS gives no
+ * arguments to login items and only says it once the app is ready.
+ */
+export const startsInBackground = (
+  args: readonly string[],
+  platform = process.platform,
+): boolean =>
+  args.includes(BACKGROUND_FLAG) ||
+  (platform === "darwin" &&
+    loadSettings(appState.configDir).startWithComputer &&
+    app.getLoginItemSettings().wasOpenedAtLogin);
 
 /** Copper keeps running without a window while its sign is in the tray. */
 export const staysInBackground = () => tray !== undefined;

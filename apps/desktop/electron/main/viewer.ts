@@ -245,8 +245,6 @@ export function installViewer(
   );
   let started = false;
   let capturing = wantsCapture(process.argv);
-  // Copper that starts with the computer waits for the floating note.
-  const waiting = startsInBackground(process.argv);
   app.on("open-file", (event, file) => {
     event.preventDefault();
     if (started) launch([file]);
@@ -272,6 +270,8 @@ export function installViewer(
       started = true;
       // Capturing alone opens only its small window, and Copper quits after it.
       if (capturing) capture();
+      // Copper that starts with the computer waits for the floating note.
+      const waiting = startsInBackground(process.argv);
       if (initial.length || !(capturing || waiting || linked()))
         launch([...new Set(initial)]);
     },
