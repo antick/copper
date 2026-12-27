@@ -39,5 +39,5 @@
 - [x] 30 Waiting on you
 
 ## Finish
-- [ ] 31 Changelog, docs, specs, inventory and baseline
-- [ ] 32 Full checks, browser and packaged startup checks
+- [x] 31 Changelog, docs, specs, inventory and baseline
+- [x] 32 Full checks, browser and packaged startup checks
