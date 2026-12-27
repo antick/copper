@@ -755,6 +755,11 @@ The user SHALL be able to see the Markdown of a note beside its result. The resu
 
 The user SHALL be able to drag rows and columns, move them with keys, select several cells, and copy, clear and paste them. Cells from a spreadsheet SHALL go into the cells of the table, and the table SHALL grow for them.
 
+#### Scenario: Paste a passage into a cell
+
+- **WHEN** the user pastes text with line breaks, without a table or tabs between its words, while writing in a cell
+- **THEN** the text goes into that cell at the cursor and the other cells stay as they are
+
 #### Scenario: Paste a larger range
 
 - **WHEN** the user pastes three rows into the last row of a table

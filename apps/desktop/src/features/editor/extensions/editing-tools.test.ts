@@ -69,6 +69,7 @@ describe("tables", () => {
         ...init,
       }),
     );
+  let handled = false;
   const clipboard = (type: string, data: Record<string, string> = {}) => {
     const event = new Event(type, { bubbles: true, cancelable: true });
     const store = new Map(Object.entries(data));
@@ -81,6 +82,7 @@ describe("tables", () => {
       },
     });
     document.activeElement?.dispatchEvent(event);
+    handled = event.defaultPrevented;
     return store;
   };
 
@@ -99,6 +101,62 @@ describe("tables", () => {
     clipboard("paste", { "text/plain": "5\t6\n7\t8\n9\t0\n" });
     expect(text()).toContain("| 5 | 6 |\n| 7 | 8 |\n| 9 | 0 |");
     expect(text()).toContain("after");
+  });
+  const rows = "| A | B |\n| - | -: |\n| 1 | 2 |\n| 3 | 4 |\n| 5 | 6 |\n\nend";
+  const paste = (data: Record<string, string>) => {
+    edit(rows);
+    view.dispatch({ selection: { anchor: text().length } });
+    focusTableCell(view, 0, 1, 1);
+    clipboard("paste", data);
+  };
+  it.each([
+    ["two lines", { "text/plain": "One.\nTwo." }],
+    ["two paragraphs", { "text/plain": "One.\n\nTwo." }],
+    ["code with tabs", { "text/plain": "\tone\n\ttwo" }],
+    [
+      "formatted text",
+      { "text/plain": "One.\nTwo.", "text/html": "<p>One.</p><p>Two.</p>" },
+    ],
+    [
+      "text with a table in it",
+      {
+        "text/plain": "See\n1\n2",
+        "text/html": "<p>See</p><table><tr><td>1<tr><td>2</table>",
+      },
+    ],
+  ])("leaves the other cells alone when %s go into a cell", (_, data) => {
+    paste(data);
+    // The browser puts the text at the cursor.
+    expect(handled).toBe(false);
+    expect(text()).toBe(rows);
+  });
+  it.each([
+    [
+      "a column of a spreadsheet",
+      {
+        "text/plain": "7\n8",
+        "text/html":
+          "<style>td { color: red }</style><table><tr><td>7<tr><td>8</table>",
+      },
+      /\| 1 \| 7 \|\n\| 3 \| 8 \|\n\| 5 \| 6 \|/,
+    ],
+    [
+      "text with tabs",
+      { "text/plain": "7\tx\n8\ty\n" },
+      /\| 1 \| 7 \| x \|\n\| 3 \| 8 \| y \|/,
+    ],
+  ])("puts %s into the cells from the cursor on", (_, data, wanted) => {
+    paste(data);
+    expect(handled).toBe(true);
+    expect(text()).toMatch(wanted);
+  });
+  it("puts lines into cells that are selected", () => {
+    edit(rows);
+    view.dispatch({ selection: { anchor: text().length } });
+    focusTableCell(view, 0, 1, 0);
+    key(cell(1, 0), "ArrowDown", { shiftKey: true });
+    clipboard("paste", { "text/plain": "7\n8" });
+    expect(text()).toContain("| 7 | 2 |\n| 8 | 4 |\n| 5 | 6 |");
   });
   it("moves a row with Alt and an arrow, and the cursor with it", () => {
     edit(`${TABLE}\n\nafter`);

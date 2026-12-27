@@ -572,23 +572,49 @@ function fillCells(
     });
 }
 
-/** Cells on the clipboard, or null when there is only one. */
-export function copiedCells(data: DataTransfer): string[][] | null {
-  const html = data.getData("text/html");
-  const table =
-    html.includes("<table") &&
-    new DOMParser().parseFromString(html, "text/html").querySelector("table");
-  const rows = table
-    ? [...table.rows].map((row) =>
-        [...row.cells].map((cell) => (cell.textContent ?? "").trim()),
-      )
-    : data
-        .getData("text/plain")
-        .replace(/\r\n?/g, "\n")
-        .replace(/\n$/, "")
-        .split("\n")
-        .map((line) => line.split("\t"));
-  return rows.length > 1 || (rows[0]?.length ?? 0) > 1 ? rows : null;
+/** The rows of copied HTML that is one table and nothing else. */
+function htmlCells(html: string): string[][] | null {
+  if (!html.includes("<table")) return null;
+  const { body } = new DOMParser().parseFromString(html, "text/html");
+  const table = body.querySelector("table");
+  if (!table) return null;
+  const rows = [...table.rows].map((row) =>
+    [...row.cells].map((cell) => (cell.textContent ?? "").trim()),
+  );
+  for (const part of [table, ...body.querySelectorAll("style, script")])
+    part.remove();
+  return body.textContent?.trim() ? null : rows;
+}
+
+/**
+ * Cells on the clipboard, or null when there is only one. Lines of plain text
+ * are cells for selected cells only: in a cell that someone writes in, they are
+ * a passage, unless tabs divide each line alike.
+ */
+export function copiedCells(
+  data: DataTransfer,
+  writing: boolean,
+): string[][] | null {
+  const copied = htmlCells(data.getData("text/html"));
+  const rows =
+    copied ??
+    data
+      .getData("text/plain")
+      .replace(/\r\n?/g, "\n")
+      .replace(/\n$/, "")
+      .split("\n")
+      .map((line) => line.split("\t"));
+  const [first = []] = rows;
+  if (
+    writing &&
+    !copied &&
+    !(
+      first.length > 1 &&
+      rows.every((row) => row[0] && row.length === first.length)
+    )
+  )
+    return null;
+  return rows.length > 1 || first.length > 1 ? rows : null;
 }
 
 const htmlTable = (cells: string[][]) => {
@@ -625,9 +651,11 @@ function cellTools(view: EditorView, frame: HTMLElement) {
       );
   }
   frame.addEventListener("paste", (event) => {
-    const cells = event.clipboardData && copiedCells(event.clipboardData);
     const range = cellRanges.get(frame);
+    const cells =
+      event.clipboardData && copiedCells(event.clipboardData, !range);
     const editing = editedCell(view);
+    // The browser puts ordinary text at the cursor of the cell.
     if (view.state.readOnly || (!range && !cells)) return;
     event.preventDefault();
     event.stopPropagation();
