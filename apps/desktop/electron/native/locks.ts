@@ -24,6 +24,18 @@ export const LOCKED = "locked";
 const isCopperData = (relative: string) =>
   relative.split("/").some((part) => part.toLowerCase() === COPPER_DIR);
 
+/** The paths in a list of locks. It throws for one that is damaged. */
+export function parseLocks(source: string): string[] {
+  const { locked } = JSON.parse(source) as { locked: unknown };
+  if (!Array.isArray(locked)) throw new Error("No list");
+  const paths = locked.map((item) => {
+    if (typeof item !== "string") throw new Error("Not a path");
+    return toPosix(normalizeRelative(item));
+  });
+  // Copper's own data can't be locked, also not by hand.
+  return [...new Set(paths)].filter((item) => item && !isCopperData(item));
+}
+
 /** The locked files and folders of a Vault. A damaged list stops every change. */
 export function readLocks(root: string): string[] {
   let source: string;
@@ -34,14 +46,7 @@ export function readLocks(root: string): string[] {
     throw error;
   }
   try {
-    const { locked } = JSON.parse(source) as { locked: unknown };
-    if (!Array.isArray(locked)) throw new Error("No list");
-    const paths = locked.map((item) => {
-      if (typeof item !== "string") throw new Error("Not a path");
-      return toPosix(normalizeRelative(item));
-    });
-    // Copper's own data can't be locked, also not by hand.
-    return [...new Set(paths)].filter((item) => item && !isCopperData(item));
+    return parseLocks(source);
   } catch {
     throw CopperError.invalid(
       `locks.json in ${COPPER_DIR} is damaged, so Copper can’t tell what is locked. Fix or remove it first.`,
@@ -104,27 +109,56 @@ interface FoundLock {
 }
 
 /** Locks with the place where each one really is, inside or outside `root`. */
-const resolved = (root: string) =>
-  readLocks(root).map((lock) => {
+const resolve = (root: string) => {
+  const locks = readLocks(root).map((lock) => {
     const absolute = realPlace(path.join(root, lock));
     return { lock, absolute, id: identity(absolute) };
   });
+  // The same folder can have other names, such as a short one on Windows.
+  const ids = new Map(locks.map(({ id, lock }) => [id, lock]));
+  ids.delete(undefined);
+  return { locks, ids };
+};
+
+let kept: Map<string, ReturnType<typeof resolve>> | undefined;
+/**
+ * Runs work on many files with one look at the locks, which is slow when there
+ * are many of them. Each call of the result uses the same locks. The work must
+ * not be a promise.
+ */
+export function sameLocks() {
+  const own: typeof kept = new Map();
+  return <T>(work: () => T): T => {
+    const before = kept;
+    kept = own;
+    try {
+      return work();
+    } finally {
+      kept = before;
+    }
+  };
+}
+
+const resolved = (root: string) => {
+  const known = kept?.get(root);
+  if (known) return known;
+  const locks = resolve(root);
+  kept?.set(root, locks);
+  return locks;
+};
 
 function lockOn(absolute: string): FoundLock | undefined {
   const real = realPlace(absolute);
   for (const root of vaultsAround(real)) {
     const place = placeIn(root, real);
     if (isCopperData(place)) continue;
-    const locks = resolved(root);
+    const { locks, ids } = resolved(root);
     if (!locks.length) continue;
     const named = locks.find(
       ({ lock, absolute: at }) =>
         lockAround(place, [lock]) ||
         (isInsideRoot(root, at) && lockAround(place, [placeIn(root, at)])),
     );
-    // The same folder can have other names, such as a short one on Windows.
-    const ids = new Map(locks.map(({ id, lock }) => [id, lock]));
-    ids.delete(undefined);
     const same =
       named?.lock ??
       [...upTo(root, real)]
@@ -154,7 +188,7 @@ export function assertMovable(absolute: string): void {
   for (const root of vaultsAround(real)) {
     const place = placeIn(root, real);
     if (isCopperData(place)) continue;
-    const inside = resolved(root).find(({ lock, absolute: at, id }) => {
+    const inside = resolved(root).locks.find(({ lock, absolute: at, id }) => {
       // A lock on a file that is gone does not hold its folder.
       if (!id) return false;
       return (

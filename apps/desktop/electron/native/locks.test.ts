@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { LOCKS_FILE } from "../../shared/locks";
+import { vaultFileText } from "../../shared/vault-file";
 import { atomicWrite } from "./atomic-write";
 import { importAttachment, savePastedImage } from "./files/attachments";
 import { updateProperties } from "./files/properties";
@@ -21,6 +22,7 @@ import {
 } from "./files/service";
 import { publishGitVault } from "./git";
 import { gitSetup, makeLinkedClones } from "./git/git-fixture";
+import { mergeData } from "./git/merge-data";
 import { indexVault } from "./index/indexer";
 import { createCompanionNote, importPdf } from "./library/library";
 import { saveWebClip } from "./library/web-clip";
@@ -448,6 +450,115 @@ describe("Git", () => {
       setLock(local, "README.md", false);
       expect((await publishGitVault(local)).kind).not.toBe("error");
       expect(now()).toBe("theirs\n");
+    } finally {
+      fs.rmSync(path.dirname(local), { recursive: true, force: true });
+    }
+  });
+
+  /** Two computers that change the same list, each before it sees the other. */
+  const both = async (
+    file: string,
+    first: string,
+    ours: (at: string) => void,
+    theirs: (at: string) => void,
+    check: (at: string) => void,
+  ) => {
+    const { local, remote } = makeLinkedClones();
+    try {
+      push(remote, () => {
+        fs.mkdirSync(path.join(remote, ".copper"), { recursive: true });
+        fs.writeFileSync(path.join(remote, ".copper", file), first);
+        for (const name of ["a", "b", "c"])
+          fs.writeFileSync(path.join(remote, `${name}.md`), `${name}\n`);
+      });
+      gitSetup(local, ["pull"]);
+      push(remote, () => theirs(remote));
+      ours(local);
+      expect(await publishGitVault(local)).toMatchObject({
+        kind: "pushed",
+        siblingPaths: [],
+      });
+      check(local);
+      gitSetup(remote, ["pull"]);
+      check(remote);
+    } finally {
+      fs.rmSync(path.dirname(local), { recursive: true, force: true });
+    }
+  };
+
+  it("joins the locks of two computers", () =>
+    both(
+      "locks.json",
+      '{"locked":["a.md"]}\n',
+      (at) => {
+        setLock(at, "a.md", false);
+        setLock(at, "b.md", true);
+        // A note that both changed, and that the other one locks after it.
+        fs.writeFileSync(path.join(at, "c.md"), "ours\n");
+      },
+      (at) => {
+        fs.writeFileSync(path.join(at, "README.md"), "more\n");
+        setLock(at, "c.md", true);
+      },
+      (at) => {
+        expect(readLocks(at)).toEqual(["b.md", "c.md"]);
+        expect(fs.readFileSync(path.join(at, "c.md"), "utf8")).toBe("ours\n");
+      },
+    ));
+
+  it("joins the check-ins of two computers", () => {
+    const habit = { id: "h", name: "Walk", rule: { kind: "daily" } };
+    const text = (name: string, done: string[]) =>
+      vaultFileText({ version: 1, habits: [{ ...habit, name, done }] });
+    const write = (name: string, done: string[]) => (at: string) =>
+      fs.writeFileSync(path.join(at, ".copper/habits.json"), text(name, done));
+    return both(
+      "habits.json",
+      text("Walk", ["2026-12-01", "2026-12-02"]),
+      write("Walk", ["2026-12-01", "2026-12-02", "2026-12-04"]),
+      write("Long walk", ["2026-12-01", "2026-12-03"]),
+      (at) =>
+        expect(
+          fs.readFileSync(path.join(at, ".copper/habits.json"), "utf8"),
+        ).toBe(text("Long walk", ["2026-12-01", "2026-12-03", "2026-12-04"])),
+    );
+  });
+
+  it("keeps the later review of a note that two computers answered", () => {
+    const list = (...notes: object[]) =>
+      Buffer.from(JSON.stringify({ version: 1, notes }));
+    const note = (at: string, last: string, days: number) => ({
+      path: at,
+      due: "2027-01-01",
+      days,
+      last,
+    });
+    const merged = mergeData(
+      ".copper/review.json",
+      list(note("a", "2026-12-01", 1), note("b", "2026-12-01", 1)),
+      list(note("a", "2026-12-05", 2)),
+      list(note("a", "2026-12-06", 3), note("b", "2026-12-01", 1)),
+    );
+    expect(JSON.parse(merged ?? "").notes).toEqual([
+      note("a", "2026-12-06", 3),
+    ]);
+    // Damage on one side is not hidden, and notes are never joined.
+    expect(
+      mergeData(".copper/review.json", null, list(), Buffer.from("{")),
+    ).toBeUndefined();
+    expect(mergeData("a.md", null, null, null)).toBeUndefined();
+  });
+
+  it("names a damaged list instead of a note", async () => {
+    const { local } = makeLinkedClones();
+    try {
+      fs.mkdirSync(path.join(local, ".copper"), { recursive: true });
+      fs.writeFileSync(path.join(local, ".copper/locks.json"), "{");
+      expect(await publishGitVault(local)).toMatchObject({
+        kind: "error",
+        reason: "locks_damaged",
+        changedPaths: [],
+      });
     } finally {
       fs.rmSync(path.dirname(local), { recursive: true, force: true });
     }

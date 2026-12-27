@@ -215,3 +215,8 @@ The user SHALL be able to lock a file or a folder. Copper SHALL refuse to change
 
 - **WHEN** a note that a locked note links to is renamed
 - **THEN** the locked note stays as it is and the message names it
+
+#### Scenario: Two computers
+
+- **WHEN** two computers change the list of locks before they sync with Git
+- **THEN** both changes stay and no lock is lost

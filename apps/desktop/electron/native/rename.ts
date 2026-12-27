@@ -8,7 +8,13 @@ import { readFile, renamePath, saveFile } from "./files/service";
 import { isIndexReady } from "./index/db";
 import { refreshVaultIndex } from "./index/indexer";
 import { followLibraryRename } from "./library/library";
-import { assertMovable, assertUnlocked, isLockError, isLocked } from "./locks";
+import {
+  assertMovable,
+  assertUnlocked,
+  isLockError,
+  isLocked,
+  sameLocks,
+} from "./locks";
 import {
   followLinkRename,
   type LinkEdit,
@@ -107,9 +113,11 @@ function plan(
   } catch {
     preview.unchecked = true;
   }
-  const locked = preview.edits
-    .map(({ source }) => source)
-    .filter((source) => isLocked(root, source));
+  const locked = sameLocks()(() =>
+    preview.edits
+      .map(({ source }) => source)
+      .filter((source) => isLocked(root, source)),
+  );
   return {
     ...preview,
     edits: preview.edits.filter(({ source }) => !locked.includes(source)),
@@ -202,17 +210,19 @@ export function renameWithLinks(
   };
   if (!after || !kept.some(({ token }) => token === after)) kept = [];
   const edits: Undo["edits"] = [];
-  changingLinks(() => {
-    for (const { source, place, contents, next, hash } of changes.edits) {
-      try {
-        const saved = saveFile(root, place, next, hash);
-        edits.push({ source, place, contents, hash: saved.hash });
-        result.updated.push(place);
-      } catch {
-        result.failed++;
+  changingLinks(() =>
+    sameLocks()(() => {
+      for (const { source, place, contents, next, hash } of changes.edits) {
+        try {
+          const saved = saveFile(root, place, next, hash);
+          edits.push({ source, place, contents, hash: saved.hash });
+          result.updated.push(place);
+        } catch {
+          result.failed++;
+        }
       }
-    }
-  });
+    }),
+  );
   finish(root, dbPath, result);
   if (review !== undefined) {
     try {
@@ -262,16 +272,18 @@ export function undoRename(
     locked: [],
   };
   kept = kept.filter((item) => item !== undo);
-  changingLinks(() => {
-    for (const edit of undo.edits) {
-      try {
-        saveFile(root, edit.source, edit.contents, edit.hash);
-        result.updated.push(edit.source);
-      } catch (error) {
-        if (isLockError(error)) result.locked.push(edit.source);
-        else result.failed++;
+  changingLinks(() =>
+    sameLocks()(() => {
+      for (const edit of undo.edits) {
+        try {
+          saveFile(root, edit.source, edit.contents, edit.hash);
+          result.updated.push(edit.source);
+        } catch (error) {
+          if (isLockError(error)) result.locked.push(edit.source);
+          else result.failed++;
+        }
       }
-    }
-  });
+    }),
+  );
   return finish(root, dbPath, result);
 }

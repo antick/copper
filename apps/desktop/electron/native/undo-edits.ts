@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { CopperError } from "./errors";
 import { saveFile } from "./files/service";
-import { isLockError } from "./locks";
+import { isLockError, sameLocks } from "./locks";
 
 /** A note that a command changed, with its text from before. */
 export interface NoteEdit {
@@ -37,13 +37,15 @@ export function undoEdits(root: string, token: string) {
   const changed: string[] = [];
   const failed: string[] = [];
   const locked: string[] = [];
-  for (const { path, contents, hash } of edits) {
-    try {
-      saveFile(root, path, contents, hash);
-      changed.push(path);
-    } catch (error) {
-      (isLockError(error) ? locked : failed).push(path);
+  sameLocks()(() => {
+    for (const { path, contents, hash } of edits) {
+      try {
+        saveFile(root, path, contents, hash);
+        changed.push(path);
+      } catch (error) {
+        (isLockError(error) ? locked : failed).push(path);
+      }
     }
-  }
+  });
   return { changed, failed, locked };
 }

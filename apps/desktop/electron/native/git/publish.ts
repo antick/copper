@@ -1,4 +1,4 @@
-import { isLocked } from "../locks";
+import { isLocked, readLocks, sameLocks } from "../locks";
 import {
   GIT_COPPER_TEMP_EXCLUDES,
   GIT_FORCE_FLAGS,
@@ -45,6 +45,16 @@ export async function publishGitVault(
   if (startedUnsafe) {
     return errorResult(startedUnsafe);
   }
+
+  try {
+    readLocks(root);
+  } catch {
+    return errorResult("locks_damaged");
+  }
+  // The merge changes the list itself, so it is read once, before.
+  const withLocks = sameLocks();
+  const lockedOf = (paths: string[]) =>
+    withLocks(() => paths.filter((path) => isLocked(root, path)));
 
   const branch = await shortBranch(root, runner);
   if (!branch) {
@@ -101,7 +111,6 @@ export async function publishGitVault(
     if (mergeTarget) {
       // What the remote changed since both had the same notes.
       const incoming = lockedOf(
-        root,
         await nameOnly(
           root,
           [
@@ -130,7 +139,6 @@ export async function publishGitVault(
       if (startedMerge) {
         // A change can also follow a file that was moved here.
         const touched = lockedOf(
-          root,
           await nameOnly(
             root,
             ["diff", "--name-only", "-z", "--no-renames", "HEAD"],
@@ -143,7 +151,7 @@ export async function publishGitVault(
         }
       }
       if (merged.code === 1 || (await hasUnmerged(root, runner))) {
-        siblingPaths = await applyKeepBoth(root, host, runner);
+        siblingPaths = await applyKeepBoth(root, host, runner, withLocks);
         if (await hasUnmerged(root, runner)) {
           if (startedMerge) {
             await runner(root, ["merge", "--abort"], { allowFailure: true });
@@ -208,9 +216,6 @@ export async function publishGitVault(
     throw error;
   }
 }
-
-const lockedOf = (root: string, paths: string[]) =>
-  paths.filter((path) => isLocked(root, path));
 
 function errorResult(
   reason: GitFailReason,

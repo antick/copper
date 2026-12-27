@@ -15,6 +15,8 @@ A locked file shows a bar with **Unlock**. To see every lock, run **Show locked 
 
 Copper saves the list in `.copper/locks.json` in your Vault. If this file is damaged, Copper stops all changes to your files until you fix or remove it.
 
+If two computers change the list before they sync with Git, Copper joins both changes.
+
 ## Choose a template for a folder
 
 Right-click a folder and choose **Template for new notes…**. New notes in this folder start from it, also in folders below that have no template of their own. Daily notes use it when you have not chosen a daily template.

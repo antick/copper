@@ -113,6 +113,15 @@ describe("locks", () => {
     await waitFor(() => expect(mocks.locks).toEqual([]));
   });
 
+  it("says that the list is damaged instead of empty", async () => {
+    mocks.locksError = "locks.json in .copper is damaged";
+    renderShell();
+    await inTree("root-note.md");
+    act(() => runCommand("show-locks"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("is damaged");
+    expect(screen.queryByText(/Nothing is locked/)).toBeNull();
+  });
+
   it("names locked notes in the review and the message of a rename", async () => {
     const user = userEvent.setup();
     mocks.previewRename.mockResolvedValue({

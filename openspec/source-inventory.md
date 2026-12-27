@@ -334,6 +334,7 @@ plans distinguishable from implementation evidence.
 - [Read aloud](../apps/desktop/src/features/read-aloud/player.ts) and [tests](../apps/desktop/src/features/read-aloud/read-aloud.test.tsx)
 - [Speech model](../apps/desktop/electron/native/speech/model.ts) and [tests](../apps/desktop/electron/native/speech/model.test.ts)
 - [Recordings as text](../apps/desktop/src/features/media/transcribe.ts) and [tests](../apps/desktop/src/features/media/transcribe.test.tsx)
+- [Joining lists of two computers](../apps/desktop/electron/native/git/merge-data.ts), tested in [lock tests](../apps/desktop/electron/native/locks.test.ts)
 - [Lock checks](../apps/desktop/electron/native/locks.ts) and [tests](../apps/desktop/electron/native/locks.test.ts)
 - [Lock controls](../apps/desktop/src/features/locks/lock-bar.tsx)
 - [Folder templates](../apps/desktop/src/lib/copper/folder-templates.ts) and [tests](../apps/desktop/src/lib/copper/folder-templates.test.ts)

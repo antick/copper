@@ -182,7 +182,8 @@ function Sheet({
   const after = virtualizer.getTotalSize() - (items.at(-1)?.end ?? 0);
 
   function change(next: Csv) {
-    undo.current = [...undo.current.slice(1 - UNDO_STEPS), table];
+    // Not the preview of new columns, which is on screen during a split.
+    undo.current = [...undo.current.slice(1 - UNDO_STEPS), saved];
     redo.current = [];
     setTable(next);
     onChange(writeCsv(next));
@@ -209,7 +210,7 @@ function Sheet({
   function endCleaning(apply: boolean) {
     setCleaning(undefined);
     setOnlyMarked(false);
-    if (apply && result) {
+    if (apply && result && !readOnly) {
       if (cleaning?.kind === "split") reshape(result.table);
       else change(result.table);
     }
@@ -483,6 +484,7 @@ function Sheet({
           result={result}
           names={savedNames}
           filtered={Boolean(filter.trim())}
+          readOnly={readOnly}
           onlyMarked={onlyMarked}
           onOnlyMarked={setOnlyMarked}
           onChange={setCleaning}

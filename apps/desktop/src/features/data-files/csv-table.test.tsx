@@ -9,6 +9,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { DataFilePane } from "@/features/data-files/data-file-pane";
+import { lockKey } from "@/features/locks/locks";
 
 const disk = vi.hoisted(() => ({
   text: "",
@@ -331,6 +332,32 @@ it("shows the new columns of a split before it adds them", async () => {
       "Name,Place,Place 1,Place 2\nMina,Rome / Italy,Rome,Italy\nSam,Oslo,Oslo,\n",
     ),
   );
+  await user.keyboard("{Control>}z{/Control}");
+  expect(screen.queryByRole("button", { name: "Place 2" })).toBeNull();
+  await waitFor(() =>
+    expect(disk.saved.at(-1)).toBe("Name,Place\nMina,Rome / Italy\nSam,Oslo\n"),
+  );
+});
+
+it("applies nothing when the file gets locked during a preview", async () => {
+  const user = userEvent.setup();
+  disk.text = "Name\n Mina \n";
+  const client = new QueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <DataFilePane vaultId="v" path="people.csv" editor={<p>The text</p>} />
+    </QueryClientProvider>,
+  );
+  await user.click(await screen.findByRole("button", { name: "Clean up" }));
+  await user.click(
+    await screen.findByRole("menuitem", { name: "Trim spaces…" }),
+  );
+  const apply = await screen.findByRole("button", { name: "Trim 1 cell" });
+  expect(apply).toBeEnabled();
+  act(() => client.setQueryData(lockKey("v"), ["people.csv"]));
+  await waitFor(() => expect(apply).toBeDisabled());
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(disk.saved).toEqual([]);
 });
 
 it("can be read and summed up, but not changed, while it is locked", async () => {

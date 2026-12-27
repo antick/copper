@@ -13,17 +13,21 @@ import { lockAround, samePath } from "../../../shared/locks";
 const NONE: readonly string[] = [];
 export const lockKey = (vaultId: string) => ["vault", vaultId, "locks"];
 
-/** The locked files and folders of a Vault. */
-export function useLocks(vaultId?: string): readonly string[] {
-  const { data } = useQuery({
+const useLockList = (vaultId?: string) =>
+  useQuery({
     queryKey: lockKey(vaultId ?? ""),
     queryFn: () => copper.files.locks(vaultId ?? ""),
     enabled: Boolean(vaultId),
     // A damaged list does not mend itself.
     retry: false,
   });
-  return data ?? NONE;
-}
+
+/** The locked files and folders of a Vault. */
+export const useLocks = (vaultId?: string): readonly string[] =>
+  useLockList(vaultId).data ?? NONE;
+
+/** Why the list can't be read. Copper then changes nothing in the Vault. */
+export const useLocksError = (vaultId?: string) => useLockList(vaultId).error;
 
 /** The lock that keeps a file as it is: its own, or the one of a folder. */
 export function useLock(vaultId?: string, path?: string): string | undefined {

@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { assertUnlocked } from "../locks";
 import { toPosix } from "../path";
+import { mergeData } from "./merge-data";
 import { runGit } from "./run";
 import {
   absoluteInVault,
@@ -13,6 +14,7 @@ import type { GitHostKind, GitRunner } from "./types";
 
 interface UnmergedEntry {
   path: string;
+  base: Buffer | null;
   ours: Buffer | null;
   theirs: Buffer | null;
 }
@@ -21,23 +23,32 @@ export async function applyKeepBoth(
   root: string,
   host: GitHostKind,
   runner: GitRunner = runGit,
+  /** The locks from before the merge. The remote can have added some. */
+  withLocks: <T>(work: () => T) => T = (work) => work(),
 ): Promise<string[]> {
   const entries = await unmergedEntries(root, runner);
   const suffix = sidecarSuffix(host);
   const siblings: string[] = [];
   for (const entry of entries) {
+    const { ours, theirs } = entry;
+    const merged = mergeData(entry.path, entry.base, ours, theirs);
+    if (merged !== undefined) {
+      writeVaultFile(root, entry.path, Buffer.from(merged));
+      await runner(root, ["add", "--", entry.path]);
+      continue;
+    }
     const sibling = nextSiblingRelative(root, entry.path, suffix);
-    if (entry.ours) {
-      writeVaultFile(root, entry.path, entry.ours);
+    if (ours) {
+      withLocks(() => writeVaultFile(root, entry.path, ours));
       await runner(root, ["add", "--", entry.path]);
     } else {
-      removeIfPresent(root, entry.path);
+      withLocks(() => removeIfPresent(root, entry.path));
       await runner(root, ["rm", "-f", "--", entry.path], {
         allowFailure: true,
       });
     }
-    if (entry.theirs) {
-      writeVaultFile(root, sibling, entry.theirs);
+    if (theirs) {
+      withLocks(() => writeVaultFile(root, sibling, theirs));
       await runner(root, ["add", "--", sibling]);
       siblings.push(sibling);
     }
@@ -66,6 +77,7 @@ async function unmergedEntries(
   for (const filePath of paths) {
     entries.push({
       path: toPosix(filePath),
+      base: await showStage(root, filePath, 1, runner),
       ours: await showStage(root, filePath, 2, runner),
       theirs: await showStage(root, filePath, 3, runner),
     });
@@ -76,7 +88,7 @@ async function unmergedEntries(
 async function showStage(
   root: string,
   filePath: string,
-  stage: 2 | 3,
+  stage: 1 | 2 | 3,
   runner: GitRunner,
 ): Promise<Buffer | null> {
   const result = await runner(root, ["show", `:${stage}:${filePath}`], {

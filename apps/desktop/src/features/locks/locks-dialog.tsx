@@ -1,13 +1,15 @@
 import { useState } from "react";
-import { useChangeLock, useLocks } from "@/features/locks/locks";
+import { useChangeLock, useLocks, useLocksError } from "@/features/locks/locks";
 import { SettingsDialog } from "@/features/settings/settings-dialog";
 import { useAppRequest } from "@/lib/app-requests";
+import { messageOf } from "@/lib/message-of";
 import "./locks.css";
 
 /** Every lock of the Vault, also of files that are gone meanwhile. */
 export function LocksDialog({ vaultId }: { vaultId: string }) {
   const [open, setOpen] = useState(false);
   const locks = useLocks(vaultId);
+  const error = useLocksError(vaultId);
   const change = useChangeLock(vaultId);
   useAppRequest("show-locks", () => setOpen(true));
   if (!open) return null;
@@ -18,7 +20,11 @@ export function LocksDialog({ vaultId }: { vaultId: string }) {
       description="Copper does not change, move or delete these. Other programs still can."
       onOpenChange={setOpen}
     >
-      {locks.length ? (
+      {error ? (
+        <p role="alert" className="copper-locks-empty">
+          {messageOf(error)}
+        </p>
+      ) : locks.length ? (
         <ul className="copper-locks">
           {locks.map((path) => (
             <li key={path}>

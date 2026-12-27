@@ -135,6 +135,7 @@ export function CleanUpBar({
   result,
   names,
   filtered,
+  readOnly,
   onlyMarked,
   onOnlyMarked,
   onChange,
@@ -147,6 +148,8 @@ export function CleanUpBar({
   names: readonly string[];
   /** The filter hides some rows. */
   filtered: boolean;
+  /** Someone can lock the file while the change is shown. */
+  readOnly?: boolean;
   onlyMarked: boolean;
   onOnlyMarked: (only: boolean) => void;
   onChange: (cleaning: Cleaning) => void;
@@ -305,7 +308,7 @@ export function CleanUpBar({
         <button type="button" className="copper-text-button" onClick={onCancel}>
           Cancel
         </button>
-        <SettingsButton disabled={!any} onClick={onApply}>
+        <SettingsButton disabled={!any || readOnly} onClick={onApply}>
           {any ? apply : "Apply"}
         </SettingsButton>
       </footer>

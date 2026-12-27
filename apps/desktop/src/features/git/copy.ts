@@ -39,6 +39,8 @@ export function gitReasonCopy(reason: GitFailReason): string {
       return "Couldn’t combine notes from the remote";
     case "locked":
       return "The remote changed a locked note. Unlock it to update";
+    case "locks_damaged":
+      return "The list of locked files is damaged. Fix or remove .copper/locks.json";
     case "io":
       return "Couldn’t reach the Git remote";
     default:

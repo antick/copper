@@ -33,6 +33,7 @@ const mocks = vi.hoisted(() => ({
   gitStatus: { kind: "not_git" } as GitStatus,
   noteText: "# Note\n",
   locks: [] as string[],
+  locksError: "",
   readFile: undefined as ((path: string) => string) | undefined,
   createFile: vi.fn(async () => undefined),
   createFolder: vi.fn(async (path: string) => path),
@@ -185,7 +186,10 @@ vi.mock("@/lib/copper", () => ({
               },
             ],
       }),
-      locks: async () => mocks.locks,
+      locks: async () => {
+        if (mocks.locksError) throw new Error(mocks.locksError);
+        return mocks.locks;
+      },
       setLock: async (_vaultId: string, path: string, locked: boolean) => {
         mocks.locks = mocks.locks.filter((lock) => lock !== path);
         if (locked) mocks.locks = [...mocks.locks, path];
@@ -247,6 +251,7 @@ vi.mock("@/lib/copper", () => ({
       },
       query: async () => mocks.searchHits,
       passages: async () => mocks.searchHits,
+      findPassages: async () => ({ hits: mocks.searchHits }),
       records: async () => [
         {
           path: "Trips/Lisbon.md",
@@ -425,6 +430,7 @@ export function resetAppShellMocks() {
   mocks.navigationLayout = "note-list";
   mocks.emptyTree = false;
   mocks.locks = [];
+  mocks.locksError = "";
   mocks.readFile = undefined;
   mocks.searchHits = [];
   mocks.review = { version: 1, notes: [] };

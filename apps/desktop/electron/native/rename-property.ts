@@ -6,7 +6,7 @@ import {
 import { CopperError } from "./errors";
 import { readFile, saveFile } from "./files/service";
 import { openIndex } from "./index/db";
-import { isLockError } from "./locks";
+import { isLockError, sameLocks } from "./locks";
 import { parseFrontmatter } from "./markdown/frontmatter";
 import { keepUndo, type NoteEdit } from "./undo-edits";
 import { visibleFolders, visibleNotes } from "./visible-notes";
@@ -86,22 +86,24 @@ export function renameProperty(
     locked: [],
   };
   const edits: NoteEdit[] = [];
-  for (const path of paths) {
-    try {
-      const [contents, revision] = readFile(root, path);
-      if (Object.hasOwn(parseFrontmatter(contents).values, to)) {
-        result.taken.push(path);
-        continue;
+  sameLocks()(() => {
+    for (const path of paths) {
+      try {
+        const [contents, revision] = readFile(root, path);
+        if (Object.hasOwn(parseFrontmatter(contents).values, to)) {
+          result.taken.push(path);
+          continue;
+        }
+        const next = renameInFrontmatter(contents, from, to);
+        if (next === null) continue;
+        const { hash } = saveFile(root, path, next, revision.hash);
+        edits.push({ path, contents, hash });
+        result.changed.push(path);
+      } catch (error) {
+        (isLockError(error) ? result.locked : result.failed).push(path);
       }
-      const next = renameInFrontmatter(contents, from, to);
-      if (next === null) continue;
-      const { hash } = saveFile(root, path, next, revision.hash);
-      edits.push({ path, contents, hash });
-      result.changed.push(path);
-    } catch (error) {
-      (isLockError(error) ? result.locked : result.failed).push(path);
     }
-  }
+  });
   const undo = keepUndo(root, edits);
   if (undo) result.undo = undo;
   return result;

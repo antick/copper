@@ -10,7 +10,7 @@ import { linkTarget, relativePath } from "../../shared/vault-links";
 import { backlinksFor } from "./backlinks";
 import { readFile, saveFile } from "./files/service";
 import { openIndex } from "./index/db";
-import { isLockError } from "./locks";
+import { isLockError, sameLocks } from "./locks";
 import { linkableNotes } from "./note-links";
 import { visibleFolders, visibleNotes } from "./visible-notes";
 
@@ -104,24 +104,26 @@ export function linkMentions(
   const names = namesOf(dbPath, notePath);
   const name = wikiNamer(linkableNotes(dbPath))(notePath);
   const result: LinkedMentions = { linked: [], failed: 0, locked: [] };
-  for (const source of new Set(sources)) {
-    if (source === notePath) continue;
-    try {
-      const [contents, revision] = readFile(root, source);
-      const next = replaceMentions(contents, names, (written, line) => {
-        if (name === null)
-          return `[${written}](${linkTarget(relativePath(source, notePath))})`;
-        if (written === name) return `[[${name}]]`;
-        // A bare bar would start a new cell in a table.
-        return `[[${name}${line.includes("|") ? "\\|" : "|"}${written}]]`;
-      });
-      if (next === contents) continue;
-      saveFile(root, source, next, revision.hash);
-      result.linked.push(source);
-    } catch (error) {
-      if (isLockError(error)) result.locked.push(source);
-      else result.failed += 1;
+  sameLocks()(() => {
+    for (const source of new Set(sources)) {
+      if (source === notePath) continue;
+      try {
+        const [contents, revision] = readFile(root, source);
+        const next = replaceMentions(contents, names, (written, line) => {
+          if (name === null)
+            return `[${written}](${linkTarget(relativePath(source, notePath))})`;
+          if (written === name) return `[[${name}]]`;
+          // A bare bar would start a new cell in a table.
+          return `[[${name}${line.includes("|") ? "\\|" : "|"}${written}]]`;
+        });
+        if (next === contents) continue;
+        saveFile(root, source, next, revision.hash);
+        result.linked.push(source);
+      } catch (error) {
+        if (isLockError(error)) result.locked.push(source);
+        else result.failed += 1;
+      }
     }
-  }
+  });
   return result;
 }
