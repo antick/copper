@@ -2,6 +2,8 @@ import {
   documentDraftKey,
   readDocumentDraft,
 } from "@/features/editor/document-drafts";
+import { renderedHeadingResolver } from "@/features/editor/heading-resolver";
+import { embedTarget } from "@/features/embeds/note-part";
 import { buildSite, pageLink, sitePaths } from "@/features/export/site-export";
 import { collectSupportedFilePaths } from "@/features/file-tree/types";
 import {
@@ -64,7 +66,7 @@ function exportSource(
   source: string,
   find = noteFinder(vaultId),
   /** Address of a note in an export that can link to it. */
-  lead?: (target: string | undefined) => string | undefined,
+  lead?: (target: string | undefined, part: string) => string | undefined,
 ): Parameters<typeof buildExportDocument>[0] {
   return {
     title: noteTitle(path),
@@ -80,15 +82,20 @@ function exportSource(
     },
     ...(lead
       ? {
-          link: async (name) =>
-            lead(await find(name.split("#")[0] ?? "").catch(() => undefined)),
-          file: (address) =>
-            lead(
+          link: async (name) => {
+            const { note, part } = embedTarget(name);
+            return lead(await find(note).catch(() => undefined), part);
+          },
+          file: (address) => {
+            const { note, part } = embedTarget(address);
+            return lead(
               resolveVaultPath(
                 path.split("/").slice(0, -1).join("/"),
-                linkedPath(address.split("#")[0] ?? ""),
+                linkedPath(note),
               ) ?? undefined,
-            ),
+              linkedPath(part),
+            );
+          },
         }
       : {}),
     liveList: async (block) => {
@@ -183,9 +190,11 @@ async function renderParts(
         await readSource(vaultId, path),
         find,
         places
-          ? (target) => {
+          ? (target, part) => {
               const page = target && places.get(target);
-              return page ? pageLink(here, page) : undefined;
+              if (!page) return undefined;
+              const to = pageLink(here, page);
+              return part ? `${to}#${encodeURIComponent(part)}` : to;
             }
           : undefined,
       ),
@@ -199,7 +208,54 @@ async function renderParts(
       }
     rendered.push({ path, label, article });
   }
+  if (places) leadToHeadings(rendered, places);
   return rendered;
+}
+
+/** Turns the headings that links name into places on the pages of others. */
+function leadToHeadings(
+  notes: readonly { path: string; article: HTMLElement }[],
+  places: ReadonlyMap<string, string>,
+) {
+  const pages = new Map(
+    notes.map(({ path, article }) => [
+      places.get(path) ?? "",
+      {
+        article,
+        heading: renderedHeadingResolver(
+          article.querySelectorAll<HTMLElement>("h1,h2,h3,h4,h5,h6"),
+        ),
+      },
+    ]),
+  );
+  for (const { path, article } of notes) {
+    const here = places.get(path) ?? "";
+    const byLink = new Map(
+      [...pages].map(([page, target]) => [pageLink(here, page), target]),
+    );
+    for (const link of article.querySelectorAll('a[href*="#"]')) {
+      const [page = "", part = ""] = (link.getAttribute("href") ?? "").split(
+        "#",
+      );
+      const target = byLink.get(page);
+      if (!target) continue;
+      const name = linkedPath(part);
+      // A paragraph has a name of its own, such as `^plan`.
+      if (name.startsWith("^"))
+        for (const block of target.article.querySelectorAll<HTMLElement>(
+          `[data-block="${CSS.escape(name.slice(1))}"]`,
+        ))
+          block.id ||= name.slice(1);
+      const anchor = name.replace(/^\^/, "");
+      const id = target.article.querySelector(`#${CSS.escape(anchor)}`)
+        ? anchor
+        : target.heading(name)?.id;
+      link.setAttribute(
+        "href",
+        id ? `${page}#${encodeURIComponent(id)}` : page,
+      );
+    }
+  }
 }
 
 /** Exports notes in one of the formats. Null when the user canceled. */

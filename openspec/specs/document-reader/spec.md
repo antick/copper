@@ -214,6 +214,11 @@ The user SHALL be able to export a note, a folder or a combined page as PDF, HTM
 - **WHEN** a note in a website or an ePub links to another note in it
 - **THEN** the link opens the page or chapter of that note, also from text of a third note that is shown there
 
+#### Scenario: Link to a heading in a website or book
+
+- **WHEN** the link names a heading of the other note
+- **THEN** it opens the page at that heading, or at its top when the heading is not there
+
 #### Scenario: Link to a note that is not exported
 
 - **WHEN** a note in a website or an ePub links to a note or file outside it

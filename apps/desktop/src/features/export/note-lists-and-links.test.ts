@@ -12,7 +12,7 @@ const site = vi.hoisted(() => vi.fn(async (..._args: unknown[]) => "Site"));
 const book = vi.hoisted(() => vi.fn(async (..._args: unknown[]) => "saved"));
 const LINKS = `# Top
 
-[Sharp](C%23%20notes.md) [Sharp part](C%23%20notes.md#a) [[Beta|wiki]]
+[Sharp](C%23%20notes.md) [Sharp part](C%23%20notes.md#a) [[Beta|wiki]] [[Beta#second Part!|wiki part]] [path part](Beta.md#second-part) [[Beta#^said]]
 [gone](Gone.md) [file](files/a.pdf) [[Gone|lost]] [nowhere](#nowhere)
 [top](#top) [web](https://a.org/b.md) [mail](mailto:a@b.org) note[^1]
 
@@ -25,6 +25,7 @@ const FILES = vi.hoisted<Record<string, string>>(() => ({
   "Out/More/Deep.md": "[up](../C.md)\n",
 }));
 FILES["A.md"] = LINKS;
+FILES["Beta.md"] = "# Beta\n\n## Second *part*!\n\nText ^said";
 vi.mock("@/lib/copper", () => ({
   copper: {
     files: {
@@ -90,6 +91,9 @@ const kept = (page: string, other: string) => [
   ["Sharp", page],
   ["Sharp part", page],
   ["wiki", other],
+  ["wiki part", `${other}#second-part`],
+  ["path part", `${other}#second-part`],
+  ["Beta", `${other}#said`],
   ["top", "#top"],
   ["web", "https://a.org/b.md"],
   ["mail", "mailto:a@b.org"],
