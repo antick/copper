@@ -110,7 +110,13 @@ export function footnoteChanges(
   const here = byLabel(own.definitions);
   return {
     drop: own.definitions
-      .filter(({ label }) => !wanted.has(label) && used.has(label))
+      .filter(
+        ({ label, text }) =>
+          !wanted.has(label) &&
+          used.has(label) &&
+          // Of several texts with one label, only the last one goes along.
+          known.get(label)?.text === text,
+      )
       .map(({ from, to }) => ({ from, to })),
     add: [...known.values()]
       .filter(({ label }) => wanted.has(label) && !here.has(label))

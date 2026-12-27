@@ -788,6 +788,11 @@ The user SHALL be able to move a section or selected text to a new note or anoth
 - **WHEN** the user merges a note into one that also has a footnote `1`
 - **THEN** the added footnote gets a free number, and both keep their own text
 
+#### Scenario: Two footnotes with one number in a note
+
+- **WHEN** the user moves or splits a note that has two texts for footnote `1`
+- **THEN** the text that shows goes with its use, and the other one stays where it was
+
 #### Scenario: Footnote at the end of the note
 
 - **WHEN** the user moves a section whose footnote has its text elsewhere in the note

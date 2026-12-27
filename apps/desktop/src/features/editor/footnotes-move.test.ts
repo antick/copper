@@ -68,4 +68,15 @@ describe("footnotes of moved text", () => {
     const code = "```\n[^a]: code\n```\n";
     expect(withOwnFootnotes(code, code)).toBe(code);
   });
+
+  it("keeps every text when two footnotes have one number", () => {
+    const parts = ["## A\na[^1]\n", "## B\nb\n\n[^1]: one\n\n[^1]: two\n"];
+    const whole = parts.join("\n");
+    // The reader shows the last one.
+    expect(texts(whole)).toEqual(["two"]);
+    expect(parts.map((part) => withOwnFootnotes(part, whole))).toEqual([
+      "## A\na[^1]\n\n[^1]: two\n",
+      "## B\nb\n\n[^1]: one\n",
+    ]);
+  });
 });
