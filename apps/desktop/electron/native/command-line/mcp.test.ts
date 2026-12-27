@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   assertAllowed,
   excludedBy,
@@ -10,9 +10,13 @@ import {
   writeVaultAssistant,
 } from "../assistant/exclusions";
 import { buildPrompt } from "../assistant/prompts";
+import { indexPathFor } from "../index/db";
 import { loadNoteMarks, saveNoteMarks } from "../note-marks";
 import { listVersions, versionsPathFor } from "../note-versions";
 import { defaultSettings, saveSettings } from "../settings";
+import { readActivity } from "../tasks/activity";
+import { answerIssue } from "../tasks/issue-work";
+import { createIssue, getIssue } from "../tasks/service";
 import { VaultManager } from "../vaults";
 import { createMcpServer } from "./mcp";
 
@@ -120,7 +124,13 @@ it("stays silent until the user allows it, also while it runs", () => {
   expect(tools()).toEqual([]);
   expect(use("read_note", { path: "plan.md" })).toMatchObject({ error: true });
   allow("read");
-  expect(tools()).toEqual(["search_notes", "read_note", "list_notes"]);
+  expect(tools()).toEqual([
+    "search_notes",
+    "read_note",
+    "list_notes",
+    "list_issues",
+    "read_issue",
+  ]);
   expect(use("read_note", { path: "plan.md" }).text).toContain(
     "Call the hotel",
   );
@@ -291,4 +301,93 @@ it("keeps comments of notes beside each other in the Vault", () => {
   saveNoteMarks(root, "a/b.md", "");
   expect(fs.existsSync(path.join(root, ".copper/marks/a"))).toBe(false);
   expect(() => saveNoteMarks(root, "../x.md", "{}")).toThrow();
+});
+
+describe("issues", () => {
+  const db = () => indexPathFor(dataDir, id);
+  const add = (title: string, input = {}) =>
+    createIssue(root, db(), { title, ...input });
+
+  it("lets one app claim, ask and hand over", () => {
+    allow("write");
+    const issue = add("Write the home page", { priority: "high" });
+    add("Wait", { blockedBy: [issue.id] });
+    const [one, two] = ["Writer", "Checker"].map((name) => {
+      const app = connect();
+      app.ask("initialize", { clientInfo: { name } });
+      return app;
+    });
+    const ready = JSON.parse(one.use("list_issues", { ready: true }).text);
+    expect(ready.map((item: { id: string }) => item.id)).toEqual([issue.id]);
+    expect(one.use("claim_issue", { id: issue.id }).error).toBeFalsy();
+    expect(two.use("claim_issue", { id: issue.id })).toMatchObject({
+      error: true,
+      text: expect.stringContaining("claimed by Writer"),
+    });
+    expect(
+      two.use("update_issue", { id: issue.id, priority: "low" }).error,
+    ).toBe(true);
+    one.use("ask_user", {
+      id: issue.id,
+      question: "Which photo?",
+      options: ["Coast", "Harbor"],
+    });
+    answerIssue(root, db(), issue.id, "answer", "Coast");
+    const seen = JSON.parse(one.use("read_issue", { id: issue.id }).text);
+    expect(seen.comments).toMatchObject([
+      { by: "user", body: "> Which photo?\n\nCoast" },
+    ]);
+    one.use("hand_over_issue", { id: issue.id, text: "Ready" });
+    expect(getIssue(root, issue.id)).toMatchObject({
+      status: "in_review",
+      waiting: { kind: "review", by: "Writer" },
+    });
+    expect(readActivity(root, issue.id).map(({ by }) => by)).toContain(
+      "Writer",
+    );
+  });
+
+  it("only reads without the choice to change files", () => {
+    allow("read");
+    const issue = add("Task");
+    const app = connect();
+    expect(app.tools()).toContain("list_issues");
+    expect(app.tools()).not.toContain("claim_issue");
+    expect(app.use("claim_issue", { id: issue.id }).error).toBe(true);
+    expect(app.use("update_issue", { id: issue.id, title: "x" }).error).toBe(
+      true,
+    );
+    expect(getIssue(root, issue.id).claimedBy).toBeUndefined();
+  });
+
+  it("hides issues with a label that is kept from AI", () => {
+    allow("write");
+    writeVaultAssistant(root, rules);
+    const issue = add("Dentist", { labels: ["Health"] });
+    const app = connect();
+    expect(app.use("list_issues", {}).text).toBe("[]");
+    for (const name of ["read_issue", "claim_issue", "release_issue"])
+      expect(app.use(name, { id: issue.id })).toMatchObject({
+        error: true,
+        text: expect.stringContaining("was not found"),
+      });
+  });
+
+  it("checks values from the app", () => {
+    allow("write");
+    const issue = add("Task");
+    const app = connect();
+    for (const [input, message] of [
+      [{ priority: "huge" }, "priority"],
+      [{ due: "soon" }, "due day"],
+      [{ status: "flying" }, "no status"],
+      [{ project: "None" }, "no project"],
+      [{ labels: "a" }, "list of texts"],
+      [{ blocked_by: [issue.id] }, "waits for it"],
+      [{}, "what to change"],
+    ] as const)
+      expect(app.use("update_issue", { id: issue.id, ...input })).toMatchObject(
+        { error: true, text: expect.stringContaining(message) },
+      );
+  });
 });

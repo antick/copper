@@ -15,10 +15,8 @@ import { normalizeRelative } from "../path";
 import { searchNotes } from "../search";
 import { loadSettings } from "../settings";
 import { readSynonyms } from "../synonyms";
-import type { IssuePriority } from "../tasks/constants";
+import { type AgentIssueInput, agentIssues } from "../tasks/agent-issues";
 import { ISSUE_PRIORITIES } from "../tasks/constants";
-import { listProjects } from "../tasks/project-service";
-import { createIssue } from "../tasks/service";
 import { planTaskMoves } from "../tasks/storage-plan";
 import { type VaultInfo, VaultManager } from "../vaults";
 import { runOnce } from "./receipts";
@@ -30,6 +28,14 @@ const HELP = `Copper command line
   copper read <path>                Print a file of the Vault
   copper note [text]                Add a note
   copper issue <title>              Add an issue
+  copper issues                     List open issues
+  copper issue show <id>            Print an issue with its comments
+  copper issue update <id>          Change an issue
+  copper issue claim <id>           Take an issue, so that no other program does
+  copper issue release <id>         Give it back
+  copper issue comment <id> <text>  Add a comment
+  copper issue ask <id> <question>  Ask the user. The answer is a comment
+  copper issue hand-over <id> <text>  Let the user check finished work
   copper journal [text]             Add a Journal entry
   copper board --title <name>       Add a board from boxes and arrows as JSON
 
@@ -53,6 +59,12 @@ search   --limit <1-50>
 note     --title <title>  --folder <folder>
 issue    --body <text, or - for input>  --priority <urgent, high, medium or low>
          --due <2026-12-31>  --label <label>, more than once  --project <name or id>
+         --plan <2026-12-30>  --repeat <every 2 weeks>  --estimate <minutes>
+         --parent <id>  --blocked-by <id>, more than once
+         For update also --title and --status. Empty text takes a value out
+         For ask also --option <answer>, more than once
+issues   --ready  --status <status>  --project <name or id>  --label <label>  --limit <1-200>
+         --as <name> says which program works. COPPER_AGENT can hold it too
 board    --folder <folder>
          {"nodes": [{"id": "a", "text": "Idea", "shape": "ellipse"}, {"id": "b", "text": "Plan"}],
           "edges": [{"from": "a", "to": "b", "label": "then"}]}
@@ -82,11 +94,42 @@ const OPTIONS = {
     due: text,
     project: text,
     label: { type: "string", multiple: true },
+    title: text,
+    status: text,
+    plan: text,
+    repeat: text,
+    estimate: text,
+    parent: text,
+    "blocked-by": { type: "string", multiple: true },
+    option: { type: "string", multiple: true },
+    as: text,
+  },
+  issues: {
+    ...COMMON,
+    ready: { type: "boolean" },
+    status: text,
+    project: text,
+    label: text,
+    limit: text,
+    as: text,
   },
   journal: ADDING,
   board: { ...ADDING, title: text, folder: text },
 } as const;
 type Command = keyof typeof OPTIONS;
+
+const ISSUE_VERBS = [
+  "show",
+  "update",
+  "claim",
+  "release",
+  "comment",
+  "ask",
+  "hand-over",
+] as const;
+type IssueVerb = (typeof ISSUE_VERBS)[number];
+const isIssueVerb = (word: string): word is IssueVerb =>
+  (ISSUE_VERBS as readonly string[]).includes(word);
 
 export interface CommandLine {
   /** Copper's own folder, with settings, recent Vaults and indexes. */
@@ -263,6 +306,99 @@ export function runCommand(args: readonly string[], io: CommandLine): number {
       return answer({ vault, ...result, repeated }, `${plain(result)}\n`);
     };
 
+    const agent = () =>
+      agentIssues({
+        root,
+        db,
+        by:
+          option("as")?.trim() ||
+          process.env.COPPER_AGENT?.trim() ||
+          "Command line",
+        issueIdPrefix: settings.issueIdPrefix,
+      });
+    const many = (name: string) =>
+      (values as Record<string, unknown>)[name] as string[] | undefined;
+
+    function issueFields(): AgentIssueInput {
+      const estimate = option("estimate");
+      if (estimate !== undefined && !/^\d+$/.test(estimate))
+        throw usage("The estimate is a number of minutes");
+      return Object.fromEntries(
+        Object.entries({
+          priority: option("priority"),
+          due: option("due"),
+          planned: option("plan"),
+          project: option("project"),
+          labels: many("label"),
+          repeat: option("repeat"),
+          estimate: estimate === undefined ? undefined : Number(estimate),
+          parent: option("parent"),
+          blockedBy: many("blocked-by")?.filter(Boolean),
+        }).filter(([, value]) => value !== undefined),
+      );
+    }
+
+    function workOnIssue(verb: IssueVerb, [id, ...rest]: string[]): number {
+      refresh(db, root);
+      const issues = agent();
+      if (rest.length > 1)
+        throw usage("Put the text in quotes, so that it is one argument");
+      if (verb === "show") {
+        const issue = issues.read(id);
+        return answer(
+          { vault, issue },
+          `${issue.body.trimEnd()}\n${issue.comments
+            .map(({ by, body }) => `\n--- ${by}\n${body}\n`)
+            .join("")}`,
+        );
+      }
+      const said = () => {
+        const words = rest[0] ?? io.input();
+        if (!words?.trim()) throw usage("There is no text");
+        return words;
+      };
+      const run = (): string => {
+        switch (verb) {
+          case "claim":
+            issues.claim(id);
+            return "Claimed";
+          case "release":
+            issues.release(id);
+            return "Released";
+          case "comment":
+            issues.comment(id, said());
+            return "Comment added";
+          case "ask":
+            issues.ask(id, said(), many("option"));
+            return "Waiting for the user";
+          case "hand-over":
+            issues.handOver(id, said());
+            return "Waiting for the user to check it";
+          case "update": {
+            const body = option("body");
+            issues.update(id, {
+              ...issueFields(),
+              ...(option("title") === undefined
+                ? {}
+                : { title: option("title") }),
+              ...(option("status") === undefined
+                ? {}
+                : { status: option("status") }),
+              ...(body === undefined
+                ? {}
+                : { body: body === "-" ? (io.input() ?? "") : body }),
+            });
+            return "Changed";
+          }
+          default:
+            throw usage(`Copper does not know ${verb}`);
+        }
+      };
+      const done = run();
+      const { body: _body, comments: _comments, ...issue } = issues.read(id);
+      return answer({ vault, issue }, `${done}\t${issue.id}\n`);
+    }
+
     switch (command) {
       case "note": {
         const title = option("title")?.trim();
@@ -273,16 +409,37 @@ export function runCommand(args: readonly string[], io: CommandLine): number {
           path: captureNote(root, db, body, { title, folder }),
         }));
       }
+      case "issues": {
+        const limit = Number(option("limit") ?? 50);
+        if (!Number.isInteger(limit) || limit < 1 || limit > 200)
+          throw usage("The limit is a number from 1 to 200");
+        if (positionals.length) throw usage("This command takes no text");
+        refresh(db, root);
+        const issues = agent().list({
+          ready: (values as { ready?: boolean }).ready === true,
+          status: option("status"),
+          project: option("project"),
+          label: option("label"),
+          limit,
+        });
+        return answer(
+          { vault, issues },
+          issues
+            .map(
+              ({ id, title, priority, due, claimed_by: who }) =>
+                `${[id, title, priority, due ? `due ${due}` : "", who ? `claimed by ${who}` : ""].join("\t").trimEnd()}\n`,
+            )
+            .join(""),
+        );
+      }
       case "issue": {
+        if (positionals.length > 1 && isIssueVerb(positionals[0]))
+          return workOnIssue(positionals[0], positionals.slice(1));
         if (positionals.length !== 1 || !positionals[0].trim())
           throw usage("Give the issue one title, in quotes");
         const [title] = positionals;
-        const { priority, due, project } = {
-          priority: option("priority"),
-          due: option("due"),
-          project: option("project"),
-        };
-        const labels = (values as { label?: string[] }).label ?? [];
+        const fields = issueFields();
+        const { priority, due } = fields;
         const body =
           option("body") === "-" ? (io.input() ?? "") : option("body");
         if (
@@ -293,32 +450,14 @@ export function runCommand(args: readonly string[], io: CommandLine): number {
         if (due && !isDay(due))
           throw usage("The due date looks like 2026-12-31");
         return add(
-          { title, body, priority, due, labels, project },
+          { title, body, ...fields },
           () => {
             refresh(db, root);
-            const match = project
-              ? listProjects(db).find(
-                  (item) =>
-                    !item.archived &&
-                    (item.id === project ||
-                      item.title.toLowerCase() === project.toLowerCase()),
-                )
-              : undefined;
-            if (project && !match)
-              throw CopperError.notFound(`There is no project ${project}`);
-            const issue = createIssue(
-              root,
-              db,
-              {
-                title,
-                labels,
-                ...(body ? { body } : {}),
-                ...(due ? { due } : {}),
-                ...(priority ? { priority: priority as IssuePriority } : {}),
-                ...(match ? { project: match.id } : {}),
-              },
-              settings.issueIdPrefix,
-            );
+            const issue = agent().create({
+              ...fields,
+              title,
+              ...(body ? { body } : {}),
+            });
             return { id: issue.id, title: issue.title, path: issue.path };
           },
           ({ id, path: at }) => `${id}\t${at}`,

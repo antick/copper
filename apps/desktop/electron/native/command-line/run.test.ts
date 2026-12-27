@@ -258,3 +258,58 @@ it("adds and removes only its own command", () => {
   fs.symlinkSync("/usr/bin/true", file);
   expect(() => addLauncher(file, program)).toThrow("something else");
 });
+
+it("works on issues for the user", () => {
+  const first = json([
+    "issue",
+    "Water the plants",
+    "--plan=2026-12-29",
+    "--repeat=every 3 days",
+    "--estimate=20",
+  ]);
+  const second = json(["issue", "Buy pots", `--parent=${first.id}`]);
+  run(["issue", "update", first.id, `--blocked-by=${second.id}`]);
+  expect(json(["issues", "--ready"]).issues).toMatchObject([
+    { id: second.id, parent: first.id },
+  ]);
+  expect(run(["issues"]).out).toContain("Water the plants");
+  expect(run(["issue", "claim", second.id, "--as", "Helper"]).out).toBe(
+    `Claimed\t${second.id}\n`,
+  );
+  expect(json(["issue", "claim", second.id, "--as", "Other"])).toMatchObject({
+    code: 1,
+    error: { message: expect.stringContaining("claimed by Helper") },
+  });
+  run([
+    "issue",
+    "ask",
+    second.id,
+    "How many?",
+    "--option=Two",
+    "--option=Three",
+    "--as=Helper",
+  ]);
+  expect(run(["issue", "show", second.id]).out).toContain("# Buy pots");
+  expect(json(["issue", "show", second.id]).issue).toMatchObject({
+    waiting_on_user: "How many?",
+    claimed_by: "Helper",
+  });
+  run(["issue", "comment", first.id], "From a pipe");
+  expect(json(["issue", "show", first.id]).issue).toMatchObject({
+    planned: "2026-12-29",
+    repeat: "every 3 days",
+    estimate_minutes: 20,
+    comments: [{ by: "Command line", body: "From a pipe" }],
+  });
+  expect(
+    json(["issue", "update", first.id, "--plan=", "--status=flying"]).code,
+  ).toBe(1);
+  expect(json(["issue", "update", first.id, "--plan="]).issue.planned).toBe(
+    undefined,
+  );
+});
+
+it("still adds an issue with a title that starts like a command", () => {
+  expect(json(["issue", "claim"]).title).toBe("claim");
+  expect(json(["issue", "update the site"]).title).toBe("update the site");
+});

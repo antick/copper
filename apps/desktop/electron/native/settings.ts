@@ -37,8 +37,10 @@ import {
 import {
   DEFAULT_ISSUE_ID_PREFIX,
   type IssueColumnId,
+  type IssueViewDefinition,
   normalizeIssueColumnWidths,
   normalizeIssueIdPrefix,
+  normalizeIssueViews,
   normalizeOrderedIds,
 } from "../../src/lib/copper/task-settings";
 import { DARK_THEME_IDS, LIGHT_THEME_IDS } from "../../src/lib/copper/themes";
@@ -94,6 +96,8 @@ export type TasksDestination =
   | "backlog"
   | "completed"
   | "projects"
+  | "review"
+  | "waiting"
   | "project";
 export type TasksProjectView = "overview" | "issues" | "board";
 
@@ -127,6 +131,7 @@ export interface VaultSession {
   activeTasksTabId: string | null;
   tasksProjectOrder: string[];
   tasksPinnedProjects: string[];
+  tasksViews: IssueViewDefinition[];
   tasksListColumnWidths: Partial<Record<IssueColumnId, number>>;
   journalView: Record<string, unknown> | null;
   savedSearches: SavedSearch[];
@@ -292,6 +297,8 @@ export function normalizeSession(
     "backlog",
     "completed",
     "projects",
+    "review",
+    "waiting",
     "project",
   ];
   const projectViews: TasksProjectView[] = ["overview", "issues", "board"];
@@ -334,6 +341,7 @@ export function normalizeSession(
       typeof raw?.activeTasksTabId === "string" ? raw.activeTasksTabId : null,
     tasksProjectOrder: normalizeOrderedIds(raw?.tasksProjectOrder),
     tasksPinnedProjects: normalizeOrderedIds(raw?.tasksPinnedProjects),
+    tasksViews: normalizeIssueViews(raw?.tasksViews),
     tasksListColumnWidths: normalizeIssueColumnWidths(
       raw?.tasksListColumnWidths,
     ),

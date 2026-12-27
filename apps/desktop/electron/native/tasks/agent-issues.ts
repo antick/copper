@@ -1,0 +1,243 @@
+/** Work on issues for the command line and for other AI apps. */
+import { isDay, TODO_PRIORITIES } from "../../../shared/note-todos";
+import { CopperError } from "../errors";
+import { ISSUE_PRIORITIES, type IssuePriority } from "./constants";
+import { isFinished, statusCategory } from "./issue-status";
+import { claimIssue, handToUser, releaseIssue } from "./issue-work";
+import { listProjects } from "./project-service";
+import {
+  addIssueComment,
+  createIssue,
+  getIssue,
+  listIssues,
+  updateIssue,
+} from "./service";
+import type { TaskIssue, TaskProject, UpdateIssueInput } from "./types";
+
+export interface AgentPlace {
+  root: string;
+  db: string;
+  /** Name of the program, shown to the user. */
+  by: string;
+  issueIdPrefix?: string;
+  /** Issues that this program must not see. */
+  hides?: (issue: TaskIssue) => boolean;
+}
+
+export interface IssueListOptions {
+  ready?: boolean;
+  status?: string;
+  project?: string;
+  label?: string;
+  claimedBy?: string;
+  limit?: number;
+}
+
+export interface AgentIssueInput {
+  title?: string;
+  body?: string;
+  status?: string;
+  priority?: string;
+  project?: string;
+  labels?: string[];
+  due?: string;
+  planned?: string;
+  parent?: string;
+  blockedBy?: string[];
+  repeat?: string;
+  estimate?: number;
+}
+
+const MOST = 200;
+
+/** What a program sees of an issue in a list. */
+const brief = (issue: TaskIssue, ready: boolean) => ({
+  id: issue.id,
+  title: issue.title,
+  status: issue.status,
+  priority: issue.priority,
+  project: issue.project,
+  labels: issue.labels,
+  due: issue.due,
+  ...(issue.planned ? { planned: issue.planned } : {}),
+  ...(issue.parent ? { parent: issue.parent } : {}),
+  ...(issue.blockedBy ? { blocked_by: issue.blockedBy } : {}),
+  ...(issue.estimate ? { estimate_minutes: issue.estimate } : {}),
+  ...(issue.repeat ? { repeat: issue.repeat } : {}),
+  ...(issue.claimedBy ? { claimed_by: issue.claimedBy } : {}),
+  ...(issue.waiting ? { waiting_on_user: issue.waiting.text } : {}),
+  ready,
+});
+export type AgentIssue = ReturnType<typeof brief>;
+
+const ORDER = [...TODO_PRIORITIES, "none"];
+
+export function agentIssues(place: AgentPlace) {
+  const { root, db, by, hides } = place;
+  const visible = () => listIssues(db).filter((issue) => !hides?.(issue));
+  /** An issue by its id. A hidden one looks like one that is not there. */
+  const find = (id: string) => {
+    const issue = getIssue(root, id);
+    if (hides?.(issue)) throw CopperError.notFound(`Issue ${id} was not found`);
+    return issue;
+  };
+  const readyTest = (issues: readonly TaskIssue[]) => {
+    const open = new Set(
+      issues.flatMap((issue) => (isFinished(db, issue) ? [] : [issue.id])),
+    );
+    return (issue: TaskIssue) =>
+      open.has(issue.id) &&
+      issue.status !== "backlog" &&
+      issue.status !== "in_review" &&
+      !issue.claimedBy &&
+      !issue.waiting &&
+      !issue.blockedBy?.some((id) => open.has(id));
+  };
+  const briefOf = (issue: TaskIssue) =>
+    brief(issue, readyTest(listIssues(db))(issue));
+  const projectOf = (name: string): TaskProject => {
+    const match = listProjects(db).find(
+      ({ id, title, archived }) =>
+        !archived &&
+        (id === name || title.toLowerCase() === name.toLowerCase()),
+    );
+    if (!match) throw CopperError.notFound(`There is no project ${name}`);
+    return match;
+  };
+
+  /** Checks values from outside. An empty text takes a value out. */
+  function inputOf(input: AgentIssueInput, now?: TaskIssue): UpdateIssueInput {
+    const { priority, due, planned, status } = input;
+    if (
+      priority !== undefined &&
+      !(ISSUE_PRIORITIES as readonly string[]).includes(priority)
+    )
+      throw CopperError.invalid(
+        `The priority is one of ${ISSUE_PRIORITIES.join(", ")}`,
+      );
+    for (const [name, day] of [
+      ["due", due],
+      ["planned", planned],
+    ])
+      if (day && !isDay(day))
+        throw CopperError.invalid(`The ${name} day looks like 2026-12-31`);
+    const project =
+      input.project === undefined
+        ? undefined
+        : input.project
+          ? projectOf(input.project).id
+          : null;
+    if (
+      status !== undefined &&
+      !statusCategory(db, {
+        status,
+        project: project === undefined ? (now?.project ?? null) : project,
+      })
+    )
+      throw CopperError.invalid(`There is no status ${status}`);
+    const orNull = (value: string | undefined) =>
+      value === undefined ? undefined : value || null;
+    const { title, body, labels, blockedBy, estimate } = input;
+    if (title !== undefined && !title.trim())
+      throw CopperError.invalid("The title is empty");
+    return Object.fromEntries(
+      Object.entries({
+        title,
+        status,
+        priority: priority as IssuePriority | undefined,
+        project,
+        labels,
+        due: orNull(due),
+        planned: orNull(planned),
+        parent: orNull(input.parent),
+        blockedBy,
+        repeat: orNull(input.repeat),
+        estimate: estimate === 0 ? null : estimate,
+        // The heading of the file is the title.
+        body:
+          body === undefined || !now
+            ? body
+            : `# ${title?.trim() ?? now.title}\n\n${body.trim()}\n`,
+      }).filter(([, value]) => value !== undefined),
+    );
+  }
+
+  return {
+    list(options: IssueListOptions = {}): AgentIssue[] {
+      const all = visible();
+      const ready = readyTest(listIssues(db));
+      const project = options.project ? projectOf(options.project).id : null;
+      const { status, label, claimedBy } = options;
+      return all
+        .filter(
+          (issue) =>
+            (!options.ready || ready(issue)) &&
+            (status ? issue.status === status : !isFinished(db, issue)) &&
+            (!project || issue.project === project) &&
+            (!label || issue.labels.includes(label)) &&
+            (!claimedBy || issue.claimedBy === claimedBy),
+        )
+        .sort(
+          (a, b) =>
+            ORDER.indexOf(a.priority) - ORDER.indexOf(b.priority) ||
+            (a.due ?? "9999").localeCompare(b.due ?? "9999"),
+        )
+        .slice(0, Math.min(MOST, options.limit ?? 50))
+        .map((issue) => brief(issue, ready(issue)));
+    },
+    read(id: string) {
+      const issue = find(id);
+      const children = visible().filter(({ parent }) => parent === issue.id);
+      return {
+        ...briefOf(issue),
+        path: issue.path,
+        body: issue.body ?? "",
+        comments: (issue.comments ?? []).map(({ body, created, by: who }) => ({
+          by: who ?? "user",
+          created,
+          body,
+        })),
+        sub_issues: children.map((child) => ({
+          id: child.id,
+          title: child.title,
+          status: child.status,
+        })),
+      };
+    },
+    create(input: AgentIssueInput & { title: string }) {
+      return createIssue(
+        root,
+        db,
+        { ...inputOf(input), title: input.title },
+        place.issueIdPrefix,
+        by,
+      );
+    },
+    update(id: string, input: AgentIssueInput) {
+      const issue = find(id);
+      if (issue.claimedBy && issue.claimedBy !== by)
+        throw CopperError.invalid(
+          `${issue.id} is claimed by ${issue.claimedBy}`,
+        );
+      const change = inputOf(input, issue);
+      if (!Object.keys(change).length)
+        throw CopperError.invalid("Say what to change");
+      return briefOf(updateIssue(root, db, issue.id, change, by));
+    },
+    comment: (id: string, text: string) =>
+      briefOf(addIssueComment(root, db, find(id).id, text, by)),
+    claim: (id: string) => briefOf(claimIssue(root, db, find(id).id, by)),
+    release: (id: string) => briefOf(releaseIssue(root, db, find(id).id, by)),
+    ask: (id: string, text: string, options?: string[]) =>
+      briefOf(
+        handToUser(root, db, find(id).id, {
+          kind: "question",
+          text,
+          options,
+          by,
+        }),
+      ),
+    handOver: (id: string, text: string) =>
+      briefOf(handToUser(root, db, find(id).id, { kind: "review", text, by })),
+  };
+}

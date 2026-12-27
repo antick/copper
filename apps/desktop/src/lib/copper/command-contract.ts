@@ -143,6 +143,7 @@ const session = object({
   activeTasksTabId: nullable(text),
   tasksProjectOrder: strings,
   tasksPinnedProjects: strings,
+  tasksViews: optional(list(record)),
   tasksListColumnWidths: record,
   journalView: optional(record),
   savedSearches: optional(
