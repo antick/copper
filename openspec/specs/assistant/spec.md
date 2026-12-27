@@ -338,6 +338,11 @@ The user SHALL be able to name folders and tags of a Vault whose notes are never
 - **WHEN** the user asks for a summary of a note with an excluded tag
 - **THEN** nothing is sent and Copper names the rule
 
+#### Scenario: Renamed folder or tag
+
+- **WHEN** a folder or tag that a rule names is renamed or moved in Copper, or a note of it goes to Archive
+- **THEN** its notes are still kept from AI, and nothing is renamed when the rule can't be saved
+
 #### Scenario: Damaged rules
 
 - **WHEN** the file with the rules cannot be read
@@ -431,6 +436,11 @@ The user SHALL be able to name folders that other AI apps may read but not chang
 
 - **WHEN** another app asks to add text to a note in such a folder
 - **THEN** the note stays as it is and the app gets the reason
+
+#### Scenario: Protected folder is renamed
+
+- **WHEN** the folder or a folder above it is renamed in Copper
+- **THEN** other AI apps can still not change its notes
 
 ### Requirement: Shorten by an amount
 

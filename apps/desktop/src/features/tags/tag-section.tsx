@@ -36,6 +36,8 @@ export function TagSection({ vaultId }: { vaultId?: string }) {
   async function refresh() {
     await queryClient.invalidateQueries({ queryKey: ["vault", vaultId] });
     await queryClient.invalidateQueries({ queryKey: ["file", vaultId] });
+    // The rules for AI can name the tag.
+    await queryClient.invalidateQueries({ queryKey: ["assistant", "vault"] });
   }
 
   async function rename(from: string, to: string) {

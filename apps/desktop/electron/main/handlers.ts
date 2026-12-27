@@ -8,11 +8,14 @@ import {
   TODO_PRIORITIES,
   type TodoChange,
 } from "../../shared/note-todos";
+import { calendarFolderOf } from "../../shared/preferences";
 import { isTextEncoding } from "../../shared/text-encoding";
 import type { WebClip } from "../../shared/web-clip";
 import { followRecapFolders } from "../native/assistant/config";
 import {
+  followTagRename,
   readVaultAssistant,
+  renamingWithRules,
   writeVaultAssistant,
 } from "../native/assistant/exclusions";
 import { backlinksFor } from "../native/backlinks";
@@ -190,9 +193,7 @@ function hiddenFolders(): string[] {
   return loadSettings(appState.configDir).hiddenFolders;
 }
 
-function calendarFolder(): string {
-  return loadSettings(appState.configDir).calendarFolder || "Calendar";
-}
+const calendarFolder = () => calendarFolderOf(loadSettings(appState.configDir));
 
 function templatesFolder(): string {
   return loadSettings(appState.configDir).templatesFolder;
@@ -367,14 +368,15 @@ export async function handleCommand(
         str("from"),
         str("to"),
       ] as const;
-      const renamed =
+      const renamed = renamingWithRules(paths[0], str("from"), str("to"), () =>
         typeof args.undo === "string"
           ? undoRename(...paths, args.undo)
           : renameWithLinks(
               ...paths,
               typeof args.review === "string" ? args.review : undefined,
               typeof args.after === "string" ? args.after : undefined,
-            );
+            ),
+      );
       try {
         followRecapFolders(
           appState.configDir,
@@ -602,6 +604,8 @@ export async function handleCommand(
     case "undo_tag_rename": {
       const root = vaultRoot(str("vaultId"));
       const index = dbPath(str("vaultId"));
+      if (command === "rename_tag")
+        followTagRename(root, str("from"), str("to"));
       const result =
         command === "rename_tag"
           ? renameTag(root, index, str("from"), str("to"), hiddenFolders())

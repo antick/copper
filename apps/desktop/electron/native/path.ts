@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { unarchivedPath } from "../../shared/vault-links";
 import { CopperError } from "./errors";
 
 function isWindowsDriveAbsolute(value: string): boolean {
@@ -122,9 +123,14 @@ export function placesOf(root: string, requested: string): string[] {
   }
 }
 
+/** Whether a path is a folder of a rule or inside it, as systems compare names. */
+export const isWithin = (place: string, folder: string) =>
+  `${folded(place)}/`.startsWith(`${folded(folder)}/`);
+
 /**
  * The first of some folders that a file is in. Some systems treat "Private"
- * and "private" as one folder, or two ways to write "é" as one letter.
+ * and "private" as one folder, or two ways to write "é" as one letter. A note
+ * in Archive still belongs to the folder that it was in.
  */
 export function folderAround(
   root: string,
@@ -132,8 +138,11 @@ export function folderAround(
   folders: readonly string[],
 ): string | undefined {
   if (!folders.length) return undefined;
-  const places = placesOf(root, requested).map((place) => `${folded(place)}/`);
+  const places = placesOf(root, requested).flatMap((place) => [
+    place,
+    unarchivedPath(place),
+  ]);
   return folders.find((folder) =>
-    places.some((place) => place.startsWith(`${folded(folder)}/`)),
+    places.some((place) => isWithin(place, folder)),
   );
 }

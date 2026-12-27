@@ -1,5 +1,12 @@
 import fs from "node:fs";
-import { propertyTags, tagCovers, tagPlaces } from "../../../shared/tags";
+import { isDeepStrictEqual } from "node:util";
+import {
+  isTag,
+  propertyTags,
+  tagCovers,
+  tagPlaces,
+} from "../../../shared/tags";
+import { ARCHIVE_DIR } from "../../../shared/task-paths";
 import {
   cleanVaultAssistant,
   type VaultAssistant,
@@ -8,6 +15,7 @@ import { readFile } from "../files/service";
 import { parseFrontmatter } from "../markdown/frontmatter";
 import {
   folderAround,
+  isWithin,
   normalizeRelative,
   resolveInVault,
   toPosix,
@@ -29,6 +37,93 @@ export function writeVaultAssistant(
   const next = cleanVaultAssistant(value);
   writeVaultJson(root, FILE, next);
   return next;
+}
+
+/** The rules, or nothing when they are damaged. Then AI gets no note at all. */
+function rulesToFollow(root: string): VaultAssistant | undefined {
+  try {
+    return readVaultAssistant(root);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Renames a file or folder, and the rules that name it. The new name is
+ * protected before the rename and the old one until after it, so no note is
+ * open to AI in between. When the rules can't be saved, nothing is renamed.
+ */
+export function renamingWithRules<Result>(
+  root: string,
+  fromInput: string,
+  toInput: string,
+  rename: () => Result,
+): Result {
+  const before = rulesToFollow(root);
+  if (!before) return rename();
+  const from = toPosix(normalizeRelative(fromInput));
+  const to = toPosix(normalizeRelative(toInput));
+  const moved = (place: string) =>
+    place && isWithin(place, from)
+      ? [to, ...place.split("/").slice(from.split("/").length)].join("/")
+      : place;
+  /** Notes that went to Archive before stay there under the old name. */
+  const hasArchived = (folder: string) =>
+    fs.existsSync(resolveInVault(root, `${ARCHIVE_DIR}/${folder}`));
+  const follow = (folders: string[]) => [
+    ...new Set(
+      folders.flatMap((folder) =>
+        moved(folder) !== folder && hasArchived(folder)
+          ? [moved(folder), folder]
+          : [moved(folder)],
+      ),
+    ),
+  ];
+  const after: VaultAssistant = {
+    ...before,
+    folders: follow(before.folders),
+    readOnly: follow(before.readOnly),
+    styleNote: moved(before.styleNote),
+  };
+  if (isDeepStrictEqual(before, after)) return rename();
+  writeVaultAssistant(root, {
+    ...after,
+    folders: [...after.folders, ...before.folders],
+    readOnly: [...after.readOnly, ...before.readOnly],
+  });
+  let rules = before;
+  try {
+    const result = rename();
+    rules = after;
+    return result;
+  } finally {
+    try {
+      writeVaultAssistant(root, rules);
+    } catch {
+      // Both names stay protected, which is safe.
+    }
+  }
+}
+
+/**
+ * Protects the new name of a tag too. The old one stays, because notes in
+ * Archive and hidden folders keep it.
+ */
+export function followTagRename(root: string, from: string, to: string): void {
+  const rules = rulesToFollow(root);
+  if (!rules || !isTag(to)) return;
+  const added = rules.tags.flatMap((tag) =>
+    tagCovers(from, tag)
+      ? [to + tag.slice(from.length)]
+      : tagCovers(tag, from)
+        ? [to]
+        : [],
+  );
+  const missing = added.filter(
+    (tag) => !rules.tags.some((rule) => tagCovers(rule, tag)),
+  );
+  if (missing.length)
+    writeVaultAssistant(root, { ...rules, tags: [...rules.tags, ...missing] });
 }
 
 function tagsOf(root: string, path: string): string[] {
