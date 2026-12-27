@@ -42,6 +42,16 @@ export function linkTarget(path: string): string {
   );
 }
 
+/** The path that a link destination means, as `linkTarget` wrote it. */
+export function linkedPath(destination: string): string {
+  try {
+    return decodeURIComponent(destination);
+  } catch {
+    // A stray percent sign is part of the name.
+    return destination;
+  }
+}
+
 /** Resolves `target` against a folder, or null when it leaves the Vault. */
 export function resolveVaultPath(
   folder: string,

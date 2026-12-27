@@ -131,6 +131,7 @@ import {
 import { fitsWikiLink } from "../../../shared/note-links";
 import { findTodoLine } from "../../../shared/note-todos";
 import {
+  linkedPath,
   linkTarget,
   relativePath as relativeLink,
 } from "../../../shared/vault-links";
@@ -273,7 +274,7 @@ export function CopperEditor({
       const files = collectSupportedFilePaths(
         queryClient.getQueryData<FileTreeNode>(vaultKeys.tree(vaultId)),
       );
-      const file = findVaultFile(files, path, decodeURI(url));
+      const file = findVaultFile(files, path, linkedPath(url.split(/[?#]/)[0]));
       if (!file) throw new Error("This picture is not in the Vault.");
       if (action === "folder") await copper.files.showInFolder(vaultId, file);
       else await copper.files.openInApp(vaultId, file);

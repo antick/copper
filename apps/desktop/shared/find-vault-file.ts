@@ -1,4 +1,5 @@
 import { noteImageCandidates } from "./note-image-path";
+import { linkTarget } from "./vault-links";
 
 /** Finds the Vault file that a name in a note means: near it, then anywhere. */
 export function vaultFileFinder(files: readonly string[]) {
@@ -13,7 +14,7 @@ export function vaultFileFinder(files: readonly string[]) {
     else named.set(nameOf(path), [path]);
   }
   return (from: string, ref: string): string | undefined => {
-    const near = noteImageCandidates(from, encodeURI(ref)).find((path) =>
+    const near = noteImageCandidates(from, linkTarget(ref)).find((path) =>
       present.has(path),
     );
     if (near) return near;

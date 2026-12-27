@@ -1,7 +1,7 @@
 /** Finds mistakes in the Markdown of a note. */
 import { wikiLinkParts } from "./note-links";
 import { tableAlignments, tableCells } from "./table-edit";
-import { bareDestination, LINK_DESTINATION } from "./vault-links";
+import { bareDestination, LINK_DESTINATION, linkedPath } from "./vault-links";
 
 export interface NoteProblem {
   /** Place of the mistake in the text. */
@@ -214,12 +214,7 @@ export function checkNote(source: string): NoteProblem[] {
         );
       else if (!/^(?:[a-z][a-z\d+.-]*:|#|\/)/i.test(written)) {
         const [path = "", heading = ""] = written.split("#");
-        let name = path;
-        try {
-          name = decodeURIComponent(path);
-        } catch {
-          // A stray percent sign is part of the name.
-        }
+        const name = linkedPath(path);
         problems.push({
           from: line.from + match.index,
           to: line.from + match.index + match[0].length,

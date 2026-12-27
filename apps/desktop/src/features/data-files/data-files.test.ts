@@ -160,4 +160,9 @@ it("finds the file that an embed names", () => {
   expect(findVaultFile(files, "n.md", "Y z.mp3")).toBe("deep/er/y z.mp3");
   expect(findVaultFile(files, "n.md", "er/y z.mp3")).toBe("deep/er/y z.mp3");
   expect(findVaultFile(files, "n.md", "no.mp3")).toBeUndefined();
+  // Signs with a meaning in addresses are only signs in a name.
+  const odd = ["a/plan #2.png", "plan #2.png", "a/why? 100%.png"];
+  expect(findVaultFile(odd, "n.md", "plan #2.png")).toBe("plan #2.png");
+  expect(findVaultFile(odd, "a/n.md", "plan #2.png")).toBe("a/plan #2.png");
+  expect(findVaultFile(odd, "a/n.md", "why? 100%.png")).toBe("a/why? 100%.png");
 });

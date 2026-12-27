@@ -19,6 +19,7 @@ import {
 import { kindOfName } from "../../../shared/file-kinds";
 import { findVaultFile } from "../../../shared/find-vault-file";
 import { noteImageCandidates } from "../../../shared/note-image-path";
+import { linkTarget } from "../../../shared/vault-links";
 import {
   checkWriting,
   type WritingReport,
@@ -66,7 +67,7 @@ export function NoteCheck({
       const files = collectSupportedFilePaths(tree);
       if (kind === "path") {
         const present = new Set(files);
-        return !noteImageCandidates(path, encodeURI(name)).some(
+        return !noteImageCandidates(path, linkTarget(name)).some(
           (file) =>
             present.has(file) || files.some((at) => at.startsWith(`${file}/`)),
         );

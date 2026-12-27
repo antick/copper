@@ -24,7 +24,7 @@ import {
   loadFirstCandidate,
   noteImageCandidates,
 } from "../../../shared/note-image-path";
-import { resolveVaultPath } from "../../../shared/vault-links";
+import { linkedPath, resolveVaultPath } from "../../../shared/vault-links";
 
 export { noteTitle, stripFrontmatter } from "@/reader/export-document";
 
@@ -190,7 +190,7 @@ async function renderParts(
           continue;
         const target = resolveVaultPath(
           path.split("/").slice(0, -1).join("/"),
-          decodeURI(ref.split("#")[0] ?? ""),
+          linkedPath(ref.split("#")[0] ?? ""),
         );
         const page = place(target ?? undefined);
         if (page) link.setAttribute("href", page);
