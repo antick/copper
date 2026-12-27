@@ -130,6 +130,7 @@ import type { SavedSearch } from "@/lib/copper/saved-searches";
 import type { WorkspaceMode } from "@/lib/copper/settings";
 import type { IssueColumnId } from "@/lib/copper/task-settings";
 import { kindOfName } from "../../../shared/file-kinds";
+import { linkedFile } from "../../../shared/find-vault-file";
 import {
   isArchivedJournalPath,
   isJournalSourcePath,
@@ -735,15 +736,12 @@ export function AppShell({
     setSettingsOpen(false);
     setWorkspaceMode("focus");
   }
-  /** Opens the note that a link in an entry or an event means. */
+  /** Opens the note or file that a link in an entry or an event means. */
   function openLinkTarget(target: string) {
-    const path = resolveNoteLink(
-      journalLinkableNotes(
-        collectSupportedFilePaths(vaultTree.data),
-        allNotes.data ?? [],
-      ),
-      target,
-    );
+    const files = collectSupportedFilePaths(vaultTree.data);
+    const path =
+      linkedFile(files, "", target.split("#")[0].trim()) ??
+      resolveNoteLink(journalLinkableNotes(files, allNotes.data ?? []), target);
     if (!path) return false;
     noteActions.openPinned(path);
     return true;

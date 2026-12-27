@@ -16,8 +16,7 @@ import {
   fixNote,
   type NoteProblem,
 } from "../../../shared/check-note";
-import { kindOfName } from "../../../shared/file-kinds";
-import { findVaultFile } from "../../../shared/find-vault-file";
+import { linkedFile } from "../../../shared/find-vault-file";
 import { noteImageCandidates } from "../../../shared/note-image-path";
 import { linkTarget } from "../../../shared/vault-links";
 import {
@@ -72,12 +71,7 @@ export function NoteCheck({
             present.has(file) || files.some((at) => at.startsWith(`${file}/`)),
         );
       }
-      // A note can have a name such as "Node.js" too.
-      return (
-        ((kindOfName(name) ?? "markdown") === "markdown" ||
-          !findVaultFile(files, path, name)) &&
-        !(await findNote(name))
-      );
+      return !linkedFile(files, path, name) && !(await findNote(name));
     },
     [findNote, path, queryClient, vaultId, view],
   );

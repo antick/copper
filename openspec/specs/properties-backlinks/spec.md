@@ -228,6 +228,11 @@ A line with only `![[Note]]`, `![[Note#Heading]]` or `![[Note#^id]]` SHALL show 
 - **WHEN** the source note is deleted, or a missing one is created
 - **THEN** the embed says that it is missing, or shows the new text
 
+#### Scenario: Link to a file that is not a note
+
+- **WHEN** the user follows `[[report.pdf]]` or `[[report.pdf#page=3]]` and the Vault has that file
+- **THEN** the file opens, at the page if the link names one
+
 #### Scenario: Note with a name like that of another file
 
 - **WHEN** a note is called "Node.js" and the Vault has no other file with that name

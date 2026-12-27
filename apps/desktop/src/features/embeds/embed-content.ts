@@ -106,9 +106,12 @@ export function fillEmbed(
       const part = rest.join("#");
       if (!name.trim()) context.open(path, part);
       else
-        void context.resolve(name).then((target) => {
-          if (target) context.open(target, part);
-        });
+        void context
+          .file(path, name)
+          .then((file) => file ?? context.resolve(name))
+          .then((target) => {
+            if (target) context.open(target, part);
+          });
     };
   }
   host.replaceChildren(fragment);

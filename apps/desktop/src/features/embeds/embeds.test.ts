@@ -73,6 +73,7 @@ describe("embed", () => {
         const file = `${note}.md`;
         return file in files ? file : null;
       },
+      file: async (_from, name) => (name === "Fares.pdf" ? name : undefined),
       open,
       image: async () => undefined,
     });
@@ -98,6 +99,16 @@ describe("embed", () => {
     await client.invalidateQueries({ queryKey: ["vault", "v", "notes"] });
     await vi.waitFor(() =>
       expect(dom.textContent).toContain("There is no heading “Tickets”"),
+    );
+  });
+
+  it("follows a link to a file that is not a note", async () => {
+    files["Harbor.md"] = "See [[Fares.pdf#page=3]]";
+    const dom = embed("Harbor");
+    await vi.waitFor(() => expect(dom.querySelector("a")).not.toBeNull());
+    dom.querySelector("a")?.click();
+    await vi.waitFor(() =>
+      expect(open).toHaveBeenCalledWith("Fares.pdf", "page=3"),
     );
   });
 

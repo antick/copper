@@ -123,7 +123,7 @@ import {
   MISSING_DOCUMENT_MESSAGE,
 } from "../../../shared/document-save";
 import { kindOfName } from "../../../shared/file-kinds";
-import { findVaultFile } from "../../../shared/find-vault-file";
+import { findVaultFile, linkedFile } from "../../../shared/find-vault-file";
 import { noteParagraphs, withBlockId } from "../../../shared/note-blocks";
 import {
   loadFirstCandidate,
@@ -297,6 +297,16 @@ export function CopperEditor({
     );
   }
 
+  /** The file that a wiki link leads to, when it is not a note. */
+  async function wikiFile(from: string, name: string) {
+    if ((kindOfName(name) ?? "markdown") === "markdown") return undefined;
+    const tree = await queryClient.ensureQueryData<FileTreeNode>({
+      queryKey: vaultKeys.tree(vaultId),
+      queryFn: () => copper.files.tree(vaultId),
+    });
+    return linkedFile(collectSupportedFilePaths(tree), from, name);
+  }
+
   /** Waits for note lists that are being read again, to know new notes. */
   async function embeddedNote(target: string) {
     await Promise.resolve();
@@ -356,6 +366,7 @@ export function CopperEditor({
     path,
     client: queryClient,
     resolve: embeddedNote,
+    file: wikiFile,
     open: openAt,
     image: (note, ref) => loadImage(ref, note),
     resized,
@@ -376,6 +387,11 @@ export function CopperEditor({
       const heading = rest.join("#").trim();
       if (!name.trim()) {
         if (heading) requestNoteHeading(vaultId, path, heading);
+        return;
+      }
+      const file = await wikiFile(path, name.trim());
+      if (file) {
+        openAt(file, heading);
         return;
       }
       const target = await wikiTarget(link.target);

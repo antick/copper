@@ -10,7 +10,7 @@ import { requestApp } from "@/lib/app-requests";
 import { copper } from "@/lib/copper";
 import { extractWikiLinks } from "@/lib/pills";
 import { kindOfName } from "../../../shared/file-kinds";
-import { findVaultFile } from "../../../shared/find-vault-file";
+import { linkedFile } from "../../../shared/find-vault-file";
 import { BacklinkButton } from "./backlink-button";
 
 export function BacklinksSection({
@@ -51,16 +51,17 @@ export function BacklinksSection({
         note.path.toLowerCase().endsWith(`/${name.toLowerCase()}.md`) ||
         note.path.toLowerCase() === `${name.toLowerCase()}.md`,
     );
-    if ((kindOfName(name) ?? "markdown") !== "markdown") {
-      const file = findVaultFile(
-        collectSupportedFilePaths(tree.data),
-        path ?? "",
-        name,
-      );
-      // Without such a file it can be a note with a name such as "Node.js".
-      if (file || !match) return { name, path: file, file: true };
-    }
-    return { name, path: match?.path };
+    const file = linkedFile(
+      collectSupportedFilePaths(tree.data),
+      path ?? "",
+      name,
+    );
+    const isFile = !match && (kindOfName(name) ?? "markdown") !== "markdown";
+    return {
+      name,
+      path: file ?? match?.path,
+      ...(isFile ? { file: true } : {}),
+    };
   });
 
   return (

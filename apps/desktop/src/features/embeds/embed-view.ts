@@ -19,6 +19,8 @@ export interface EmbedContext {
   client: QueryClient;
   /** Vault path of a named note. */
   resolve: (note: string) => Promise<string | null | undefined>;
+  /** Vault path of a linked file that is not a note. */
+  file: (from: string, name: string) => Promise<string | undefined>;
   /** Opens a note at a heading or a paragraph. */
   open: (path: string, part: string) => void;
   /** Address of an image that a note shows. */

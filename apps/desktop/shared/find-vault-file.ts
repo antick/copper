@@ -1,3 +1,4 @@
+import { kindOfName } from "./file-kinds";
 import { noteImageCandidates } from "./note-image-path";
 import { linkTarget } from "./vault-links";
 
@@ -30,3 +31,16 @@ export const findVaultFile = (
   from: string,
   ref: string,
 ): string | undefined => vaultFileFinder(files)(from, ref);
+
+/**
+ * The file that a wiki link names, when its name is not that of a note. Without
+ * such a file the link can mean a note with a name such as "Node.js".
+ */
+export const linkedFile = (
+  files: readonly string[],
+  from: string,
+  name: string,
+): string | undefined =>
+  (kindOfName(name) ?? "markdown") === "markdown"
+    ? undefined
+    : findVaultFile(files, from, name);
