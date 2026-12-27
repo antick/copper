@@ -27,7 +27,11 @@ import {
   type AssistantSource,
   resolveCitations,
 } from "../../../shared/assistant";
-import { type TextEdit, textEdits } from "../../../shared/text-edits";
+import {
+  type TextEdit,
+  textEdits,
+  withEdgesOf,
+} from "../../../shared/text-edits";
 
 const MOST_NOTES = 12;
 /** Words that say nothing about the subject of a question. */
@@ -475,7 +479,11 @@ export function EditView({
         instruction: `${instruction.trim()} Return the whole text, with the same line breaks where nothing changes.`,
         sources: [{ title: fileName(path), path: "", text: before }],
       });
-      return { ...answer, before, edits: textEdits(before, answer.text) };
+      return {
+        ...answer,
+        before,
+        edits: textEdits(before, withEdgesOf(before, answer.text)),
+      };
     });
   }
 

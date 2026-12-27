@@ -135,6 +135,8 @@ async function generate(
   prompt: Prompt,
   signal: AbortSignal,
   onText: (text: string) => void,
+  /** The text that the answer takes the place of. */
+  own = "",
 ): Promise<AssistantResult> {
   const model = modelFor(config(), id);
   if (!model && id !== "claude-code")
@@ -149,7 +151,7 @@ async function generate(
       streamed += delta;
       if (Date.now() - last < TEXT_INTERVAL_MS) return;
       last = Date.now();
-      onText(safeAssistantText(streamed));
+      onText(safeAssistantText(streamed, own));
     },
   };
   let text: string;
@@ -167,7 +169,7 @@ async function generate(
   if (!text.trim())
     throw assistantError("provider", "The model returned an empty answer.");
   return {
-    text: safeAssistantText(text.trim()),
+    text: safeAssistantText(text.trim(), own),
     model: model || "Claude Code",
     provider: id,
   };
@@ -401,7 +403,15 @@ export async function handleAssistant(
       const id = selected();
       const prompt = allowedPrompt(request);
       return withRequest(request.requestId, (signal, onText) =>
-        generate(id, prompt, signal, onText),
+        generate(
+          id,
+          prompt,
+          signal,
+          onText,
+          request.task === "rewrite"
+            ? request.sources.map(({ text }) => text).join("\n\n")
+            : "",
+        ),
       );
     }
     case "assistant_summarize_link": {

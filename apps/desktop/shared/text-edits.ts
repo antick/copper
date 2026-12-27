@@ -9,6 +9,16 @@ export interface TextEdit {
   insert: string;
 }
 
+/**
+ * An answer with the spaces and line breaks around the text it is about. Models
+ * leave them out, and that is no change.
+ */
+export function withEdgesOf(before: string, answer: string): string {
+  const [start = ""] = /^\s*/.exec(before) ?? [];
+  const [end = ""] = /\s*$/.exec(before.slice(start.length)) ?? [];
+  return start + answer.trim() + end;
+}
+
 /** The changes from one text to another, each with its own whole lines. */
 export function textEdits(before: string, after: string): TextEdit[] {
   const edits: TextEdit[] = [];

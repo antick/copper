@@ -162,6 +162,34 @@ describe("writing with the assistant", () => {
     expect(disk.text).toBe("---\nx: 1\n---\nONE more\ntwo\nTHREE");
   });
 
+  it("finds no change in an answer without the last line break", async () => {
+    mock.read.mockResolvedValue(["\n# A\n\none\n\n", { hash: "h" }]);
+    const user = setup({ kind: "edit", path: "a.md" });
+    mock.run.mockResolvedValueOnce(answer("# A\n\none"));
+    await user.click(screen.getByRole("button", { name: "Fix mistakes" }));
+    expect(await screen.findByText("The model changed nothing.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
+  });
+
+  it("accepts all changes and keeps the rest of the file", async () => {
+    mock.read.mockResolvedValue([
+      "---\nx: 1\n---\n\none\n![[a.png]]\nthree\n",
+      { hash: "h" },
+    ]);
+    const user = setup({ kind: "edit", path: "a.md" });
+    mock.run.mockResolvedValueOnce(answer("ONE\n![[a.png]]\nTHREE"));
+    await user.click(screen.getByRole("button", { name: "Fix mistakes" }));
+    await screen.findByText(/2 of 2 changes left/);
+    await user.click(screen.getByRole("button", { name: "Accept all" }));
+    await screen.findByText("All changes are decided.");
+    expect(mock.save).toHaveBeenCalledExactlyOnceWith(
+      "v",
+      "a.md",
+      "---\nx: 1\n---\n\nONE\n![[a.png]]\nTHREE\n",
+      "h",
+    );
+  });
+
   it("changes nothing when the note is different by now", async () => {
     mock.read.mockResolvedValueOnce(["one", { hash: "h" }]);
     const user = setup({ kind: "edit", path: "a.md" });
