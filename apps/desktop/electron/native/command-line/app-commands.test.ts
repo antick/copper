@@ -3,7 +3,6 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { readAppLink, writeAppLink } from "../../../shared/app-link";
-import { exportArgument, readExportArgument } from "../../../shared/export-job";
 import { vaultIdFor } from "../vaults";
 import { readAppCommand } from "./app-commands";
 
@@ -81,10 +80,6 @@ it("plans an export of a note or a folder in reading order", () => {
       ],
     },
   });
-  if (folder?.kind !== "export") throw new Error("not an export");
-  expect(readExportArgument(["x", exportArgument(folder.job)])).toEqual(
-    folder.job,
-  );
   // The whole Vault, without Copper's own files.
   const all = read(["export", "."], root);
   expect(all).toMatchObject({ job: { title: "Home" } });

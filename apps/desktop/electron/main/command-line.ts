@@ -93,6 +93,8 @@ export function exportInCopy(): number | null {
       [...(shown ? [] : WITHOUT_DISPLAY), ...process.argv.slice(1)],
       { stdio: "inherit", env: { ...process.env, [EXPORT_FOLDER]: folder } },
     );
+    // Without a code the copy crashed, and it could not say so itself.
+    if (status === null) complain("The export stopped before it was done");
     return status ?? 1;
   } finally {
     fs.rmSync(folder, { recursive: true, force: true, maxRetries: 5 });

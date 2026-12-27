@@ -9,16 +9,8 @@ export interface ExportJob {
   collection: boolean;
 }
 
-const FLAG = "--copper-export=";
-export const exportArgument = (job: ExportJob) =>
-  `${FLAG}${encodeURIComponent(JSON.stringify(job))}`;
-export function readExportArgument(args: readonly string[]): ExportJob | null {
-  const found = args.find((arg) => arg.startsWith(FLAG));
-  try {
-    return found
-      ? (JSON.parse(decodeURIComponent(found.slice(FLAG.length))) as ExportJob)
-      : null;
-  } catch {
-    return null;
-  }
-}
+/**
+ * Marks the page that makes the export. The page asks for the job itself,
+ * because a long list of notes does not fit in the arguments of a process.
+ */
+export const EXPORT_FLAG = "--copper-export";

@@ -229,6 +229,16 @@ The user SHALL be able to keep the windows of Copper out of screen sharing and s
 - **WHEN** the command runs on Linux without a display
 - **THEN** the export still works
 
+#### Scenario: Large folder
+
+- **WHEN** the user exports a folder with a thousand notes
+- **THEN** all of them are in the export
+
+#### Scenario: Export stops
+
+- **WHEN** the export ends before it is done
+- **THEN** the command says so and returns an exit code other than 0
+
 ### Requirement: Links from other apps
 
 A `copper://` link SHALL open a file at a heading, a search or the Today page in a Vault that the user opened before. A link SHALL NOT create, change or delete anything. The user SHALL be able to copy such a link for each file.

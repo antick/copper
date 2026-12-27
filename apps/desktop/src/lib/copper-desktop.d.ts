@@ -8,8 +8,8 @@ declare global {
       setRecording?: (active: boolean) => void;
       packaged: boolean;
       capture?: boolean;
-      /** An export for the terminal, in a page that nobody sees. */
-      exportJob?: import("../../shared/export-job").ExportJob | null;
+      /** This page makes an export for the terminal, and nobody sees it. */
+      exports?: boolean;
       note?: import("../../shared/note-window").NoteWindowTarget;
       updatesSupported: boolean;
       invoke: <T>(

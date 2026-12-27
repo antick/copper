@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { BrowserWindow, ipcMain } from "electron";
-import { type ExportJob, exportArgument } from "../../shared/export-job";
+import { EXPORT_FLAG, type ExportJob } from "../../shared/export-job";
 import type { AppCommand } from "../native/command-line/app-commands";
 import { indexPathFor } from "../native/index/db";
 import { indexVault } from "../native/index/indexer";
@@ -64,7 +64,7 @@ export function runExport({
   const window = new BrowserWindow({
     show: false,
     webPreferences: {
-      additionalArguments: [exportArgument(job)],
+      additionalArguments: [EXPORT_FLAG],
       preload: resolvePreloadScript(import.meta.dirname),
       sandbox: true,
       contextIsolation: true,
@@ -91,6 +91,7 @@ export function runExport({
       async (event, command: string, args: Record<string, unknown> = {}) => {
         try {
           assertTrustedSender(event);
+          if (command === "export_job") return job;
           if (command === "finish_export") {
             end(args.error ? new Error(String(args.error)) : undefined);
             return null;

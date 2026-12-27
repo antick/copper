@@ -206,6 +206,7 @@ const commands: Record<string, Record<string, Rule>> = {
     name: text,
     html: text,
   },
+  export_job: {},
   finish_export: { error: optional(text) },
   export_file: {
     format: (value) => value === "docx" || value === "epub",

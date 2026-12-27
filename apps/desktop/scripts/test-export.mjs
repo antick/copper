@@ -29,6 +29,14 @@ fs.writeFileSync(
   path.join(vault, "Book", "2 Land.md"),
   "# The land\n\nHills.\n",
 );
+// The list of these notes is too long for the arguments of a process.
+const MANY = 1_000;
+fs.mkdirSync(path.join(vault, "Many"));
+for (let note = 0; note < MANY; note++)
+  fs.writeFileSync(
+    path.join(vault, "Many", `Chapter ${note} of a book with long names.md`),
+    `Text ${note} of many.\n`,
+  );
 fs.writeFileSync(
   path.join(profile, "recent-vaults.json"),
   JSON.stringify({
@@ -106,6 +114,12 @@ try {
         if (format !== "site") assert.equal(place, output);
         await check(place);
       }),
+      copper("Many", "-f", "html", "-o", at("many.html")).then(() =>
+        assert.match(
+          fs.readFileSync(at("many.html"), "utf8"),
+          new RegExp(`Text ${MANY - 1} of many`),
+        ),
+      ),
       // A folder that is not there ends with an error, not with a window.
       assert.rejects(
         copper("Book", "-f", "html", "-o", path.join(out, "no", "a.html")),
