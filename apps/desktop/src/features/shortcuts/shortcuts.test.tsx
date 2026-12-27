@@ -45,6 +45,42 @@ it("names keys the same way on every keyboard", () => {
   expect(keyLabel("Mod--", false)).toBe("Ctrl+-");
 });
 
+it("goes by the sign that a key types, not by its place", () => {
+  const command = (key: string, code: string, shiftKey = false) =>
+    commandFromKeyboard(down(key, { ctrlKey: true, code, shiftKey }));
+  // German: - is where / is on US keyboards, and / is above the 7.
+  expect(command("-", "Slash")).toBeUndefined();
+  expect(command("/", "Digit7", true)).toBe("toggle-live-preview");
+  expect(command("?", "Minus", true)).toBe("keyboard-shortcuts");
+  expect(command("+", "BracketRight")).toBeUndefined();
+  expect(command("#", "Backslash")).toBe("open-to-side");
+  expect(command("'", "Backslash", true)).toBe("focus-other-pane");
+  // French: ; is where , is, and digits need Shift.
+  expect(command(";", "Comma")).toBeUndefined();
+  expect(command(",", "KeyM")).toBe("settings");
+  expect(command("/", "Period", true)).toBe("toggle-live-preview");
+  // US.
+  expect(command("-", "Minus")).toBeUndefined();
+  expect(command("/", "Slash")).toBe("toggle-live-preview");
+  expect(command("}", "BracketRight", true)).toBe("next-tab");
+  expect(keyOfEvent(down("Ö", { ctrlKey: true, code: "Semicolon" }))).toBe(
+    "Mod-ö",
+  );
+  expect(keyOfEvent(down("÷", { altKey: true, code: "Slash" }))).toBe("Alt-/");
+});
+
+it("runs an editor command with a chosen sign on any keyboard", () => {
+  const view = createCopperEditor({ parent: document.body, doc: "word" });
+  view.dispatch({ selection: { anchor: 0, head: 4 } });
+  act(() => applyShortcuts('{"edit-upper":"Mod-Shift-/"}'));
+  // German Shift+ß.
+  const press = down("?", { ctrlKey: true, shiftKey: true, code: "Minus" });
+  view.contentDOM.dispatchEvent(press);
+  expect(view.state.doc.toString()).toBe("WORD");
+  expect(press.defaultPrevented).toBe(true);
+  view.destroy();
+});
+
 it("uses changed keys for commands and gives the old ones up", () => {
   const search = down("f", { ctrlKey: true, shiftKey: true });
   expect(commandFromKeyboard(search)).toBe("global-search");

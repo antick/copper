@@ -29,17 +29,20 @@ const UNSHIFTED: Record<string, string> = {
   ":": ";",
   "?": "/",
   "~": "`",
-  "&": "7",
-  "*": "8",
-  "(": "9",
 };
+/** Digits with Shift, for a key press that does not say which key it was. */
+const SHIFTED_DIGITS: Record<string, string> = { "&": "7", "*": "8", "(": "9" };
+const SIGNS = new Set(Object.values(PLACES));
 
 type Press = Pick<
   KeyboardEvent,
   "key" | "code" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey"
 >;
 
-/** The combination of a key press, or "" while only modifiers are down. */
+/**
+ * The combination of a key press, or "" while only modifiers are down. The sign
+ * that a key types counts, because it is in another place on other keyboards.
+ */
 export function keyOfEvent(event: Press): string {
   if (
     /^(?:Control|Meta|Alt|Shift|Dead|Process|Unidentified|AltGraph|OS|CapsLock)$/.test(
@@ -48,19 +51,27 @@ export function keyOfEvent(event: Press): string {
   )
     return "";
   let key = event.key;
+  let { shiftKey } = event;
   if (/^[a-z]$/i.test(key)) key = key.toLowerCase();
-  else if (/^Digit\d$/.test(event.code ?? "")) key = event.code.slice(5);
+  // This key has a sign of its own in each country, and one shortcut.
+  else if (event.code === "Backslash") key = PLACES.Backslash;
+  else if (SIGNS.has(key)) {
+    // Some keyboards need Shift for a plain sign, such as / above the 7.
+    shiftKey = false;
+  } else if (/^Digit\d$/.test(event.code ?? "")) key = event.code.slice(5);
   else if (event.altKey && /^Key[A-Z]$/.test(event.code ?? ""))
     // Alt types special letters on macOS, so the place of the key counts.
     key = event.code.slice(3).toLowerCase();
-  else if (PLACES[event.code]) key = PLACES[event.code];
-  else if (event.shiftKey && UNSHIFTED[key]) key = UNSHIFTED[key];
+  else if (event.altKey && PLACES[event.code]) key = PLACES[event.code];
+  else if (shiftKey && UNSHIFTED[key]) key = UNSHIFTED[key];
+  else if (shiftKey && !event.code && SHIFTED_DIGITS[key])
+    key = SHIFTED_DIGITS[key];
   else if (key === " ") key = "Space";
   return [
     (event.ctrlKey || event.metaKey) && "Mod",
     event.altKey && "Alt",
-    event.shiftKey && "Shift",
-    key,
+    shiftKey && "Shift",
+    key.length === 1 ? key.toLowerCase() : key,
   ]
     .filter(Boolean)
     .join("-");

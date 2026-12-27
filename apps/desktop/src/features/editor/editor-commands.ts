@@ -2,7 +2,7 @@
 import { copyLineDown } from "@codemirror/commands";
 import { foldAll, unfoldAll, unfoldCode } from "@codemirror/language";
 import { Compartment, type Extension, Prec } from "@codemirror/state";
-import { type EditorView, keymap, ViewPlugin } from "@codemirror/view";
+import { EditorView, keymap, ViewPlugin } from "@codemirror/view";
 import { copyAs } from "@/features/editor/copy-as";
 import { requestCutAside, requestCuts } from "@/features/editor/cuts-panel";
 import {
@@ -35,7 +35,11 @@ import { requestFormulaEditor } from "@/features/formulas/formula-editor";
 import {
   keysOf,
   onShortcutsChanged,
+  shortcutChanges,
 } from "@/features/shortcuts/shortcut-store";
+import { guessPlatform } from "@/lib/copper/platform";
+import { isMacPlatform } from "@/lib/platform";
+import { keyOfEvent } from "../../../shared/key-names";
 
 export interface EditorCommand {
   id: string;
@@ -293,6 +297,19 @@ export function editorCommandKeys(): Extension {
   const place = new Compartment();
   return [
     Prec.high(place.of(bindings())),
+    // A chosen key is known by its sign, which the editor's own keys miss on
+    // some keyboards.
+    EditorView.domEventHandlers({
+      keydown(event, view) {
+        const mac = isMacPlatform(guessPlatform());
+        if (event.isComposing || (mac && event.ctrlKey)) return false;
+        const pressed = keyOfEvent(event);
+        const changes = shortcutChanges();
+        const command =
+          pressed && EDITOR_COMMANDS.find(({ id }) => changes[id] === pressed);
+        return command ? command.run(view) : false;
+      },
+    }),
     keymap.of([
       { key: "Tab", run: indentLines(false), shift: indentLines(true) },
     ]),
