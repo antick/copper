@@ -2,7 +2,7 @@
 import { isDay, TODO_PRIORITIES } from "../../../shared/note-todos";
 import { CopperError } from "../errors";
 import { ISSUE_PRIORITIES, type IssuePriority } from "./constants";
-import { isFinished, statusCategory } from "./issue-status";
+import { statusCategory, statusReader } from "./issue-status";
 import { claimIssue, handToUser, releaseIssue } from "./issue-work";
 import { listProjects } from "./project-service";
 import {
@@ -22,6 +22,8 @@ export interface AgentPlace {
   issueIdPrefix?: string;
   /** Issues that this program must not see. */
   hides?: (issue: TaskIssue) => boolean;
+  /** Runs a change of an issue, or refuses it. */
+  changes?: <T>(issue: TaskIssue, run: () => T) => T;
 }
 
 export interface IssueListOptions {
@@ -81,9 +83,15 @@ export function agentIssues(place: AgentPlace) {
     if (hides?.(issue)) throw CopperError.notFound(`Issue ${id} was not found`);
     return issue;
   };
+  const change = (id: string, run: (issue: TaskIssue) => TaskIssue) => {
+    const issue = find(id);
+    const work = () => run(issue);
+    return briefOf(place.changes ? place.changes(issue, work) : work());
+  };
   const readyTest = (issues: readonly TaskIssue[]) => {
+    const { finished } = statusReader(db);
     const open = new Set(
-      issues.flatMap((issue) => (isFinished(db, issue) ? [] : [issue.id])),
+      issues.flatMap((issue) => (finished(issue) ? [] : [issue.id])),
     );
     return (issue: TaskIssue) =>
       open.has(issue.id) &&
@@ -107,7 +115,8 @@ export function agentIssues(place: AgentPlace) {
 
   /** Checks values from outside. An empty text takes a value out. */
   function inputOf(input: AgentIssueInput, now?: TaskIssue): UpdateIssueInput {
-    const { priority, due, planned, status } = input;
+    const { due, planned, status } = input;
+    const priority = input.priority === "" ? "none" : input.priority;
     if (
       priority !== undefined &&
       !(ISSUE_PRIORITIES as readonly string[]).includes(priority)
@@ -146,7 +155,7 @@ export function agentIssues(place: AgentPlace) {
         status,
         priority: priority as IssuePriority | undefined,
         project,
-        labels,
+        labels: labels?.map((label) => label.trim()).filter(Boolean),
         due: orNull(due),
         planned: orNull(planned),
         parent: orNull(input.parent),
@@ -168,11 +177,12 @@ export function agentIssues(place: AgentPlace) {
       const ready = readyTest(listIssues(db));
       const project = options.project ? projectOf(options.project).id : null;
       const { status, label, claimedBy } = options;
+      const { finished } = statusReader(db);
       return all
         .filter(
           (issue) =>
             (!options.ready || ready(issue)) &&
-            (status ? issue.status === status : !isFinished(db, issue)) &&
+            (status ? issue.status === status : !finished(issue)) &&
             (!project || issue.project === project) &&
             (!label || issue.labels.includes(label)) &&
             (!claimedBy || issue.claimedBy === claimedBy),
@@ -213,31 +223,30 @@ export function agentIssues(place: AgentPlace) {
         by,
       );
     },
-    update(id: string, input: AgentIssueInput) {
-      const issue = find(id);
-      if (issue.claimedBy && issue.claimedBy !== by)
-        throw CopperError.invalid(
-          `${issue.id} is claimed by ${issue.claimedBy}`,
-        );
-      const change = inputOf(input, issue);
-      if (!Object.keys(change).length)
-        throw CopperError.invalid("Say what to change");
-      return briefOf(updateIssue(root, db, issue.id, change, by));
-    },
+    update: (id: string, input: AgentIssueInput) =>
+      change(id, (issue) => {
+        if (issue.claimedBy && issue.claimedBy !== by)
+          throw CopperError.invalid(
+            `${issue.id} is claimed by ${issue.claimedBy}`,
+          );
+        const next = inputOf(input, issue);
+        if (!Object.keys(next).length)
+          throw CopperError.invalid("Say what to change");
+        return updateIssue(root, db, issue.id, next, by);
+      }),
     comment: (id: string, text: string) =>
-      briefOf(addIssueComment(root, db, find(id).id, text, by)),
-    claim: (id: string) => briefOf(claimIssue(root, db, find(id).id, by)),
-    release: (id: string) => briefOf(releaseIssue(root, db, find(id).id, by)),
+      change(id, (issue) => addIssueComment(root, db, issue.id, text, by)),
+    claim: (id: string) =>
+      change(id, (issue) => claimIssue(root, db, issue.id, by)),
+    release: (id: string) =>
+      change(id, (issue) => releaseIssue(root, db, issue.id, by)),
     ask: (id: string, text: string, options?: string[]) =>
-      briefOf(
-        handToUser(root, db, find(id).id, {
-          kind: "question",
-          text,
-          options,
-          by,
-        }),
+      change(id, (issue) =>
+        handToUser(root, db, issue.id, { kind: "question", text, options, by }),
       ),
     handOver: (id: string, text: string) =>
-      briefOf(handToUser(root, db, find(id).id, { kind: "review", text, by })),
+      change(id, (issue) =>
+        handToUser(root, db, issue.id, { kind: "review", text, by }),
+      ),
   };
 }

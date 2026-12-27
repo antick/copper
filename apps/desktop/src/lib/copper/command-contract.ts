@@ -443,7 +443,7 @@ const commands: Record<string, Record<string, Rule>> = {
     title: text,
     afterId: optional(nullable(text)),
   },
-  update_issue: { ...entity, ...issueFields },
+  update_issue: { ...entity, ...issueFields, undo: optional(boolean) },
   move_issue: {
     ...entity,
     status: optional(text),

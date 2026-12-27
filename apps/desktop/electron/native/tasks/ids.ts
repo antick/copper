@@ -43,6 +43,8 @@ export function allocateIssueId(
   vaultRoot: string,
   prefix = DEFAULT_ISSUE_ID_PREFIX,
   tasks?: readonly DiscoveredTaskIdentity[],
+  /** Ids of issues that are gone, but that something still names. */
+  used: Iterable<string> = [],
 ): string {
-  return nextIssueId(prefix, scanIssueIds(vaultRoot, tasks));
+  return nextIssueId(prefix, [...scanIssueIds(vaultRoot, tasks), ...used]);
 }

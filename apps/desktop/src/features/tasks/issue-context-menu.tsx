@@ -8,9 +8,11 @@ import {
   Flag,
   FolderKanban,
   Gauge,
+  History,
   Tags,
 } from "lucide-react";
 import type { ReactElement } from "react";
+import { showNoteHistory } from "@/features/git/note-history-dialog";
 import {
   ISSUE_PRIORITIES,
   ISSUE_STATUSES,
@@ -155,6 +157,11 @@ export function IssueContextMenu({
             <ExternalLink size={14} strokeWidth={1.75} /> Open in new tab
           </MenuItem>
           <TaskSourceMenuItem path={issue.path} />
+          {count === 1 ? (
+            <MenuItem onSelect={() => showNoteHistory(issue.path)}>
+              <History size={14} strokeWidth={1.75} /> Version history
+            </MenuItem>
+          ) : null}
           {onDuplicate ? (
             <MenuItem onSelect={() => onDuplicate(issue)}>
               <CopyPlus size={14} strokeWidth={1.75} /> Duplicate

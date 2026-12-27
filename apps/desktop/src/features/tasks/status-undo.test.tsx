@@ -18,7 +18,9 @@ it("puts an issue back in its status and place", async () => {
   // A-2 was done already, so only one issue moved.
   expect(screen.getByText("A-1 moved to Done.")).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Undo" }));
-  expect(restore.mock.calls).toEqual([["A-1", { status: "todo", rank: "a" }]]);
+  expect(restore.mock.calls).toEqual([
+    ["A-1", { status: "todo", rank: "a", undo: true }],
+  ]);
 });
 
 it("says nothing without a new status or when the change failed", () => {

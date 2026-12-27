@@ -83,6 +83,7 @@ import type {
   TaskProject,
   UpdateIssueInput,
 } from "@/lib/copper/tasks";
+import { messageOf } from "@/lib/message-of";
 import { localDay } from "../../../shared/local-day";
 
 const NO_VIEWS: IssueViewDefinition[] = [];
@@ -255,6 +256,9 @@ export function TasksWorkspace({
     view,
     query,
     sort,
+    filter,
+    groupBy,
+    folded,
     rules,
     facts,
     today,
@@ -436,7 +440,12 @@ export function TasksWorkspace({
       onUpdateIssues={(ids, input) => void changeIssues(ids, input)}
       onEditLabels={editLabels}
       onDuplicate={(issue) => {
-        void createIssue.mutateAsync(duplicateIssueInput(issue));
+        const input = duplicateIssueInput(issue);
+        // Someone can have deleted the parent.
+        if (!facts.has(input.parent ?? "")) delete input.parent;
+        createIssue.mutate(input, {
+          onError: (cause) => setWorkspaceError(messageOf(cause)),
+        });
       }}
       columnWidths={listColumnWidths}
       onColumnWidthsChange={onListColumnWidthsChange}

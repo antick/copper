@@ -374,6 +374,48 @@ describe("issues", () => {
       });
   });
 
+  it("keeps the limits of folders for issues in them", () => {
+    saveSettings(dataDir, {
+      ...defaultSettings,
+      mcpAccess: "write",
+      hiddenFolders: ["Hidden"],
+    });
+    writeVaultAssistant(root, { ...rules, readOnly: ["Done"] });
+    const text = (issue: string) =>
+      `---\ntype: issue\nid: ${issue}\nstatus: todo\n---\n# One\n\nText\n`;
+    put("Done/a.md", text("DONE-1"));
+    put("Hidden/b.md", text("HID-1"));
+    const app = connect();
+    const ids = JSON.parse(app.use("list_issues", {}).text).map(
+      (issue: { id: string }) => issue.id,
+    );
+    expect(ids).toEqual(["DONE-1"]);
+    expect(app.use("read_issue", { id: "HID-1" }).error).toBe(true);
+    for (const [name, input] of [
+      ["update_issue", { body: "x" }],
+      ["comment_on_issue", { text: "x" }],
+      ["claim_issue", {}],
+      ["release_issue", {}],
+      ["ask_user", { question: "x" }],
+      ["hand_over_issue", { text: "x" }],
+    ] as const)
+      expect(app.use(name, { id: "DONE-1", ...input }), name).toMatchObject({
+        error: true,
+        text: expect.stringContaining("not change it"),
+      });
+    expect(read("Done/a.md")).toBe(text("DONE-1"));
+  });
+
+  it("keeps the description from before a change", () => {
+    allow("write");
+    const issue = add("Task", { body: "By the user" });
+    const before = read(issue.path);
+    connect().use("update_issue", { id: issue.id, body: "By a program" });
+    expect(read(issue.path)).not.toContain("By the user");
+    const [version] = listVersions(versionsPathFor(dataDir, id), issue.path);
+    expect(version).toMatchObject({ reason: "agent", size: before.length });
+  });
+
   it("checks values from the app", () => {
     allow("write");
     const issue = add("Task");

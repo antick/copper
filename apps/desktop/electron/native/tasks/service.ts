@@ -27,7 +27,7 @@ import {
   writeFrontmatter,
 } from "../markdown/frontmatter";
 import { toPosix } from "../path";
-import { changedFields, recordChanges } from "./activity";
+import { changedFields, idsWithActivity, recordChanges } from "./activity";
 import {
   activeTaskArchivePatterns,
   isArchivedTaskSourcePath,
@@ -57,7 +57,7 @@ import {
   writeExtras,
 } from "./fields";
 import { allocateIssueId, slugifyTitle } from "./ids";
-import { checkIssueLinks } from "./issue-links";
+import { checkIssueLinks, hasIssue, linkedIds } from "./issue-links";
 import { isFinished } from "./issue-status";
 import { migrateTaskStorage } from "./storage";
 import { discoverTaskIdentities } from "./task-discovery";
@@ -236,6 +236,9 @@ export function createIssue(
   );
 }
 
+const isEstimate = (minutes: number) =>
+  Number.isInteger(minutes) && minutes > 0 && minutes <= 1440;
+
 /** Values from a form or another program, before they reach a file. */
 function checkExtras(
   input: Pick<UpdateIssueInput, keyof ExtrasChange & keyof UpdateIssueInput>,
@@ -246,14 +249,7 @@ function checkExtras(
     throw CopperError.invalid(
       `Copper does not know the repeat “${input.repeat}”. Try “every 2 weeks”.`,
     );
-  if (
-    input.estimate != null &&
-    !(
-      Number.isInteger(input.estimate) &&
-      input.estimate > 0 &&
-      input.estimate <= 1440
-    )
-  )
+  if (input.estimate != null && !isEstimate(input.estimate))
     throw CopperError.invalid("The estimate is 1 to 1440 minutes");
 }
 
@@ -305,7 +301,11 @@ function addIssue(
       return readIssueAt(root, prior.relative);
     }
   }
-  const id = allocateIssueId(root, issueIdPrefix, tasks);
+  // A new issue must not take over the history or the links of a deleted one.
+  const id = allocateIssueId(root, issueIdPrefix, tasks, [
+    ...idsWithActivity(root),
+    ...linkedIds(dbPath),
+  ]);
   checkIssueLinks(dbPath, id, input);
   const title = input.title.trim() || "Untitled";
   const created = nowIso();
@@ -451,14 +451,45 @@ function addNextIssue(
       labels: done.labels,
       due: done.due || !done.planned ? next.day : null,
       planned: done.planned ? addDays(next.day, plannedBefore) : null,
-      parent: done.parent,
-      estimate: done.estimate,
+      // Someone can have deleted the parent or written another estimate.
+      parent: done.parent && hasIssue(dbPath, done.parent) ? done.parent : null,
+      estimate:
+        done.estimate && isEstimate(done.estimate) ? done.estimate : null,
       repeat: repeatText(next.rule),
       body: freshBody(done.body ?? ""),
     },
     issueIdPrefix ?? done.id.replace(/-?\d+$/, ""),
     by,
   );
+}
+
+/** Null takes the repeat out, and nothing leaves it as it is. */
+const repeatAfter = (before: TaskIssue, { repeat }: UpdateIssueInput) =>
+  (repeat === undefined ? before.repeat : repeat) ?? undefined;
+
+/** Claims and questions of issues that ended, for an undo in this window. */
+type End = Pick<TaskIssue, "claimedBy" | "claimedAt" | "waiting">;
+const ended = new Map<string, End>();
+const endedKey = (root: string, id: string) => JSON.stringify([root, id]);
+
+function rememberEnd(root: string, before: TaskIssue) {
+  const { id, claimedBy, claimedAt, waiting } = before;
+  if (claimedBy || waiting)
+    ended.set(endedKey(root, id), { claimedBy, claimedAt, waiting });
+  else ended.delete(endedKey(root, id));
+}
+
+/** What an undo of the end brings back, unless someone took the issue since. */
+function endUndone(root: string, dbPath: string, before: TaskIssue): End {
+  const key = endedKey(root, before.id);
+  const back = ended.get(key);
+  ended.delete(key);
+  return back &&
+    isFinished(dbPath, before) &&
+    !before.claimedBy &&
+    !before.waiting
+    ? back
+    : {};
 }
 
 /**
@@ -482,7 +513,7 @@ function finishing(
     claimedBy: null,
     claimedAt: null,
     waiting: null,
-    ...(repeats && parseRepeat(input.repeat ?? before.repeat)
+    ...(repeats && parseRepeat(repeatAfter(before, input))
       ? { repeat: null }
       : {}),
   };
@@ -496,18 +527,27 @@ export function updateIssue(
   by?: string,
 ): TaskIssue {
   checkExtras(input);
-  const before = getIssue(root, id);
-  const end = finishing(dbPath, before, input);
-  if (end?.repeat !== null)
-    return updateIssueInternal(
+  const plan = () => {
+    const before = getIssue(root, id);
+    return { before, end: finishing(dbPath, before, input) };
+  };
+  const { before: first, end: planned } = plan();
+  if (planned?.repeat !== null) {
+    const back = input.undo ? endUndone(root, dbPath, first) : {};
+    const changed = updateIssueInternal(
       root,
       dbPath,
       id,
-      { ...input, ...end },
+      { ...input, ...planned, ...back },
       undefined,
       by,
     );
+    if (planned) rememberEnd(root, first);
+    return changed;
+  }
   return withCreationLock(dbPath, () => {
+    // Another program can have finished it while this one waited.
+    const { before, end } = plan();
     const writes: TaskWriteSnapshot[] = [];
     try {
       const done = updateIssueInternal(
@@ -518,12 +558,15 @@ export function updateIssue(
         (snapshot) => writes.push(snapshot),
         by,
       );
-      return withNext(
-        root,
-        dbPath,
-        { ...done, repeat: input.repeat ?? before.repeat },
-        by,
-      );
+      if (end) rememberEnd(root, before);
+      return end?.repeat === null
+        ? withNext(
+            root,
+            dbPath,
+            { ...done, repeat: repeatAfter(before, input) },
+            by,
+          )
+        : done;
     } catch (error) {
       rollbackTaskWrites(root, dbPath, writes);
       throw error;
@@ -647,6 +690,19 @@ export function moveIssue(
   id: string,
   input: MoveIssueInput,
 ): TaskIssue {
+  const place = () => placeIssue(root, dbPath, id, input);
+  // The next issue needs a new id. The state is read again under the lock.
+  return finishing(dbPath, getIssue(root, id), input)?.repeat === null
+    ? withCreationLock(dbPath, place)
+    : place();
+}
+
+function placeIssue(
+  root: string,
+  dbPath: string,
+  id: string,
+  input: MoveIssueInput,
+): TaskIssue {
   const issues = listIssues(dbPath);
   const current =
     issues.find((issue) => issue.id === id) ??
@@ -676,10 +732,9 @@ export function moveIssue(
         { status, rank, ...end },
         onWrite,
       );
+      if (end) rememberEnd(root, before);
       return end?.repeat === null
-        ? withCreationLock(dbPath, () =>
-            withNext(root, dbPath, { ...moved, repeat: before.repeat }),
-          )
+        ? withNext(root, dbPath, { ...moved, repeat: before.repeat })
         : moved;
     },
   );

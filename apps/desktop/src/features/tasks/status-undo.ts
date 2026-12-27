@@ -45,6 +45,7 @@ export function rememberStatus(
               restore(id, {
                 status: previous,
                 rank,
+                undo: true,
                 // A move to another project can change the status with it.
                 ...(input.project === undefined ? {} : { project }),
               }),

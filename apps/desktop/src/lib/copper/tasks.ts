@@ -155,6 +155,8 @@ export interface UpdateIssueInput {
   estimate?: number | null;
   rank?: string;
   body?: string;
+  /** Undoes the end of the work, with its claim and its question. */
+  undo?: boolean;
 }
 
 export interface MoveIssueInput {

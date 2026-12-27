@@ -155,7 +155,13 @@ export function nextRepeat(
   const from = rule.whenDone || !date ? today : date;
   let kept = rule;
   // "Every month" from the 31st must not become the 28th after February.
-  if (rule.unit === "month" && !rule.monthDay && Number(from.slice(8)) > 28)
+  // Work "when done" has no such day: it counts from the last time.
+  if (
+    rule.unit === "month" &&
+    !rule.whenDone &&
+    !rule.monthDay &&
+    Number(from.slice(8)) > 28
+  )
     kept = { ...rule, monthDay: Number(from.slice(8)) };
   let day = step(kept, from);
   while (day < today) day = step(kept, day);

@@ -267,6 +267,15 @@ export function createMcpServer(place: McpPlace) {
     };
     const allowed = <T extends { path: string }>(notes: T[]) =>
       notes.filter((note) => !excludedBy(root, note.path, rules));
+    const keep = (path: string, before: string, after: string) =>
+      keepVersion(
+        versionsPathFor(place.dataDir, id),
+        path,
+        Buffer.from(before),
+        after,
+        Date.now(),
+        "agent",
+      );
     const change = (next: (now: string) => string) => {
       const path = notePath();
       assertWritable(root, path, rules);
@@ -274,14 +283,7 @@ export function createMcpServer(place: McpPlace) {
       // Before a version is kept of a change that does not happen.
       assertUnlocked(resolveInVault(root, path));
       const changed = next(now);
-      keepVersion(
-        versionsPathFor(place.dataDir, id),
-        path,
-        Buffer.from(now),
-        changed,
-        Date.now(),
-        "agent",
-      );
+      keep(path, now, changed);
       saveFile(root, path, changed, hash);
       if (isIndexReady(db)) indexSavedFiles(db, root, [path]);
       return `Changed ${path}. Copper keeps the version from before.`;
@@ -297,10 +299,19 @@ export function createMcpServer(place: McpPlace) {
         issueIdPrefix: settings.issueIdPrefix,
         // A label says as much about an issue as a tag does about a note.
         hides: ({ path, labels }) =>
+          Boolean(folderAround(root, path, settings.hiddenFolders)) ||
           Boolean(excludedBy(root, path, rules)) ||
           labels.some((label) =>
             rules.tags.some((tag) => tagCovers(tag, label.toLowerCase())),
           ),
+        changes: ({ path }, run) => {
+          assertWritable(root, path, rules);
+          const [before] = readFile(root, path);
+          const result = run();
+          const [after] = readFile(root, path);
+          if (after !== before) keep(path, before, after);
+          return result;
+        },
       });
     };
     const optional = (key: string) =>

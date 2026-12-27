@@ -321,7 +321,7 @@ export function runCommand(args: readonly string[], io: CommandLine): number {
 
     function issueFields(): AgentIssueInput {
       const estimate = option("estimate");
-      if (estimate !== undefined && !/^\d+$/.test(estimate))
+      if (estimate && !/^\d+$/.test(estimate))
         throw usage("The estimate is a number of minutes");
       return Object.fromEntries(
         Object.entries({

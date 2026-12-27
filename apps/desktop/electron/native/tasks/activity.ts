@@ -27,6 +27,18 @@ function activityPath(root: string, id: string): string {
   return resolveInVault(root, `${ACTIVITY_DIR}/${name}.jsonl`);
 }
 
+/** Ids that have a history, also those of issues that are gone. */
+export function idsWithActivity(root: string): string[] {
+  try {
+    return fs
+      .readdirSync(resolveInVault(root, ACTIVITY_DIR))
+      .flatMap((name) => (name.endsWith(".jsonl") ? [name.slice(0, -6)] : []));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw error;
+  }
+}
+
 /** Adds lines to the history. A failure never stops the change itself. */
 export function recordChanges(
   root: string,

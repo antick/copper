@@ -329,3 +329,20 @@ it("adds nothing to a locked folder and says why", () => {
   );
   expect(files()).toEqual(before);
 });
+
+it("takes values out of an issue with empty text", () => {
+  const { id, path: file } = json([
+    "issue",
+    "Paint",
+    "--label=home",
+    "--estimate=30",
+    "--priority=high",
+  ]);
+  run(["issue", "update", id, "--label=", "--estimate=", "--priority="]);
+  const source = fs.readFileSync(path.join(root, file), "utf8");
+  expect(source).not.toMatch(/estimate|home/);
+  expect(json(["issue", "show", id]).issue).toMatchObject({
+    labels: [],
+    priority: "none",
+  });
+});

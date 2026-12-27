@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { removeIndexedPath } from "../index/indexer";
 import { changeNoteTodo } from "../note-todos";
 import { readActivity } from "./activity";
 import {
@@ -18,6 +19,21 @@ import {
   moveIssue,
   updateIssue,
 } from "./service";
+
+/** Runs once when a change waits for the lock, as another program would. */
+const race = vi.hoisted(() => ({ run: undefined as (() => void) | undefined }));
+vi.mock("./creation-lock", async (load) => {
+  const real = await load<typeof import("./creation-lock")>();
+  return {
+    ...real,
+    withCreationLock: <T>(db: string, work: () => T) => {
+      const { run } = race;
+      race.run = undefined;
+      run?.();
+      return real.withCreationLock(db, work);
+    },
+  };
+});
 
 let parent = "";
 let root = "";
@@ -337,5 +353,80 @@ describe("repeating to-dos", () => {
     expect(fs.readFileSync(file(), "utf8")).toBe(
       "- [x] Rest [repeat:: at full moon]",
     );
+  });
+});
+
+describe("what other programs and people can do meanwhile", () => {
+  const remove = (id: string) => {
+    const { path: relative } = getIssue(root, id);
+    fs.rmSync(path.join(root, relative));
+    removeIndexedPath(db, relative);
+  };
+
+  it.each(["update", "move"])(
+    "adds one next issue when two %s it to done",
+    (how) => {
+      const { id } = add("Water", { repeat: "every week" });
+      race.run = () => void updateIssue(root, db, id, { status: "done" });
+      (how === "move" ? moveIssue : updateIssue)(root, db, id, {
+        status: "done",
+      });
+      expect(race.run).toBeUndefined();
+      expect(listIssues(db)).toHaveLength(2);
+    },
+  );
+
+  it("finishes a repeat whose parent is gone or whose estimate is not valid", () => {
+    const top = add("Top");
+    const child = add("Child", {
+      parent: top.id,
+      repeat: "every week",
+      estimate: 60,
+    });
+    remove(top.id);
+    const file = path.join(root, getIssue(root, child.id).path);
+    fs.writeFileSync(
+      file,
+      fs.readFileSync(file, "utf8").replace("estimate: 60", "estimate: 2400"),
+    );
+    const { next } = updateIssue(root, db, child.id, { status: "done" });
+    expect(getIssue(root, child.id).status).toBe("done");
+    const after = getIssue(root, next?.id ?? "");
+    expect(after.parent).toBeUndefined();
+    expect(after.estimate).toBeUndefined();
+  });
+
+  it("adds no next issue when the repeat goes away with the same change", () => {
+    const { id } = add("Once", { repeat: "every week" });
+    updateIssue(root, db, id, { status: "done", repeat: null });
+    expect(listIssues(db)).toHaveLength(1);
+  });
+
+  it("never gives the id of a deleted issue to a new one", () => {
+    const waiter = add("Waiter");
+    const old = add("Old");
+    updateIssue(root, db, waiter.id, { blockedBy: [old.id] });
+    remove(old.id);
+    const activity = path.join(root, ".copper/tasks/activity");
+    expect(add("New").id).toBe("ISSUE-3");
+    // The link alone is enough.
+    remove("ISSUE-3");
+    fs.rmSync(activity, { recursive: true });
+    expect(add("Newer").id).toBe("ISSUE-3");
+    expect(getIssue(root, waiter.id).blockedBy).toEqual([old.id]);
+  });
+
+  it("brings the question and the claim back with an undo", () => {
+    const { id, rank } = add("Ask");
+    claimIssue(root, db, id, "Robot");
+    handToUser(root, db, id, { kind: "question", text: "Which?", by: "Robot" });
+    moveIssue(root, db, id, { status: "canceled" });
+    expect(getIssue(root, id).waiting).toBeUndefined();
+    updateIssue(root, db, id, { status: "in_progress", rank, undo: true });
+    expect(getIssue(root, id)).toMatchObject({
+      status: "in_progress",
+      claimedBy: "Robot",
+      waiting: { text: "Which?" },
+    });
   });
 });

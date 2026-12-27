@@ -475,6 +475,20 @@ The command line and MCP SHALL list, read, create, change, comment on, claim and
 - **WHEN** a program claims an issue that is done
 - **THEN** Copper refuses
 
+### Requirement: Limits for issues over MCP
+
+Hidden folders, folders that are only for reading and notes kept from AI SHALL have the same limits for issues as for notes. MCP SHALL keep the text of an issue from before each change.
+
+#### Scenario: Issue in a folder that is only for reading
+
+- **WHEN** a program changes an issue in a folder that is only for reading
+- **THEN** Copper refuses and the file stays as it is
+
+#### Scenario: New description
+
+- **WHEN** a program replaces the description of an issue
+- **THEN** the version history of the issue has the earlier text
+
 ### Requirement: Waiting on you
 
 Copper SHALL list questions and finished work that programs hand to the user. The user SHALL be able to answer, approve or ask for changes there. An answer SHALL become a comment and give the issue back.

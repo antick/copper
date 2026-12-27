@@ -20,6 +20,16 @@ function readLinks(dbPath: string): Map<string, Links> {
   }
 }
 
+/** Every id that an issue names as its parent or blocker, also a gone one. */
+export const linkedIds = (dbPath: string): string[] =>
+  [...readLinks(dbPath).values()].flatMap(({ parent, blockedBy = [] }) => [
+    ...(parent ? [parent] : []),
+    ...blockedBy,
+  ]);
+
+export const hasIssue = (dbPath: string, id: string) =>
+  readLinks(dbPath).has(id);
+
 /** The way from one issue to another, or nothing. Old loops end the search. */
 function wayTo(
   start: string,

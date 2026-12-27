@@ -1,10 +1,14 @@
 import { useEffect, useMemo } from "react";
 import {
+  filterIssues,
+  groupIssues,
+  type IssueFilter,
+  type IssueGroupBy,
   type IssueSort,
   matchesIssueSearch,
   sortIssues,
 } from "@/features/tasks/filter-issues";
-import type { IssueFactsMap } from "@/features/tasks/issue-facts";
+import { type IssueFactsMap, nestIssues } from "@/features/tasks/issue-facts";
 import { matchesRules } from "@/features/tasks/issue-rules";
 import {
   normalizeProjectNavigation,
@@ -33,6 +37,9 @@ export function useTaskWorkspaceModel({
   view,
   query,
   sort,
+  filter,
+  groupBy,
+  folded,
   rules,
   facts,
   today,
@@ -51,6 +58,9 @@ export function useTaskWorkspaceModel({
   view: TasksView;
   query: string;
   sort: IssueSort;
+  filter: IssueFilter;
+  groupBy: IssueGroupBy;
+  folded: ReadonlySet<string>;
   rules: IssueRules;
   facts: IssueFactsMap;
   today: string;
@@ -105,15 +115,33 @@ export function useTaskWorkspaceModel({
     projectData && !projectData.archived
       ? projectData
       : visibleProjects.find((item) => item.id === project);
-  const navigableIssues = useMemo(
-    () =>
-      sortIssues(
+  const effectiveView = effectiveTaskView(destination, projectView, view);
+  /** The order in which the keyboard goes through the issues. */
+  const navigableIssues = useMemo(() => {
+    if (effectiveView !== "list")
+      return sortIssues(
         scopedIssues.filter((issue) => matchesIssueSearch(issue, query)),
         sort,
+      );
+    // As the list shows them. An issue with two labels is in it twice.
+    const found = filterIssues(scopedIssues, filter, null, query, projects);
+    return [
+      ...new Set(
+        groupIssues(sortIssues(found, sort), groupBy).flatMap((group) =>
+          nestIssues(group.issues, folded).map(({ issue }) => issue),
+        ),
       ),
-    [query, scopedIssues, sort],
-  );
-  const effectiveView = effectiveTaskView(destination, projectView, view);
+    ];
+  }, [
+    effectiveView,
+    filter,
+    folded,
+    groupBy,
+    projects,
+    query,
+    scopedIssues,
+    sort,
+  ]);
 
   return {
     issues,

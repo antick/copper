@@ -82,6 +82,16 @@ describe("next day", () => {
       "2027-01-07",
     ));
 
+  it("does not tie work when done to the end of a month", () => {
+    const [day, rule] = next(
+      "every month when done",
+      "2026-01-10",
+      "2026-01-30",
+    );
+    expect(day).toBe("2026-02-28");
+    expect(next(rule, day, "2026-03-05")[0]).toBe("2026-04-05");
+  });
+
   it("keeps a leap day when it can", () =>
     expect(next("every year", "2028-02-29", "2028-02-29")[0]).toBe(
       "2029-02-28",

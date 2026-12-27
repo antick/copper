@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useReducer, useState } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -174,6 +180,19 @@ it("nests, folds and marks issues in the list", async () => {
   screen.getAllByRole("row")[1].focus();
   await user.keyboard("{ArrowRight}");
   expect(rows()).toHaveLength(4);
+});
+
+it("goes through nested issues in the order of the list", async () => {
+  store.issues.push(make("T-5", { parent: "T-1" }));
+  const user = open();
+  await screen.findByText("Title T-1");
+  expect(rows()).toEqual(["T-1", "T-2", "T-3", "T-5", "T-4"]);
+  await user.click(screen.getByRole("button", { name: "Sub-issues of T-1" }));
+  fireEvent.keyDown(document.body, { key: "j" });
+  expect(await screen.findByDisplayValue("Title T-1")).toBeVisible();
+  fireEvent.keyDown(document.body, { key: "j" });
+  // The folded sub-issues are left out.
+  expect(await screen.findByDisplayValue("Title T-4")).toBeVisible();
 });
 
 it("filters, saves the filters as a view and opens it again", async () => {
