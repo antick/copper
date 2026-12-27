@@ -324,8 +324,8 @@ export function CopperEditor({
   }
 
   function openAt(target: string, part: string) {
-    const page = /^page=(\d+)$/.exec(part)?.[1];
-    if (page) requestPdfPage({ vaultId, path: target, page: Number(page) });
+    const page = pdfPageLink(`${target}#${part}`)?.page;
+    if (page) requestPdfPage({ vaultId, path: target, page });
     else if (part) requestNoteHeading(vaultId, target, part);
     if (target !== path) current.current.onLink?.(target);
   }

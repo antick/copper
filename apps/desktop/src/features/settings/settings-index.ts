@@ -68,6 +68,11 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   { page: "/settings/files", label: "Show file extensions", words: "md names" },
   { page: "/settings/files", label: "Follow .gitignore", words: "git ignore" },
   { page: "/settings/files", label: "Library folder", words: "pdf" },
+  {
+    page: "/settings/files",
+    label: "Dark PDF pages",
+    words: "night invert reader",
+  },
   { page: "/settings/files", label: "Templates folder", words: "template" },
   {
     page: "/settings/files",

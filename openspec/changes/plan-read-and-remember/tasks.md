@@ -10,13 +10,13 @@
 - [x] 9 Project, planned day, estimate and repeat in the capture line
 
 ## B. PDF and reading
-- [ ] 10 Reading ruler
-- [ ] 11 Dark PDF pages
-- [ ] 12 Two places in one PDF
-- [ ] 13 Back and forward in a PDF
-- [ ] 14 Link previews in a PDF
+- [x] 10 Reading ruler
+- [x] 11 Dark PDF pages
+- [x] 12 Two places in one PDF
+- [x] 13 Back and forward in a PDF
+- [x] 14 Link previews in a PDF
 - [ ] 15 PDF text in Vault search
-- [ ] 16 Highlight colors
+- [x] 16 Highlight colors
 - [ ] 17 Reading list
 - [ ] 18 Read aloud
 

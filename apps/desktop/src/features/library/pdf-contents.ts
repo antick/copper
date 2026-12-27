@@ -1,4 +1,5 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
+import { findDestination } from "./pdf-destination";
 
 export interface Chapter {
   title: string;
@@ -17,21 +18,6 @@ const MAX_CHAPTERS = 2_000;
 /** The contents that a PDF brings, in reading order. */
 export async function pdfContents(pdf: PDFDocumentProxy): Promise<Chapter[]> {
   const chapters: Chapter[] = [];
-  const pageOf = async (target: string | unknown[] | null) => {
-    try {
-      const place =
-        typeof target === "string" ? await pdf.getDestination(target) : target;
-      const [page] = place ?? [];
-      if (typeof page === "number") return page + 1;
-      return page
-        ? (await pdf.getPageIndex(
-            page as Parameters<typeof pdf.getPageIndex>[0],
-          )) + 1
-        : null;
-    } catch {
-      return null;
-    }
-  };
   async function walk(items: Outline, level: number) {
     for (const item of items ?? []) {
       if (chapters.length >= MAX_CHAPTERS) return;
@@ -39,7 +25,7 @@ export async function pdfContents(pdf: PDFDocumentProxy): Promise<Chapter[]> {
       chapters.push({
         title: item.title.replace(/\s+/g, " ").trim() || "Untitled",
         level,
-        page: await pageOf(target),
+        page: (await findDestination(pdf, target))?.page ?? null,
         target,
       });
       await walk(item.items, level + 1);

@@ -5,9 +5,11 @@ import {
   formatHighlight,
   occurrenceAt,
   parseHighlights,
+  recolorHighlight,
   relativePath,
   resolveVaultPath,
 } from "@/features/library/pdf-highlights";
+import { pdfPageLink } from "@/features/library/pdf-page-requests";
 import { relinkFile } from "../../../shared/vault-links";
 
 const NOTE = "Library/Inbox/Deep Paper.md";
@@ -142,4 +144,104 @@ it("reads and updates links with spaces or brackets in the name", () => {
     );
     expect(moved).toContain("(new.pdf#page=3)");
   }
+});
+
+describe("colors", () => {
+  const PLAIN = { quote: "q", page: 4, occurrence: 1 };
+  const block = (text: string) =>
+    `# Paper\n\n## Highlights\n\n> q\n> [p. 4](${text})\n\nMy *comment*.  \n`;
+
+  it("writes a color after the page, and none for yellow", () => {
+    const link = (color?: "yellow" | "green") =>
+      formatHighlight({ ...PLAIN, color }, "p.md", "paper.pdf");
+    expect(link("green")).toContain("(paper.pdf#page=4&color=green)");
+    expect(link("yellow")).toBe(link());
+    expect(
+      formatHighlight(
+        {
+          ...PLAIN,
+          occurrence: 2,
+          area: { x: 1, y: 2, width: 3, height: 4 },
+          color: "blue",
+        },
+        "p.md",
+        "paper.pdf",
+      ),
+    ).toContain("#page=4&n=2&area=1,2,3,4&color=blue)");
+  });
+
+  it("reads colors, and takes a link without a known one as yellow", () => {
+    const read = (link: string) =>
+      parseHighlights(block(link), "p.md", "paper.pdf");
+    expect(read("paper.pdf#page=4&color=pink")).toEqual([
+      { ...PLAIN, color: "pink" },
+    ]);
+    for (const link of [
+      "paper.pdf#page=4",
+      "paper.pdf#page=4&color=mauve",
+      "paper.pdf#page=4&color=yellow",
+    ])
+      expect(read(link)).toEqual([PLAIN]);
+  });
+
+  it("changes only the color in the link and leaves the note as it is", () => {
+    const paint = (
+      link: string,
+      from: "yellow" | "green",
+      to: "yellow" | "green" | "blue",
+      pdf = "paper.pdf",
+    ) =>
+      recolorHighlight(
+        block(link),
+        "p.md",
+        pdf,
+        from === "yellow" ? PLAIN : { ...PLAIN, color: from },
+        to,
+      );
+    const plain = "paper.pdf#page=4";
+    expect(paint(plain, "yellow", "green")).toBe(block(`${plain}&color=green`));
+    expect(paint(`${plain}&color=green`, "green", "blue")).toBe(
+      block(`${plain}&color=blue`),
+    );
+    // Back to yellow gives the note from before.
+    expect(paint(`${plain}&color=green`, "green", "yellow")).toBe(block(plain));
+    expect(paint("paper.pdf#color=green&page=4", "green", "blue")).toBe(
+      block("paper.pdf#page=4&color=blue"),
+    );
+    expect(
+      paint("<My $& file.pdf#page=4>", "yellow", "blue", "My $& file.pdf"),
+    ).toBe(block("<My $& file.pdf#page=4&color=blue>"));
+  });
+
+  it("changes the right one of two that are alike", () => {
+    const two = `${block("paper.pdf#page=4")}\n> q\n> [p. 4](paper.pdf#page=4&color=green)\n`;
+    const next = recolorHighlight(
+      two,
+      "p.md",
+      "paper.pdf",
+      { ...PLAIN, color: "green" },
+      "pink",
+    );
+    expect(next).toBe(two.replace("color=green", "color=pink"));
+  });
+
+  it("says so when the note lost the highlight", () => {
+    expect(() =>
+      recolorHighlight("# Paper\n", "p.md", "paper.pdf", PLAIN, "blue"),
+    ).toThrow("no longer has this highlight");
+  });
+
+  it("keeps the color when the PDF gets another name", () => {
+    expect(
+      relinkFile(
+        block("paper.pdf#page=4&color=green"),
+        { from: "p.md", to: "p.md" },
+        { from: "paper.pdf", to: "New name.pdf" },
+      ),
+    ).toBe(block("New%20name.pdf#page=4&color=green"));
+    expect(pdfPageLink("paper.pdf#page=4&color=green")).toEqual({
+      path: "paper.pdf",
+      page: 4,
+    });
+  });
 });

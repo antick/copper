@@ -1,4 +1,4 @@
-import type { PDFDocumentProxy } from "pdfjs-dist";
+import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from "pdfjs-dist";
 
 /** A box on a page, in thousandths of the page's width and height. */
 export interface PageArea {
@@ -78,11 +78,29 @@ export async function areaPicture(
   const width = (full.width * area.width) / WHOLE;
   const height = (full.height * area.height) / WHOLE;
   const scale = Math.min(MAX_SCALE, Math.sqrt(MAX_PIXELS / (width * height)));
-  const viewport = page.getViewport({ scale });
   const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(width * scale));
-  canvas.height = Math.max(1, Math.round(height * scale));
-  await page.render({
+  await drawArea(page, area, canvas, scale).promise;
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, "image/png"),
+  );
+  if (!blob) throw new Error("The area could not be drawn.");
+  return new File([blob], "image.png", { type: "image/png" });
+}
+
+/** Draws a part of a page on a canvas, which takes the size of the part. */
+export function drawArea(
+  page: PDFPageProxy,
+  area: PageArea,
+  canvas: HTMLCanvasElement,
+  scale: number,
+): RenderTask {
+  const viewport = page.getViewport({ scale });
+  canvas.width = Math.max(1, Math.round((viewport.width * area.width) / WHOLE));
+  canvas.height = Math.max(
+    1,
+    Math.round((viewport.height * area.height) / WHOLE),
+  );
+  return page.render({
     canvas,
     viewport,
     transform: [
@@ -93,10 +111,5 @@ export async function areaPicture(
       (-viewport.width * area.x) / WHOLE,
       (-viewport.height * area.y) / WHOLE,
     ],
-  }).promise;
-  const blob = await new Promise<Blob | null>((resolve) =>
-    canvas.toBlob(resolve, "image/png"),
-  );
-  if (!blob) throw new Error("The area could not be drawn.");
-  return new File([blob], "image.png", { type: "image/png" });
+  });
 }

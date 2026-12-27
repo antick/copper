@@ -42,10 +42,17 @@ open and never saves it.
 
 **Open note** opens the companion note beside the PDF.
 
+- **Reading ruler** underlines the current line and dims what follows. Move it with its buttons or the up and down arrow keys. It reads down one column and then the next. `Esc` turns it off. Scanned pages have no text for it.
+- **Dark pages** shows pages in dark colors in every PDF. Photos keep their colors, and the file does not change.
+- **Second place** shows another part of the same PDF beside the first, with its own page, zoom and find. Both share the highlights.
+- **Back** and **Forward** return to the places before and after a jump through a link, the contents, find, a highlight or the page number. The keys are `Alt+Left` and `Alt+Right`.
+- Rest on a link, or move to it with `Tab`, to see where it goes. Then choose **Go to page** or **Open beside**.
+
 ## Highlight
 
 Select text on one page, then choose **Highlight** or **Add comment…**. **Highlights** lists them all.
-Select one to go to its page. Scanned pages without a text layer have no text to select.
+Select one to go to its page. Choose yellow, green, blue or pink for a highlight, change it later in the list, and
+filter the list by color. The note keeps the color in the link, such as `paper.pdf#page=4&color=green`. Scanned pages without a text layer have no text to select.
 
 To keep a table or a chart, choose **Highlight an area** and draw a box on the page. **Save picture** puts a
 picture of that area in your attachment folder and in the companion note. The PDF stays unchanged.

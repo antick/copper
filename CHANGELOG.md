@@ -11,6 +11,12 @@
 - **Project review** reminds you to look at each project as often as you choose, and tells you when it has no next step.
 - An issue shows who changed it and when.
 - Type a project, a planned day, an estimate and a repeat at the end of a new issue's title, such as `Order paper ::Garden plan ~45m every 2 weeks`. Quick capture reads them too.
+- Read a PDF line by line with a **reading ruler**. It dims what comes next, follows columns and moves with the arrow keys.
+- Show PDF pages in **dark colors**. Photos keep their colors, and files, saved pictures and exports stay the same.
+- Keep two places of a PDF open beside each other, each with its own page, zoom and search.
+- Go back to where you were in a PDF after a link, a contents entry, a search or a highlight, with the buttons or `Alt+Left` and `Alt+Right`.
+- Rest on a link in a PDF to see where it goes, then go there or open it beside your page.
+- Highlight PDFs in yellow, green, blue or pink, and filter the list by color. Highlights you already have stay yellow.
 - Let AI tools work on issues with `copper issue` or MCP. A tool claims an issue, so that no other takes it. **Waiting on you** collects their questions and finished work.
 - **Search for all words.** A search lists notes that hold every word, best match first. When no note has them all, Copper offers notes with any of them. Search also finds other forms of a word, synonyms of your Vault, and words in Chinese, Japanese and other languages without spaces.
 - Narrow a search with filters such as `tag:work`, `folder:Projects`, `has:todo`, `changed:7d`, `-word` and `OR`. **Filters** builds them for you. Open all results on one page.

@@ -1,0 +1,421 @@
+/* One or two places of a PDF beside each other. */
+.copper-pdf-reader {
+  --copper-pdf-paper: #fff;
+  --copper-pdf-mark: var(--accent);
+  container: copper-pdf / inline-size;
+}
+
+.copper-pdf-reader[data-dark-pages] {
+  --copper-pdf-paper: #1d1d1d;
+  --copper-pdf-mark: color-mix(in srgb, var(--accent) 60%, #fff);
+}
+
+.copper-pdf-panes {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+}
+
+.copper-pdf-pane {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1 1 0;
+  flex-direction: column;
+  container: copper-pdf-pane / inline-size;
+}
+
+.copper-pdf-panes[data-two] > .copper-pdf-pane {
+  flex: var(--copper-pdf-first) 1 0;
+}
+
+.copper-pdf-panes[data-two] > .copper-pdf-pane ~ .copper-pdf-pane {
+  flex-grow: var(--copper-pdf-second);
+}
+
+.copper-pdf-panes > .copper-split-divider:focus-visible {
+  outline: var(--focus-ring);
+}
+
+.copper-pdf-scroll:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+
+/* pdf.js moves the focus to the text of a page after a jump. */
+.copper-pdf-scroll .textLayer:focus-visible {
+  outline: none;
+}
+
+.copper-pdf-title {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.copper-pdf-back {
+  display: inline-flex;
+  min-width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  padding: 0 7px;
+  white-space: nowrap;
+}
+
+.copper-pdf-back:hover:enabled {
+  background: var(--hover-bg);
+}
+
+.copper-pdf-back:disabled {
+  color: var(--text-secondary);
+  cursor: default;
+  opacity: 0.4;
+}
+
+.copper-pdf-trailing .copper-text-button[aria-pressed="true"],
+.copper-pdf-trailing .copper-text-button[aria-expanded="true"] {
+  background: var(--selected-bg);
+}
+
+.copper-pdf-trailing .copper-text-button {
+  white-space: nowrap;
+}
+
+/* Dark pages: the drawn page turns around, except where its photos are. */
+.copper-pdf-reader[data-dark-pages] .pdfViewer .page {
+  background-color: var(--copper-pdf-paper);
+}
+
+/* What is not drawn yet turns around too, and must not flash. */
+.copper-pdf-reader[data-dark-pages] .canvasWrapper,
+.copper-pdf-reader[data-dark-pages] .copper-pdf-preview-picture {
+  background: #fff;
+}
+
+.copper-pdf-reader[data-dark-pages] .canvasWrapper::after,
+.copper-pdf-reader[data-dark-pages] .copper-pdf-preview-picture::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  backdrop-filter: invert(0.886) hue-rotate(180deg);
+  mask: var(--copper-pdf-photos, linear-gradient(#000 0 0));
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* Colors of highlights */
+::highlight(copper-pdf-highlight) {
+  background-color: rgb(250 204 21 / 45%);
+}
+
+::highlight(copper-pdf-highlight-green) {
+  background-color: rgb(74 222 128 / 45%);
+}
+
+::highlight(copper-pdf-highlight-blue) {
+  background-color: rgb(96 165 250 / 42%);
+}
+
+::highlight(copper-pdf-highlight-pink) {
+  background-color: rgb(244 114 182 / 42%);
+}
+
+.copper-pdf-reader[data-dark-pages] ::highlight(copper-pdf-highlight) {
+  background-color: rgb(250 204 21 / 28%);
+}
+
+.copper-pdf-reader[data-dark-pages] ::highlight(copper-pdf-highlight-green) {
+  background-color: rgb(74 222 128 / 28%);
+}
+
+.copper-pdf-reader[data-dark-pages] ::highlight(copper-pdf-highlight-blue) {
+  background-color: rgb(96 165 250 / 32%);
+}
+
+.copper-pdf-reader[data-dark-pages] ::highlight(copper-pdf-highlight-pink) {
+  background-color: rgb(244 114 182 / 32%);
+}
+
+.copper-pdf-area,
+.copper-pdf-swatch,
+.copper-pdf-list-item {
+  --copper-pdf-color: #facc15;
+}
+
+.copper-pdf-area[data-color="green"],
+.copper-pdf-swatch[data-color="green"],
+.copper-pdf-list-item[data-color="green"] {
+  --copper-pdf-color: #4ade80;
+}
+
+.copper-pdf-area[data-color="blue"],
+.copper-pdf-swatch[data-color="blue"],
+.copper-pdf-list-item[data-color="blue"] {
+  --copper-pdf-color: #60a5fa;
+}
+
+.copper-pdf-area[data-color="pink"],
+.copper-pdf-swatch[data-color="pink"],
+.copper-pdf-list-item[data-color="pink"] {
+  --copper-pdf-color: #f472b6;
+}
+
+.copper-pdf-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border: 1px solid color-mix(in srgb, var(--copper-pdf-color) 70%, #000);
+  border-radius: 50%;
+  background: var(--copper-pdf-color);
+  forced-color-adjust: none;
+}
+
+.copper-pdf-colors {
+  display: flex;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 2px 4px;
+}
+
+.copper-pdf-colors label,
+.copper-pdf-colors button,
+.copper-pdf-list .copper-pdf-color-button {
+  display: inline-grid;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+  place-content: center;
+}
+
+.copper-pdf-colors label {
+  position: relative;
+}
+
+.copper-pdf-colors input {
+  position: absolute;
+  margin: 0;
+  cursor: pointer;
+  inset: 0;
+  opacity: 0;
+}
+
+.copper-pdf-colors label:hover,
+.copper-pdf-colors button:hover:enabled {
+  background: var(--hover-bg);
+}
+
+/* A ring shows the choice, so it does not depend on seeing the color. */
+.copper-pdf-colors input:checked + .copper-pdf-swatch,
+.copper-pdf-colors button[aria-pressed="true"]:enabled .copper-pdf-swatch {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
+.copper-pdf-colors label:has(input:focus-visible) {
+  outline: var(--focus-ring);
+}
+
+.copper-pdf-colors button[aria-pressed="false"] .copper-pdf-swatch {
+  background: transparent;
+}
+
+.copper-pdf-colors button:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+
+.copper-pdf-list .copper-pdf-filter {
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 6px 10px;
+}
+
+.copper-pdf-list-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+  margin-bottom: 2px;
+  border-left: 3px solid var(--copper-pdf-color);
+}
+
+.copper-pdf-list-item > button:first-child {
+  min-width: 0;
+  flex: 1;
+}
+
+.copper-pdf-list .copper-pdf-color-button {
+  margin-top: 4px;
+}
+
+.copper-pdf-color-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.copper-pdf-color-item > span:last-child:not(.copper-pdf-swatch) {
+  display: inline-flex;
+  margin-left: auto;
+}
+
+/* Reading ruler */
+.copper-pdf-ruler {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  overflow: hidden;
+  forced-color-adjust: none;
+  pointer-events: none;
+}
+
+.copper-pdf-ruler > div {
+  position: absolute;
+}
+
+.copper-pdf-ruler-shade,
+.pdfViewer .page.copper-pdf-later::after {
+  background: var(--copper-pdf-paper);
+  opacity: 0.64;
+}
+
+.pdfViewer .page.copper-pdf-later::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  forced-color-adjust: none;
+  pointer-events: none;
+}
+
+.copper-pdf-ruler-line {
+  border-bottom: 2px solid var(--copper-pdf-mark);
+  background: color-mix(in srgb, var(--copper-pdf-mark) 9%, transparent);
+}
+
+.copper-pdf-hint {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  margin: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: var(--elevated-bg);
+  color: var(--text-secondary);
+  font-size: 12px;
+  padding: 6px 12px;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+@media (forced-colors: active) {
+  .copper-pdf-toolbar [aria-pressed="true"],
+  .copper-pdf-toolbar [aria-expanded="true"] {
+    border: 1px solid Highlight;
+  }
+
+  .copper-pdf-ruler-line {
+    border-bottom-color: Highlight;
+  }
+}
+
+/* What a link leads to */
+.copper-pdf-preview {
+  border-color: var(--border-strong);
+}
+
+.copper-pdf-preview-address {
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.copper-pdf-preview-picture {
+  position: relative;
+  overflow: hidden;
+  margin: 4px 2px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  background: var(--copper-pdf-paper);
+}
+
+.copper-pdf-preview-picture canvas {
+  display: block;
+  width: 100%;
+}
+
+.copper-pdf-preview-picture[data-drawing] canvas {
+  visibility: hidden;
+}
+
+/* The buttons keep their names for screen readers when only icons fit. */
+@container copper-pdf-pane (max-width: 1180px) {
+  .copper-pdf-label-extra {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@container copper-pdf-pane (max-width: 720px) {
+  .copper-pdf-label {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .copper-pdf-trailing .copper-text-button {
+    height: 28px;
+    padding: 0 7px;
+  }
+
+  .copper-pdf-find input {
+    width: 110px;
+  }
+}
+
+/* No room beside the page: list the highlights below it. */
+@container copper-pdf-pane (max-width: 560px) {
+  .copper-pdf-scroll:has(~ .copper-pdf-list),
+  .copper-pdf-box-layer:has(~ .copper-pdf-list) {
+    right: 0;
+    bottom: 40%;
+  }
+
+  .copper-pdf-list {
+    top: 60%;
+    left: 0;
+    width: auto;
+    border-top: 1px solid var(--border-subtle);
+    border-left: 0;
+  }
+}
+
+/* No room for two places beside each other: the second one goes below. */
+@container copper-pdf (max-width: 700px) {
+  .copper-pdf-panes[data-two] {
+    flex-direction: column;
+  }
+
+  .copper-pdf-panes[data-two] > .copper-pdf-pane ~ .copper-pdf-pane {
+    border-top: 1px solid var(--border-strong);
+  }
+
+  .copper-pdf-panes[data-two] > .copper-split-divider {
+    display: none;
+  }
+}

@@ -206,6 +206,28 @@ describe("followLibraryRename", () => {
     expect(note).toContain("[other](more.pdf) [web](https://a.test/paper.pdf)");
   });
 
+  it("keeps the color and the area of a highlight when the PDF moves", () => {
+    const { root, rename, read } = setup();
+    const note = path.join(root, "A/paper.md");
+    fs.appendFileSync(
+      note,
+      "\n> ![Page 3](a.png)\n> [p. 3](paper.pdf#page=3&area=1,2,3,4&color=green)\n",
+    );
+    rename("A/paper.pdf", "B/new.pdf");
+    expect(
+      parseHighlights(read("A/paper.md"), "A/paper.md", "B/new.pdf"),
+    ).toEqual([
+      { quote: "quote", page: 2, occurrence: 2 },
+      {
+        quote: "![Page 3](a.png)",
+        page: 3,
+        occurrence: 1,
+        area: { x: 1, y: 2, width: 3, height: 4 },
+        color: "green",
+      },
+    ]);
+  });
+
   it("keeps them working when the note moves", () => {
     const { rename, read } = setup();
     rename("A/paper.md", "B/paper.md");
