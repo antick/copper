@@ -19,7 +19,7 @@ import {
   noteTitle,
   renderExportArticle,
 } from "@/reader/export-document";
-import { parseLiveList } from "../../../shared/live-list";
+import { listedTodos, parseLiveList } from "../../../shared/live-list";
 import {
   loadFirstCandidate,
   noteImageCandidates,
@@ -78,19 +78,17 @@ function exportSource(
     },
     liveList: async (block) => {
       const { query, show, limit } = parseLiveList(block);
-      const notes = await copper.search.records(vaultId, query, path);
-      const paths = new Map(notes.map((note, at) => [note.path, at]));
+      const notes = (await copper.search.records(vaultId, query, path)).filter(
+        (note) => note.path !== path,
+      );
       const lines =
         show === "todos"
-          ? (await copper.noteTodos.list(vaultId))
-              .filter(
-                (todo) =>
-                  paths.has(todo.path) && todo.done === /has:done/.test(query),
-              )
-              .map((todo) => todo.text)
-          : notes
-              .filter((note) => note.path !== path)
-              .map(({ title }) => title);
+          ? listedTodos(
+              await copper.noteTodos.list(vaultId),
+              query,
+              notes.map((note) => note.path),
+            ).map((todo) => todo.text)
+          : notes.map(({ title }) => title);
       return lines.slice(0, limit);
     },
     image: (ref: string) =>

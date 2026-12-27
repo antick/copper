@@ -16,7 +16,11 @@ import {
   DEFAULT_GROUP,
 } from "@/lib/copper/note-views";
 import { messageOf } from "@/lib/message-of";
-import { type LiveList, parseLiveList } from "../../../shared/live-list";
+import {
+  type LiveList,
+  listedTodos,
+  parseLiveList,
+} from "../../../shared/live-list";
 import { parseNoteQuery } from "../../../shared/note-query";
 import "./live-list.css";
 
@@ -169,24 +173,10 @@ function Todos({
   const client = useQueryClient();
   const query = useNoteTodos(vaultId);
   const [busy, setBusy] = useState(false);
-  const { open, done } = useMemo(() => {
-    const has = parseNoteQuery(list.query)
-      .groups.flat()
-      .flatMap((clause) =>
-        clause.kind === "has" && !clause.not ? [clause.value] : [],
-      );
-    return { open: has.includes("todo"), done: has.includes("done") };
-  }, [list.query]);
-  const todos = useMemo(() => {
-    const order = new Map(paths.map((path, at) => [path, at]));
-    return (query.data ?? [])
-      .filter((todo) => order.has(todo.path) && (todo.done ? done : open))
-      .sort(
-        (a, b) =>
-          (order.get(a.path) ?? 0) - (order.get(b.path) ?? 0) ||
-          a.line - b.line,
-      );
-  }, [query.data, paths, open, done]);
+  const todos = useMemo(
+    () => listedTodos(query.data ?? [], list.query, paths),
+    [query.data, list.query, paths],
+  );
 
   async function toggle(todo: NoteTodoItem) {
     if (busy) return;

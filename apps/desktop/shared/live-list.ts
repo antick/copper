@@ -1,4 +1,9 @@
-import { formatClause, formatNoteQuery, type QueryClause } from "./note-query";
+import {
+  formatClause,
+  formatNoteQuery,
+  parseNoteQuery,
+  type QueryClause,
+} from "./note-query";
 
 /** A fenced `query` block: a search on its first lines, then how to show it. */
 export const LIVE_LIST_LANGUAGE = "query";
@@ -63,6 +68,27 @@ export function parseLiveList(source: string): LiveList {
   if (list.show === "todos" && !/\bhas:(?:todo|done)\b/.test(list.query))
     list.query = `${list.query} has:todo`.trim();
   return list;
+}
+
+/** The to-dos that a list shows, in the order of its notes. */
+export function listedTodos<
+  Todo extends { path: string; line: number; done: boolean },
+>(todos: readonly Todo[], query: string, paths: readonly string[]): Todo[] {
+  const has = parseNoteQuery(query)
+    .groups.flat()
+    .flatMap((clause) =>
+      clause.kind === "has" && !clause.not ? [clause.value] : [],
+    );
+  const order = new Map(paths.map((path, at) => [path, at]));
+  return todos
+    .filter(
+      (todo) =>
+        order.has(todo.path) && has.includes(todo.done ? "done" : "todo"),
+    )
+    .sort(
+      (a, b) =>
+        (order.get(a.path) ?? 0) - (order.get(b.path) ?? 0) || a.line - b.line,
+    );
 }
 
 interface ViewLike {
