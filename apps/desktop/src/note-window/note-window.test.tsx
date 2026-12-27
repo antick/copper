@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { MARKS_SAVED } from "@/features/editor/passage-notes";
@@ -7,6 +7,7 @@ import { passageKey } from "@/features/editor/passage-review";
 import { openSearchPage, openVaultSearch } from "@/features/search/open-search";
 import { SettingsProvider } from "@/features/settings/settings-provider";
 import { requestApp } from "@/lib/app-requests";
+import { isRecentCopperSave } from "@/lib/copper/events";
 import { NoteWindow } from "@/note-window/note-window";
 
 const invoke = vi.hoisted(() =>
@@ -19,7 +20,7 @@ const invoke = vi.hoisted(() =>
 );
 vi.mock("@/lib/copper/invoke", () => ({ copperInvoke: invoke }));
 vi.mock("@/features/editor/copper-editor", () => ({
-  CopperEditor: () => null,
+  CopperEditor: ({ path }: { path: string }) => <p>Editor of {path}</p>,
 }));
 
 const show = () =>
@@ -70,6 +71,24 @@ it("follows the settings of the main window", async () => {
   );
   unmount();
   expect(handlers.size).toBe(0);
+  window.copperDesktop = undefined;
+});
+
+it("goes with its note to another place", () => {
+  let tell: (event: unknown) => void = () => undefined;
+  window.copperDesktop = {
+    on: (_channel: string, handler: typeof tell) => {
+      tell = handler;
+      return () => undefined;
+    },
+  } as unknown as typeof window.copperDesktop;
+  const { unmount } = show();
+  act(() => tell({ type: "renamed", from: "a.md", to: "Work/Plan.md" }));
+  expect(screen.getByText("Editor of Work/Plan.md")).toBeVisible();
+  expect(screen.getByText("Plan")).toBeVisible();
+  // The report of the new file that follows is no change from outside.
+  expect(isRecentCopperSave("v", "Work/Plan.md")).toBe(true);
+  unmount();
   window.copperDesktop = undefined;
 });
 

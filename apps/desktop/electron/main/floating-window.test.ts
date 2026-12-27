@@ -42,6 +42,11 @@ const mocks = vi.hoisted(() => {
       this.visible = true;
     }
     focus() {}
+    title = "";
+    setTitle(title: string) {
+      this.title = title;
+    }
+    webContents = { send: vi.fn() };
     isMinimized = () => false;
     isFocused = () => false;
     isVisible = () => this.visible;
@@ -66,6 +71,7 @@ vi.mock("electron", () => ({
 vi.mock("./handlers", () => ({
   handleCommand: vi.fn(),
   editSelection: vi.fn(),
+  onMoved: vi.fn(),
 }));
 vi.mock("./security", () => ({ secureWindow: vi.fn() }));
 vi.mock("./confirm-before-unload", () => ({
@@ -86,7 +92,14 @@ vi.mock("./state", () => ({
   }),
 }));
 
-import { floatNote, toggleFloatingNote } from "./note-window";
+import { onMoved } from "./handlers";
+import {
+  floatNote,
+  installNoteWindows,
+  openNoteWindow,
+  sendToNoteWindows,
+  toggleFloatingNote,
+} from "./note-window";
 import { installQuietWindows } from "./quiet-windows";
 
 const windows = () => mocks.FakeWindow.all;
@@ -129,4 +142,32 @@ it("keeps the note that was chosen last, whichever loads first", () => {
   expect(third.destroyed).toBe(false);
   third.emit("ready-to-show");
   expect(windows()).toEqual([third]);
+});
+
+it("goes with a note that moves, and hears only of its own Vault", () => {
+  installNoteWindows(vi.fn());
+  const [follow] = vi.mocked(onMoved).mock.calls[0];
+  fs.mkdirSync(path.join(mocks.vault.path, "Work"));
+  fs.writeFileSync(path.join(mocks.vault.path, "Work/Plan.md"), "x");
+  openNoteWindow({ vaultId: "v1", path: "Work/Plan.md", float: false });
+  floatNote("v1", "a.md");
+  const [own, floating] = windows();
+  follow("other", "Work", "Old");
+  follow("v1", "Wor", "Old");
+  expect(own.webContents.send).not.toHaveBeenCalled();
+  follow("v1", "Work", "Archive/Work");
+  expect(own.webContents.send).toHaveBeenCalledExactlyOnceWith("vault://fs", {
+    type: "renamed",
+    from: "Work/Plan.md",
+    to: "Archive/Work/Plan.md",
+  });
+  follow("v1", "Archive/Work/Plan.md", "Goals.md");
+  expect(own.title).toMatch(/^Goals - /);
+  expect(floating.webContents.send).not.toHaveBeenCalled();
+
+  own.webContents.send.mockClear();
+  sendToNoteWindows("vault://fs", {}, "/another");
+  expect(own.webContents.send).not.toHaveBeenCalled();
+  sendToNoteWindows("vault://fs", {}, mocks.vault.path);
+  expect(own.webContents.send).toHaveBeenCalledOnce();
 });

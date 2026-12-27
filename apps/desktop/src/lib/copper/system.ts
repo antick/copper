@@ -7,10 +7,7 @@ export const openNoteWindow = (vaultId: string, path: string, float = false) =>
   copperInvoke<null>("open_note_window", { vaultId, path, float });
 
 /** What a note window does with itself. Says whether it stays on top. */
-export const noteWindow = (
-  action: "close" | "pin" | "main" | "moved",
-  path?: string,
-) =>
+export const noteWindow = (action: "close" | "pin" | "main", path?: string) =>
   copperInvoke<boolean>("note_window", { action, ...(path ? { path } : {}) });
 
 /** Searches or makes a note in the main window, which can do both. */

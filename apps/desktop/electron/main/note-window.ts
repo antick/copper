@@ -19,7 +19,7 @@ import {
   confirmBeforeUnload,
   deferCloseWhileSaving,
 } from "./confirm-before-unload";
-import { editSelection, handleCommand } from "./handlers";
+import { editSelection, handleCommand, onMoved } from "./handlers";
 import { APP_IDENTITY } from "./identity";
 import { resolvePreloadScript } from "./preload-path";
 import { hidesOnClose, otherWindows } from "./quiet-windows";
@@ -28,6 +28,7 @@ import { isPackagedApp } from "./runtime";
 import { secureWindow } from "./security";
 import { rendererLocation, trustedRendererUrl } from "./security-policy";
 import { appState } from "./state";
+import { syncWatching } from "./watch";
 import { pinWindowTitle } from "./window-title";
 
 const FLOATING_NOTE = "Floating note.md";
@@ -64,6 +65,12 @@ let quitting = false;
 const same = (a: NoteWindowTarget, b: NoteWindowTarget) =>
   a.vaultId === b.vaultId && a.path === b.path && a.float === b.float;
 
+function titleOf({ path, float }: NoteWindowTarget): string {
+  if (float) return `${APP_IDENTITY.appName} floating note`;
+  const name = path.split("/").at(-1) ?? path;
+  return `${name.replace(/\.(md|markdown)$/i, "")} - ${APP_IDENTITY.appName}`;
+}
+
 /** Opens a note in a window of its own, or shows the one that has it. */
 export function openNoteWindow(
   target: NoteWindowTarget,
@@ -86,12 +93,8 @@ export function openNoteWindow(
     ? undefined
     : process.env.ELECTRON_RENDERER_URL;
   location = rendererLocation(import.meta.dirname, developmentUrl);
-  const name = target.path.split("/").at(-1) ?? target.path;
-  const title = target.float
-    ? `${APP_IDENTITY.appName} floating note`
-    : `${name.replace(/\.(md|markdown)$/i, "")} - ${APP_IDENTITY.appName}`;
   const window = new BrowserWindow({
-    title,
+    title: titleOf(target),
     icon: brandIconPath(),
     width: target.float ? 440 : 760,
     height: target.float ? 520 : 820,
@@ -111,9 +114,10 @@ export function openNoteWindow(
     },
   });
   windows.set(window, target);
+  syncWatching();
   if (target.float && process.platform === "darwin")
     window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-  pinWindowTitle(window, title);
+  pinWindowTitle(window, () => titleOf(target));
   deferCloseWhileSaving(window);
   confirmBeforeUnload(window);
   secureWindow(window, location, developmentUrl, true);
@@ -130,7 +134,10 @@ export function openNoteWindow(
     window.hide();
   });
   if (target.float) hidesOnClose(window);
-  window.on("closed", () => windows.delete(window));
+  window.on("closed", () => {
+    windows.delete(window);
+    syncWatching();
+  });
   window.once("ready-to-show", () => {
     window.show();
     shown();
@@ -236,11 +243,6 @@ export async function noteWindowInvoke(
       if (!path && !target.float) window.close();
     } else if ((action === "search" || action === "create") && text)
       showMain(root, undefined, undefined, false, { [action]: text });
-    else if (action === "moved" && path) {
-      target.path = path;
-      if (target.float && root)
-        saveFloatingNote(appState.configDir, { vault: root, path });
-    }
     return window.isDestroyed() ? false : window.isAlwaysOnTop();
   }
   if (command === "edit_selection") return editSelection(event.sender, args);
@@ -252,10 +254,46 @@ export async function noteWindowInvoke(
   return handleCommand(command, args);
 }
 
-/** Tells every note window about a change of files. */
-export function sendToNoteWindows(channel: string, payload: unknown): void {
-  for (const window of windows.keys())
-    if (!window.isDestroyed()) window.webContents.send(channel, payload);
+function rootOf({ vaultId }: NoteWindowTarget): string | undefined {
+  try {
+    return appState.vaults?.get(vaultId).path;
+  } catch {
+    // Its Vault is closed.
+    return undefined;
+  }
+}
+export const noteWindowRoots = (): string[] =>
+  [...windows.values()].flatMap((target) => rootOf(target) ?? []);
+
+/** Tells all note windows something, or only those of one Vault. */
+export function sendToNoteWindows(
+  channel: string,
+  payload: unknown,
+  root?: string,
+): void {
+  for (const [window, target] of windows)
+    if (!window.isDestroyed() && (!root || rootOf(target) === root))
+      window.webContents.send(channel, payload);
+}
+
+/** Note windows go with their note, also when its folder moves. */
+function followMoved(vaultId: string, from: string, to: string): void {
+  for (const [window, target] of windows) {
+    const { path } = target;
+    if (
+      window.isDestroyed() ||
+      target.vaultId !== vaultId ||
+      (path !== from && !path.startsWith(`${from}/`))
+    )
+      continue;
+    target.path = to + path.slice(from.length);
+    window.setTitle(titleOf(target));
+    window.webContents.send("vault://fs", {
+      type: "renamed",
+      from: path,
+      to: target.path,
+    });
+  }
 }
 
 /** Matches the shortcut to the settings. Runs at the start and on each save. */
@@ -276,6 +314,7 @@ export const floatingShortcutWorks = () => Boolean(registered);
 
 export function installNoteWindows(show: typeof showMain): void {
   showMain = show;
+  onMoved(followMoved);
   app.on("before-quit", () => {
     quitting = true;
   });

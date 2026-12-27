@@ -201,11 +201,20 @@ const searchOptions = (args: Record<string, unknown>): NoteSearchOptions => ({
   ...(typeof args.self === "string" ? { self: args.self } : {}),
 });
 
-function followFloatingNote(root: string, from: string, to: string) {
+let moved: (vaultId: string, from: string, to: string) => void = () =>
+  undefined;
+/** Hears of each note or folder that gets another place. */
+export function onMoved(listener: typeof moved): void {
+  moved = listener;
+}
+
+function followOpenNote(vaultId: string, from: string, to: string) {
+  if (from === to) return;
   try {
-    moveFloatingNote(appState.configDir, root, from, to);
+    moveFloatingNote(appState.configDir, vaultRoot(vaultId), from, to);
+    moved(vaultId, from, to);
   } catch (error) {
-    console.error("Couldn’t follow the floating note:", error);
+    console.error("Couldn’t follow the open note:", error);
   }
 }
 
@@ -373,7 +382,7 @@ export async function handleCommand(
         console.error("Couldn’t update the recap folders:", error);
       }
       followVersions(str("vaultId"), str("from"), renamed.path);
-      followFloatingNote(paths[0], str("from"), renamed.path);
+      followOpenNote(str("vaultId"), str("from"), renamed.path);
       return renamed;
     }
     case "archive_file":
@@ -381,7 +390,7 @@ export async function handleCommand(
       const move = command === "archive_file" ? archiveFile : restoreFile;
       const moved = move(vaultRoot(str("vaultId")), str("path"));
       followVersions(str("vaultId"), str("path"), moved);
-      followFloatingNote(vaultRoot(str("vaultId")), str("path"), moved);
+      followOpenNote(str("vaultId"), str("path"), moved);
       return moved;
     }
     case "trash_path": {

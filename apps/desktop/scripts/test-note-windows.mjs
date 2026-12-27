@@ -161,6 +161,30 @@ try {
     id,
   );
   assert.deepEqual(refused, ["refused", "refused"]);
+  // The window goes with its note, and typing goes to the new place.
+  const rename = async (name) => {
+    await page.keyboard.press("F2");
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("textbox").fill(name);
+    await dialog.getByRole("textbox").press("Enter");
+    // Links to the note can ask for a review first.
+    const confirm = dialog.getByRole("button", { name: /^Rename/ });
+    await dialog
+      .waitFor({ state: "hidden", timeout: 1500 })
+      .catch(() => confirm.click());
+  };
+  await rename("Goals");
+  await own.getByText("Goals", { exact: true }).waitFor();
+  await own.locator(".cm-content", { hasText: "too..." }).click();
+  await own.keyboard.press("ControlOrMeta+End");
+  await own.keyboard.type(" Moved.");
+  await until(
+    () => read("Goals.md").includes("Moved."),
+    "the window saves in the new place",
+  );
+  assert.ok(!fs.existsSync(path.join(vault, "Plan.md")));
+  await rename("Plan");
+  await own.getByText("Plan", { exact: true }).first().waitFor();
   await own.getByRole("button", { name: "Close window" }).click();
   await until(() => app.windows().length === 1, "own window closes");
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));

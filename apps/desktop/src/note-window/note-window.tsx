@@ -20,6 +20,7 @@ import { copper } from "@/lib/copper";
 import {
   type FileSystemEvent,
   handleNoteWindowEvent,
+  markCopperSave,
 } from "@/lib/copper/events";
 import { messageOf } from "@/lib/message-of";
 import { fileStem } from "@/lib/paths";
@@ -46,8 +47,10 @@ export function NoteWindow({ target }: { target: NoteWindowTarget }) {
       window.copperDesktop?.on("vault://fs", (payload) => {
         const event = payload as FileSystemEvent;
         if (event.type === "renamed" && event.from === path) {
+          // The new file is Copper's own change, and no conflict for the text
+          // that is typed next.
+          markCopperSave(vaultId, event.to);
           setPath(event.to);
-          void copper.system.noteWindow("moved", event.to);
         }
         void handleNoteWindowEvent(vaultId, event);
       }),

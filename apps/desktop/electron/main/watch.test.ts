@@ -3,7 +3,13 @@ import os from "node:os";
 import path from "node:path";
 import type { BrowserWindow } from "electron";
 import { expect, it, vi } from "vitest";
-import { setWatchWindow, stopVaultWatcher, watchVault } from "./watch";
+import {
+  alsoWatchFor,
+  setWatchWindow,
+  stopVaultWatcher,
+  syncWatching,
+  watchVault,
+} from "./watch";
 
 it("delivers hidden task edits while ignoring other hidden content", async () => {
   const parent = fs.mkdtempSync(path.join(os.tmpdir(), "copper-task-watch-"));
@@ -13,16 +19,10 @@ it("delivers hidden task edits while ignoring other hidden content", async () =>
   fs.writeFileSync(path.join(root, source), "# One");
   const send = vi.fn();
   setWatchWindow({ webContents: { send } } as unknown as BrowserWindow);
-  let watcher: ReturnType<typeof watchVault> | undefined;
   try {
-    watcher = watchVault(fs.realpathSync(root));
-    const readyWatcher = watcher;
-    await new Promise<void>((resolve, reject) => {
-      readyWatcher.once("ready", resolve);
-      readyWatcher.once("error", reject);
-    });
-    // macOS can finish registering directory watches after Chokidar's ready
-    // event. Confirm delivery before measuring one-shot source edits.
+    watchVault(fs.realpathSync(root));
+    // The system can take a moment to report changes. Confirm delivery before
+    // measuring one-shot source edits.
     let probe = 0;
     await vi.waitFor(
       () => {
@@ -63,8 +63,61 @@ it("delivers hidden task edits while ignoring other hidden content", async () =>
     ).toBe(true);
   } finally {
     stopVaultWatcher();
-    await watcher?.close();
     setWatchWindow(null);
+    fs.rmSync(parent, { recursive: true, force: true });
+  }
+});
+
+it("tells each window only of its own Vault, also when that is not shown", async () => {
+  const parent = fs.realpathSync(
+    fs.mkdtempSync(path.join(os.tmpdir(), "copper-two-vaults-")),
+  );
+  const [first, second] = ["first", "second"].map((name) => {
+    const root = path.join(parent, name);
+    fs.mkdirSync(root);
+    return root;
+  });
+  const main = vi.fn();
+  const send = vi.fn();
+  let roots = [first];
+  setWatchWindow({ webContents: { send: main } } as unknown as BrowserWindow);
+  alsoWatchFor({ send, roots: () => roots });
+  /** Writes until the change is heard. */
+  const heard = async (root: string) => {
+    let count = 0;
+    await vi.waitFor(
+      () => {
+        fs.writeFileSync(path.join(root, `n${count++}.md`), "x");
+        expect(send.mock.calls.some(([, , from]) => from === root)).toBe(true);
+      },
+      { timeout: 3000 },
+    );
+  };
+  try {
+    watchVault(first);
+    await heard(first);
+    expect(main).toHaveBeenCalled();
+    // The main window goes to another Vault, and the note window stays.
+    watchVault(second);
+    await heard(second);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    main.mockClear();
+    send.mockClear();
+    await heard(first);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(main).not.toHaveBeenCalled();
+    expect(send.mock.calls.every(([, , root]) => root === first)).toBe(true);
+    // Its last window closes.
+    roots = [];
+    syncWatching();
+    send.mockClear();
+    fs.writeFileSync(path.join(first, "late.md"), "x");
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(send).not.toHaveBeenCalled();
+  } finally {
+    stopVaultWatcher();
+    setWatchWindow(null);
+    alsoWatchFor({ send: () => undefined, roots: () => [] });
     fs.rmSync(parent, { recursive: true, force: true });
   }
 });

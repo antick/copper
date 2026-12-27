@@ -55,6 +55,7 @@ import {
   installNoteWindows,
   isNoteWindow,
   noteWindowInvoke,
+  noteWindowRoots,
   openNoteWindow,
   sendToNoteWindows,
   syncFloatingShortcut,
@@ -76,7 +77,7 @@ import {
 } from "./updater";
 import { startKeepingVersions } from "./versions";
 import { installViewer } from "./viewer";
-import { alsoSendTo, setWatchWindow } from "./watch";
+import { alsoWatchFor, setWatchWindow } from "./watch";
 import { createMainWindow } from "./window";
 
 app.setName(APP_IDENTITY.appName);
@@ -306,7 +307,7 @@ if (primary)
     installQuietWindows();
     installCapture(() => showMain());
     installNoteWindows(showMain);
-    alsoSendTo(sendToNoteWindows);
+    alsoWatchFor({ send: sendToNoteWindows, roots: noteWindowRoots });
     installBackground();
     installReminders((root) => showMain(root, undefined, undefined, true));
     if (startsInBackground(process.argv)) showTray(() => showMain());
