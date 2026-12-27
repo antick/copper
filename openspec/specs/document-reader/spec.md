@@ -138,6 +138,11 @@ A file opened outside a Vault SHALL show its properties in a section that can be
 
 CSV and TSV files SHALL open as a table that the user can sort, filter and edit, and an edit SHALL leave the other cells of the file as they are written. Copper SHALL find the sign between the cells, also with commas in numbers, and the user SHALL be able to choose another one. JSON and YAML files SHALL offer a tree with a search. Each file SHALL also open as text, and Copper SHALL remember the choice for each file type.
 
+#### Scenario: Table in another encoding
+
+- **WHEN** the user opens a CSV file that is not UTF-8
+- **THEN** the table is read-only and offers to convert the file
+
 #### Scenario: Edit one cell
 
 - **WHEN** the user changes one cell of a file with quoted cells

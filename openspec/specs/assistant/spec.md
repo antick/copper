@@ -352,6 +352,11 @@ The user SHALL be able to turn on a preview that shows the provider, the model a
 - **WHEN** the user closes the preview
 - **THEN** nothing is sent and the note stays as it is
 
+#### Scenario: Summary of a linked page
+
+- **WHEN** the preview is on and the user asks for a summary of a web link
+- **THEN** Copper shows the text of the page first and sends exactly that text
+
 ### Requirement: Questions about notes
 
 The assistant SHALL answer a question from notes that the user chose, and SHALL link to the notes that each part of the answer uses. It SHALL send no note that the user did not choose.

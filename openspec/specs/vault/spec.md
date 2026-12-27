@@ -158,6 +158,11 @@ The menus of a file SHALL offer to duplicate it, move it, copy its link and path
 - **WHEN** a sound file that a note shows gets a new name
 - **THEN** the note names the new file
 
+#### Scenario: Embedded files share a name
+
+- **WHEN** two folders have a picture with the same name and one of them gets a new name
+- **THEN** only the notes that show that picture change
+
 ### Requirement: Attachment places
 
 The attachment folder SHALL accept the name and folder of the note. Copper SHALL use a file that is already in that folder with the same contents, and SHALL make large pasted pictures smaller when the user asks for that.

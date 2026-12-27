@@ -148,9 +148,14 @@ The user SHALL be able to open a note in its own window, also from the menu of a
 - **WHEN** a note window asks for a file of another Vault
 - **THEN** the main process refuses the request
 
+#### Scenario: Search or create from a note window
+
+- **WHEN** the user clicks a tag, or creates the note of a link, in a note window
+- **THEN** the main window opens the search or makes the note
+
 ### Requirement: Floating note
 
-The user SHALL be able to choose one note that stays above other apps and to set a system shortcut that shows and hides it. Closing it SHALL hide it, so that the shortcut shows it again at once. A hidden floating note SHALL NOT keep Copper open when the user quits.
+The user SHALL be able to choose one note that stays above other apps and to set a system shortcut that shows and hides it. Closing it SHALL hide it, so that the shortcut shows it again at once. A hidden floating note SHALL NOT keep Copper open when the user quits or, outside macOS and without a tray icon, closes the last window. Copper SHALL keep the choice when other settings change and when the note is renamed or moved.
 
 #### Scenario: No note chosen
 

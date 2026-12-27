@@ -702,6 +702,11 @@ The user SHALL be able to change, turn off and reset the shortcut of each comman
 
 The user SHALL be able to show only a section, a list item or chosen lines, with the headings above them as a way back. The hidden text SHALL stay in the note. Folds SHALL still be there when the note opens again, and the user SHALL be able to fold to a heading level.
 
+#### Scenario: Delete at the edge of a zoomed section
+
+- **WHEN** only a section is on screen and the user deletes at its start or its end
+- **THEN** the hidden text around it stays as it is
+
 #### Scenario: Zoom into a section
 
 - **WHEN** the user zooms into a section and selects everything
@@ -766,6 +771,11 @@ A callout with `-` after its type SHALL start closed and one with `+` SHALL star
 
 - **WHEN** a note holds `> [!tip]- Title`
 - **THEN** only the title shows until the user opens it
+
+#### Scenario: Closed callout on paper
+
+- **WHEN** a note with a closed callout is exported as PDF
+- **THEN** the PDF holds all of its text
 
 ### Requirement: Link and picture tools
 
