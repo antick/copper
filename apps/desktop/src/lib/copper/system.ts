@@ -13,6 +13,10 @@ export const noteWindow = (
 ) =>
   copperInvoke<boolean>("note_window", { action, ...(path ? { path } : {}) });
 
+/** Searches or makes a note in the main window, which can do both. */
+export const inMainWindow = (action: "search" | "create", text: string) =>
+  copperInvoke<boolean>("note_window", { action, text });
+
 /** Whether the shortcut of the floating note works on this desktop. */
 export const floatingShortcut = () =>
   copperInvoke<boolean>("floating_shortcut");

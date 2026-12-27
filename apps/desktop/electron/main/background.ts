@@ -8,6 +8,7 @@ import { loadSettings } from "../native/settings";
 import { brandIconPath } from "./brand";
 import { APP_IDENTITY } from "./identity";
 import { toggleFloatingNote } from "./note-window";
+import { keepHidden } from "./quiet-windows";
 import { recentItems } from "./recent-notes";
 import { isPackagedApp } from "./runtime";
 import { appState } from "./state";
@@ -27,6 +28,7 @@ export function showTray(openMain: () => void): void {
     : nativeImage.createEmpty();
   tray = new Tray(image.resize({ width: 18, height: 18 }));
   tray.setToolTip(APP_IDENTITY.appName);
+  keepHidden();
   openWindow = openMain;
   refreshTray();
   tray.on("click", openMain);

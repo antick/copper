@@ -11,8 +11,9 @@ import {
 } from "../../shared/note-window";
 import { CopperError } from "../native/errors";
 import { createFile } from "../native/files/service";
+import { readFloatingNote, saveFloatingNote } from "../native/floating-note";
 import { resolveInVault } from "../native/path";
-import { loadSettings, saveSettings } from "../native/settings";
+import { loadSettings } from "../native/settings";
 import { brandIconPath } from "./brand";
 import {
   confirmBeforeUnload,
@@ -21,6 +22,7 @@ import {
 import { editSelection, handleCommand } from "./handlers";
 import { APP_IDENTITY } from "./identity";
 import { resolvePreloadScript } from "./preload-path";
+import { hidesOnClose, otherWindows } from "./quiet-windows";
 import { isPackagedApp } from "./runtime";
 import { secureWindow } from "./security";
 import { rendererLocation, trustedRendererUrl } from "./security-policy";
@@ -40,8 +42,20 @@ const MAIN_ONLY = new Set([
 ]);
 
 const windows = new Map<BrowserWindow, NoteWindowTarget>();
-let showMain: (folder?: string, issue?: string, note?: string) => void = () =>
-  undefined;
+/** What the main window goes to when it opens. */
+export interface WorkspacePlace {
+  heading?: string;
+  search?: string;
+  /** Makes a note with this name. */
+  create?: string;
+}
+let showMain: (
+  folder?: string,
+  issue?: string,
+  note?: string,
+  today?: boolean,
+  place?: WorkspacePlace,
+) => void = () => undefined;
 let location = "";
 let registered = "";
 let quitting = false;
@@ -103,25 +117,18 @@ export function openNoteWindow(target: NoteWindowTarget): void {
     event.preventDefault();
     window.hide();
   });
+  if (target.float) hidesOnClose(window);
   window.on("closed", () => windows.delete(window));
   window.once("ready-to-show", () => window.show());
   void window.loadURL(location);
 }
 
-const otherWindows = (window: BrowserWindow) =>
-  BrowserWindow.getAllWindows().some(
-    (other) => other !== window && !other.isDestroyed(),
-  );
-
 /** The note that floats: the one chosen last, or one made for it. */
 function floatingTarget(): NoteWindowTarget {
-  const settings = loadSettings(appState.configDir);
-  if (settings.floatingNote)
+  const chosen = readFloatingNote(appState.configDir);
+  if (chosen)
     try {
-      const { vault: root, path } = JSON.parse(settings.floatingNote) as {
-        vault: string;
-        path: string;
-      };
+      const { vault: root, path } = chosen;
       const vault = appState.vaults?.openForWindow(root);
       if (vault && fs.existsSync(resolveInVault(vault.path, path)))
         return { vaultId: vault.id, path, float: true };
@@ -135,6 +142,11 @@ function floatingTarget(): NoteWindowTarget {
   return { vaultId: vault.id, path: FLOATING_NOTE, float: true };
 }
 
+function closeOtherFloating(target: NoteWindowTarget): void {
+  for (const [window, other] of windows)
+    if (other.float && !same(other, target)) window.destroy();
+}
+
 export function toggleFloatingNote(): void {
   const shown = [...windows].find(([, target]) => target.float)?.[0];
   if (shown?.isVisible() && shown.isFocused()) {
@@ -143,9 +155,9 @@ export function toggleFloatingNote(): void {
   }
   try {
     const target = floatingTarget();
-    for (const [window, other] of windows)
-      if (other.float && !same(other, target)) window.destroy();
+    // The new one opens first, because the last window ends Copper.
     openNoteWindow(target);
+    closeOtherFloating(target);
   } catch {
     // Without a Vault there is no note. The main window helps to open one.
     showMain();
@@ -156,12 +168,10 @@ export function toggleFloatingNote(): void {
 export function floatNote(vaultId: string, path: string): void {
   const vault = appState.vaults?.get(vaultId);
   if (!vault) throw CopperError.notFound("Vault is not open");
-  saveSettings(appState.configDir, {
-    ...loadSettings(appState.configDir),
-    floatingNote: JSON.stringify({ vault: vault.path, path }),
-  });
-  for (const [window, target] of windows) if (target.float) window.destroy();
-  openNoteWindow({ vaultId, path, float: true });
+  saveFloatingNote(appState.configDir, { vault: vault.path, path });
+  const target = { vaultId, path, float: true };
+  openNoteWindow(target);
+  closeOtherFloating(target);
 }
 
 const windowOf = (event: IpcMainInvokeEvent) =>
@@ -187,14 +197,24 @@ export async function noteWindowInvoke(
   )
     throw new Error("Untrusted note window sender");
   if (command === "note_window") {
-    const { action, path } = args as { action: string; path?: string };
+    const { action, path, text } = args as {
+      action: string;
+      path?: string;
+      text?: string;
+    };
+    const root = appState.vaults?.get(target.vaultId)?.path;
     if (action === "close") window.close();
     else if (action === "pin") window.setAlwaysOnTop(!window.isAlwaysOnTop());
     else if (action === "main") {
-      const vault = appState.vaults?.get(target.vaultId);
-      showMain(vault?.path, undefined, path ?? target.path);
+      showMain(root, undefined, path ?? target.path);
       if (!path && !target.float) window.close();
-    } else if (action === "moved" && path) target.path = path;
+    } else if ((action === "search" || action === "create") && text)
+      showMain(root, undefined, undefined, false, { [action]: text });
+    else if (action === "moved" && path) {
+      target.path = path;
+      if (target.float && root)
+        saveFloatingNote(appState.configDir, { vault: root, path });
+    }
     return window.isDestroyed() ? false : window.isAlwaysOnTop();
   }
   if (command === "edit_selection") return editSelection(event.sender, args);

@@ -23,12 +23,14 @@ fs.writeFileSync(
 );
 const env = { ...process.env, COPPER_USER_DATA_DIR: profile };
 delete env.ELECTRON_RUN_AS_NODE;
-const app = await _electron.launch({
-  executablePath: electron,
-  args: ["--use-fake-device-for-media-stream", "."],
-  env,
-  timeout: 15000,
-});
+const launch = () =>
+  _electron.launch({
+    executablePath: electron,
+    args: ["--use-fake-device-for-media-stream", "."],
+    env,
+    timeout: 15000,
+  });
+let app = await launch();
 // Closing can wait for an answer that nobody gives, so never hang.
 const watchdog = setTimeout(() => {
   console.error("The check took too long.");
@@ -44,14 +46,36 @@ async function until(check, what) {
   }
 }
 
+const runIn = (page) => async (command) => {
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.keyboard.type(command);
+  await page.getByRole("option", { name: command }).first().click();
+};
+/** Runs what should end Copper, and says whether it ended. */
+async function ends(run) {
+  const child = app.process();
+  const exited = new Promise((resolve) => child.once("exit", resolve));
+  await run().catch(() => {});
+  let limit;
+  const ended = await Promise.race([
+    exited.then(() => true),
+    new Promise((resolve) => {
+      limit = setTimeout(() => resolve(false), 12_000);
+    }),
+  ]);
+  clearTimeout(limit);
+  if (!ended) child.kill("SIGKILL");
+  await exited;
+  return ended;
+}
+const quit = () =>
+  app.evaluate(({ app: copper }) => void setTimeout(() => copper.quit(), 50));
+
+let passed = false;
 try {
   const page = await app.firstWindow();
   page.setDefaultTimeout(8000);
-  const run = async (command) => {
-    await page.keyboard.press("ControlOrMeta+k");
-    await page.keyboard.type(command);
-    await page.getByRole("option", { name: command }).first().click();
-  };
+  const run = runIn(page);
   await page.getByText("WindowTest", { exact: true }).first().click();
   await page.getByRole("button", { name: /All Notes/ }).waitFor();
   await page.keyboard.press("ControlOrMeta+p");
@@ -173,27 +197,38 @@ try {
     /Plan\.md/,
   );
   console.log("ok window and recent notes");
+  assert.ok(await ends(quit), "Copper quits while a floating note is hidden");
+  console.log("ok quit");
+
+  // Outside macOS, Copper ends with its last window that can be seen.
+  if (process.platform !== "darwin") {
+    app = await launch();
+    const again = await app.firstWindow();
+    again.setDefaultTimeout(8000);
+    await again.getByText("WindowTest", { exact: true }).first().click();
+    await again.locator(".cm-content").first().waitFor();
+    opened = app.waitForEvent("window", { timeout: 8000 });
+    await runIn(again)("Float this note over other apps");
+    const small = await opened;
+    await small.locator(".cm-content").waitFor();
+    await small.getByRole("button", { name: "Hide the floating note" }).click();
+    const window = await app.browserWindow(again);
+    assert.ok(
+      await ends(() =>
+        window.evaluate((main) => void setTimeout(() => main.close(), 50)),
+      ),
+      "Copper ends with its last window while a floating note is hidden",
+    );
+    console.log("ok last window");
+  }
+  passed = true;
 } catch (error) {
   const picture = path.join(os.tmpdir(), "copper-note-windows-failure.png");
   await app.windows()[0]?.screenshot({ path: picture });
   console.error(`See ${picture}`);
   throw error;
 } finally {
-  const exited = new Promise((resolve) => app.process().once("exit", resolve));
-  await app
-    .evaluate(({ app: copper }) => void setTimeout(() => copper.quit(), 50))
-    .catch(() => {});
-  let limit;
-  const quit = await Promise.race([
-    exited.then(() => true),
-    new Promise((resolve) => {
-      limit = setTimeout(() => resolve(false), 15_000);
-    }),
-  ]);
-  clearTimeout(limit);
-  if (!quit) app.process().kill("SIGKILL");
-  await exited;
+  if (!passed && app.process().exitCode === null) await ends(quit);
   clearTimeout(watchdog);
   fs.rmSync(profile, { recursive: true, force: true });
-  assert.ok(quit, "Copper must quit while a floating note is hidden");
 }

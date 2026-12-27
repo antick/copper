@@ -21,8 +21,6 @@ export interface Preferences {
   mcpAccess: string;
   /** Shows and hides the floating note from any app. */
   floatingShortcut: string;
-  /** The note that floats, as JSON with its Vault folder and path. */
-  floatingNote: string;
   startWithComputer: boolean;
   /** Keeps windows out of screen sharing where the system can. */
   hideFromCapture: boolean;
@@ -71,7 +69,6 @@ export const defaultPreferences: Preferences = {
   previewRequests: false,
   mcpAccess: "off",
   floatingShortcut: "",
-  floatingNote: "",
   startWithComputer: false,
   hideFromCapture: false,
   dailyFolder: "Daily",

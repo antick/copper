@@ -51,7 +51,7 @@ async function boot() {
 }
 
 export async function openDocument(payload: unknown) {
-  const { path, issue, note, today, heading, search } = payload as {
+  const { path, issue, note, today, heading, search, create } = payload as {
     path: string;
     issue?: string;
     note?: string;
@@ -59,6 +59,8 @@ export async function openDocument(payload: unknown) {
     heading?: string;
     /** Opens the search with these words. */
     search?: string;
+    /** Makes a note with this name. */
+    create?: string;
     /** Shows the Today page. */
     today?: boolean;
   };
@@ -82,6 +84,10 @@ export async function openDocument(payload: unknown) {
       const { openVaultSearch } = await import("@/features/search/open-search");
       // The workspace listens after it is drawn.
       setTimeout(() => openVaultSearch(search), 400);
+    }
+    if (create) {
+      const { requestApp } = await import("@/lib/app-requests");
+      setTimeout(() => requestApp("new-note", { title: create }), 400);
     }
     if (note && heading) {
       const { requestNoteHeading } = await import(

@@ -36,17 +36,12 @@ it("moves settings without the parts of one computer", () => {
     tabSize: 4,
     ownThemes: "[]",
     startWithComputer: true,
-    floatingNote: '{"vault":"/home/me"}',
   });
-  expect(text).not.toContain("/home/me");
-  const read = readSettingsFile(text, {
-    ...defaultSettings,
-    floatingNote: "here",
-  });
+  expect(text).not.toContain("startWithComputer");
+  const read = readSettingsFile(text, defaultSettings);
   expect(read).toMatchObject({
     tabSize: 4,
     startWithComputer: false,
-    floatingNote: "here",
   });
   // Nobody else's file can let other apps in, or shut them out.
   expect(

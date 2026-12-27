@@ -1,10 +1,14 @@
 import { BookOpen, ExternalLink, Pin, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { NoticeBar } from "@/components/shell/notice";
+import { NoticeBar, showNotice } from "@/components/shell/notice";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
 import { CopperEditor } from "@/features/editor/copper-editor";
 import { useVaultTree } from "@/features/file-tree/queries";
+import {
+  useSearchPageRequests,
+  useVaultSearchRequests,
+} from "@/features/search/open-search";
 import { useNoteList } from "@/features/search/queries";
 import { TemplateQuestions } from "@/features/templates/template-questions";
 import { requestApp, useAppRequest } from "@/lib/app-requests";
@@ -13,9 +17,16 @@ import {
   type FileSystemEvent,
   handleNoteWindowEvent,
 } from "@/lib/copper/events";
+import { messageOf } from "@/lib/message-of";
 import { fileStem } from "@/lib/paths";
 import type { NoteWindowTarget } from "../../shared/note-window";
 import "./note-window.css";
+
+const inMain = (action: "search" | "create", text: string) =>
+  void copper.system
+    .inMainWindow(action, text)
+    .catch((cause: unknown) => showNotice({ text: messageOf(cause) }));
+const search = (query: string) => inMain("search", query);
 
 /** One note in a window of its own. */
 export function NoteWindow({ target }: { target: NoteWindowTarget }) {
@@ -43,6 +54,9 @@ export function NoteWindow({ target }: { target: NoteWindowTarget }) {
     [],
   );
   useAppRequest("open-note", ({ path: note }) => openMain(note));
+  useAppRequest("new-note", ({ title }) => inMain("create", title));
+  useVaultSearchRequests(search);
+  useSearchPageRequests(search);
   useEffect(() => {
     const close = (event: KeyboardEvent) => {
       if (

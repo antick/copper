@@ -58,8 +58,10 @@ import {
   openNoteWindow,
   sendToNoteWindows,
   syncFloatingShortcut,
+  type WorkspacePlace,
 } from "./note-window";
 import { passwordStore } from "./password-store";
+import { installQuietWindows } from "./quiet-windows";
 import { installRecentNotes } from "./recent-notes";
 import { installReminders } from "./reminders";
 import { isPackagedApp } from "./runtime";
@@ -226,7 +228,7 @@ function showMain(
   issue?: string,
   note?: string,
   today?: boolean,
-  place?: { heading?: string; search?: string },
+  place?: WorkspacePlace,
 ): void {
   if (!main || main.isDestroyed()) {
     main = createMainWindow();
@@ -300,6 +302,7 @@ if (primary)
       iconPath: brandIconPath(),
     });
     installApplicationMenu();
+    installQuietWindows();
     installCapture(() => showMain());
     installNoteWindows(showMain);
     alsoSendTo(sendToNoteWindows);
