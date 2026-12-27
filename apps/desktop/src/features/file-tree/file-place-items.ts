@@ -4,7 +4,7 @@ import { requestApp } from "@/lib/app-requests";
 import { copper } from "@/lib/copper";
 import { guessPlatform } from "@/lib/copper/platform";
 import { messageOf } from "@/lib/message-of";
-import { fileStem } from "@/lib/paths";
+import { noteLink } from "@/lib/paths";
 import { writeAppLink } from "../../../shared/app-link";
 
 export interface PlaceItem {
@@ -58,7 +58,7 @@ export function placeItems(
           },
           {
             label: "Copy link",
-            run: () => copy(`[[${fileStem(path)}]]`, "link"),
+            run: () => copy(noteLink(path), "link"),
           },
         ]
       : []),

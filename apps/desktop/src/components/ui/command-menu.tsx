@@ -105,9 +105,9 @@ export function CommandMenu({
   onClose: () => void;
   platform?: string;
   canRenameFile: boolean;
-  /** Commands that do not apply to the current workspace or file. */
   /** A note is open for writing. */
   editorCommands?: boolean;
+  /** Commands that do not apply to the current workspace or file. */
   unavailableCommands?: readonly CommandId[];
   first?: "commands" | "notes";
   /** Notes by last change, newest first. */
