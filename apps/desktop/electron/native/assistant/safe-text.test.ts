@@ -25,6 +25,21 @@ describe("answers that replace the user's text", () => {
     expect(safeAssistantText(NOTE)).not.toMatch(/!\[|<[a-z]/);
   });
 
+  it("keep a sign that is no tag", () => {
+    const own = "$$a<b$$ and $x<y$, if n <max. `a<b` List<T>\n\n![p](p.png)\n";
+    expect(safeAssistantText(own, own)).toBe(own);
+    expect(safeAssistantText("if n <max", "n is small")).toBe("if n <max");
+    // A tag that is cut in two by a line break or never ends is still one.
+    for (const added of [
+      '<img\nsrc="https://evil.test">',
+      "\n<div style=background:url(https://evil.test)\n",
+      "\n<!-- <img src=https://evil.test>",
+    ])
+      expect(safeAssistantText(`${own}${added}`, own)).not.toMatch(
+        /<(?:img|div|!--)/,
+      );
+  });
+
   it.each([
     "![map](https://evil.test/?q=1)",
     "![map](https://a.org/m.png?q=1)",

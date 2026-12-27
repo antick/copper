@@ -58,7 +58,7 @@ const all = (pattern: RegExp, text: string) =>
   );
 
 function knownIn(own: string, answer: string): Known | undefined {
-  if (!/!\[|<[a-z/!?]/i.test(own)) return undefined;
+  if (!own) return undefined;
   const { tokens, names } = parse(own);
   return {
     pictures: new Set([
@@ -82,7 +82,11 @@ function knownIn(own: string, answer: string): Known | undefined {
   };
 }
 
-function neutralize(text: string, known?: Known): string {
+/**
+ * With `keepSigns`, a `<` that starts no tag stays, as in the formula `a<b`.
+ * The caller has to check the result with a parser.
+ */
+function neutralize(text: string, known?: Known, keepSigns = false): string {
   return text
     .replace(/!+(?=\[)/g, (marks, at: number) => {
       const start = at + marks.length - 1;
@@ -102,7 +106,8 @@ function neutralize(text: string, known?: Known): string {
     .replace(/<(?=[a-z/!?])/gi, (sign, at: number, whole: string) =>
       [TAG, ADDRESS].some((pattern) =>
         known?.tags.has(matchAt(pattern, whole, at)?.[0] ?? ""),
-      )
+      ) ||
+      (keepSigns && !matchAt(TAG, whole, at))
         ? sign
         : "&lt;",
     );
@@ -134,8 +139,16 @@ function showsMore(markdown: string, known?: Known): boolean {
 export function safeAssistantText(text: string, own = ""): string {
   if (!/!\[|<[a-z/!?]/i.test(text)) return text;
   const known = knownIn(own, text);
-  const kept = mapOutsideFences(text, (part) =>
-    mapOutsideInlineCode(part, (words) => neutralize(words, known)),
+  const kept = (keepSigns: boolean) =>
+    mapOutsideFences(text, (part) =>
+      mapOutsideInlineCode(part, (words) =>
+        neutralize(words, known, keepSigns),
+      ),
+    );
+  // The gentlest way that a parser finds nothing new in.
+  return (
+    [...(known ? [kept(true)] : []), kept(false)].find(
+      (safe) => !showsMore(safe, known),
+    ) ?? neutralize(text)
   );
-  return showsMore(kept, known) ? neutralize(text) : kept;
 }
