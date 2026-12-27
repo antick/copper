@@ -161,6 +161,7 @@ export function CopperEditor({
   onLink,
   onSaveStatus,
   onInteraction,
+  onReady,
   focused = true,
 }: {
   vaultId: string;
@@ -172,6 +173,8 @@ export function CopperEditor({
   onLink?: (path: string) => void;
   onSaveStatus?: (status: DocumentSaveStatus) => void;
   onInteraction?: () => void;
+  /** Called once the text can be changed. */
+  onReady?: (view: EditorView) => void;
   /** Only the focused editor of a split answers in-file search. */
   focused?: boolean;
 }) {
@@ -192,8 +195,16 @@ export function CopperEditor({
     onInteraction,
     focused,
     onLink,
+    onReady,
   });
-  current.current = { document, settings, onInteraction, focused, onLink };
+  current.current = {
+    document,
+    settings,
+    onInteraction,
+    focused,
+    onLink,
+    onReady,
+  };
   const { scheduleSave } = document;
 
   useEffect(() => {
@@ -494,6 +505,10 @@ export function CopperEditor({
       return false;
     }
   }
+
+  useEffect(() => {
+    if (view) current.current.onReady?.(view);
+  }, [view]);
 
   useReadingLocation(view, vaultId, path, !!reading);
   usePublishNoteCount(

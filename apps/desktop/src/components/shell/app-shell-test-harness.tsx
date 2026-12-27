@@ -8,6 +8,7 @@ import type { RenameResult } from "@/lib/copper/files";
 import type { GitStatus } from "@/lib/copper/git";
 import type { JournalEntry } from "@/lib/copper/journal";
 import type { NoteTodoItem } from "@/lib/copper/note-todos";
+import type { ReviewData } from "../../../shared/note-review";
 
 export function uniqueNotePathForTest(
   existing: ReadonlySet<string>,
@@ -26,6 +27,7 @@ const mocks = vi.hoisted(() => ({
   ),
   notePathByTitle: vi.fn(async (): Promise<string | null> => null),
   todos: [] as NoteTodoItem[],
+  review: { version: 1, notes: [] } as ReviewData,
   journalProblems: [] as { path: string; reason: string }[],
   journalEntries: [] as JournalEntry[],
   gitStatus: { kind: "not_git" } as GitStatus,
@@ -300,6 +302,16 @@ vi.mock("@/lib/copper", () => ({
     noteTodos: {
       list: async () => mocks.todos,
     },
+    vaultFiles: {
+      read: async (_vaultId: string, name: string) => ({
+        data: name === "review" ? mocks.review : null,
+        revision: "",
+      }),
+      write: async (_vaultId: string, name: string, data: ReviewData) => {
+        if (name === "review") mocks.review = data;
+        return "";
+      },
+    },
     tasks: {
       listIssues: async () => [
         {
@@ -405,6 +417,7 @@ export function resetAppShellMocks() {
   mocks.navigationLayout = "note-list";
   mocks.emptyTree = false;
   mocks.searchHits = [];
+  mocks.review = { version: 1, notes: [] };
   mocks.backlinks = [];
   mocks.suggestLinks.mockReset();
   mocks.notePathByTitle.mockReset();

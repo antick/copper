@@ -477,3 +477,31 @@
     display: none;
   }
 }
+
+/* The choice of sections */
+.copper-today-customize {
+  width: 240px;
+  padding: 10px 8px;
+  font-size: 13px;
+}
+.copper-today-customize > strong {
+  display: block;
+  padding: 0 4px 6px;
+  font-size: 12px;
+}
+.copper-today-customize label {
+  display: flex;
+  min-width: 0;
+  min-height: 32px;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  padding-right: 6px;
+  cursor: pointer;
+}
+.copper-today-customize label span {
+  flex: 1;
+}
+.copper-today-customize input {
+  accent-color: var(--accent);
+}

@@ -45,6 +45,10 @@ import {
 } from "../../../shared/preferences";
 import { groupFields, type TabGroup } from "../../../shared/tab-group";
 import { normalizeLayouts, type TabLayout } from "../../../shared/tab-layouts";
+import {
+  normalizeTodayLayout,
+  type TodayLayout,
+} from "../../../shared/today-sections";
 
 export type NavigationLayout = "note-list" | "tree";
 
@@ -196,6 +200,7 @@ export interface VaultSession {
   folderStyles: FolderStyles;
   /** Journal shows a month calendar in place of the activity grid. */
   journalCalendar: boolean;
+  todaySections: TodayLayout;
   layouts: TabLayout[];
 }
 
@@ -222,6 +227,7 @@ export interface UnnormalizedVaultSession {
   pinnedSearches?: unknown;
   folderStyles?: unknown;
   journalCalendar?: unknown;
+  todaySections?: unknown;
   layouts?: unknown;
 }
 
@@ -482,6 +488,7 @@ export function normalizeVaultSession(
     ),
     folderStyles: normalizeFolderStyles(session?.folderStyles),
     journalCalendar: session?.journalCalendar === true,
+    todaySections: normalizeTodayLayout(session?.todaySections),
     layouts: normalizeLayouts(session?.layouts),
   };
 }

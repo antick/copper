@@ -25,6 +25,11 @@ import {
   PREVIEW_TASK_UNHANDLED,
 } from "@/preview/preview-task-service";
 import {
+  dispatchPreviewVaultFile,
+  followPreviewMove,
+  PREVIEW_FILE_UNHANDLED,
+} from "@/preview/preview-vault-files";
+import {
   dispatchPreviewTool,
   PREVIEW_TOOL_UNHANDLED,
 } from "@/preview/preview-vault-tools";
@@ -437,6 +442,14 @@ let previewOnTop = false;
 let previewShapes: unknown[] = [];
 
 function dispatch(cmd: string, args?: Record<string, unknown>): unknown {
+  const fileResult = dispatchPreviewVaultFile(cmd, args ?? {});
+  if (fileResult !== PREVIEW_FILE_UNHANDLED) return fileResult;
+  const result = dispatchCommand(cmd, args);
+  followPreviewMove(cmd, args ?? {}, result);
+  return result;
+}
+
+function dispatchCommand(cmd: string, args?: Record<string, unknown>): unknown {
   const payload = (args ?? {}) as Record<string, unknown>;
   const taskResult = dispatchPreviewTask(
     cmd,

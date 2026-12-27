@@ -62,6 +62,7 @@ import {
   useMoveNote,
   useSavedSearchNotes,
 } from "@/features/note-views/queries";
+import { REVIEW_NAV } from "@/features/review/queries";
 import {
   favoriteHits,
   isArchivedPath,
@@ -141,6 +142,7 @@ import {
 } from "../../../shared/journal";
 import type { PropertyScalar } from "../../../shared/moved-value";
 import { isTaskSourcePath } from "../../../shared/task-paths";
+import type { TodayLayout } from "../../../shared/today-sections";
 
 export { uniqueNotePath } from "@/components/shell/use-note-workspace-actions";
 
@@ -192,6 +194,7 @@ export function AppShell({
   const [clipOpen, setClipOpen] = useState(false);
   const [folderStyles, setFolderStyles] = useState<FolderStyles>({});
   const [journalCalendar, setJournalCalendar] = useState(false);
+  const [todayLayout, setTodayLayout] = useState<TodayLayout>();
   const [commandOpen, setCommandOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const [vaultSearchOpen, setVaultSearchOpen] = useState(false);
@@ -478,6 +481,7 @@ export function AppShell({
       setTaskListColumnWidths(saved.tasksListColumnWidths);
       setFolderStyles(saved.folderStyles ?? {});
       setJournalCalendar(saved.journalCalendar ?? false);
+      setTodayLayout(saved.todaySections);
       savedSearches.restore(
         saved.savedSearches ?? [],
         saved.pinnedSearches ?? [],
@@ -609,6 +613,7 @@ export function AppShell({
         pinnedSearches: savedSearches.pinnedIds,
         folderStyles,
         journalCalendar,
+        todaySections: todayLayout,
         layouts: session.layouts ?? [],
       });
     }, 250);
@@ -619,6 +624,7 @@ export function AppShell({
     savedSearches.pinnedIds,
     folderStyles,
     journalCalendar,
+    todayLayout,
     journalView,
     taskListColumnWidths,
     taskPinnedProjects,
@@ -837,6 +843,9 @@ export function AppShell({
             onOpenLink={openLinkTarget}
             onOpenIssue={openIssue}
             onDailyNote={() => void noteActions.openDailyNote(0)}
+            onReview={() => openPage(REVIEW_NAV)}
+            todayLayout={todayLayout}
+            onTodayLayout={setTodayLayout}
           />
         ) : workspaceMode === "journal" && vaultId ? (
           <JournalWorkspace
@@ -1062,6 +1071,7 @@ export function AppShell({
             ? []
             : ([
                 "open-note-window",
+                "toggle-review",
                 "float-note",
                 "record-sound",
                 "note-history",

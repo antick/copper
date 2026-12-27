@@ -1,105 +1,45 @@
-import { CalendarPlus, FileText, NotebookPen } from "lucide-react";
-import type { ReactNode } from "react";
+import * as Popover from "@radix-ui/react-popover";
+import { CalendarPlus, NotebookPen, SlidersHorizontal } from "lucide-react";
+import { SortList } from "@/components/ui/sort-list";
+import { dateOfDay } from "@/features/calendar/items";
 import {
-  CalendarItemButton,
-  KIND_ICONS,
-} from "@/features/calendar/calendar-item";
+  TODAY_SECTIONS,
+  type TodayContext,
+} from "@/features/calendar/today-sections";
 import {
-  type CalendarItem,
-  dateOfDay,
-  itemsByDay,
-  KIND_LABELS,
-} from "@/features/calendar/items";
-import { dayLabel } from "@/features/note-todos/todo-groups";
-import { dayOf, isWholeDay, moveDay } from "../../../shared/calendar";
+  normalizeTodayLayout,
+  reorderSections,
+  sectionOrder,
+  showSection,
+  type TodayLayout,
+} from "../../../shared/today-sections";
 
-const RECENT = 6;
-const AHEAD = 7;
+const KNOWN = TODAY_SECTIONS.map(({ id }) => id);
+const FIRST = normalizeTodayLayout(undefined);
 
-export interface RecentNote {
-  path: string;
-  title: string;
-}
-
-/** The day at a glance: what happens, what is due and what was open last. */
+/** The day at a glance, with the sections that the user wants to see. */
 export function TodayPage({
-  today,
-  items,
-  recent,
-  onOpen,
-  onMove,
-  onFinish,
+  layout = FIRST,
+  onLayout,
   onAdd,
   onDailyNote,
-  onOpenNote,
-}: {
-  today: string;
-  items: readonly CalendarItem[];
-  recent: readonly RecentNote[];
-  onOpen: (item: CalendarItem) => void;
-  onMove: (item: CalendarItem, target: string) => void;
-  onFinish: (item: CalendarItem) => void;
+  ...context
+}: TodayContext & {
+  layout?: TodayLayout;
+  /** Without it, the sections can’t be arranged. */
+  onLayout?: (layout: TodayLayout) => void;
   onAdd: () => void;
   onDailyNote: () => void;
-  onOpenNote: (path: string) => void;
 }) {
-  const days = Array.from({ length: AHEAD + 1 }, (_, at) => moveDay(today, at));
-  const perDay = itemsByDay(items, days);
-  const planned = (day: string) =>
-    (perDay.get(day) ?? []).filter(
-      ({ kind }) => kind === "event" || kind === "block",
-    );
-  const isWork = ({ kind }: CalendarItem) =>
-    kind === "issue" || kind === "todo";
-  const open = items.filter((item) => isWork(item) && !item.done);
-  const overdue = open.filter((item) => dayOf(item.start) < today);
-  const due = open.filter((item) => dayOf(item.start) === today);
-  const ahead = days
-    .slice(1)
-    .map((day) => ({
-      day,
-      items: (perDay.get(day) ?? []).filter(
-        (item) => item.kind !== "journal" && !item.done,
-      ),
-    }))
-    .filter(({ items: own }) => own.length);
-  const work = (list: CalendarItem[]) => (
-    <ul className="copper-today-work">
-      {list.map((item) => {
-        const Icon = KIND_ICONS[item.kind];
-        return (
-          <li key={item.key}>
-            <input
-              type="checkbox"
-              aria-label={`Finish ${item.title}`}
-              checked={false}
-              onChange={() => onFinish(item)}
-            />
-            <button type="button" onClick={() => onOpen(item)}>
-              <span>{item.title}</span>
-              <small>
-                <Icon size={11} aria-hidden />
-                {item.kind === "issue"
-                  ? item.issue.id
-                  : item.kind === "todo"
-                    ? item.todo.title
-                    : KIND_LABELS[item.kind]}
-                {dayOf(item.start) < today
-                  ? ` · ${dayLabel(dayOf(item.start), today)}`
-                  : ""}
-              </small>
-            </button>
-          </li>
-        );
-      })}
-    </ul>
+  const sections = sectionOrder(layout, KNOWN).flatMap(
+    (id) => TODAY_SECTIONS.find((section) => section.id === id) ?? [],
   );
-  const own = planned(today);
+  const shown = sections.filter(({ id }) => !layout.hidden.includes(id));
   return (
     <article className="copper-today">
       <header>
         <h1>
-          {dateOfDay(today).toLocaleDateString(undefined, {
+          {dateOfDay(context.today).toLocaleDateString(undefined, {
             weekday: "long",
             month: "long",
             day: "numeric",
@@ -111,82 +51,58 @@ export function TodayPage({
         <button type="button" onClick={onAdd}>
           <CalendarPlus size={14} aria-hidden /> New event
         </button>
+        {onLayout ? (
+          <Popover.Root>
+            <Popover.Trigger asChild>
+              <button type="button">
+                <SlidersHorizontal size={14} aria-hidden /> Customize
+              </button>
+            </Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Content
+                className="copper-task-popover copper-today-customize"
+                align="end"
+                sideOffset={5}
+                collisionPadding={8}
+                aria-label="Show on Today"
+              >
+                <strong>Show on Today</strong>
+                <SortList
+                  label="Sections of Today"
+                  items={sections.map(({ id, title }) => ({ id, name: title }))}
+                  onOrder={(ids) =>
+                    onLayout(reorderSections(layout, KNOWN, ids))
+                  }
+                >
+                  {({ id, name }) => (
+                    <label>
+                      <span>{name}</span>
+                      <input
+                        type="checkbox"
+                        checked={!layout.hidden.includes(id)}
+                        onChange={(event) =>
+                          onLayout(
+                            showSection(layout, id, event.target.checked),
+                          )
+                        }
+                      />
+                    </label>
+                  )}
+                </SortList>
+              </Popover.Content>
+            </Popover.Portal>
+          </Popover.Root>
+        ) : null}
       </header>
-      <div className="copper-today-columns">
-        <Section title="Schedule">
-          {own.length ? (
-            <div className="copper-today-schedule">
-              {own.map((item) => (
-                <CalendarItemButton
-                  key={item.key}
-                  item={item}
-                  day={today}
-                  onOpen={onOpen}
-                  onMove={onMove}
-                  showEnd={!isWholeDay(item.start)}
-                />
-              ))}
-            </div>
-          ) : (
-            <p>No events or time blocks today.</p>
-          )}
-        </Section>
-        <Section title="Due">
-          {overdue.length ? (
-            <>
-              <h3 data-overdue="true">Overdue</h3>
-              {work(overdue)}
-              {due.length ? <h3>Today</h3> : null}
-            </>
-          ) : null}
-          {due.length ? work(due) : null}
-          {overdue.length || due.length ? null : (
-            <p>Nothing is due. Issues and to-dos with a date show up here.</p>
-          )}
-        </Section>
-        <Section title="Next 7 days">
-          {ahead.length ? (
-            ahead.map(({ day, items: list }) => (
-              <div key={day} className="copper-today-schedule">
-                <h3>{dayLabel(day, today)}</h3>
-                {list.map((item) => (
-                  <CalendarItemButton
-                    key={item.key}
-                    item={item}
-                    day={day}
-                    onOpen={onOpen}
-                    onMove={onMove}
-                  />
-                ))}
-              </div>
-            ))
-          ) : (
-            <p>Nothing planned.</p>
-          )}
-        </Section>
-        <Section title="Recent notes">
-          <ul className="copper-today-notes">
-            {recent.slice(0, RECENT).map(({ path, title }) => (
-              <li key={path}>
-                <button type="button" onClick={() => onOpenNote(path)}>
-                  <FileText size={13} aria-hidden />
-                  <span>{title}</span>
-                  <small>{path.split("/").slice(0, -1).join("/")}</small>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      </div>
+      {shown.length ? (
+        <div className="copper-today-columns">
+          {shown.map(({ id, View }) => (
+            <View key={id} {...context} />
+          ))}
+        </div>
+      ) : (
+        <p>Choose what to show here with Customize.</p>
+      )}
     </article>
-  );
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section aria-label={title}>
-      <h2>{title}</h2>
-      {children}
-    </section>
   );
 }

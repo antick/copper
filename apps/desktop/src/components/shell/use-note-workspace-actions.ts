@@ -15,6 +15,7 @@ import {
   emptyDrawing,
   uniqueDrawingPath,
 } from "@/features/boards/drawing-files";
+import { dailyNoteStart, dailyPathOf } from "@/features/daily-week/daily-note";
 import { moveDelimiters } from "@/features/data-files/csv-delimiter";
 import { moveFolds } from "@/features/editor/extensions/lasting-folds";
 import { NOTE_MOVED_EVENT, type NoteMoved } from "@/features/editor/note-moved";
@@ -49,7 +50,6 @@ import type {
   SessionAction,
   SessionState,
 } from "@/features/tabs/session-reducer";
-import { formatTemplateDate } from "@/features/templates/template";
 import {
   fillAsking,
   TemplateCanceled,
@@ -65,11 +65,7 @@ import {
 } from "@/lib/copper/index-saved";
 import type { SearchHit } from "@/lib/copper/search";
 import { fileName, fileStem } from "@/lib/paths";
-import {
-  dailyNotePath,
-  dayOfNote,
-  neighborDay,
-} from "../../../shared/daily-note";
+import { dayOfNote, neighborDay } from "../../../shared/daily-note";
 import { outlineDiagram } from "../../../shared/diagram";
 import { NOTE_MOVED_CHANNEL } from "../../../shared/note-window";
 import type { WebClipResult } from "../../../shared/web-clip";
@@ -469,13 +465,7 @@ export function useNoteWorkspaceActions({
   /** Opens the note of a day, and makes today's note when it is missing. */
   async function openDailyNote(step: -1 | 0 | 1) {
     if (!vaultId) return;
-    const pathOf = (day: Date) =>
-      dailyNotePath(
-        settings.dailyFolder,
-        settings.dailyName,
-        day,
-        formatTemplateDate,
-      );
+    const pathOf = (day: Date) => dailyPathOf(settings, day);
     const files = new Set([
       ...collectSupportedFilePaths(
         queryClient.getQueryData<FileTreeNode>(vaultKeys.tree(vaultId)),
@@ -507,21 +497,10 @@ export function useNoteWorkspaceActions({
       return;
     }
     try {
-      const template = settings.dailyTemplate
-        ? await copper.files.read(vaultId, settings.dailyTemplate).then(
-            ([text]) => text,
-            () => {
-              showNotice({
-                text: `The template “${settings.dailyTemplate}” can’t be read, so the note starts empty.`,
-              });
-              return "";
-            },
-          )
-        : "";
       await copper.files.createFile(
         vaultId,
         path,
-        await fillAsking(template, fileStem(path)),
+        await dailyNoteStart(vaultId, settings, path, day),
       );
       await indexSavedFile(vaultId, path);
       await refreshVaultData();

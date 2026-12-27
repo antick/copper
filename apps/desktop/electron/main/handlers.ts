@@ -107,6 +107,7 @@ import {
 } from "../native/recordings";
 import { previewRename, renameWithLinks, undoRename } from "../native/rename";
 import { renameProperty } from "../native/rename-property";
+import { followReview, habitsFile, reviewFile } from "../native/review";
 import { notePathByTitle, notesInFolder, searchNotes } from "../native/search";
 import {
   type CopperSettings,
@@ -397,6 +398,7 @@ export async function handleCommand(
       }
       followVersions(str("vaultId"), str("from"), renamed.path);
       followOpenNote(str("vaultId"), str("from"), renamed.path);
+      followReview(paths[0], str("from"), renamed.path);
       return renamed;
     }
     case "archive_file":
@@ -405,12 +407,14 @@ export async function handleCommand(
       const moved = move(vaultRoot(str("vaultId")), str("path"));
       followVersions(str("vaultId"), str("path"), moved);
       followOpenNote(str("vaultId"), str("path"), moved);
+      followReview(vaultRoot(str("vaultId")), str("path"), moved);
       return moved;
     }
     case "trash_path": {
       const root = vaultRoot(str("vaultId"));
       await trashPath(root, str("path"), moveToTrash(root));
       refreshRecentNotes();
+      followReview(root, str("path"));
       return null;
     }
     case "duplicate_file":
@@ -844,6 +848,22 @@ export async function handleCommand(
     case "save_sketch_library":
       saveSketchLibrary(appState.configDir, args.items as unknown[]);
       return null;
+    case "load_review":
+      return reviewFile.read(vaultRoot(str("vaultId")));
+    case "save_review":
+      return reviewFile.write(
+        vaultRoot(str("vaultId")),
+        str("raw"),
+        str("revision"),
+      );
+    case "load_habits":
+      return habitsFile.read(vaultRoot(str("vaultId")));
+    case "save_habits":
+      return habitsFile.write(
+        vaultRoot(str("vaultId")),
+        str("raw"),
+        str("revision"),
+      );
     case "load_focus":
       return readFocus(vaultRoot(str("vaultId")));
     case "save_focus":

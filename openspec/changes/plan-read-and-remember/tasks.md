@@ -21,10 +21,10 @@
 - [ ] 18 Read aloud
 
 ## C. Remember
-- [ ] 19 Note review
-- [ ] 20 Habits
-- [ ] 21 Week page for daily notes
-- [ ] 22 Arrange Today
+- [x] 19 Note review
+- [x] 20 Habits
+- [x] 21 Week page for daily notes
+- [x] 22 Arrange Today
 
 ## D. Notes and files
 - [ ] 23 Lock a note or folder

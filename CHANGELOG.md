@@ -11,6 +11,10 @@
 - **Project review** reminds you to look at each project as often as you choose, and tells you when it has no next step.
 - An issue shows who changed it and when.
 - Type a project, a planned day, an estimate and a repeat at the end of a new issue's title, such as `Order paper ::Garden plan ~45m every 2 weeks`. Quick capture reads them too.
+- **Review notes** so that you remember them. A note comes back after a longer time with each good answer. This works without AI, and AI can ask you a question about each note if you turn it on.
+- **Habits** on Today, with a streak and the last seven days. They can be for every day, some weekdays, a number of times in a week or every few days.
+- Read and write the daily notes of a week on one page.
+- Hide and reorder the sections of **Today**. It now also shows planned issues, notes and projects to review, and what waits on you.
 - Read a PDF line by line with a **reading ruler**. It dims what comes next, follows columns and moves with the arrow keys.
 - Show PDF pages in **dark colors**. Photos keep their colors, and files, saved pictures and exports stay the same.
 - Keep two places of a PDF open beside each other, each with its own page, zoom and search.

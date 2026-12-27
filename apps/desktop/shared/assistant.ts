@@ -224,6 +224,7 @@ export type AssistantTask =
   | "ask"
   | "ideas"
   | "draft"
+  | "question"
   | "link"
   | "recap";
 

@@ -11,7 +11,7 @@ The user SHALL be able to hide and reorder the sections of Today with the pointe
 
 ### Requirement: Work that needs the user on Today
 
-Today SHALL show issues planned for today, habits, notes to review, projects to review and what waits on the user, each only when it has something to show.
+Today SHALL show issues planned for today or before, notes to review, projects to review and what waits on the user, each only when it has something to show. An issue that is due SHALL show under Due only. Habits SHALL always have a section, because habits are added there.
 
 #### Scenario: Nothing to review
 

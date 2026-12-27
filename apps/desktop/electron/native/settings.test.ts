@@ -334,6 +334,18 @@ describe("settings", () => {
   });
 });
 
+it("round trips the sections of Today and keeps ones it does not know", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "copper-today-"));
+  temps.push(dir);
+  const todaySections = { order: ["due", "later"], hidden: ["recent"] };
+  saveSession(dir, "first", { todaySections });
+  expect(loadSession(dir, "first").todaySections).toEqual(todaySections);
+  expect(loadSession(dir, "second").todaySections).toEqual({
+    order: [],
+    hidden: [],
+  });
+});
+
 it("round trips Notes tab groups per Vault", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "copper-tab-groups-"));
   temps.push(dir);

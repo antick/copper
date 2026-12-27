@@ -59,6 +59,7 @@ const ANSWERS: Record<AssistantRequest["task"], string> = {
     "### Questions\n- Who reads this first? [1]\n\n### Gaps\n- The cost is missing. [1]\n\n### Next steps\n- Ask Sam for the dates.",
   draft:
     "Dear Sam,\n\nthe release moves to Friday. The notes are ready [to check].",
+  question: "How would you use this idea in your next plan?",
   rewrite: "Morning: Alfama. Afternoon: free time. Evening: the river.",
   organize:
     '{"tags":["planning","copper"],"folder":"Projects","steps":["Write the release notes"]}',

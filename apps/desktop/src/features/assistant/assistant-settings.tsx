@@ -106,7 +106,7 @@ export function AssistantSettings() {
       <SettingsSection title="Provider">
         <SettingsRow
           label="Use AI from"
-          description="Copper sends text only when you ask for something or a recap you set up is due."
+          description="Copper sends text only when you ask for something, or for recaps and review questions that you turned on."
           control={
             <SettingsSelect
               aria-label="Assistant provider"
@@ -154,6 +154,15 @@ export function AssistantSettings() {
             setting="previewRequests"
             label="Show each request first"
             description="You see the exact text and send it yourself. Recaps that run on a schedule are not shown."
+          />
+        </SettingsSection>
+      ) : null}
+      {provider ? (
+        <SettingsSection title="Note review">
+          <PreferenceSwitch
+            setting="reviewQuestions"
+            label="Ask a question about each note"
+            description="Copper sends the text of a note that is due, and shows a question before you read it again. Notes kept from AI are left out."
           />
         </SettingsSection>
       ) : null}

@@ -15,6 +15,8 @@ export interface Preferences {
   vimKeys: boolean;
   /** Shows formatting controls over selected text. */
   selectionBar: boolean;
+  /** Asks AI for a question about each note in review. */
+  reviewQuestions: boolean;
   /** Shows each AI request before it goes out. */
   previewRequests: boolean;
   /** What other AI apps may do: `off`, `read` or `write`. */
@@ -68,6 +70,7 @@ export const defaultPreferences: Preferences = {
   shortcuts: "",
   vimKeys: false,
   selectionBar: true,
+  reviewQuestions: false,
   previewRequests: false,
   mcpAccess: "off",
   floatingShortcut: "",

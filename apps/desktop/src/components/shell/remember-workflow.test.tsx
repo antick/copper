@@ -1,0 +1,87 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { act } from "react";
+import { beforeEach, expect, it } from "vitest";
+import { runCommand } from "@/app/commands/registry";
+import {
+  getAppShellMocks,
+  renderShell,
+  resetAppShellMocks,
+} from "@/components/shell/app-shell-test-harness";
+import { moveDay } from "../../../shared/calendar";
+import { localDay } from "../../../shared/local-day";
+
+const mocks = getAppShellMocks();
+beforeEach(resetAppShellMocks);
+
+it("shows To review once a note is in review, and counts what is due", async () => {
+  const user = userEvent.setup();
+  renderShell();
+  const sidebar = await screen.findByRole("complementary", {
+    name: "Vault navigation",
+  });
+  const entry = () =>
+    within(sidebar).queryByRole("button", { name: /To review/ });
+  await user.click(await screen.findByText("Copper MVP"));
+  expect(entry()).toBeNull();
+  await user.click(screen.getByRole("button", { name: "More file actions" }));
+  await user.click(screen.getByRole("menuitem", { name: "Add to review" }));
+  await waitFor(() => expect(entry()).toHaveTextContent("To review0"));
+  expect(mocks.review.notes).toEqual([
+    { path: "Inbox/copper.md", due: moveDay(localDay(), 1), days: 0 },
+  ]);
+
+  // The command takes the same note out, and the entry goes with the last one.
+  await act(async () => runCommand("toggle-review"));
+  await waitFor(() => expect(entry()).toBeNull());
+  expect(mocks.review.notes).toEqual([]);
+});
+
+it("opens the review and the week of daily notes with commands", async () => {
+  mocks.review = {
+    version: 1,
+    notes: [{ path: "Inbox/copper.md", due: "2020-01-01", days: 3 }],
+  };
+  renderShell();
+  await screen.findByText("Copper MVP");
+  act(() => runCommand("open-review"));
+  expect(
+    await screen.findByRole("heading", { name: "Copper MVP" }),
+  ).toBeVisible();
+  act(() => runCommand("daily-week"));
+  expect(
+    await screen.findByRole("button", { name: "Next week" }),
+  ).toBeVisible();
+  expect(mocks.createFile).not.toHaveBeenCalled();
+});
+
+it("keeps the sections of Today in the session of the Vault", async () => {
+  const user = userEvent.setup();
+  mocks.loadSession.mockResolvedValueOnce({
+    tabs: [],
+    activePath: null,
+    favorites: [],
+    todaySections: { order: ["recent", "later"], hidden: ["due"] },
+  });
+  renderShell();
+  await waitFor(() => expect(mocks.saveSession).toHaveBeenCalled());
+  await user.click(screen.getByRole("button", { name: "Calendar" }));
+  expect(
+    (await screen.findAllByRole("heading", { level: 2 })).map(
+      (item) => item.textContent,
+    ),
+  ).toEqual(["Today", "Schedule", "Habits", "Next 7 days", "Recent notes"]);
+  await user.click(screen.getByRole("button", { name: "Customize" }));
+  await user.click(screen.getByRole("checkbox", { name: "Habits" }));
+  await waitFor(() =>
+    expect(mocks.saveSession).toHaveBeenLastCalledWith(
+      "demo",
+      expect.objectContaining({
+        todaySections: {
+          order: ["recent", "later"],
+          hidden: ["due", "habits"],
+        },
+      }),
+    ),
+  );
+});

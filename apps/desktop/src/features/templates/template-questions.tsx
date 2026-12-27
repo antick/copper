@@ -24,15 +24,16 @@ export class TemplateCanceled extends Error {
 export async function fillAsking(
   template: string,
   title: string,
+  now = new Date(),
 ): Promise<string> {
   const questions = templateQuestions(template);
-  if (!questions.length || !ask) return fillTemplate(template, { title });
+  if (!questions.length || !ask) return fillTemplate(template, { title, now });
   const show = ask;
   const answers = await new Promise<Answers | null>((answer) =>
     show({ questions, answer }),
   );
   if (!answers) throw new TemplateCanceled("The template was not used.");
-  return fillTemplate(template, { title, answers });
+  return fillTemplate(template, { title, now, answers });
 }
 
 /** Asks the questions of templates. The app shows it once. */

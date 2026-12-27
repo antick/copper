@@ -165,6 +165,7 @@ const session = object({
   ),
   folderStyles: optional(record),
   journalCalendar: optional(boolean),
+  todaySections: optional(object({ order: strings, hidden: strings })),
   layouts: optional(
     list(
       object({
@@ -193,6 +194,7 @@ const assistantRequest: Record<string, Rule> = {
       "ask",
       "ideas",
       "draft",
+      "question",
     ].includes(value as string),
   template: optional(text),
   instruction: optional(text),
@@ -413,6 +415,10 @@ const commands: Record<string, Record<string, Rule>> = {
   },
   load_focus: vault,
   save_focus: { ...vault, raw: text, revision: sha256 },
+  load_review: vault,
+  save_review: { ...vault, raw: text, revision: sha256 },
+  load_habits: vault,
+  save_habits: { ...vault, raw: text, revision: sha256 },
   save_session: { ...vault, session },
   list_issues: { ...vault, includeArchived: optional(boolean) },
   get_issue: entity,

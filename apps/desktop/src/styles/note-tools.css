@@ -610,6 +610,10 @@ button.copper-source-reference {
   .copper-passage,
   .copper-passage-note,
   .copper-note-check li,
+  .copper-review-card h3,
+  .copper-review-question,
+  .copper-review-list li button span,
+  .copper-week-days > section,
   .copper-combined > nav li span,
   .copper-combined-page h2
 ) {
@@ -621,6 +625,10 @@ button.copper-source-reference {
     .copper-passage,
     .copper-passage-note,
     .copper-note-check li,
+    .copper-review-card h3,
+    .copper-review-question,
+    .copper-review-list li button span,
+    .copper-week-days > section,
     .copper-combined > nav li span,
     .copper-combined-page h2
   ):hover {

@@ -52,6 +52,9 @@ export type CommandId =
   | "open-todos"
   | "open-waiting"
   | "review-projects"
+  | "open-review"
+  | "toggle-review"
+  | "daily-week"
   | "open-link-map"
   | "note-map"
   | "open-properties"
@@ -271,6 +274,21 @@ export const commandDefinitions: CommandDefinition[] = [
   {
     id: "review-projects",
     label: "Review projects",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "open-review",
+    label: "Open notes to review",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "toggle-review",
+    label: "Add this note to review or take it out",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "daily-week",
+    label: "Open week of daily notes",
     shortcut: { mac: "", default: "" },
   },
   {

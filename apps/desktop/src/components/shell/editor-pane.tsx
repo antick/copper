@@ -53,6 +53,7 @@ import { placeItems } from "@/features/file-tree/file-place-items";
 import type { SupportedFileKind } from "@/features/file-tree/types";
 import { FocusLink } from "@/features/focus/links";
 import { showNoteHistory } from "@/features/git/note-history-dialog";
+import { ReviewItem } from "@/features/review/review-item";
 import { EditorTypographyControls } from "@/features/settings/editor-typography-controls";
 import { SettingsDialog } from "@/features/settings/settings-dialog";
 import { tabFolders } from "@/features/tabs/tab-folders";
@@ -535,6 +536,12 @@ export function EditorPane({
                       </DropdownMenu.Item>
                       {vaultId && path && !archived ? (
                         <DropCapItem vaultId={vaultId} path={path} />
+                      ) : null}
+                      {vaultId &&
+                      path &&
+                      !archived &&
+                      !isTaskSourcePath(path) ? (
+                        <ReviewItem vaultId={vaultId} path={path} />
                       ) : null}
                       {path ? (
                         <DropdownMenu.Item

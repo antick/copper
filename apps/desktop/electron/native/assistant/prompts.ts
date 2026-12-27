@@ -109,6 +109,11 @@ Keep the language and Markdown style of the text. Leave pictures, embeds such as
         prompt: `${content}\n\nAnswer this question of the user from the sources: ${question.slice(0, MAX_INSTRUCTION)}`,
       };
     }
+    case "question":
+      return {
+        system: RULES,
+        prompt: `${content}\n\nThe user wants to see how well they remember this note, before they read it again. Write one short question that makes them recall or use its main idea. Don't give the answer away. Answer with the question only, in one sentence of plain text.`,
+      };
     case "ideas":
       return {
         system: cited,

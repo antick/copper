@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { type Dispatch, type SetStateAction, useEffect } from "react";
 import {
   commandFromKeyboard,
@@ -15,14 +16,17 @@ import {
   openAssistant,
   selectedText,
 } from "@/features/assistant/assistant-store";
+import { WEEK_NAV } from "@/features/daily-week/week-nav";
 import { REWRITE_SELECTION_EVENT } from "@/features/editor/copper-editor";
 import { togglePrivateMode } from "@/features/editor/private-mode";
 import { toggleQuietMode } from "@/features/editor/quiet-mode";
 import { requestRecording } from "@/features/editor/recording";
 import { requestNoteExport } from "@/features/export/use-note-export";
+import { isMarkdownPath } from "@/features/file-tree/file-names";
 import { showNoteHistory } from "@/features/git/note-history-dialog";
 import { toggleNoteMap } from "@/features/link-map/note-map";
 import { TODOS_NAV } from "@/features/note-todos/queries";
+import { REVIEW_NAV, toggleReview } from "@/features/review/queries";
 import { switchToLastTab } from "@/features/tabs/recent-tabs";
 import {
   cycleTab,
@@ -40,6 +44,7 @@ import { requestApp } from "@/lib/app-requests";
 import { copper } from "@/lib/copper";
 import type { WorkspaceMode } from "@/lib/copper/settings";
 import { messageOf } from "@/lib/message-of";
+import { isTaskSourcePath } from "../../../shared/task-paths";
 
 function dispatchTaskEvent(name: string) {
   window.dispatchEvent(new Event(name));
@@ -103,6 +108,7 @@ export function useAppShellCommands({
   /** Opens the note of today, or the one before or after the open one. */
   onDailyNote: (step: -1 | 0 | 1) => void;
 }) {
+  const queryClient = useQueryClient();
   useEffect(() => {
     const openTasks = (event: string) => {
       setSettingsOpen(false);
@@ -241,6 +247,18 @@ export function useAppShellCommands({
       ).map(([id, destination]) =>
         registerCommand(id, () => openTasksPage(destination)),
       ),
+      registerCommand("open-review", () => onOpenPage(REVIEW_NAV)),
+      registerCommand("toggle-review", () => {
+        if (
+          vaultId &&
+          workspaceMode === "notes" &&
+          session.activePath &&
+          isMarkdownPath(session.activePath) &&
+          !isTaskSourcePath(session.activePath)
+        )
+          void toggleReview(queryClient, vaultId, session.activePath);
+      }),
+      registerCommand("daily-week", () => onOpenPage(WEEK_NAV)),
       registerCommand("open-link-map", () => onOpenPage(MAP_NAV)),
       registerCommand("open-properties", () => onOpenPage(PROPERTIES_NAV)),
       registerCommand("note-map", toggleNoteMap),

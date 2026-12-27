@@ -31,7 +31,8 @@ import {
   weekOf,
 } from "@/features/calendar/items";
 import { MonthView } from "@/features/calendar/month-view";
-import { type RecentNote, TodayPage } from "@/features/calendar/today-page";
+import { TodayPage } from "@/features/calendar/today-page";
+import type { RecentNote } from "@/features/calendar/today-sections";
 import { useCalendar } from "@/features/calendar/use-calendar";
 import { WeekView } from "@/features/calendar/week-view";
 import { requestNoteLine } from "@/features/editor/note-heading-requests";
@@ -50,6 +51,7 @@ import {
 } from "../../../shared/calendar";
 import { localDay } from "../../../shared/local-day";
 import { calendarFolderOf } from "../../../shared/preferences";
+import type { TodayLayout } from "../../../shared/today-sections";
 import "./calendar.css";
 
 const VIEWS = ["Today", "Week", "Month"] as const;
@@ -79,6 +81,9 @@ export function CalendarWorkspace({
   onOpenLink,
   onOpenIssue,
   onDailyNote,
+  onReview,
+  todayLayout,
+  onTodayLayout,
 }: {
   vaultId: string;
   collapsed: boolean;
@@ -89,6 +94,10 @@ export function CalendarWorkspace({
   onOpenLink: (target: string) => boolean;
   onOpenIssue: (id: string) => void;
   onDailyNote: () => void;
+  onReview?: () => void;
+  /** Which sections Today shows. */
+  todayLayout?: TodayLayout;
+  onTodayLayout?: (layout: TodayLayout) => void;
 }) {
   const today = localDay(useLocalDay());
   const settings = useSettings();
@@ -348,6 +357,11 @@ export function CalendarWorkspace({
         {view === "Today" ? (
           <div className="copper-scroll focus-scroll">
             <TodayPage
+              vaultId={vaultId}
+              layout={todayLayout}
+              onLayout={onTodayLayout}
+              onReview={onReview}
+              onOpenIssue={onOpenIssue}
               today={today}
               items={calendar.items}
               recent={recent}

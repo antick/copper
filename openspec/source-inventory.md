@@ -328,6 +328,11 @@ plans distinguishable from implementation evidence.
 - [Calendar and reminder tests](../apps/desktop/electron/native/calendar.test.ts)
 - [Reminders](../apps/desktop/shared/reminders.ts)
 - [Calendar workspace](../apps/desktop/src/features/calendar/calendar-workspace.tsx)
+- [Today sections](../apps/desktop/src/features/calendar/today-sections.tsx) and [tests](../apps/desktop/src/features/calendar/today-sections.test.tsx)
+- [Habit rules](../apps/desktop/shared/habits.ts), [section on Today](../apps/desktop/src/features/habits/habits-section.tsx) and [file tests](../apps/desktop/electron/native/habits.test.ts)
+- [Review schedule](../apps/desktop/shared/note-review.ts), [review page](../apps/desktop/src/features/review/review-pane.tsx) and [file tests](../apps/desktop/electron/native/review.test.ts)
+- [Week of daily notes](../apps/desktop/src/features/daily-week)
+- [Review, habits and week tests](../apps/desktop/src/components/shell/remember-workflow.test.tsx)
 - [Calendar tests](../apps/desktop/src/features/calendar/calendar.test.tsx)
 
 ## Combined notes

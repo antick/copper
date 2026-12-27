@@ -25,6 +25,8 @@ import { WorkspaceTopBar } from "@/components/shell/workspace-top-bar";
 import { PaneResizer } from "@/components/ui/pane-resizer";
 import { BoardPane } from "@/features/boards/board-pane";
 import { CombinedPane } from "@/features/combined/combined-pane";
+import { WEEK_NAV } from "@/features/daily-week/week-nav";
+import { WeekPane } from "@/features/daily-week/week-pane";
 import {
   DataFilePane,
   hasDataView,
@@ -61,6 +63,8 @@ import {
   NoteViewSwitch,
 } from "@/features/note-views/note-view-pane";
 import { PropertiesPage } from "@/features/properties/properties-page";
+import { REVIEW_NAV } from "@/features/review/queries";
+import { ReviewPane } from "@/features/review/review-pane";
 import { SearchPage } from "@/features/search/search-page";
 import type { SavedSearchesModel } from "@/features/search/use-saved-searches";
 import { SketchPane } from "@/features/sketch/sketch-pane";
@@ -556,6 +560,17 @@ export function NotesWorkspace({
               vaultId={vaultId}
               onOpen={(path) => actions.openPinned(path)}
               onOpenIssue={onOpenIssue}
+            />
+          ) : page === REVIEW_NAV ? (
+            <ReviewPane
+              vaultId={vaultId}
+              onOpen={onOpenLink ?? actions.openPinned}
+            />
+          ) : page === WEEK_NAV ? (
+            <WeekPane
+              vaultId={vaultId}
+              livePreview={livePreviewEnabled}
+              onOpen={onOpenLink ?? actions.openPinned}
             />
           ) : page === MAP_NAV ? (
             <LinkMapPane

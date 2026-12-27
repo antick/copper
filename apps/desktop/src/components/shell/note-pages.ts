@@ -1,4 +1,6 @@
+import { WEEK_NAV } from "@/features/daily-week/week-nav";
 import { TODOS_NAV } from "@/features/note-todos/queries";
+import { REVIEW_NAV } from "@/features/review/queries";
 
 export const MAP_NAV = "link-map";
 export const PROPERTIES_NAV = "properties";
@@ -7,6 +9,8 @@ export const SEARCH_NAV = "search-page";
 /** Pages that take the place of the note list and the editor. */
 export const NOTE_PAGES = {
   [TODOS_NAV]: "To-dos",
+  [REVIEW_NAV]: "To review",
+  [WEEK_NAV]: "Daily notes",
   [MAP_NAV]: "Map",
   [PROPERTIES_NAV]: "Properties",
   [SEARCH_NAV]: "Search results",

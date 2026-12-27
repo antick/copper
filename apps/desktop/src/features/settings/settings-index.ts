@@ -143,6 +143,11 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   },
   {
     page: "/settings/assistant",
+    label: "Ask a question about each note",
+    words: "review remember ai",
+  },
+  {
+    page: "/settings/assistant",
     label: "Let other apps use your notes and issues",
     words: "mcp server agents",
   },

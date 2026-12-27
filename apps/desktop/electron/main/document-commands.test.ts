@@ -234,3 +234,60 @@ it("keeps a renamed tag from AI", async () => {
   ).rejects.toThrow("A tag has");
   expect(readVaultAssistant(root)).toEqual(rules);
 });
+
+it("keeps the schedule of a note through a rename, its undo, Archive and a move of its folder", async () => {
+  createFile(root, "Ideas/Ask.md", "Ask well");
+  const load = async () =>
+    (await invoke("load_review", {})) as {
+      data: { notes: { path: string; days: number }[] };
+      revision: string;
+    };
+  const { revision } = await load();
+  await invoke("save_review", {
+    raw: '{"version":1,"notes":[{"path":"Ideas/Ask.md","due":"2026-12-28","days":4}]}',
+    revision,
+  });
+  const places = async () =>
+    (await load()).data.notes.map(({ path: at, days }) => [at, days]);
+  const rename = (from: string, to: string, undo?: string) =>
+    invoke("rename_path", { from, to, ...(undo ? { undo } : {}) });
+  const { review } = (await invoke("preview_rename", {
+    from: "Ideas/Ask.md",
+    to: "Ideas/Questions.md",
+  })) as { review: string };
+  const { undo } = (await invoke("rename_path", {
+    from: "Ideas/Ask.md",
+    to: "Ideas/Questions.md",
+    review,
+  })) as { undo: string };
+  expect(await places()).toEqual([["Ideas/Questions.md", 4]]);
+  await rename("Ideas/Questions.md", "Ideas/Ask.md", undo);
+  expect(await places()).toEqual([["Ideas/Ask.md", 4]]);
+  await invoke("archive_file", { path: "Ideas/Ask.md" });
+  expect(await places()).toEqual([["Archive/Ideas/Ask.md", 4]]);
+  await invoke("restore_file", { path: "Archive/Ideas/Ask.md" });
+  await rename("Ideas", "Thoughts");
+  expect(await places()).toEqual([["Thoughts/Ask.md", 4]]);
+});
+it("checks the review and the habits before they are written", async () => {
+  const { revision } = (await invoke("load_habits", {})) as {
+    revision: string;
+  };
+  const raw = '{"version":1,"habits":[]}';
+  expect(() =>
+    validateInvocation("save_habits", { vaultId, raw, revision: "old" }),
+  ).toThrow();
+  expect(() =>
+    validateInvocation("save_habits", { vaultId, raw, revision, force: true }),
+  ).toThrow();
+  await expect(
+    invoke("save_habits", { raw: '{"version":1}', revision }),
+  ).rejects.toThrow();
+  await invoke("save_habits", { raw, revision });
+  await expect(invoke("save_habits", { raw, revision })).rejects.toMatchObject({
+    code: "vault_file_changed",
+  });
+  expect(fs.readFileSync(path.join(root, ".copper/habits.json"), "utf8")).toBe(
+    raw,
+  );
+});
