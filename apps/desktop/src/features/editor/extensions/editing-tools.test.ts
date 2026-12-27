@@ -269,6 +269,12 @@ it("closes callouts that ask for it, in the editor and the reader", async () => 
   expect(details[0].textContent).toContain("hidden");
 });
 
+it("leaves the example of a callout in a code block open", async () => {
+  edit("```md\n> [!note]- Title\n> Body\n```\n\nEnd");
+  await new Promise((done) => setTimeout(done, 5));
+  expect(foldedRanges(view.state).size).toBe(0);
+});
+
 it("knows colors, footnotes and emoji", async () => {
   expect(["#fff", "#8c4a2f", "rgb(1 2 3 / 50%)"].every(isColorText)).toBe(true);
   expect(["#ggg", "#12345", "red", "rgb(1"].some(isColorText)).toBe(false);

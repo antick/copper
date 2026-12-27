@@ -33,6 +33,8 @@ export function calloutFold(
   const line = doc.lineAt(from);
   const mark = QUOTE.exec(line.text)?.[0].length;
   if (mark === undefined) return null;
+  // An example in a code block is not a callout.
+  if (lineFenceRole(fenceBlocksOf(state), line.number, doc.lines)) return null;
   if (line.number > 1 && QUOTE.test(doc.line(line.number - 1).text))
     return null;
   const { fold } = calloutHead(line.text.slice(mark).trimEnd()) ?? {};

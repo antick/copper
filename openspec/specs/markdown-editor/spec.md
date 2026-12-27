@@ -819,8 +819,13 @@ A callout with `-` after its type SHALL start closed and one with `+` SHALL star
 
 #### Scenario: Closed callout on paper
 
-- **WHEN** a note with a closed callout is exported as PDF
-- **THEN** the PDF holds all of its text
+- **WHEN** a note with a closed callout or closed long code is exported as PDF, printed or saved as a picture
+- **THEN** the result holds all of its text
+
+#### Scenario: Callout in a code block
+
+- **WHEN** a code block shows how to write a closed callout
+- **THEN** the lines of the example stay open
 
 ### Requirement: Link and picture tools
 
