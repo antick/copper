@@ -8,15 +8,40 @@ import { Decoration, EditorView } from "@codemirror/view";
 import { useSyncExternalStore } from "react";
 import { sentencesAt } from "@/features/editor/text-commands";
 
-let on = false;
+const KEY = "copper:private";
+/** Holds only for this start of Copper, and for all of its windows. */
+const sign = () => `on ${window.copperDesktop?.run ?? ""}`;
 const listeners = new Set<() => void>();
+let on = false;
 
-/** Blurs notes for people nearby, until Copper closes or it is turned off. */
-export function togglePrivateMode() {
-  on = !on;
+function show(next: boolean) {
+  on = next;
   document.documentElement.toggleAttribute("data-private", on);
   for (const listener of listeners) listener();
 }
+const read = () => {
+  try {
+    return localStorage.getItem(KEY) === sign();
+  } catch {
+    return false;
+  }
+};
+
+/** Blurs notes for people nearby, until Copper closes or it is turned off. */
+export function togglePrivateMode() {
+  show(!on);
+  try {
+    if (on) localStorage.setItem(KEY, sign());
+    else localStorage.removeItem(KEY);
+  } catch {
+    // Then only this window is private.
+  }
+}
+// A window that opens later is private from the start.
+if (read()) show(true);
+window.addEventListener("storage", ({ key }) => {
+  if (key === KEY && read() !== on) show(read());
+});
 export const usePrivateMode = () =>
   useSyncExternalStore(
     (listener) => {

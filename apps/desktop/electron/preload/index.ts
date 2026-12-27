@@ -6,6 +6,7 @@ import {
   type NoteWindowTarget,
   readNoteWindow,
 } from "../../shared/note-window";
+import { readRunArgument } from "../../shared/run-id";
 import { validateInvocation } from "../../src/lib/copper/command-contract";
 import { safeExternalUrl } from "../../src/lib/safe-url";
 import { UPDATE_EVENT_CHANNEL } from "../../src/lib/updates/config";
@@ -20,6 +21,8 @@ export type CopperDesktopApi = {
   capture: boolean;
   /** The note that this window shows, when it is not the main window. */
   note?: NoteWindowTarget;
+  /** The same in all windows until Copper quits. */
+  run: string;
   /** An export for the terminal, in a page that nobody sees. */
   exportJob?: import("../../shared/export-job").ExportJob | null;
   updatesSupported: boolean;
@@ -37,6 +40,7 @@ const allowedSubscribe = new Set([
   "workspace:open",
   "focus:action",
   "recording:finish",
+  "settings:changed",
   ASSISTANT_EVENT_CHANNEL,
   CAPTURE_SHOW_CHANNEL,
   UPDATE_EVENT_CHANNEL,
@@ -57,6 +61,7 @@ const api: CopperDesktopApi = {
   packaged: !process.env.ELECTRON_RENDERER_URL,
   capture: process.argv.includes("--copper-capture"),
   note: readNoteWindow(process.argv),
+  run: readRunArgument(process.argv),
   exportJob: readExportArgument(process.argv),
   updatesSupported:
     !process.env.ELECTRON_RENDERER_URL &&

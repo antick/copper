@@ -1,5 +1,8 @@
 import { queryClient } from "@/app/query-client";
-import { hasDocumentDrafts } from "@/features/editor/document-drafts";
+import {
+  hasDocumentDrafts,
+  hasDraftsElsewhere,
+} from "@/features/editor/document-drafts";
 import { flushDocumentSaves } from "@/features/editor/document-save-queue";
 import { fileKeys } from "@/features/editor/file-keys";
 import { invalidateBacklinks, vaultKeys } from "@/features/vault/queries";
@@ -15,6 +18,8 @@ const recentGitOps = new Map<string, number>();
 const documentKey = (vaultId: string, path: string) => `${vaultId}:${path}`;
 const RECENT_SAVE_MS = 2_000;
 const RECENT_GIT_MS = 2_000;
+/** How long to wait for text in other windows. */
+const ELSEWHERE_MS = 2_000;
 
 export function markDocumentDirty(
   vaultId: string,
@@ -63,7 +68,11 @@ export async function flushOpenDocuments(vaultId?: string): Promise<void> {
     }),
   );
   await Promise.all(pending);
-  if (hasDocumentDrafts(vaultId))
+  // Another window saves shortly after its last key press.
+  const end = Date.now() + ELSEWHERE_MS;
+  while (hasDraftsElsewhere(vaultId) && Date.now() < end)
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  if (hasDocumentDrafts(vaultId) || hasDraftsElsewhere(vaultId))
     throw new Error(
       "Unsaved note drafts remain. Reopen those notes and save or resolve their conflicts before continuing.",
     );

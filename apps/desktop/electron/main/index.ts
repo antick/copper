@@ -179,6 +179,7 @@ ipcMain.handle(
         syncCaptureShortcut();
         syncFloatingShortcut();
         syncBackground();
+        sendToNoteWindows("settings:changed", null);
       }
       return result;
     } catch (error) {

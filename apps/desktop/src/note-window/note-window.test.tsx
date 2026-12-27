@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { MARKS_SAVED } from "@/features/editor/passage-notes";
 import { passageKey } from "@/features/editor/passage-review";
 import { openSearchPage, openVaultSearch } from "@/features/search/open-search";
+import { SettingsProvider } from "@/features/settings/settings-provider";
 import { requestApp } from "@/lib/app-requests";
 import { NoteWindow } from "@/note-window/note-window";
 
@@ -44,6 +45,32 @@ it("saves its comments in the Vault", async () => {
     path: "a.md",
     marks: '{"passages":[{"id":"1"}],"cuts":[]}',
   });
+});
+
+it("follows the settings of the main window", async () => {
+  const handlers = new Map<string, () => void>();
+  window.copperDesktop = {
+    on: (channel: string, handler: () => void) => {
+      handlers.set(channel, handler);
+      return () => handlers.delete(channel);
+    },
+  } as unknown as typeof window.copperDesktop;
+  const { unmount } = render(
+    <QueryClientProvider client={new QueryClient()}>
+      <SettingsProvider>Text</SettingsProvider>
+    </QueryClientProvider>,
+  );
+  await screen.findByText("Text");
+  invoke.mockClear();
+  handlers.get("settings:changed")?.();
+  await waitFor(() =>
+    expect(invoke.mock.calls.map(([command]) => command)).toEqual([
+      "load_settings",
+    ]),
+  );
+  unmount();
+  expect(handlers.size).toBe(0);
+  window.copperDesktop = undefined;
 });
 
 it("gives what it can't do to the main window", () => {

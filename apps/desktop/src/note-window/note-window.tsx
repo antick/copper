@@ -1,10 +1,13 @@
 import { BookOpen, ExternalLink, Pin, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { commandFromKeyboard } from "@/app/commands/registry";
 import { NoticeBar, showNotice } from "@/components/shell/notice";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
 import { CopperEditor } from "@/features/editor/copper-editor";
+import { flushDocumentSaves } from "@/features/editor/document-save-queue";
 import { followMarks } from "@/features/editor/note-marks";
+import { togglePrivateMode } from "@/features/editor/private-mode";
 import { useVaultTree } from "@/features/file-tree/queries";
 import {
   useSearchPageRequests,
@@ -51,6 +54,14 @@ export function NoteWindow({ target }: { target: NoteWindowTarget }) {
     [vaultId, path],
   );
   useEffect(() => followMarks(vaultId), [vaultId]);
+  /** Text that was typed just now is saved first. */
+  const close = useCallback(
+    () =>
+      void flushDocumentSaves(vaultId)
+        .catch(() => undefined)
+        .then(() => copper.system.noteWindow("close")),
+    [vaultId],
+  );
   const openMain = useCallback(
     (note?: string) => void copper.system.noteWindow("main", note),
     [],
@@ -60,19 +71,22 @@ export function NoteWindow({ target }: { target: NoteWindowTarget }) {
   useVaultSearchRequests(search);
   useSearchPageRequests(search);
   useEffect(() => {
-    const close = (event: KeyboardEvent) => {
+    const press = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
       if (
-        !event.defaultPrevented &&
-        ((event.key === "Escape" && float) ||
-          ((event.ctrlKey || event.metaKey) && event.key === "w"))
+        (event.key === "Escape" && float) ||
+        ((event.ctrlKey || event.metaKey) && event.key === "w")
       ) {
         event.preventDefault();
-        void copper.system.noteWindow("close");
+        close();
+      } else if (commandFromKeyboard(event) === "private-mode") {
+        event.preventDefault();
+        togglePrivateMode();
       }
     };
-    window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
-  }, [float]);
+    window.addEventListener("keydown", press);
+    return () => window.removeEventListener("keydown", press);
+  }, [float, close]);
   return (
     <main className="copper-note-window" data-float={float || undefined}>
       <header>
@@ -110,7 +124,7 @@ export function NoteWindow({ target }: { target: NoteWindowTarget }) {
         <Tooltip content={float ? "Hide" : "Close"}>
           <IconButton
             label={float ? "Hide the floating note" : "Close window"}
-            onClick={() => void copper.system.noteWindow("close")}
+            onClick={close}
           >
             <X size={15} strokeWidth={1.75} />
           </IconButton>

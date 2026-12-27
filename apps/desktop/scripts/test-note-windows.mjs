@@ -97,14 +97,52 @@ try {
     "own window saves",
   );
   await page.locator(".cm-content", { hasText: "Peas in June" }).waitFor();
-  // What belongs to a passage reaches the main window and the Vault too.
-  await own.keyboard.press("ControlOrMeta+Shift+ArrowLeft");
-  await own.keyboard.press("ControlOrMeta+Alt+v");
-  await page.locator(".cm-copper-phrase", { hasText: "June" }).waitFor();
-  const marks = ".copper/marks/Plan.md.json";
+  // Going on after a save is no conflict for the main window.
+  for (const word of [" and", " some", " plums", " too"]) {
+    await own.keyboard.type(word);
+    await new Promise((resolve) => setTimeout(resolve, 430));
+    await own.keyboard.type(".", { delay: 60 });
+    await own.keyboard.type("..", { delay: 60 });
+  }
+  await until(
+    () => read("Plan.md").includes("too..."),
+    "own window saves all of it",
+  );
+  await page.locator(".cm-content", { hasText: "too..." }).waitFor();
+  assert.equal(await page.locator(".copper-conflict-banner").count(), 0);
+
+  // Private mode and settings hold for both windows.
+  const isPrivate = (window) =>
+    window.evaluate(() => "private" in document.documentElement.dataset);
+  await own.keyboard.press("ControlOrMeta+Alt+p");
+  await until(() => isPrivate(page), "the main window is private too");
+  await page.keyboard.press("ControlOrMeta+Alt+p");
+  await until(async () => !(await isPrivate(own)), "both can be read again");
+  await page.evaluate(async () => {
+    const { invoke } = window.copperDesktop;
+    const settings = await invoke("load_settings");
+    await invoke("save_settings", { settings: { ...settings, fontSize: 21 } });
+  });
   await until(
     () =>
-      fs.existsSync(path.join(vault, marks)) && read(marks).includes("June"),
+      own.evaluate(
+        () =>
+          document.documentElement.style.getPropertyValue(
+            "--editor-font-size",
+          ) === "21px",
+      ),
+    "the note window has the new text size",
+  );
+
+  // What belongs to a passage reaches the main window and the Vault too.
+  await own.keyboard.press("ControlOrMeta+End");
+  await own.keyboard.press("ControlOrMeta+Shift+ArrowLeft");
+  await own.keyboard.press("ControlOrMeta+Shift+ArrowLeft");
+  await own.keyboard.press("ControlOrMeta+Alt+v");
+  await page.locator(".cm-copper-phrase", { hasText: "too" }).waitFor();
+  const marks = ".copper/marks/Plan.md.json";
+  await until(
+    () => fs.existsSync(path.join(vault, marks)) && read(marks).includes("too"),
     "the version of the phrase is in the Vault",
   );
   const refused = await own.evaluate(
@@ -128,7 +166,7 @@ try {
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await new Promise((resolve) => setTimeout(resolve, 1000));
   assert.equal(await page.locator(".cm-copper-phrase").count(), 1);
-  assert.match(read(marks), /June/);
+  assert.match(read(marks), /too/);
   console.log("ok note window");
 
   // The floating note stays on top, hides on close and comes back.

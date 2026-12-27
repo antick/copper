@@ -135,6 +135,15 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     queryKey: ["settings"],
     queryFn: () => copper.settings.load(),
   });
+  const client = useQueryClient();
+  // Only the main window can change settings, and tells the others.
+  useEffect(
+    () =>
+      window.copperDesktop?.on?.("settings:changed", () => {
+        void client.invalidateQueries({ queryKey: ["settings"] });
+      }),
+    [client],
+  );
   // Older app-data files can be missing newer preferences.
   const settings = query.data ? normalizeSettings(query.data) : defaultSettings;
   const [systemDark, setSystemDark] = useState(systemPrefersDark);

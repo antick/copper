@@ -4,6 +4,7 @@ declare global {
       pathForFile?: (file: File) => string;
       spelling?: (word: string) => string[] | null;
       setFocusSaving?: (pending: boolean) => void;
+      run?: string;
       setRecording?: (active: boolean) => void;
       packaged: boolean;
       capture?: boolean;

@@ -23,6 +23,7 @@ import { editSelection, handleCommand } from "./handlers";
 import { APP_IDENTITY } from "./identity";
 import { resolvePreloadScript } from "./preload-path";
 import { hidesOnClose, otherWindows } from "./quiet-windows";
+import { THIS_RUN } from "./run-id";
 import { isPackagedApp } from "./runtime";
 import { secureWindow } from "./security";
 import { rendererLocation, trustedRendererUrl } from "./security-policy";
@@ -101,7 +102,7 @@ export function openNoteWindow(
     ...(target.float ? { alwaysOnTop: true, skipTaskbar: true } : {}),
     ...(target.float && process.platform === "darwin" ? { type: "panel" } : {}),
     webPreferences: {
-      additionalArguments: [noteWindowArgument(target)],
+      additionalArguments: [noteWindowArgument(target), THIS_RUN],
       preload: resolvePreloadScript(import.meta.dirname),
       sandbox: true,
       contextIsolation: true,
@@ -118,7 +119,13 @@ export function openNoteWindow(
   secureWindow(window, location, developmentUrl, true);
   window.on("close", (event) => {
     // A floating note only hides, so that it is there again at once.
-    if (!target.float || quitting || !otherWindows(window)) return;
+    if (
+      !target.float ||
+      quitting ||
+      replaced.has(window) ||
+      !otherWindows(window)
+    )
+      return;
     event.preventDefault();
     window.hide();
   });
@@ -152,6 +159,7 @@ function floatingTarget(): NoteWindowTarget {
 
 /** The floating note that was asked for last. An earlier one can still load. */
 let newest: NoteWindowTarget | undefined;
+const replaced = new WeakSet<BrowserWindow>();
 
 /**
  * Shows a floating note in place of the others. They close when it can be seen,
@@ -162,7 +170,11 @@ function openFloating(target: NoteWindowTarget): void {
   openNoteWindow(target, () => {
     if (newest !== target) return;
     for (const [window, other] of windows)
-      if (other.float && !same(other, target)) window.destroy();
+      if (other.float && !same(other, target)) {
+        // Closing lets the page give back what it has not saved.
+        replaced.add(window);
+        window.close();
+      }
   });
 }
 

@@ -22,8 +22,20 @@ const mocks = vi.hoisted(() => {
     once(name: string, handler: Handler) {
       this.on(name, handler);
     }
-    emit(name: string) {
-      for (const [own, handler] of this.handlers) if (own === name) handler();
+    emit(name: string, event?: unknown) {
+      for (const [own, handler] of this.handlers)
+        if (own === name) handler(event);
+    }
+    close() {
+      let stays = false;
+      const preventDefault = () => {
+        stays = true;
+      };
+      this.emit("close", { preventDefault });
+      if (!stays) this.destroy();
+    }
+    hide() {
+      this.visible = false;
     }
     async loadURL() {}
     show() {

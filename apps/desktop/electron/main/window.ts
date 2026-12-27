@@ -12,6 +12,7 @@ import {
 } from "./confirm-before-unload";
 import { APP_IDENTITY } from "./identity";
 import { resolvePreloadScript } from "./preload-path";
+import { THIS_RUN } from "./run-id";
 import { isPackagedApp } from "./runtime";
 import { secureWindow } from "./security";
 import { rendererLocation } from "./security-policy";
@@ -36,6 +37,7 @@ export function createMainWindow(): BrowserWindow {
     trafficLightPosition: { x: TRAFFIC_LIGHT_X, y: TRAFFIC_LIGHT_Y },
     backgroundColor: "#f7f4ef",
     webPreferences: {
+      additionalArguments: [THIS_RUN],
       preload,
       contextIsolation: true,
       nodeIntegration: false,
