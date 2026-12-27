@@ -866,6 +866,11 @@ The editor SHALL offer commands to highlight text, clear formatting, change lett
 - **THEN** the item and all in it move below the first item, also in reading mode and exports
 - **AND** the numbers of both lists go on without a gap
 
+#### Scenario: Tab in a list in a quote or callout
+
+- **WHEN** the user presses Tab or Shift+Tab on an item of a list in a quote or callout
+- **THEN** the item moves in or out inside the quote, and the quote marks stay
+
 #### Scenario: Tab with paragraphs or a first item
 
 - **WHEN** the user selects paragraphs, or the first item of a list, and presses Tab

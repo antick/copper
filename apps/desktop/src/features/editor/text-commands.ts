@@ -3,13 +3,11 @@ import {
   EditorSelection,
   type EditorState,
   type SelectionRange,
-  type Text,
 } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { blockAtLine } from "@/features/editor/extensions/block-move";
 import {
   fenceBlocksOf,
-  findFenceBlocks,
   isPosInFence,
 } from "@/features/editor/extensions/fence-blocks";
 import { frontmatterEnd } from "@/features/editor/extensions/live-preview-decorations";
@@ -20,11 +18,7 @@ import {
   LETTERS_COUNT,
   NOT_WORDS,
 } from "@/features/editor/kept-parts";
-import {
-  type FixedLine,
-  indentListItems,
-  type LineEdit,
-} from "@/features/editor/list-indent";
+import { indentText } from "@/features/editor/list-indent";
 import { selectedLinesOf } from "@/features/editor/selected-lines";
 import { tableCells } from "../../../shared/table-edit";
 
@@ -417,55 +411,6 @@ export function deleteBlock(view: EditorView): boolean {
   return true;
 }
 
-const CODE_STEP = 2;
-
-/** What each line is, for lines in which a `-` starts no list item. */
-function fixedLines(doc: Text): FixedLine[] {
-  const fixed = new Array<FixedLine>(doc.lines).fill(null);
-  const properties = frontmatterEnd(doc);
-  if (properties >= 0)
-    fixed.fill("properties", 0, doc.lineAt(properties).number);
-  for (const { openLine, closeLine } of findFenceBlocks(doc)) {
-    fixed.fill("code", openLine, closeLine ?? doc.lines);
-    fixed[openLine - 1] = "open";
-    if (closeLine) fixed[closeLine - 1] = "close";
-  }
-  return fixed;
-}
-
-/**
- * Moves lines of code and lists of properties by one step, but never out of
- * their block.
- */
-function indentCode(
-  lines: string[],
-  fixed: FixedLine[],
-  chosen: Set<number>,
-  less: boolean,
-): LineEdit[] | null {
-  const code = [...chosen].filter(
-    (line) =>
-      fixed[line] === "code" ||
-      (fixed[line] === "properties" && /^\s*-\s/.test(lines[line])),
-  );
-  if (!code.length) return null;
-  return code.flatMap((line) => {
-    const text = lines[line];
-    if (!less) {
-      // An empty line takes the step only when the cursor is in it.
-      if (!text.trim() && chosen.size > 1) return [];
-      return { line, from: 0, to: 0, insert: " ".repeat(CODE_STEP) };
-    }
-    const fence = lines[fixed.lastIndexOf("open", line)] ?? "";
-    const edge = /^\s*/.exec(fence)?.[0].length ?? 0;
-    const step = /^(?:\t| {1,2})/.exec(text.slice(edge))?.[0].length ?? 0;
-    const inside = !text.slice(0, edge).trim();
-    return step && inside
-      ? { line, from: edge, to: edge + step, insert: "" }
-      : [];
-  });
-}
-
 /**
  * Tab moves list items and code in and out. Other text stays as it is, since
  * four spaces before it would make it code. With only such text, Tab goes on
@@ -481,11 +426,10 @@ export const indentLines = (less: boolean) => (view: EditorView) => {
     for (let line = first.number; line <= last.number; line += 1)
       chosen.add(line - 1);
   }
-  const lines = doc.toString().split("\n");
-  const fixed = fixedLines(doc);
-  const edits =
-    indentListItems(lines, fixed, chosen, less) ??
-    indentCode(lines, fixed, chosen, less);
+  const properties = frontmatterEnd(doc);
+  const edits = indentText(doc.toString().split("\n"), chosen, less, {
+    properties: properties < 0 ? 0 : doc.lineAt(properties).number,
+  });
   if (!edits) return false;
   if (!edits.length) return true;
   const changes = state.changes(

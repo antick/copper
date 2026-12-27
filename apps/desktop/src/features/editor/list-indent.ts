@@ -4,10 +4,13 @@
  * for each list: two spaces below `- `, three below `1. ` and four below `10. `.
  */
 
-/** What a line is when it holds no Markdown of its own. */
-export type FixedLine = "open" | "code" | "close" | "properties" | null;
+import { Text } from "@codemirror/state";
+import { findFenceBlocks } from "@/features/editor/extensions/fence-blocks";
 
-export interface LineEdit {
+/** What a line is when it holds no Markdown of its own. */
+type FixedLine = "open" | "code" | "close" | "properties" | null;
+
+interface LineEdit {
   /** Counted from 0. */
   line: number;
   from: number;
@@ -226,20 +229,26 @@ function shiftLine(text: string, line: number, by: number): LineEdit | null {
 /**
  * The changes that move the chosen lines' list items in or out, or `null` when
  * no chosen line is a list item. Everything inside an item moves with it, and
- * numbers go on from the item above.
+ * numbers go on from the item above. `within` has the lines of those items.
  */
-export function indentListItems(
+function indentListItems(
   lines: string[],
   fixed: FixedLine[],
-  chosen: Iterable<number>,
+  chosen: number[],
   less: boolean,
-): LineEdit[] | null {
+): { edits: LineEdit[]; within: Set<number> } | null {
   const { root, byLine } = readItems(lines, fixed);
-  const items = new Set([...chosen].flatMap((line) => byLine.get(line) ?? []));
+  const items = new Set(chosen.flatMap((line) => byLine.get(line) ?? []));
   if (!items.size) return null;
   const inside = (item: Item | null): boolean =>
     !!item && (items.has(item) || inside(item.parent));
   const outermost = [...items].filter((item) => !inside(item.parent));
+  const within = new Set<number>();
+  const collect = (item: Item) => {
+    for (const line of item.body) within.add(line);
+    item.children.forEach(collect);
+  };
+  outermost.forEach(collect);
   if (less) moveOut(outermost, root);
   else moveIn(outermost);
 
@@ -280,5 +289,112 @@ export function indentListItems(
     }
   };
   write(root.children, { indent: 0, content: 0, shift: 0 });
+  return { edits, within };
+}
+
+const CODE_STEP = 2;
+
+/** What each line is, for lines in which a `-` starts no list item. */
+function fixedLines(lines: string[], properties: number): FixedLine[] {
+  const fixed = new Array<FixedLine>(lines.length).fill(null);
+  fixed.fill("properties", 0, properties);
+  for (const { openLine, closeLine } of findFenceBlocks(Text.of(lines))) {
+    fixed.fill("code", openLine, closeLine ?? lines.length);
+    fixed[openLine - 1] = "open";
+    if (closeLine) fixed[closeLine - 1] = "close";
+  }
+  return fixed;
+}
+
+/**
+ * Moves lines of code and lists of properties by one step, but never out of
+ * their block.
+ */
+function indentCode(
+  lines: string[],
+  fixed: FixedLine[],
+  chosen: number[],
+  less: boolean,
+): LineEdit[] | null {
+  const code = chosen.filter(
+    (line) =>
+      fixed[line] === "code" ||
+      (fixed[line] === "properties" && /^\s*-\s/.test(lines[line])),
+  );
+  if (!code.length) return null;
+  return code.flatMap((line) => {
+    const text = lines[line];
+    if (!less) {
+      // An empty line takes the step only when the cursor is in it.
+      if (!text.trim() && chosen.length > 1) return [];
+      return { line, from: 0, to: 0, insert: " ".repeat(CODE_STEP) };
+    }
+    const fence = lines[fixed.lastIndexOf("open", line)] ?? "";
+    const edge = /^\s*/.exec(fence)?.[0].length ?? 0;
+    const step = /^(?:\t| {1,2})/.exec(text.slice(edge))?.[0].length ?? 0;
+    const inside = !text.slice(0, edge).trim();
+    return step && inside
+      ? { line, from: edge, to: edge + step, insert: "" }
+      : [];
+  });
+}
+
+/** The mark of one quote around a line. */
+const QUOTE = /^[ \t]*> ?/;
+
+/**
+ * The changes that move list items and code of the chosen lines, counted from
+ * 0. The text of a quote is read on its own, without its marks. The result is
+ * `null` when the lines hold nothing to move.
+ */
+export function indentText(
+  lines: string[],
+  chosen: ReadonlySet<number>,
+  less: boolean,
+  { properties = 0 } = {},
+): LineEdit[] | null {
+  const fixed = fixedLines(lines, properties);
+  const marks = lines.map((text, line) =>
+    fixed[line] ? null : (QUOTE.exec(text)?.[0] ?? null),
+  );
+  const own = [...chosen].filter((line) => marks[line] === null);
+  const items = indentListItems(lines, fixed, own, less);
+  let edits = items?.edits ?? indentCode(lines, fixed, own, less);
+  for (let start = 0; start < lines.length; start += 1) {
+    if (marks[start] === null) continue;
+    let end = start;
+    while (end < lines.length && marks[end] !== null) end += 1;
+    // A quote in an item that moves only follows it.
+    const inQuote = new Set<number>();
+    for (let line = start; line < end; line += 1)
+      if (chosen.has(line) && !items?.within.has(line))
+        inQuote.add(line - start);
+    const found =
+      inQuote.size > 0 &&
+      indentText(
+        lines
+          .slice(start, end)
+          .map((text, line) => text.slice(marks[start + line]?.length)),
+        inQuote,
+        less,
+      );
+    if (found)
+      edits = [
+        ...(edits ?? []),
+        ...found.map((edit) => {
+          const line = start + edit.line;
+          const mark = marks[line] ?? "";
+          // The first space after a mark belongs to the mark.
+          const space = mark.endsWith(">") && edit.insert.startsWith(" ");
+          return {
+            line,
+            from: mark.length + edit.from,
+            to: mark.length + edit.to,
+            insert: space ? ` ${edit.insert}` : edit.insert,
+          };
+        }),
+      ];
+    start = end - 1;
+  }
   return edits;
 }

@@ -35,10 +35,14 @@ const tab = (shiftKey = false) =>
       cancelable: true,
     }),
   );
+/** How many levels all items are inside others, added up. */
 function nested(marked: string) {
   const page = document.createElement("div");
   page.append(renderDocument(marked.replaceAll("|", "")).fragment);
-  return page.querySelectorAll("li li").length;
+  return [...page.querySelectorAll("li")].reduce(
+    (sum, item) => sum + item.querySelectorAll("li").length,
+    0,
+  );
 }
 
 describe("Tab in lists", () => {
@@ -70,6 +74,49 @@ describe("Tab in lists", () => {
       expect(shown()).toBe(text);
     },
   );
+});
+
+describe("Tab in quotes", () => {
+  it.each([
+    [
+      "> [!note] Plan\n> - a\n> - b|\n>   more",
+      "> [!note] Plan\n> - a\n>   - b|\n>     more",
+    ],
+    ["> 1. a\n> 2. b|\n> 3. c", "> 1. a\n>    1. b|\n> 2. c"],
+    ["> > - a\n> > - b|", "> > - a\n> >   - b|"],
+    [">- a\n>- b|", ">- a\n>   - b|"],
+    ["- x\n  > - a\n  > - b|", "- x\n  > - a\n  >   - b|"],
+  ])("moves the item in %j in and out", (before, after) => {
+    edit(before);
+    expect(tab()).toBe(true);
+    expect(shown()).toBe(after);
+    expect(nested(after)).toBeGreaterThan(nested(before));
+    tab(true);
+    expect(nested(shown())).toBe(nested(before));
+  });
+  it("keeps items inside and outside a quote apart", () => {
+    edit("- a\n\n> - b|");
+    expect(tab()).toBe(true);
+    expect(shown()).toBe("- a\n\n> - b|");
+    edit("|- a\n- b\n\n> 1. c\n> 2. d|");
+    tab();
+    expect(shown()).toBe("|- a\n- b\n\n> 1. c\n> 2. d|");
+  });
+  it("moves a quote along with the item around it", () => {
+    edit("- a\n- |b\n  > - c\n  > - d|");
+    tab();
+    expect(shown()).toBe("- a\n  - |b\n    > - c\n    > - d|");
+  });
+  it("leaves quoted text and marks in code alone", () => {
+    edit("> text|");
+    expect(tab()).toBe(false);
+    edit("> ```\n> - a|\n> ```");
+    tab();
+    expect(shown()).toBe("> ```\n>   - a|\n> ```");
+    edit("```\n> - a|\n```");
+    tab();
+    expect(shown()).toBe("```\n  > - a|\n```");
+  });
 });
 
 describe("Tab in other text", () => {
