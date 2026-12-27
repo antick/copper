@@ -219,6 +219,11 @@ The user SHALL be able to export a note, a folder or a combined page as PDF, HTM
 - **WHEN** a note in a website or an ePub links to a note or file outside it
 - **THEN** the words of the link stay as text
 
+#### Scenario: Characters that a book can't hold
+
+- **WHEN** a note with invisible control characters, as text from a PDF can have, becomes an ePub
+- **THEN** the characters are left out and every chapter can be read
+
 #### Scenario: Size of a picture
 
 - **WHEN** a picture has a width in the note

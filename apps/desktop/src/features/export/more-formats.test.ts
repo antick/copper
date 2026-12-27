@@ -155,6 +155,29 @@ describe("ePub", () => {
       'href="chapter-2.xhtml"',
     );
   });
+
+  it("leaves out characters that a chapter can't hold", async () => {
+    const files = unzipSync(
+      buildEpub("My\u0001 book", [
+        {
+          label: "A\u0007 trip",
+          article: await render("One\u0002two\n\nPage\fend 🌍", "Trip"),
+        },
+      ]),
+    );
+    const parsed = (name: string) =>
+      new DOMParser().parseFromString(text(files, name), "application/xml");
+    for (const name of ["chapter-1.xhtml", "nav.xhtml", "content.opf"])
+      expect(
+        parsed(`OEBPS/${name}`).querySelector("parsererror"),
+        name,
+      ).toBeNull();
+    const chapter = parsed("OEBPS/chapter-1.xhtml");
+    expect(chapter.querySelector("title")?.textContent).toBe("A trip");
+    expect(chapter.querySelector("body")?.textContent).toMatch(
+      /Onetwo\s+Page end 🌍/,
+    );
+  });
 });
 
 describe("website", () => {

@@ -7,6 +7,14 @@ const escapeXml = (text: string) =>
     (char) =>
       ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[char] ?? char,
   );
+/** XML can't hold most control characters, which text from a PDF can have. */
+const xmlFile = (text: string) =>
+  strToU8(
+    text
+      .replace(/[\v\f]/g, " ")
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: these make a chapter unreadable
+      .replace(/[\u0000-\u0008\u000e-\u001f\ufffe\uffff]/g, ""),
+  );
 const page = (title: string, body: string, nav = "") =>
   `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>${escapeXml(title)}</title><link rel="stylesheet" type="text/css" href="style.css"/></head><body${nav}>${body}</body></html>`;
 
@@ -80,7 +88,7 @@ export function buildEpub(
           node.removeAttribute(name);
     const body = new XMLSerializer().serializeToString(copy);
     const math = copy.querySelector("math") ? ' properties="mathml"' : "";
-    files[`OEBPS/${names[at]}`] = strToU8(page(label, body));
+    files[`OEBPS/${names[at]}`] = xmlFile(page(label, body));
     manifest.push(
       `<item id="c${at + 1}" href="${names[at]}" media-type="application/xhtml+xml"${math}/>`,
     );
@@ -91,13 +99,13 @@ export function buildEpub(
         `<li><a href="${names[at]}">${escapeXml(label)}</a></li>`,
     )
     .join("");
-  files["OEBPS/nav.xhtml"] = strToU8(
+  files["OEBPS/nav.xhtml"] = xmlFile(
     page(
       title,
       `<nav epub:type="toc"><h1>${escapeXml(title)}</h1><ol>${list}</ol></nav>`,
     ),
   );
-  files["OEBPS/content.opf"] = strToU8(
+  files["OEBPS/content.opf"] = xmlFile(
     `<?xml version="1.0" encoding="UTF-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">urn:uuid:${crypto.randomUUID()}</dc:identifier><dc:title>${escapeXml(title)}</dc:title><dc:language>${escapeXml(navigator.language || "en")}</dc:language><meta property="dcterms:modified">${now.toISOString().replace(/\.\d{3}/, "")}</meta></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="css" href="style.css" media-type="text/css"/>${manifest.join("")}</manifest><spine>${chapters.map((_, at) => `<itemref idref="c${at + 1}"/>`).join("")}</spine></package>`,
   );
   return zipSync(files, { level: 6 });
