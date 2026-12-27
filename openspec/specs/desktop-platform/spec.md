@@ -153,6 +153,16 @@ The user SHALL be able to open a note in its own window, also from the menu of a
 - **WHEN** the user changes the settings while a note window is open or hidden
 - **THEN** the note window uses the new settings
 
+#### Scenario: Note gets another place
+
+- **WHEN** the user renames, moves or archives a note, or a folder around it, while a note window shows it
+- **THEN** the window goes on with the note in its new place
+
+#### Scenario: Main window shows another Vault
+
+- **WHEN** the main window opens another Vault and a file changes in either Vault
+- **THEN** a note window hears only of changes in its own Vault
+
 #### Scenario: Another Vault
 
 - **WHEN** a note window asks for a file of another Vault
