@@ -119,6 +119,11 @@ delete them.
 - **WHEN** the search index is busy because another Copper process writes to it
 - **THEN** the index is kept
 
+#### Scenario: Several processes start on a new index
+
+- **WHEN** several Copper processes open a Vault at the same time and it has no current search index
+- **THEN** one process builds the index, the others wait for it, and all of them finish
+
 #### Scenario: Save while the index is in use
 
 - **WHEN** a note, to-do, property, link, clipped page, comment, issue or project is saved while the
