@@ -1,5 +1,9 @@
 import { syntaxTree } from "@codemirror/language";
-import type { EditorState } from "@codemirror/state";
+import {
+  EditorSelection,
+  type EditorState,
+  type SelectionRange,
+} from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { focusTableCell } from "@/features/editor/extensions/tables";
 import { drawnBoards } from "@/features/editor/extensions/task-boards";
@@ -45,8 +49,11 @@ const MARK_NODES: Record<string, string> = {
 };
 
 /** The marks of a format that holds the selection and nothing else. */
-function ownMarks(state: EditorState, mark: string) {
-  const { from, to } = state.selection.main;
+function ownMarks(
+  state: EditorState,
+  { from, to }: SelectionRange,
+  mark: string,
+) {
   if (from === to) return null;
   let node: ReturnType<typeof syntaxTree>["topNode"] | null = syntaxTree(
     state,
@@ -65,8 +72,10 @@ function ownMarks(state: EditorState, mark: string) {
 }
 
 /** Whether other bold or italic text ends or starts right at the selection. */
-function touchesEmphasis(state: EditorState): boolean {
-  const { from, to } = state.selection.main;
+function touchesEmphasis(
+  state: EditorState,
+  { from, to }: SelectionRange,
+): boolean {
   const at = (pos: number, side: -1 | 1) => {
     let node: ReturnType<typeof syntaxTree>["topNode"] | null = syntaxTree(
       state,
@@ -82,92 +91,147 @@ function touchesEmphasis(state: EditorState): boolean {
   return at(from, -1) || at(to, 1);
 }
 
-/** Wraps the selection in a mark, or takes the mark away again. */
-function toggleMark(view: EditorView, mark: string, placeholder: string) {
-  const { doc, selection } = view.state;
-  const { from, to } = selection.main;
-  const selected = doc.sliceString(from, to);
+interface RangeChange {
+  changes: { from: number; to: number; insert?: string }[];
+  range: SelectionRange;
+}
+
+/** Takes a mark away from a selection. Null when it has none. */
+function withoutMark(
+  state: EditorState,
+  range: SelectionRange,
+  mark: string,
+): RangeChange | null {
+  const { doc } = state;
+  const { from, to } = range;
   const size = mark.length;
-  const line = doc.lineAt(from);
-  const before = doc.sliceString(line.from, from);
-  const after = doc.sliceString(to, doc.lineAt(to).to);
-  const own = ownMarks(view.state, mark);
+  const own = ownMarks(state, range, mark);
   if (own) {
-    view.dispatch({ changes: own, userEvent: "input.format" });
-    return;
+    const before = own[0].to - own[0].from;
+    return {
+      changes: own,
+      range: EditorSelection.range(from - before, to - before),
+    };
   }
-  const touches = touchesEmphasis(view.state);
+  const before = doc.sliceString(doc.lineAt(from).from, from);
+  const after = doc.sliceString(to, doc.lineAt(to).to);
   if (
-    !touches &&
+    !touchesEmphasis(state, range) &&
     hasMark(before, mark, "end") &&
     hasMark(after, mark, "start")
-  ) {
-    view.dispatch({
+  )
+    return {
       changes: [
         { from: from - size, to: from },
         { from: to, to: to + size },
       ],
-      userEvent: "input.format",
-    });
-    return;
-  }
-  if (
-    selected.length > size * 2 &&
+      range: EditorSelection.range(from - size, to - size),
+    };
+  const selected = doc.sliceString(from, to);
+  return selected.length > size * 2 &&
     hasMark(selected, mark, "start") &&
     hasMark(selected, mark, "end")
-  ) {
-    const insert = selected.slice(size, -size);
-    view.dispatch({
-      changes: { from, to, insert },
-      selection: { anchor: from, head: from + insert.length },
-      userEvent: "input.format",
-    });
-    return;
-  }
-  // Asterisks next to other asterisks would read as one longer mark.
-  const inWord =
-    /[\p{L}\p{N}_]$/u.test(before) || /^[\p{L}\p{N}_]/u.test(after);
-  const wrap =
-    touches && !inWord && from !== to ? mark.replaceAll("*", "_") : mark;
-  replaceSelection(view, wrap, wrap, placeholder);
+    ? {
+        changes: [
+          { from, to: from + size },
+          { from: to - size, to },
+        ],
+        range: EditorSelection.range(from, to - size * 2),
+      }
+    : null;
 }
 
-function replaceSelection(
+/** Wraps the selections in a mark, or takes it away when all of them have it. */
+function toggleMark(view: EditorView, mark: string, placeholder: string) {
+  const { state } = view;
+  const all = state.selection.ranges.every((range) =>
+    withoutMark(state, range, mark),
+  );
+  changeRanges(view, (range) => {
+    const without = withoutMark(state, range, mark);
+    if (without) return all ? without : { changes: [], range };
+    const { from, to } = range;
+    const line = state.doc.lineAt(from);
+    // Asterisks next to other asterisks would read as one longer mark.
+    const inWord =
+      /[\p{L}\p{N}_]$/u.test(state.sliceDoc(line.from, from)) ||
+      /^[\p{L}\p{N}_]/u.test(state.sliceDoc(to, state.doc.lineAt(to).to));
+    const wrap =
+      touchesEmphasis(state, range) && !inWord && from !== to
+        ? mark.replaceAll("*", "_")
+        : mark;
+    return wrapped(range, wrap, wrap, placeholder);
+  });
+}
+
+function changeRanges(
   view: EditorView,
-  before: string,
-  after: string,
-  placeholder: string,
+  change: (range: SelectionRange) => RangeChange,
 ) {
-  const { from, to } = view.state.selection.main;
-  const selected = view.state.doc.sliceString(from, to) || placeholder;
-  view.dispatch({
-    changes: { from, to, insert: `${before}${selected}${after}` },
-    selection: {
-      anchor: from + before.length,
-      head: from + before.length + selected.length,
-    },
+  view.dispatch(view.state.changeByRange(change), {
     scrollIntoView: true,
     userEvent: "input.format",
   });
 }
 
+/** Puts text around a selection, or around other words when it is empty. */
+function wrapped(
+  { from, to }: SelectionRange,
+  before: string,
+  after: string,
+  placeholder: string,
+): RangeChange {
+  const start = from + before.length;
+  const words = from === to ? placeholder : "";
+  return {
+    changes: [
+      { from, to: from, insert: before + words },
+      { from: to, to, insert: after },
+    ],
+    range: EditorSelection.range(start, start + (words.length || to - from)),
+  };
+}
+
+/** The lines of all selections, each one once. */
+function selectedLines(state: EditorState) {
+  const { doc, selection } = state;
+  const numbers = new Set<number>();
+  for (const { from, to } of selection.ranges) {
+    const last = doc.lineAt(to > from ? to - 1 : to).number;
+    for (let number = doc.lineAt(from).number; number <= last; number += 1)
+      numbers.add(number);
+  }
+  return [...numbers].map((number) => {
+    const line = doc.line(number);
+    return {
+      from: line.from,
+      to: line.to,
+      text: line.text,
+      board: holdsBoard(state, line.from, line.to),
+    };
+  });
+}
+
 function prefixLines(view: EditorView, prefix: string, placeholder: string) {
-  const selection = view.state.selection.main;
-  const first = view.state.doc.lineAt(selection.from);
-  const last = view.state.doc.lineAt(
-    selection.to > selection.from ? selection.to - 1 : selection.to,
+  const { state } = view;
+  const lines = selectedLines(state);
+  const empty = lines.every(({ text }) => !text) && lines.length === 1;
+  const changes = state.changes(
+    lines.map(({ from }) => ({
+      from,
+      insert: prefix + (empty ? placeholder : ""),
+    })),
   );
-  const source = view.state.doc.sliceString(first.from, last.to);
-  const inserted = (source || placeholder)
-    .split("\n")
-    .map((line) => `${prefix}${line}`)
-    .join("\n");
+  const [first] = lines;
   view.dispatch({
-    changes: { from: first.from, to: last.to, insert: inserted },
-    selection: {
-      anchor: first.from + prefix.length,
-      head: first.from + inserted.length,
-    },
+    changes,
+    selection:
+      state.selection.ranges.length > 1
+        ? state.selection.map(changes, 1)
+        : {
+            anchor: first.from + prefix.length,
+            head: changes.mapPos(lines[lines.length - 1].to, 1),
+          },
     scrollIntoView: true,
   });
 }
@@ -179,6 +243,7 @@ const holdsBoard = (state: EditorState, from: number, to: number) =>
 /** Writes a line mark beside a drawn board, on a line of its own. */
 function markBesideBoard(view: EditorView, mark: string): boolean {
   const { from, to } = view.state.selection.main;
+  if (view.state.selection.ranges.length > 1) return false;
   const beside = drawnBoards(view.state).some(
     (board) => from === to && (from === board.from || from === board.to),
   );
@@ -193,25 +258,28 @@ function markBesideBoard(view: EditorView, mark: string): boolean {
 }
 
 export function applyMarkdownFormat(view: EditorView, format: MarkdownFormat) {
-  const selection = view.state.selection.main;
-  const selected = view.state.doc.sliceString(selection.from, selection.to);
+  const { state } = view;
+  const { ranges } = state.selection;
   if (format === "heading") prefixLines(view, "## ", "Heading");
   else if (format === "list") prefixLines(view, "- ", "List item");
   else if (format === "task") prefixLines(view, "- [ ] ", "Task");
   else if (format === "quote") prefixLines(view, "> ", "Quote");
   // Marks around a board would turn it back into Markdown.
-  else if (holdsBoard(view.state, selection.from, selection.to)) return true;
+  else if (ranges.some(({ from, to }) => holdsBoard(state, from, to)))
+    return true;
   else if (format === "bold") toggleMark(view, "**", "bold text");
   else if (format === "italic") toggleMark(view, "*", "italic text");
   else if (format === "strike") toggleMark(view, "~~", "struck text");
   else if (format === "highlight") toggleMark(view, "==", "highlighted text");
-  else if (format === "link") {
-    replaceSelection(view, "[", "](https://)", "link text");
-  } else if (format === "code" && selected.includes("\n")) {
-    replaceSelection(view, "```\n", "\n```", "code");
-  } else {
-    toggleMark(view, "`", "code");
-  }
+  else if (format === "link")
+    changeRanges(view, (range) =>
+      wrapped(range, "[", "](https://)", "link text"),
+    );
+  else if (
+    ranges.some(({ from, to }) => state.sliceDoc(from, to).includes("\n"))
+  )
+    changeRanges(view, (range) => wrapped(range, "```\n", "\n```", "code"));
+  else toggleMark(view, "`", "code");
   view.focus();
   return true;
 }
@@ -229,25 +297,9 @@ export type LineKind =
 const LINE_MARK =
   /^(\s*)(?:#{1,6}\s+|>\s?|(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)?/;
 
-/** The lines of a range, with the ones a drawn task board holds marked. */
-function linesBetween(state: EditorState, from: number, to: number) {
-  let at = from;
-  return state.doc
-    .sliceString(from, to)
-    .split("\n")
-    .map((text) => {
-      const start = at;
-      at += text.length + 1;
-      return { text, board: holdsBoard(state, start, start + text.length) };
-    });
-}
-
 /** Turns the selected lines into another kind, replacing the old mark. */
 export function turnLinesInto(view: EditorView, kind: LineKind) {
-  const { doc, selection } = view.state;
-  const { from, to } = selection.main;
-  const first = doc.lineAt(from);
-  const last = doc.lineAt(to > from ? to - 1 : to);
+  const { state } = view;
   const markOf = (count: number) =>
     ({
       text: "",
@@ -261,18 +313,22 @@ export function turnLinesInto(view: EditorView, kind: LineKind) {
     })[kind];
   if (markBesideBoard(view, markOf(1))) return;
   let count = 0;
-  const lines = linesBetween(view.state, first.from, last.to).map(
-    ({ text, board }) => {
-      if (board || (!text.trim() && first.number !== last.number)) return text;
+  const lines = selectedLines(state);
+  const changes = state.changes(
+    lines.flatMap(({ text, from, board }) => {
+      if (board || (!text.trim() && lines.length > 1)) return [];
       const [mark = "", indent = ""] = LINE_MARK.exec(text) ?? [];
       count += 1;
-      return `${kind.startsWith("heading") ? "" : indent}${markOf(count)}${text.slice(mark.length)}`;
-    },
+      const insert = `${kind.startsWith("heading") ? "" : indent}${markOf(count)}`;
+      return { from, to: from + mark.length, insert };
+    }),
   );
-  const insert = lines.join("\n");
   view.dispatch({
-    changes: { from: first.from, to: last.to, insert },
-    selection: { anchor: first.from + insert.length },
+    changes,
+    selection:
+      state.selection.ranges.length > 1
+        ? state.selection.map(changes, 1)
+        : { anchor: changes.mapPos(lines[lines.length - 1].to, 1) },
     userEvent: "input.format",
   });
   view.focus();
@@ -294,13 +350,7 @@ export function toggleLines(
   kind: Exclude<LineKind, "text">,
 ): boolean {
   if (view.state.readOnly) return false;
-  const { doc, selection } = view.state;
-  const { from, to } = selection.main;
-  const lines = linesBetween(
-    view.state,
-    doc.lineAt(from).from,
-    doc.lineAt(to > from ? to - 1 : to).to,
-  )
+  const lines = selectedLines(view.state)
     .filter(({ text, board }) => !board && text.trim())
     .map(({ text }) => text);
   const already =
