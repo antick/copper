@@ -202,6 +202,31 @@ function vaultRoot(vaultId: string): string {
   return appState.vaults.get(vaultId).path;
 }
 
+interface LinkPage {
+  title: string;
+  prompt: Prompt;
+}
+/** The page that the user saw last, so that exactly its text goes out. */
+let previewed: { requestId: string; url: string; page: LinkPage } | undefined;
+
+async function linkPage(url: string, signal: AbortSignal): Promise<LinkPage> {
+  const { title, text } = await fetchPageText(url, { signal });
+  return {
+    // The page chose this text, and it can end up in a note.
+    title: safeAssistantText(title),
+    prompt: buildPrompt("link", [{ title, path: "", text }]),
+  };
+}
+
+const previewOf = (
+  id: AssistantProviderId,
+  prompt: Prompt,
+): RequestPreview => ({
+  provider: assistantProvider(id)?.label ?? id,
+  model: modelFor(config(), id),
+  ...prompt,
+});
+
 function updateRoutine(id: string, change: Partial<AssistantRoutine>): void {
   const settings = config();
   saveAssistantConfig(appState.configDir, {
@@ -273,6 +298,7 @@ export const ASSISTANT_COMMANDS = new Set([
   "assistant_claude_status",
   "assistant_chatgpt",
   "assistant_preview",
+  "assistant_preview_link",
   "assistant_run",
   "assistant_summarize_link",
   "assistant_cancel",
@@ -356,12 +382,19 @@ export async function handleAssistant(
     }
     case "assistant_preview": {
       const request = args as unknown as AssistantRequest;
+      return previewOf(selected(), allowedPrompt(request));
+    }
+    case "assistant_preview_link": {
       const id = selected();
-      return {
-        provider: assistantProvider(id)?.label ?? id,
-        model: modelFor(config(), id),
-        ...allowedPrompt(request),
-      } satisfies RequestPreview;
+      const [requestId, url] = [str("requestId"), str("url")];
+      assertAllowed(vaultRoot(str("vaultId")), [str("path")]);
+      previewed = undefined;
+      return withRequest(requestId, async (signal) => {
+        const page = await linkPage(url, signal);
+        signal.throwIfAborted();
+        previewed = { requestId, url, page };
+        return previewOf(id, page.prompt);
+      });
     }
     case "assistant_run": {
       const request = args as unknown as AssistantRequest;
@@ -374,20 +407,20 @@ export async function handleAssistant(
     case "assistant_summarize_link": {
       const id = selected();
       assertAllowed(vaultRoot(str("vaultId")), [str("path")]);
-      return withRequest(str("requestId"), async (signal, onText) => {
-        const page = await fetchPageText(str("url"), { signal });
-        const prompt = buildPrompt("link", [
-          { title: page.title, path: "", text: page.text },
-        ]);
-        return {
-          ...(await generate(id, prompt, signal, onText)),
-          // The page chose this text, and it can end up in a note.
-          title: safeAssistantText(page.title),
-        };
+      const [requestId, url] = [str("requestId"), str("url")];
+      const seen =
+        previewed?.requestId === requestId && previewed.url === url
+          ? previewed.page
+          : undefined;
+      previewed = undefined;
+      return withRequest(requestId, async (signal, onText) => {
+        const { title, prompt } = seen ?? (await linkPage(url, signal));
+        return { ...(await generate(id, prompt, signal, onText)), title };
       });
     }
     case "assistant_cancel":
       running.get(str("requestId"))?.abort();
+      if (previewed?.requestId === str("requestId")) previewed = undefined;
       return null;
     case "assistant_run_routine": {
       const routine = config().routines.find((item) => item.id === args.id);

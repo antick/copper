@@ -54,16 +54,20 @@ export function askBeforeRequests(next: Gate | undefined) {
   gate = next;
 }
 
-export async function run(request: AssistantRequest): Promise<AssistantResult> {
-  if (gate) {
-    const preview = await copperInvoke<RequestPreview>("assistant_preview", {
-      ...request,
+/** Shows a request first when the user wants that. Throws when it must not go. */
+async function passGate(command: string, args: Record<string, unknown>) {
+  if (!gate) return;
+  if (!(await gate(await copperInvoke<RequestPreview>(command, args)))) {
+    // The text that was shown is not needed anymore.
+    void cancel(String(args.requestId));
+    throw Object.assign(new Error("Nothing was sent."), {
+      code: "assistant_canceled",
     });
-    if (!(await gate(preview)))
-      throw Object.assign(new Error("Nothing was sent."), {
-        code: "assistant_canceled",
-      });
   }
+}
+
+export async function run(request: AssistantRequest): Promise<AssistantResult> {
+  await passGate("assistant_preview", { ...request });
   return copperInvoke<AssistantResult>("assistant_run", { ...request });
 }
 
@@ -77,16 +81,19 @@ export const saveVaultRules = (vaultId: string, rules: VaultAssistant) =>
 export const mcpSetup = (vaultId?: string) =>
   copperInvoke<string>("mcp_setup", vaultId ? { vaultId } : {});
 
-export const summarizeLink = (
+export async function summarizeLink(
   vaultId: string,
   path: string,
   requestId: string,
   url: string,
-) =>
-  copperInvoke<AssistantResult & { title: string }>(
+) {
+  const request = { vaultId, path, requestId, url };
+  await passGate("assistant_preview_link", request);
+  return copperInvoke<AssistantResult & { title: string }>(
     "assistant_summarize_link",
-    { vaultId, path, requestId, url },
+    request,
   );
+}
 
 export const cancel = (requestId: string) =>
   copperInvoke<null>("assistant_cancel", { requestId });

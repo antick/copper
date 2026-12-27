@@ -118,6 +118,13 @@ export async function dispatchPreviewAssistant(
         prompt: request.sources.map(({ text }) => text).join("\n\n"),
       };
     }
+    case "assistant_preview_link":
+      return {
+        provider: "Preview",
+        model: "preview-model",
+        system: "You help with notes in a personal Markdown vault.",
+        prompt: `The text of ${String(args.url)}`,
+      };
     case "assistant_run": {
       const request = args as unknown as AssistantRequest;
       return answer(request.requestId, ANSWERS[request.task]);
