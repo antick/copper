@@ -18,6 +18,16 @@ The user SHALL be able to open a note in its own window, also from the menu of a
 - **WHEN** the user types in a note window while the main window shows the same note
 - **THEN** the file changes and the main window shows the new text
 
+#### Scenario: Typing on after a save
+
+- **WHEN** the user goes on typing in one window right after it saved
+- **THEN** the other window shows the saved text and reports no conflict
+
+#### Scenario: Changed settings
+
+- **WHEN** the user changes the settings while a note window is open or hidden
+- **THEN** the note window uses the new settings
+
 #### Scenario: Another Vault
 
 - **WHEN** a note window asks for a file of another Vault

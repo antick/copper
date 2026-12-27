@@ -702,6 +702,11 @@ The user SHALL be able to blur the text of notes with one shortcut. Only the sen
 - **WHEN** the user turns on private mode
 - **THEN** all text but the current sentence is blurred until the user turns it off
 
+#### Scenario: Several windows
+
+- **WHEN** the user turns private mode on or off in one window
+- **THEN** it changes in every window with notes
+
 ### Requirement: Daily word goal
 
 The user SHALL be able to set a number of words for each day. The status bar SHALL then show the words added today and the number of days in a row with the goal reached. The count SHALL stay on this computer.
