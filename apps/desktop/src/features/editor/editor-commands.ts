@@ -55,6 +55,10 @@ const done = (run: (view: EditorView) => unknown) => (view: EditorView) => {
   return true;
 };
 
+/** Option with a letter types a sign on a Mac, so it can't be a shortcut there. */
+const sentenceKeys = (letter: string, arrow: string) =>
+  isMacPlatform(guessPlatform()) ? [`Mod-Alt-${arrow}`] : [`Alt-${letter}`];
+
 export const EDITOR_COMMANDS: readonly EditorCommand[] = [
   ...FORMATTING_SHORTCUTS.map(({ id, key, label, run }) => ({
     id,
@@ -131,13 +135,13 @@ export const EDITOR_COMMANDS: readonly EditorCommand[] = [
   {
     id: "edit-next-sentence",
     label: "Go to end of sentence",
-    keys: ["Alt-e"],
+    keys: sentenceKeys("e", "ArrowRight"),
     run: moveBySentence(1),
   },
   {
     id: "edit-previous-sentence",
     label: "Go to start of sentence",
-    keys: ["Alt-a"],
+    keys: sentenceKeys("a", "ArrowLeft"),
     run: moveBySentence(-1),
   },
   {

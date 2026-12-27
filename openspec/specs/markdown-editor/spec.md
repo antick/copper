@@ -843,7 +843,7 @@ A click on a link SHALL offer to open, edit, copy and remove it. Changing its wo
 
 ### Requirement: Text commands
 
-The editor SHALL offer commands to highlight text, clear formatting, change letter case, select, copy and delete blocks and sentences, and copy text as Markdown, plain text or HTML. Tab SHALL move list items in and out and leave other text to the page. Selected text SHALL show a bar with formats, which the user can turn off.
+The editor SHALL offer commands to highlight text, clear formatting, change letter case, select, copy and delete blocks and sentences, and copy text as Markdown, plain text or HTML. Keys that a command starts with SHALL NOT type a letter or an accent on that system. Tab SHALL move list items in and out and leave other text to the page. Selected text SHALL show a bar with formats, which the user can turn off.
 
 #### Scenario: Tab in plain text
 
