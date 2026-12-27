@@ -67,8 +67,8 @@ function chooseParts(template: string, answer: (name: string) => string) {
   let text = "";
   let at = 0;
   // One entry for each open condition: whether its text is kept now.
-  const open: { holds: boolean; outside: boolean }[] = [];
-  const kept = () => open.every(({ holds, outside }) => holds && outside);
+  const open: boolean[] = [];
+  const kept = () => open.every(Boolean);
   for (const match of template.matchAll(CONDITION)) {
     const piece = template.slice(at, match.index);
     if (kept()) text += piece;
@@ -77,18 +77,14 @@ function chooseParts(template: string, answer: (name: string) => string) {
     const lineStart = /(?:^|\n)[ \t]*$/.test(template.slice(0, match.index));
     if (lineStart && template[at] === "\n") at += 1;
     const word = match[4]?.toLowerCase();
-    const last = open.at(-1);
     if (word === "end") open.pop();
     else if (word === "else") {
-      if (last) last.holds = !last.holds;
+      if (open.length) open.push(!open.pop());
     } else {
       const value = answer(match[1]);
       const same =
         value.toLowerCase() === (match[3] ?? "").trim().toLowerCase();
-      open.push({
-        outside: true,
-        holds: match[2] ? (match[2] === "=" ? same : !same) : value !== "",
-      });
+      open.push(match[2] ? (match[2] === "=" ? same : !same) : value !== "");
     }
   }
   return text + (kept() ? template.slice(at) : "");
