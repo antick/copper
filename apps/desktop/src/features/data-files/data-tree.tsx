@@ -7,6 +7,7 @@ import {
   type DataEntry,
   entriesOf,
   isBranch,
+  isFound,
   kindOfValue,
   matchingPlaces,
   readData,
@@ -37,6 +38,8 @@ function Tree({ contents, path }: { contents: string; path: string }) {
   }, [contents, path]);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  /** Branches that were opened or closed by hand during this search. */
+  const [changed, setChanged] = useState<ReadonlySet<string>>(new Set());
   const matches = useMemo(
     () =>
       query.trim() && "value" in read
@@ -63,13 +66,19 @@ function Tree({ contents, path }: { contents: string; path: string }) {
             aria-label="Find in this file"
             placeholder="Find a key or value"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setChanged(new Set());
+            }}
           />
         </label>
         <button
           type="button"
           className="copper-text-button"
-          onClick={() => setOpen(new Set())}
+          onClick={() => {
+            setOpen(new Set());
+            setChanged(new Set());
+          }}
         >
           Close all
         </button>
@@ -87,9 +96,9 @@ function Tree({ contents, path }: { contents: string; path: string }) {
             value={root}
             place=""
             open={open}
-            matches={matches}
+            search={matches && { query, matches, changed }}
             onToggle={(place) =>
-              setOpen((current) => {
+              (matches ? setChanged : setOpen)((current) => {
                 const next = new Set(current);
                 if (!next.delete(place)) next.add(place);
                 return next;
@@ -106,7 +115,13 @@ function Tree({ contents, path }: { contents: string; path: string }) {
 
 interface BranchProps {
   open: ReadonlySet<string>;
-  matches?: ReadonlySet<string>;
+  search?: {
+    query: string;
+    matches: ReadonlySet<string>;
+    changed: ReadonlySet<string>;
+  };
+  /** The search found the name of a branch around this, so all of it shows. */
+  whole?: boolean;
   onToggle: (place: string) => void;
 }
 
@@ -117,7 +132,8 @@ function Branch({
 }: { value: object; place: string } & BranchProps) {
   const [limit, setLimit] = useState(STEP);
   const entries = entriesOf(value, place).filter(
-    (entry) => !rest.matches || rest.matches.has(entry.place),
+    (entry) =>
+      !rest.search || rest.whole || rest.search.matches.has(entry.place),
   );
   return (
     <ul>
@@ -142,8 +158,16 @@ function Branch({
 function Entry({ entry, ...rest }: { entry: DataEntry } & BranchProps) {
   const { key, place, value } = entry;
   const branch = isBranch(value);
+  const { search } = rest;
+  const whole = rest.whole || (search && isFound(key, search.query));
+  // A search opens the way to what it found, and no further.
+  const leads =
+    branch &&
+    search &&
+    entriesOf(value, place).some((inner) => search.matches.has(inner.place));
   const expanded =
-    branch && (rest.matches !== undefined || rest.open.has(place));
+    branch &&
+    (search ? leads !== search.changed.has(place) : rest.open.has(place));
   return (
     <li>
       <div className="copper-data-row">
@@ -176,7 +200,9 @@ function Entry({ entry, ...rest }: { entry: DataEntry } & BranchProps) {
           Copy address
         </button>
       </div>
-      {expanded ? <Branch value={value} place={place} {...rest} /> : null}
+      {expanded ? (
+        <Branch value={value} place={place} {...rest} whole={whole} />
+      ) : null}
     </li>
   );
 }

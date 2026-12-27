@@ -130,17 +130,19 @@ export function shortValue(value: unknown): string {
   return typeof value === "string" ? value : String(value);
 }
 
+/** Whether a search finds a text of the file. */
+export const isFound = (text: string, query: string) =>
+  text.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
+
 /** Addresses of values whose key or text matches, and of all above them. */
 export function matchingPlaces(root: unknown, query: string): Set<string> {
-  const wanted = query.trim().toLocaleLowerCase();
   const found = new Set<string>();
   const walk = (value: unknown, place: string): boolean => {
-    if (!isBranch(value))
-      return shortValue(value).toLocaleLowerCase().includes(wanted);
+    if (!isBranch(value)) return isFound(shortValue(value), query);
     let any = false;
     for (const entry of entriesOf(value, place)) {
       const inside = walk(entry.value, entry.place);
-      if (inside || entry.key.toLocaleLowerCase().includes(wanted)) {
+      if (inside || isFound(entry.key, query)) {
         found.add(entry.place);
         any = true;
       }

@@ -158,6 +158,11 @@ CSV and TSV files SHALL open as a table that the user can sort, filter and edit,
 - **WHEN** a filter hides the current cell and the user presses Tab
 - **THEN** the keyboard reaches a cell that is on screen
 
+#### Scenario: Search a tree for a group
+
+- **WHEN** the user searches a JSON or YAML tree for the name of a group
+- **THEN** the tree shows the group closed, and the user can open it and see all of it
+
 #### Scenario: Long number
 
 - **WHEN** a JSON or YAML file has an ID with 19 digits
