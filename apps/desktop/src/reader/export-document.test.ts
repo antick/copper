@@ -2,6 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import { buildExportDocument } from "@/reader/export-document";
 import { share } from "@/reader/share";
 
+const mocks = vi.hoisted(() => ({ toBlob: vi.fn() }));
+vi.mock("html-to-image", () => mocks);
+
 function parse(html: string) {
   return new DOMParser().parseFromString(html, "text/html");
 }
@@ -46,6 +49,24 @@ describe("reader share", () => {
     ).resolves.toBe("PDF export saved");
     await share("Save HTML", article, "Trip.md", "# Trip", exportDocument);
     expect(exportDocument.mock.calls).toEqual([["pdf"], ["html"]]);
+  });
+
+  it("opens long code and callouts only while it takes a picture", async () => {
+    const article = document.createElement("article");
+    article.innerHTML =
+      '<div class="reader-long-code"><pre></pre></div><details></details><details open></details>';
+    const before = article.innerHTML;
+    let during = "";
+    mocks.toBlob.mockImplementation(async () => {
+      during = article.innerHTML;
+      throw new Error("no picture");
+    });
+    await expect(share("Save PNG", article, "a.md", "")).rejects.toThrow(
+      "no picture",
+    );
+    expect(during).toContain('class="reader-long-code" data-open=""');
+    expect(during.match(/<details open="">/g)).toHaveLength(2);
+    expect(article.innerHTML).toBe(before);
   });
 
   it("prints when no export path is available", async () => {

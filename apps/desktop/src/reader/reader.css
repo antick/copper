@@ -534,6 +534,15 @@
   .reader .reader-section[hidden] {
     display: block !important;
   }
+  /* Nobody can open closed code or a closed callout on paper. */
+  .reader .reader-long-code > pre {
+    overflow: visible !important;
+    max-height: none !important;
+  }
+  .reader details::details-content {
+    content-visibility: visible;
+    block-size: auto;
+  }
   .reader .equation-peek {
     display: none;
   }
