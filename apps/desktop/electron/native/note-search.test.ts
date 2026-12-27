@@ -212,6 +212,20 @@ it("shows only passages under a heading that is asked for", async () => {
   expect(await searchPassages(db, "heading:meeting pay")).toHaveLength(1);
 });
 
+it.each([
+  ["heading:other river", 0],
+  ["heading:meeting budget", 1],
+  ["heading:meeting budget nowhere", 0],
+  ["heading:meeting budget OR nowhere", 1],
+])(
+  "finds the same notes in lists as in the search for %s",
+  async (query, count) => {
+    expect(await searchPassages(db, query)).toHaveLength(count);
+    expect(searchNotes(db, query)).toHaveLength(count);
+    expect(noteRecords(db, query)).toHaveLength(count);
+  },
+);
+
 it("finds tags in text but not in code, links and numbers", () => {
   const text =
     "#a and (#b/c) x#no `#code` [l](#here) [[#Part]] #12 #2026-plan\n\n```\n#fenced\n```\n# Title #d/\n";

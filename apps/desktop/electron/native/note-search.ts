@@ -1,5 +1,5 @@
 import type Database from "better-sqlite3";
-import { foldText } from "../../shared/find-lines";
+import { findTermLines, foldText } from "../../shared/find-lines";
 import {
   dateRange,
   type NoteQuery,
@@ -33,6 +33,8 @@ export interface FoundNote {
 export interface NoteMatches {
   notes: FoundNote[];
   query: NoteQuery;
+  /** Headings that the words are under. */
+  headings: string[];
   /** What each word may look like in a note, to find and mark it there. */
   words: string[][];
 }
@@ -221,6 +223,49 @@ function addFunctions(db: Database.Database) {
   );
 }
 
+/** Headings that the words of a query have to be under. */
+const headingsIn = ({ groups }: NoteQuery): string[] =>
+  groups.flatMap((group) =>
+    group.length === 1 && group[0].kind === "heading" && !group[0].not
+      ? [foldText(group[0].value)]
+      : [],
+  );
+
+/** The text of a note with only the lines under some headings, others empty. */
+export function textUnder(
+  db: Database.Database,
+  { id, path }: Pick<FoundNote, "id" | "path">,
+  wanted: readonly string[],
+): string {
+  const text = db
+    .prepare(
+      "SELECT n.body, f.body_line AS bodyLine FROM files f JOIN note_texts n ON n.id = f.id WHERE f.id = ?",
+    )
+    .get(id) as { body: string; bodyLine: number } | undefined;
+  if (!text) return "";
+  const { body, bodyLine } = text;
+  const headings = db
+    .prepare(
+      "SELECT line, level, text FROM headings WHERE file_path = ? ORDER BY line",
+    )
+    .all(path) as { line: number; level: number; text: string }[];
+  const lines = body.split("\n");
+  const inside = new Uint8Array(lines.length);
+  headings.forEach(({ line, level, text }, at) => {
+    const name = foldText(text);
+    if (!wanted.some((word) => name.includes(word))) return;
+    const end = headings
+      .slice(at + 1)
+      .find((next) => next.level <= level)?.line;
+    inside.fill(
+      1,
+      line - 1 - bodyLine,
+      end === undefined ? lines.length : end - 1 - bodyLine,
+    );
+  });
+  return lines.map((line, at) => (inside[at] ? line : "")).join("\n");
+}
+
 /** Notes that match a query, the best first unless it names another order. */
 export function matchNotes(
   db: Database.Database,
@@ -275,8 +320,22 @@ export function matchNotes(
         : []),
     ) as (FoundNote & { name: string; properties: string | null })[];
   if (query.sort) sortNotes(notes, query.sort);
+  const headings = headingsIn(query);
+  /** Words that a note has to hold, each with its other forms. */
+  const needed = groups
+    .filter((group) => group.every(({ kind, not }) => kind === "text" && !not))
+    .map((group) => group.flatMap((clause) => words.get(clause)?.forms ?? []))
+    .filter((forms) => forms.length);
+  const found =
+    headings.length && needed.length
+      ? notes.filter((note) => {
+          // The words have to be under the heading, not elsewhere in the note.
+          const text = textUnder(db, note, headings);
+          return needed.every((forms) => findTermLines(text, [forms], 1).total);
+        })
+      : notes;
   return {
-    notes: notes.map(({ id, path, title, mtimeNs, image }) => ({
+    notes: found.map(({ id, path, title, mtimeNs, image }) => ({
       id,
       path,
       title,
@@ -284,6 +343,7 @@ export function matchNotes(
       image,
     })),
     query,
+    headings,
     words: wanted.map(({ forms }) => forms),
   };
 }

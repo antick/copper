@@ -139,7 +139,7 @@ A search SHALL list only notes that hold every word of the query, best match fir
 
 ### Requirement: Search filters
 
-A search SHALL accept filters for tag, folder, name, heading, property, links, content and dates, SHALL accept `-` to leave notes out and `OR` between groups, and SHALL treat a filter that it cannot read as plain text and tell the user. A filter builder SHALL edit the same text as the search field.
+A search SHALL accept filters for tag, folder, name, heading, property, links, content and dates, SHALL accept `-` to leave notes out and `OR` between groups, and SHALL treat a filter that it cannot read as plain text and tell the user. A filter builder SHALL edit the same text as the search field. The words of a search with one heading filter SHALL be under that heading, in the search window and in every list.
 
 #### Scenario: Filters together
 

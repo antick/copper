@@ -17,7 +17,7 @@ import { SEARCH_LIMIT } from "../../shared/search-limit";
 import { CopperError } from "./errors";
 import type { BoardText } from "./index/board-index";
 import { openIndex } from "./index/db";
-import { matchNotes, type NoteSearchOptions } from "./note-search";
+import { matchNotes, type NoteSearchOptions, textUnder } from "./note-search";
 import { scanTexts } from "./scan-texts";
 import { type SearchHit, tagsOf } from "./search";
 import { visibleFolders, visibleNotes } from "./visible-notes";
@@ -115,31 +115,6 @@ function boardHit(
   };
 }
 
-/** Leaves only the lines in sections whose heading matches, others empty. */
-function inSections(db: Db, note: NoteRow, wanted: readonly string[]): string {
-  if (!wanted.length) return note.body;
-  const headings = db
-    .prepare(
-      "SELECT line, level, text FROM headings WHERE file_path = ? ORDER BY line",
-    )
-    .all(note.path) as { line: number; level: number; text: string }[];
-  const lines = note.body.split("\n");
-  const inside = new Uint8Array(lines.length);
-  headings.forEach(({ line, level, text }, at) => {
-    const name = foldText(text);
-    if (!wanted.some((word) => name.includes(word))) return;
-    const end = headings
-      .slice(at + 1)
-      .find((next) => next.level <= level)?.line;
-    inside.fill(
-      1,
-      line - 1 - note.bodyLine,
-      end === undefined ? lines.length : end - 1 - note.bodyLine,
-    );
-  });
-  return lines.map((line, at) => (inside[at] ? line : "")).join("\n");
-}
-
 /** Whether the filters of a query leave a board in. Its words come later. */
 function boardPasses(query: NoteQuery, board: BoardRow): boolean {
   return query.groups.every((group) =>
@@ -175,24 +150,23 @@ function searchWords(
   const db = openIndex(dbPath);
   try {
     const found = matchNotes(db, query, { ...options, archive, any });
-    const { words } = found;
-    const sections = found.query.groups.flatMap((group) =>
-      group.length === 1 && group[0].kind === "heading" && !group[0].not
-        ? [foldText(group[0].value)]
-        : [],
-    );
+    const { words, headings } = found;
     const read = db.prepare(`SELECT ${NOTE_COLUMNS} WHERE f.path = ?`);
     const notes: PassageHit[] = [];
-    for (const { id: _, image, ...note } of found.notes) {
+    for (const { id, image, ...note } of found.notes) {
       if (notes.length === SEARCH_LIMIT) break;
       if (path && note.path !== path) continue;
       const row = read.get(note.path) as NoteRow | undefined;
       if (!row) continue;
       const lines = words.length
-        ? findTermLines(inSections(db, row, sections), words, limit)
+        ? findTermLines(
+            headings.length
+              ? textUnder(db, { id, path: note.path }, headings)
+              : row.body,
+            words,
+            limit,
+          )
         : { matches: [], total: 0 };
-      // The words have to be under the heading, not elsewhere in the note.
-      if (sections.length && words.length && !lines.total) continue;
       const passages = notePassages(db, row, lines);
       notes.push({
         ...note,
