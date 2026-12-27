@@ -48,6 +48,22 @@ open and never saves it.
 - **Back** and **Forward** return to the places before and after a jump through a link, the contents, find, a highlight or the page number. The keys are `Alt+Left` and `Alt+Right`.
 - Rest on a link, or move to it with `Tab`, to see where it goes. Then choose **Go to page** or **Open beside**.
 
+## Find words in PDFs
+
+Vault search also finds words inside PDFs. A result names the page, and opening it marks the words there. Use the type filter in the search window to see only notes, PDFs or boards.
+
+Copper reads the text of PDFs in the background after your notes, so a new PDF can take a moment. Scanned pages have no text to find. A damaged or protected PDF is found by its name only. Searches from the command line and from other AI apps don't look inside PDFs.
+
+## Keep a reading list
+
+**Reading list** in the sidebar shows your PDFs and clipped pages with how far you got. **Continue reading** opens one where you stopped. New PDFs and pages join by themselves, and the menu of a file adds older ones, marks one as done or removes it. The state is a property in the note.
+
+## Listen to a note
+
+Choose **Read aloud** in the menu of a note, or **Read this note aloud** in the command palette. Copper marks each sentence as it reads. The bar has play, the previous and next sentence, speed and voice.
+
+Copper uses only voices that work on your computer, so your text is not sent anywhere. If there is no voice, Copper says how to add one. When you go on after a pause, the current sentence starts again.
+
 ## Highlight
 
 Select text on one page, then choose **Highlight** or **Add comment…**. **Highlights** lists them all.

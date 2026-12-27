@@ -46,7 +46,7 @@ describe("library import", () => {
     expect(
       fs.readFileSync(path.join(root, "Library/Inbox/Deep Paper.md"), "utf8"),
     ).toBe(
-      '---\ntype: library-item\nsource: "Library/Inbox/Deep Paper.pdf"\nadded: 2026-12-23\n---\n\n# Deep Paper\n\n[Open PDF](Deep%20Paper.pdf)\n',
+      '---\ntype: library-item\nsource: "Library/Inbox/Deep Paper.pdf"\nadded: 2026-12-23\nreading: unread\n---\n\n# Deep Paper\n\n[Open PDF](Deep%20Paper.pdf)\n',
     );
   });
 

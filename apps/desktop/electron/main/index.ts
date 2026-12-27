@@ -67,6 +67,7 @@ import { installRecentNotes } from "./recent-notes";
 import { installReminders } from "./reminders";
 import { isPackagedApp } from "./runtime";
 import { assertTrustedSender, openExternalLink } from "./security";
+import { handleSpeech, SPEECH_COMMANDS } from "./speech";
 import { appState } from "./state";
 import { terminalCommand } from "./terminal-command";
 import {
@@ -94,6 +95,9 @@ const keyring = passwordStore(
 );
 if (keyring && !app.commandLine.hasSwitch("password-store"))
   app.commandLine.appendSwitch("password-store", keyring);
+// Chromium asks the speech service of Linux for voices only with this.
+if (process.platform === "linux")
+  app.commandLine.appendSwitch("enable-speech-dispatcher");
 if (process.platform === "win32") {
   app.setAppUserModelId(APP_IDENTITY.appId);
 }
@@ -175,6 +179,8 @@ ipcMain.handle(
       }
       if (ASSISTANT_COMMANDS.has(command))
         return await handleAssistant(command, payload);
+      if (SPEECH_COMMANDS.has(command))
+        return await handleSpeech(command, payload);
       const result = await handleCommand(command, payload);
       if (command === "save_settings" || command === "import_settings") {
         syncCaptureShortcut();

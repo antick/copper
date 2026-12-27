@@ -51,6 +51,7 @@ import {
   PDF_PAGE_EVENT,
   type PdfPageRequest,
   takePdfPage,
+  takePdfWords,
 } from "./pdf-page-requests";
 import {
   currentPlace,
@@ -101,6 +102,22 @@ function drawAreas(
     page.append(mark);
   }
 }
+
+/** What pdf.js needs to look for a phrase, or for each of some words. */
+const findRequest = (
+  query: string | string[],
+  type: "" | "again",
+  findPrevious = false,
+) => ({
+  source: null,
+  type,
+  query,
+  caseSensitive: false,
+  entireWord: false,
+  highlightAll: true,
+  findPrevious,
+  matchDiacritics: false,
+});
 
 /**
  * One view of a PDF with its own page, zoom, search and history. The reader
@@ -175,6 +192,8 @@ export function PdfPane({
   const [scale, setScale] = useState(1);
   const [query, setQuery] = useState("");
   const [matches, setMatches] = useState({ current: 0, total: 0 });
+  /** Words from Vault search. Find looks for each until the text changes. */
+  const asked = useRef<{ text: string; words: string[] } | null>(null);
   const [pending, setPending] = useState<PendingHighlight | null>(null);
   const [composing, setComposing] = useState(false);
   /** Draws boxes instead of selecting text. */
@@ -239,9 +258,10 @@ export function PdfPane({
     const before = kept.current;
     kept.current = null;
     viewer.currentScaleValue = before?.scale ?? "page-width";
-    const asked = main ? takePdfPage(vaultId, path) : null;
-    if (asked) {
-      if (asked <= viewer.pagesCount) viewer.currentPageNumber = asked;
+    const wanted = main ? takePdfPage(vaultId, path) : null;
+    if (wanted) {
+      if (wanted <= viewer.pagesCount) viewer.currentPageNumber = wanted;
+      markWords();
     } else if (before) showPlace(viewer, container, before);
     else if (typeof start === "string" || Array.isArray(start))
       // The place where a view opens is not a jump to go back from.
@@ -253,6 +273,15 @@ export function PdfPane({
       const last = main ? savedPage(vaultId, path) : null;
       if (last && last <= viewer.pagesCount) viewer.currentPageNumber = last;
     }
+  });
+  /** Marks the words of a search, from the page on screen. */
+  const markWords = useEffectEvent(() => {
+    const words = takePdfWords(vaultId, path);
+    if (!words) return;
+    const text = words.join(" ");
+    asked.current = { text, words };
+    setQuery(text);
+    eventBus.current?.dispatch("find", findRequest(words, ""));
   });
   const latestHistory = useRef(history);
   latestHistory.current = history;
@@ -401,6 +430,7 @@ export function PdfPane({
         latestHistory.current.leave();
         viewer.currentPageNumber = page;
       }
+      markWords();
     }
     window.addEventListener(PDF_PAGE_EVENT, onRequest);
     return () => window.removeEventListener(PDF_PAGE_EVENT, onRequest);
@@ -442,16 +472,11 @@ export function PdfPane({
 
   function find(text: string, findPrevious = false, again = true) {
     history.searching(text);
-    eventBus.current?.dispatch("find", {
-      source: null,
-      type: again ? "again" : "",
-      query: text,
-      caseSensitive: false,
-      entireWord: false,
-      highlightAll: true,
-      findPrevious,
-      matchDiacritics: false,
-    });
+    const words = asked.current?.text === text ? asked.current.words : text;
+    eventBus.current?.dispatch(
+      "find",
+      findRequest(words, again ? "again" : "", findPrevious),
+    );
   }
 
   function cancelPending() {
@@ -672,6 +697,7 @@ export function PdfPane({
             disabled={!document}
             onChange={(event) => {
               setQuery(event.target.value);
+              asked.current = null;
               find(event.target.value, false, false);
             }}
             onKeyDown={(event) => {

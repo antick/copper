@@ -24,8 +24,11 @@ import { requestRecording } from "@/features/editor/recording";
 import { requestNoteExport } from "@/features/export/use-note-export";
 import { isMarkdownPath } from "@/features/file-tree/file-names";
 import { showNoteHistory } from "@/features/git/note-history-dialog";
+import { READING_NAV } from "@/features/library/reading-list";
 import { toggleNoteMap } from "@/features/link-map/note-map";
+import { removeSpeechModel } from "@/features/media/transcribe";
 import { TODOS_NAV } from "@/features/note-todos/queries";
+import { requestReadAloud } from "@/features/read-aloud/player";
 import { REVIEW_NAV, toggleReview } from "@/features/review/queries";
 import { switchToLastTab } from "@/features/tabs/recent-tabs";
 import {
@@ -270,6 +273,12 @@ export function useAppShellCommands({
           void toggleReview(queryClient, vaultId, session.activePath);
       }),
       registerCommand("daily-week", () => onOpenPage(WEEK_NAV)),
+      registerCommand("read-aloud", () => {
+        if (!requestReadAloud())
+          showNotice({ text: "Open a note first, to read it aloud." });
+      }),
+      registerCommand("remove-speech-model", () => void removeSpeechModel()),
+      registerCommand("open-reading-list", () => onOpenPage(READING_NAV)),
       registerCommand("open-link-map", () => onOpenPage(MAP_NAV)),
       registerCommand("open-properties", () => onOpenPage(PROPERTIES_NAV)),
       registerCommand("note-map", toggleNoteMap),

@@ -15,10 +15,10 @@
 - [x] 12 Two places in one PDF
 - [x] 13 Back and forward in a PDF
 - [x] 14 Link previews in a PDF
-- [ ] 15 PDF text in Vault search
+- [x] 15 PDF text in Vault search
 - [x] 16 Highlight colors
-- [ ] 17 Reading list
-- [ ] 18 Read aloud
+- [x] 17 Reading list
+- [x] 18 Read aloud
 
 ## C. Remember
 - [x] 19 Note review
@@ -30,7 +30,7 @@
 - [x] 23 Lock a note or folder
 - [x] 24 Template for each folder
 - [x] 25 Cards
-- [ ] 26 Recordings as text
+- [x] 26 Recordings as text
 - [x] 27 Column summary
 - [x] 28 Clean up a CSV file
 

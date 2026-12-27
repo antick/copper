@@ -2,7 +2,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { appendRecording, endRecording, startRecording } from "./recordings";
+import {
+  appendRecording,
+  endRecording,
+  readSound,
+  startRecording,
+} from "./recordings";
 
 let root: string;
 beforeEach(() => {
@@ -77,4 +82,13 @@ it("leaves no half piece behind when the disk is full", () => {
   expect(fs.readFileSync(file)).toEqual(
     Buffer.concat([HEAD, Buffer.from("half and half")]),
   );
+});
+
+it("reads only sound of the Vault to turn it into text", () => {
+  const at = start();
+  expect(readSound(root, at)).toEqual(HEAD);
+  expect(() => readSound(root, at, 3)).toThrow(/too large/);
+  fs.writeFileSync(path.join(root, "secret.md"), "text");
+  expect(() => readSound(root, "secret.md")).toThrow(/no sound/);
+  expect(() => readSound(root, "../a.webm")).toThrow();
 });

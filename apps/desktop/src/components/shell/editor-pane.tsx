@@ -2,6 +2,7 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
   Archive,
   ArchiveRestore,
+  BookMarked,
   BookOpen,
   ChevronRight,
   Circle,
@@ -25,10 +26,12 @@ import {
   Trash2,
   TriangleAlert,
   Type,
+  Volume2,
   X,
 } from "lucide-react";
 import type React from "react";
 import { type ReactNode, useRef, useState } from "react";
+import { runCommand } from "@/app/commands/registry";
 import { DocumentTitle } from "@/components/shell/document-title";
 import { DropCapItem } from "@/components/shell/drop-cap-item";
 import { focusEditorPane } from "@/components/shell/editor-pane-focus";
@@ -53,6 +56,7 @@ import { placeItems } from "@/features/file-tree/file-place-items";
 import type { SupportedFileKind } from "@/features/file-tree/types";
 import { FocusLink } from "@/features/focus/links";
 import { showNoteHistory } from "@/features/git/note-history-dialog";
+import { readingMenuItems } from "@/features/library/reading-list";
 import { useLocks } from "@/features/locks/locks";
 import { ReviewItem } from "@/features/review/review-item";
 import { EditorTypographyControls } from "@/features/settings/editor-typography-controls";
@@ -410,6 +414,27 @@ export function EditorPane({
                       </DropdownMenu.Portal>
                     </DropdownMenu.Sub>
                   ) : null}
+                  {markdown ? (
+                    <DropdownMenu.Item
+                      className="copper-menu-item copper-menu-item-with-icon"
+                      onSelect={() => runCommand("read-aloud")}
+                    >
+                      <Volume2 size={14} strokeWidth={1.75} />
+                      Read aloud
+                    </DropdownMenu.Item>
+                  ) : null}
+                  {vaultId && path
+                    ? readingMenuItems(vaultId, path).map(({ label, run }) => (
+                        <DropdownMenu.Item
+                          key={label}
+                          className="copper-menu-item copper-menu-item-with-icon"
+                          onSelect={run}
+                        >
+                          <BookMarked size={14} strokeWidth={1.75} />
+                          {label}
+                        </DropdownMenu.Item>
+                      ))
+                    : null}
                   {split && onClosePane ? (
                     <DropdownMenu.Item
                       className="copper-menu-item copper-menu-item-with-icon"

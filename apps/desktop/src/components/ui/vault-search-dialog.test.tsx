@@ -6,6 +6,10 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { VaultSearchDialog } from "@/components/ui/vault-search-dialog";
 import { takeBoardItem } from "@/features/boards/board-item-requests";
 import { takeNoteLine } from "@/features/editor/note-heading-requests";
+import {
+  takePdfPage,
+  takePdfWords,
+} from "@/features/library/pdf-page-requests";
 
 const mocks = vi.hoisted(() => ({ passages: vi.fn() }));
 vi.mock("@/lib/copper", () => ({
@@ -137,5 +141,55 @@ describe("Vault search", () => {
     );
     // A list keeps only the words, so it can't be saved with options.
     expect(screen.queryByRole("button", { name: "Save as list" })).toBeNull();
+  });
+
+  it("shows PDFs with their pages and opens the page with its words", async () => {
+    const page = (number: number, match = "harbor") => ({
+      page: number,
+      text: `The ${match} here`,
+      from: 4,
+      to: 4 + match.length,
+      match,
+      column: 4,
+    });
+    const pdf = {
+      path: "Library/guide.pdf",
+      title: "guide",
+      snippet: "",
+      tags: [],
+      mtimeNs: 0,
+      kind: "pdf",
+      total: 2,
+      passages: [page(8), page(17, "harbors")],
+    };
+    const note = { ...pdf, path: "Trip.md", title: "Trip", kind: "note" };
+    mocks.passages.mockResolvedValue([
+      { ...note, total: 1, passages: [passage(3)] },
+      pdf,
+    ]);
+    const user = userEvent.setup();
+    await user.type(screen.getByRole("textbox"), 'harbor "at sea" -fog');
+    const second = await screen.findByRole("button", { name: /Page 17/ });
+    expect(screen.getByRole("button", { name: /Page 8/ })).toBeVisible();
+    await user.click(second);
+    expect(onOpen).toHaveBeenLastCalledWith("Library/guide.pdf");
+    expect(takePdfPage("v", "Library/guide.pdf")).toBe(17);
+    expect(takePdfWords("v", "Library/guide.pdf")).toEqual([
+      "harbor",
+      "at sea",
+      "harbors",
+    ]);
+    expect(takePdfWords("v", "Library/guide.pdf")).toBeUndefined();
+
+    await user.click(screen.getByRole("button", { name: "PDFs 1" }));
+    expect(screen.queryByText("Trip")).toBeNull();
+    expect(screen.getByText("guide")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Boards/ })).toBeNull();
+    // Another search can have no PDF, and then all results show.
+    mocks.passages.mockResolvedValue([
+      { ...note, total: 1, passages: [passage(3)] },
+    ]);
+    await user.type(screen.getByRole("textbox"), "x");
+    expect(await screen.findByText("Trip")).toBeVisible();
   });
 });

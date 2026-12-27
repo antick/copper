@@ -88,11 +88,11 @@ function wordOf(
   };
 }
 
-const like = (text: string) =>
+export const like = (text: string) =>
   `%${text.replace(/[\\%_]/g, (sign) => `\\${sign}`)}%`;
 
 /** Turns one part of a query into SQL over `files f`. */
-function clauseSql(
+export function clauseSql(
   db: Database.Database,
   clause: QueryClause,
   words: ReadonlyMap<QueryClause, Word>,
@@ -266,12 +266,19 @@ export function textUnder(
   return lines.map((line, at) => (inside[at] ? line : "")).join("\n");
 }
 
-/** Notes that match a query, the best first unless it names another order. */
-export function matchNotes(
+interface ReadQuery {
+  query: NoteQuery;
+  /** All of these have to pass, each with any of its parts. */
+  groups: QueryClause[][];
+  words: ReadonlyMap<QueryClause, Word>;
+}
+
+/** Reads a query with the words of this Vault. */
+export function readQuery(
   db: Database.Database,
   text: string,
-  { archive, hidden = [], any, self, synonyms = [] }: NoteSearchOptions = {},
-): NoteMatches {
+  { any, synonyms = [] }: NoteSearchOptions,
+): ReadQuery {
   const query = parseNoteQuery(text);
   // Signs are in no word, but a file name can have them.
   if (!query.groups.length && !query.sort)
@@ -280,7 +287,6 @@ export function matchNotes(
   const words = new Map<QueryClause, Word>(
     textClauses(query).map((clause) => [clause, wordOf(db, clause, synonyms)]),
   );
-  const wanted = [...words.values()].filter(({ clause }) => !clause.not);
   let { groups } = query;
   if (any) {
     const plain = (group: QueryClause[]) =>
@@ -290,6 +296,18 @@ export function matchNotes(
       ...(groups.some(plain) ? [groups.filter(plain).flat()] : []),
     ];
   }
+  return { query, groups, words };
+}
+
+/** Notes that match a query, the best first unless it names another order. */
+export function matchNotes(
+  db: Database.Database,
+  text: string,
+  options: NoteSearchOptions = {},
+): NoteMatches {
+  const { archive, hidden = [], self } = options;
+  const { query, groups, words } = readQuery(db, text, options);
+  const wanted = [...words.values()].filter(({ clause }) => !clause.not);
   const values: unknown[] = [];
   const conditions = groups.map((group) => {
     const parts = group.map((clause) => {

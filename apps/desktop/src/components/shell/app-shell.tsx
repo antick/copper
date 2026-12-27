@@ -64,6 +64,7 @@ import {
   useMoveNote,
   useSavedSearchNotes,
 } from "@/features/note-views/queries";
+import { ReadAloudBar } from "@/features/read-aloud/read-aloud-bar";
 import { REVIEW_NAV } from "@/features/review/queries";
 import {
   favoriteHits,
@@ -1316,6 +1317,7 @@ export function AppShell({
         }}
       />
       {vaultId ? <RecordingBar vaultId={vaultId} /> : null}
+      {vaultId ? <ReadAloudBar vaultId={vaultId} /> : null}
       <NoticeBar />
     </div>
   );

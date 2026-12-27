@@ -1,5 +1,6 @@
 /** Paragraphs, links, property names and images for the browser preview. */
 
+import { fileStem } from "@/lib/paths";
 import { previewLocks } from "@/preview/preview-locks";
 import {
   addEvent,
@@ -9,10 +10,11 @@ import {
   eventsBetween,
   removeEvent,
 } from "../../shared/calendar";
+import { countWords } from "../../shared/count-words";
 import {
   findTermLines,
   isExact,
-  lineExcerpt,
+  linePassage,
   searchExpression,
 } from "../../shared/find-lines";
 import type { LinkMap } from "../../shared/link-map";
@@ -22,6 +24,14 @@ import { noteParagraphs } from "../../shared/note-blocks";
 import { wikiLinkParts } from "../../shared/note-links";
 import { parseNoteQuery, textClauses } from "../../shared/note-query";
 import type { PropertyRename } from "../../shared/property-names";
+import {
+  CLIP_NOTE,
+  PDF_NOTE,
+  READING_PROPERTY,
+  type ReadingItem,
+  readingState,
+  siteOf,
+} from "../../shared/reading-list";
 import { tagPlaces } from "../../shared/tags";
 
 export const PREVIEW_TOOL_UNHANDLED = Symbol("unhandled");
@@ -225,6 +235,33 @@ export function dispatchPreviewTool(
     case "load_synonyms":
     case "save_synonyms":
       return args.groups ?? [];
+    case "reading_list":
+      return [...files].flatMap(([path, contents]): ReadingItem[] => {
+        if (!isNote(path) || path.startsWith("Archive/")) return [];
+        const block = FRONTMATTER.exec(contents)?.[0] ?? "";
+        const value = (name: string) =>
+          new RegExp(`^${name}: "?([^"\\n]*)`, "m").exec(block)?.[1];
+        const type = value("type");
+        if (type !== PDF_NOTE && type !== CLIP_NOTE) return [];
+        const item = {
+          note: path,
+          title: titleOf(path, contents),
+          state: readingState(value(READING_PROPERTY)),
+          mtimeNs: 0,
+        };
+        const source = value("source") ?? "";
+        return type === PDF_NOTE
+          ? [{ ...item, kind: "pdf", path: source, pages: 2 }]
+          : [
+              {
+                ...item,
+                kind: "page",
+                path,
+                site: siteOf(source),
+                words: countWords(contents),
+              },
+            ];
+      });
     case "search_passages": {
       const query = String(args.query);
       const options = {
@@ -254,7 +291,48 @@ export function dispatchPreviewTool(
         });
         return { matches: matches.slice(0, limit), total: matches.length };
       };
-      return [...files].flatMap(([path, contents]) => {
+      const pdfs = [...binary].flatMap(([path, bytes]) => {
+        if (!path.endsWith(".pdf") || (args.path && args.path !== path))
+          return [];
+        // The sample writes its text plainly, one stream for each page.
+        const passages = new TextDecoder("latin1")
+          .decode(bytes)
+          .split("endstream")
+          .flatMap((page, index) => {
+            const text = [...page.matchAll(/\((.*)\) Tj/g)]
+              .map(([, line]) => line)
+              .join("\n");
+            const [first] = find(text).matches;
+            return first
+              ? [
+                  {
+                    page: index + 1,
+                    ...linePassage(
+                      text.split("\n")[first.line],
+                      first.from,
+                      first.to,
+                    ),
+                  },
+                ]
+              : [];
+          });
+        const title = fileStem(path);
+        return passages.length || find(title).total
+          ? [
+              {
+                path,
+                title,
+                kind: "pdf",
+                snippet: "",
+                tags: [],
+                mtimeNs: Date.now() * 1_000_000,
+                total: passages.length,
+                passages,
+              },
+            ]
+          : [];
+      });
+      const texts = [...files].flatMap(([path, contents]) => {
         const board = path.endsWith(".canvas");
         if (args.path && path !== args.path) return [];
         if (!board && !isNote(path)) return [];
@@ -284,9 +362,7 @@ export function dispatchPreviewTool(
             mtimeNs: Date.now() * 1_000_000,
             total,
             passages: matches.map(({ line, from, to }) => ({
-              ...lineExcerpt(lines[line], from, to),
-              match: lines[line].slice(from, to),
-              column: from,
+              ...linePassage(lines[line], from, to),
               ...(board
                 ? { item: cards[line].id, heading: "Card" }
                 : {
@@ -301,6 +377,7 @@ export function dispatchPreviewTool(
           },
         ];
       });
+      return [...texts, ...pdfs];
     }
     case "rename_property": {
       const from = String(args.from);

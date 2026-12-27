@@ -15,6 +15,10 @@
 - **Habits** on Today, with a streak and the last seven days. They can be for every day, some weekdays, a number of times in a week or every few days.
 - Read and write the daily notes of a week on one page.
 - Hide and reorder the sections of **Today**. It now also shows planned issues, notes and projects to review, and what waits on you.
+- Vault search finds **words inside PDFs**. A result names the page and opens it with the words marked.
+- A **reading list** shows your PDFs and clipped pages with how far you got, so that you can go on where you stopped.
+- Copper can **read notes aloud** with the voices on your computer, and marks each sentence.
+- Turn a **recording into text** below it in the note. It works on your computer after one 78 MB download, and a click on a time plays from there.
 - **Lock** a note, file or folder so that Copper, its command line and connected AI tools can't change, move or delete it until you unlock it. Other programs can still change the file. See [docs/files.md](docs/files.md).
 - Choose a **template for a folder**. New notes there and in the folders below start from it.
 - Show a folder or saved view as **cards** with the first picture, the start of the text and tags.

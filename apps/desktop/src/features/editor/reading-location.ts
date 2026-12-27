@@ -1,5 +1,6 @@
 import { EditorView } from "@codemirror/view";
 import { useLayoutEffect } from "react";
+import { followReading } from "../library/reading-place";
 import { matchPosition } from "../search/match-position";
 import { renderedHeading } from "./heading-resolver";
 import {
@@ -47,8 +48,10 @@ function trackPosition(vault: string, path: string, scroll: HTMLElement) {
     });
   }
   restore();
+  const stopFollowing = followReading(vault, path, scroll);
   window.addEventListener(NOTE_HEADING_EVENT, restore);
   return () => {
+    stopFollowing();
     window.removeEventListener(NOTE_HEADING_EVENT, restore);
     cancelAnimationFrame(frame);
     views.delete(id);

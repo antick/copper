@@ -48,6 +48,8 @@ import {
   type SupportedFileKind,
 } from "@/features/file-tree/types";
 import { PdfReaderPane } from "@/features/library/pdf-reader-pane";
+import { READING_NAV, ReadingKeeper } from "@/features/library/reading-list";
+import { ReadingPage } from "@/features/library/reading-page";
 import { LinkMapPane } from "@/features/link-map/link-map-pane";
 import {
   NoteMap,
@@ -385,6 +387,9 @@ export function NotesWorkspace({
             onOpen={actions.openPinned}
           />
         ) : null}
+        {vaultId && path && (markdown || file.kind === "pdf") && !filled ? (
+          <ReadingKeeper vaultId={vaultId} path={path} />
+        ) : null}
         {children ??
           (vaultId && path && file.kind ? (
             file.kind === "image" ? (
@@ -575,6 +580,11 @@ export function NotesWorkspace({
               vaultId={vaultId}
               livePreview={livePreviewEnabled}
               onOpen={onOpenLink ?? actions.openPinned}
+            />
+          ) : page === READING_NAV ? (
+            <ReadingPage
+              vaultId={vaultId}
+              onOpen={(path) => actions.openPinned(path)}
             />
           ) : page === MAP_NAV ? (
             <LinkMapPane

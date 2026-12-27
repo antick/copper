@@ -105,7 +105,9 @@ import {
 import { LiveListView } from "@/features/live-lists/live-list";
 import { LockBar } from "@/features/locks/lock-bar";
 import { useLock } from "@/features/locks/locks";
+import { mediaTime, playFrom } from "@/features/media/media-time";
 import { PictureStage } from "@/features/media/picture-stage";
+import { ReadAloudTarget } from "@/features/read-aloud/read-aloud-target";
 import { openVaultSearch, tagQuery } from "@/features/search/open-search";
 import { useSettings } from "@/features/settings/settings-provider";
 import { templateName, templatePaths } from "@/features/templates/template";
@@ -342,6 +344,8 @@ export function CopperEditor({
   }
 
   function openAt(target: string, part: string) {
+    const seconds = mediaTime(`${target}#${part}`);
+    if (seconds !== null && playFrom(vaultId, target, seconds)) return;
     const page = pdfPageLink(`${target}#${part}`)?.page;
     if (page) requestPdfPage({ vaultId, path: target, page });
     else if (part) requestNoteHeading(vaultId, target, part);
@@ -428,6 +432,8 @@ export function CopperEditor({
       return;
     }
     const target = relativePath(path, link.target);
+    const seconds = mediaTime(link.target);
+    if (seconds !== null && playFrom(vaultId, target, seconds)) return;
     const page = pdfPageLink(link.target);
     if (page) requestPdfPage({ vaultId, path: target, page: page.page });
     const fragment = link.target.split("#")[1];
@@ -954,6 +960,9 @@ export function CopperEditor({
             link={(ref) => {
               try {
                 const target = relativePath(path, ref);
+                const seconds = mediaTime(ref);
+                if (seconds !== null && playFrom(vaultId, target, seconds))
+                  return;
                 // `paper.pdf#page=3` opens the reader at that page.
                 const page = pdfPageLink(ref);
                 if (page)
@@ -994,6 +1003,15 @@ export function CopperEditor({
         host
       )}
       {sectionDialog}
+      {view && fileKind === "markdown" ? (
+        <ReadAloudTarget
+          vaultId={vaultId}
+          path={path}
+          view={view}
+          reading={Boolean(reading)}
+          focused={focused}
+        />
+      ) : null}
       {view && sideBySide ? (
         <SidePreview
           view={view}

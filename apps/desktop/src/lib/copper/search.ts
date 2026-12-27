@@ -15,12 +15,12 @@ export interface SearchHit {
 
 export interface PassageHit extends SearchHit {
   /** Absent in lists that come from elsewhere. */
-  kind?: "note" | "board";
+  kind?: "note" | "board" | "pdf";
   passages?: Passage[];
   total?: number;
 }
 
-/** Notes and boards with the lines that match. */
+/** Notes, boards and PDFs with the lines that match. */
 export function passages(
   vaultId: string,
   text: string,

@@ -9,6 +9,7 @@ import {
   PREVIEW_DATA_FILES,
   PREVIEW_SVG,
   previewTone,
+  previewToneBytes,
 } from "@/preview/preview-data-files";
 import { previewIssues } from "@/preview/preview-issues";
 import {
@@ -205,7 +206,7 @@ const previewFiles = new Map<string, string>([
   ["Boards/Idea.excalidraw", EMPTY_SKETCH],
   [
     "Library/Inbox/sample.md",
-    '---\ntype: library-item\nsource: "Library/Inbox/sample.pdf"\nadded: 2026-12-23\n---\n\n# sample\n\n[Open PDF](sample.pdf)\n',
+    '---\ntype: library-item\nsource: "Library/Inbox/sample.pdf"\nadded: 2026-12-23\nreading: reading\n---\n\n# sample\n\n[Open PDF](sample.pdf)\n',
   ],
   ...PREVIEW_DATA_FILES,
   ["Inbox/copper.md", COPPER_MD],
@@ -290,6 +291,7 @@ const previewBinaryFiles = new Map<string, Uint8Array>([
   ],
 ]);
 
+let previewSpeech = false;
 let previewSession = {
   tabs: [{ path: "Inbox/copper.md", preview: false }],
   activePath: "Inbox/copper.md" as string | null,
@@ -788,6 +790,28 @@ function dispatchCommand(cmd: string, args?: Record<string, unknown>): unknown {
     case "open_capture":
     case "cancel_web_clip":
       return null;
+    // The demo has no speech model, so it writes a sample.
+    case "speech_model":
+    case "remove_speech_model":
+      previewSpeech &&= cmd === "speech_model";
+      return { ready: previewSpeech };
+    case "download_speech_model":
+      previewSpeech = true;
+      return { ready: true };
+    case "cancel_speech_download":
+    case "stop_speech":
+      return null;
+    case "read_sound":
+      return previewToneBytes();
+    case "write_speech":
+      return {
+        language: "en",
+        next: 30,
+        parts: [
+          { from: 0, to: 9, text: "We start with the beds near the wall." },
+          { from: 9, to: 20, text: "The soil comes on Friday." },
+        ],
+      };
     case "clip_web_page":
       throw new Error("The demo can’t download pages");
     case "add_pdf_to_library":

@@ -28,6 +28,7 @@ const mocks = vi.hoisted(() => ({
   outline: null as unknown[] | null,
   getDocument: vi.fn(),
   goTo: vi.fn(),
+  find: vi.fn(),
   renderPage: vi.fn(() => ({ promise: Promise.resolve() })),
   picture: vi.fn(async () => "attachments/area.png"),
   task: undefined as
@@ -77,6 +78,7 @@ vi.mock("pdfjs-dist/web/pdf_viewer.mjs", () => ({
       this.handlers.set(name, handler);
     }
     dispatch(name: string, event: unknown) {
+      if (name === "find") mocks.find(event);
       this.handlers.get(name)?.(event);
     }
   },
@@ -330,6 +332,41 @@ it("opens at a page asked for while the PDF is still loading", async () => {
   expect(mocks.viewer?.currentPageNumber).toBe(2);
   requestPdfPage({ vaultId: "v", path: "Library/paper.pdf", page: 1 });
   expect(mocks.viewer?.currentPageNumber).toBe(1);
+});
+
+it("marks the words of a search until the user looks for others", async () => {
+  requestPdfPage({
+    vaultId: "v",
+    path: "Library/paper.pdf",
+    page: 2,
+    words: ["cat", "sat down"],
+  });
+  await setup();
+  expect(mocks.viewer?.currentPageNumber).toBe(2);
+  const find = screen.getByLabelText("Find in PDF");
+  expect(find).toHaveValue("cat sat down");
+  expect(mocks.find).toHaveBeenLastCalledWith(
+    expect.objectContaining({ query: ["cat", "sat down"], type: "" }),
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Next match" }));
+  expect(mocks.find).toHaveBeenLastCalledWith(
+    expect.objectContaining({ query: ["cat", "sat down"], type: "again" }),
+  );
+  await userEvent.type(find, "s");
+  expect(mocks.find).toHaveBeenLastCalledWith(
+    expect.objectContaining({ query: "cat sat downs" }),
+  );
+  // Another result of the same PDF while it is open.
+  act(() =>
+    requestPdfPage({
+      vaultId: "v",
+      path: "Library/paper.pdf",
+      page: 1,
+      words: ["ran"],
+    }),
+  );
+  expect(mocks.viewer?.currentPageNumber).toBe(1);
+  expect(find).toHaveValue("ran");
 });
 
 it("keeps the page as wide as the reader until the user zooms", async () => {

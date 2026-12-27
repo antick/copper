@@ -58,6 +58,9 @@ export type CommandId =
   | "open-review"
   | "toggle-review"
   | "daily-week"
+  | "open-reading-list"
+  | "read-aloud"
+  | "remove-speech-model"
   | "open-link-map"
   | "note-map"
   | "open-properties"
@@ -303,6 +306,21 @@ export const commandDefinitions: CommandDefinition[] = [
   {
     id: "daily-week",
     label: "Open week of daily notes",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "remove-speech-model",
+    label: "Remove the downloaded speech model",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "read-aloud",
+    label: "Read this note aloud",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "open-reading-list",
+    label: "Open reading list",
     shortcut: { mac: "", default: "" },
   },
   {

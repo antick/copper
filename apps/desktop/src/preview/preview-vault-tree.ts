@@ -67,6 +67,13 @@ export const PREVIEW_VAULT_TREE = {
           kind: "directory",
           children: [
             {
+              name: "How tides work.md",
+              path: "Library/Inbox/How tides work.md",
+              kind: "file",
+              fileKind: "markdown",
+              typeLabel: "MD",
+            },
+            {
               name: "sample.md",
               path: "Library/Inbox/sample.md",
               kind: "file",
@@ -80,6 +87,13 @@ export const PREVIEW_VAULT_TREE = {
               fileKind: "pdf",
               typeLabel: "PDF",
               mtimeNs: Date.UTC(2026, 11, 22) * 1_000_000,
+            },
+            {
+              name: "Why gardens need shade.md",
+              path: "Library/Inbox/Why gardens need shade.md",
+              kind: "file",
+              fileKind: "markdown",
+              typeLabel: "MD",
             },
           ],
         },

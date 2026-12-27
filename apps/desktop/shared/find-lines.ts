@@ -150,3 +150,10 @@ export function lineExcerpt(line: string, from: number, to: number) {
     to: Math.min(to - start, text.length) + cut.length,
   };
 }
+
+/** A match as Vault search shows it, with its place in the line. */
+export const linePassage = (line: string, from: number, to: number) => ({
+  ...lineExcerpt(line, from, to),
+  match: line.slice(from, to),
+  column: from,
+});

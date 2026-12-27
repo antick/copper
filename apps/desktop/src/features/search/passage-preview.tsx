@@ -48,15 +48,18 @@ export function PassagePreview({
   const doc = useQuery({
     queryKey: fileKeys.detail(vaultId, note.path),
     queryFn: () => copper.files.read(vaultId, note.path),
+    // A PDF is no text, and the search has what its page says.
+    enabled: !/\.pdf$/i.test(note.path),
   });
-  const { before, match, after } = at?.item
-    ? {
-        before: at.text.slice(0, at.from),
-        match: at.text.slice(at.from, at.to),
-        after: at.text.slice(at.to),
-      }
-    : ((at?.line && doc.data ? around(doc.data[0], at) : null) ??
-      passage(doc.data?.[0] ?? note.snippet, query));
+  const { before, match, after } =
+    at?.item || at?.page
+      ? {
+          before: at.text.slice(0, at.from),
+          match: at.text.slice(at.from, at.to),
+          after: at.text.slice(at.to),
+        }
+      : ((at?.line && doc.data ? around(doc.data[0], at) : null) ??
+        passage(doc.data?.[0] ?? note.snippet, query));
   return (
     <section aria-label="Match preview" className="copper-match-preview">
       <button className="copper-text-button" type="button" onClick={onOpen}>

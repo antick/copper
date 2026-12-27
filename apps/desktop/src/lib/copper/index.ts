@@ -13,6 +13,7 @@ import * as properties from "@/lib/copper/properties";
 import * as search from "@/lib/copper/search";
 import * as settings from "@/lib/copper/settings";
 import * as sketchLibrary from "@/lib/copper/sketch-library";
+import * as speech from "@/lib/copper/speech";
 import * as system from "@/lib/copper/system";
 import * as tags from "@/lib/copper/tags";
 import * as tasks from "@/lib/copper/tasks";
@@ -40,6 +41,7 @@ export const copper = {
   linkMap,
   noteTodos,
   sketchLibrary,
+  speech,
   updates,
   vaultFiles,
 };

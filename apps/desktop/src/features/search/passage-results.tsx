@@ -1,8 +1,9 @@
-import { FileText, SquareKanban } from "lucide-react";
+import { BookOpenText, FileText, SquareKanban } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNotePassages } from "@/features/search/queries";
 import type { PassageHit } from "@/lib/copper/search";
 import type { SearchOptions } from "../../../shared/find-lines";
+import { parseNoteQuery, textClauses } from "../../../shared/note-query";
 import type { Passage } from "../../../shared/passage-search";
 import "./passage-results.css";
 
@@ -18,8 +19,34 @@ export interface SearchRow {
   full?: boolean;
 }
 
+const ICONS = { note: FileText, board: SquareKanban, pdf: BookOpenText };
+
+/** Where a match is: under a heading, on a page or on a line. */
+export const passagePlace = ({ heading, page, line }: Passage) =>
+  [heading, page ? `Page ${page}` : line ? `Line ${line}` : ""]
+    .filter(Boolean)
+    .join(" · ");
+
+/** Words to mark in a PDF: those of the search, and what the page has. */
+export const searchWords = (
+  query: string,
+  { match }: Passage,
+  exact = false,
+): string[] =>
+  exact
+    ? [match]
+    : [
+        ...new Set([
+          ...textClauses(parseNoteQuery(query))
+            .filter(({ not }) => !not)
+            .map(({ value }) => value),
+          // Another form or a synonym of a word.
+          match,
+        ]),
+      ];
+
 const rowKey = ({ hit, passage, more }: SearchRow) =>
-  `${hit.path}:${more ? "more" : passage ? (passage.item ?? passage.line) : ""}`;
+  `${hit.path}:${more ? "more" : passage ? (passage.item ?? passage.page ?? passage.line) : ""}`;
 
 /** One row for each note, passage and count, in the order of the arrow keys. */
 export function searchRows(
@@ -72,7 +99,7 @@ export function useSearchRows(
   };
 }
 
-/** Notes and boards with the passages that match. */
+/** Notes, boards and PDFs with the passages that match. */
 export function PassageResults({
   rows,
   cursor,
@@ -98,7 +125,7 @@ export function PassageResults({
         {rows.map((row, index) => {
           const { hit, passage, more } = row;
           const selected = index === cursor;
-          const Icon = hit.kind === "board" ? SquareKanban : FileText;
+          const Icon = ICONS[hit.kind ?? "note"];
           const folder = hit.path.split("/").slice(0, -1).join("/");
           return (
             <li key={rowKey(row)}>
@@ -118,7 +145,11 @@ export function PassageResults({
                 {more ? (
                   <span className="copper-passage-more">
                     {more} more {more === 1 ? "match" : "matches"}
-                    {row.full ? " in this note" : ""}
+                    {row.full
+                      ? hit.kind === "pdf"
+                        ? " in this PDF"
+                        : " in this note"
+                      : ""}
                   </span>
                 ) : passage ? (
                   <>
@@ -130,12 +161,7 @@ export function PassageResults({
                       {passage.text.slice(passage.to)}
                     </span>
                     <span className="copper-passage-place">
-                      {[
-                        passage.heading,
-                        passage.line ? `Line ${passage.line}` : "",
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
+                      {passagePlace(passage)}
                     </span>
                   </>
                 ) : (

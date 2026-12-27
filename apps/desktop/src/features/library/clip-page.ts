@@ -4,6 +4,7 @@ import {
   imageTarget,
 } from "@/features/editor/extensions/html-to-markdown";
 import { safeExternalUrl } from "@/lib/safe-url";
+import { CLIP_NOTE } from "../../../shared/reading-list";
 import type { WebClip, WebPage } from "../../../shared/web-clip";
 
 /** Far more than an article has. Larger pages would freeze the window. */
@@ -82,7 +83,7 @@ function frontmatter(values: Record<string, string>): string {
     .filter(([, value]) => value)
     // JSON strings are YAML strings, so a page can't add properties.
     .map(([key, value]) =>
-      key === "type" || key === "clipped"
+      key === "type" || key === "clipped" || key === "reading"
         ? `${key}: ${value}`
         : `${key}: ${JSON.stringify(value)}`,
     );
@@ -138,7 +139,7 @@ export function clipPage(
   title ||= host;
   return {
     title,
-    contents: `${frontmatter({ type: "web-clip", source: page.url, clipped, author })}\n# ${title}\n\n${body}\n`,
+    contents: `${frontmatter({ type: CLIP_NOTE, source: page.url, clipped, author, reading: "unread" })}\n# ${title}\n\n${body}\n`,
     pictures,
   };
 }

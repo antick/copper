@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { listenForMediaTime } from "@/features/media/media-time";
 import { mediaUrl } from "@/features/media/media-url";
+import { TranscribeControl } from "@/features/media/transcribe-control";
 import { copper } from "@/lib/copper";
 import { fileName } from "@/lib/paths";
 import { kindOfName } from "../../../shared/file-kinds";
@@ -15,11 +17,14 @@ export function MediaPlayer({
   vaultId,
   path,
   embedded = false,
+  note,
 }: {
   vaultId: string;
   path: string;
   /** Shown inside a note, so without the space of a whole pane. */
   embedded?: boolean;
+  /** The note around it, which can get the text of the recording. */
+  note?: string;
 }) {
   const [failed, setFailed] = useState(false);
   const [speed, setSpeed] = useState(1);
@@ -28,6 +33,25 @@ export function MediaPlayer({
   useEffect(() => {
     if (player.current) player.current.playbackRate = speed;
   }, [speed]);
+  useEffect(
+    () =>
+      listenForMediaTime(vaultId, path, (seconds) => {
+        const element = player.current;
+        if (!element) return;
+        // Before the file is known, the place would be lost.
+        const go = () => {
+          element.currentTime = seconds;
+          void element.play().catch(() => undefined);
+          element.scrollIntoView?.({ block: "nearest" });
+        };
+        if (element.readyState) go();
+        else
+          element.addEventListener("loadedmetadata", () => setTimeout(go), {
+            once: true,
+          });
+      }),
+    [vaultId, path],
+  );
   const name = fileName(path);
   if (failed)
     return (
@@ -89,6 +113,9 @@ export function MediaPlayer({
           </select>
         </label>
       </figcaption>
+      {note && !window.copperDesktop?.note ? (
+        <TranscribeControl vaultId={vaultId} recording={path} note={note} />
+      ) : null}
     </figure>
   );
 }

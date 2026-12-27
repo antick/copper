@@ -69,6 +69,7 @@ import {
   rebuildIndex,
   removeIndexedPath,
 } from "../native/index/indexer";
+import { isPdfPath } from "../native/index/pdf-index";
 import {
   archiveJournalEntry,
   createJournalEntry,
@@ -83,6 +84,7 @@ import {
   importPdf,
   openLibraryNote,
 } from "../native/library/library";
+import { readingItems } from "../native/library/reading-list";
 import { saveWebClip } from "../native/library/web-clip";
 import { linkMap } from "../native/link-map";
 import { suggestLinks } from "../native/link-suggestions";
@@ -105,6 +107,7 @@ import {
   appendRecording,
   endRecording,
   isRecordingIn,
+  readSound,
   startRecording,
 } from "../native/recordings";
 import { previewRename, renameWithLinks, undoRename } from "../native/rename";
@@ -163,6 +166,7 @@ import { checkVault, hasOtherSettings } from "../native/vault-check";
 import { listTags, renameTag } from "../native/vault-tags";
 import { downloadPage } from "../native/web-fetch";
 import { APP_IDENTITY } from "./identity";
+import { readPdfTexts, stopPdfTexts } from "./pdf-texts";
 import {
   moveRecentNotes,
   refreshRecentNotes,
@@ -246,6 +250,12 @@ function platformName(): string {
   return "linux";
 }
 
+/** The index knows which PDFs changed. Their text is read after this. */
+function thenReadPdfs<T>(vaultId: string, result: T): T {
+  readPdfTexts(dbPath(vaultId), vaultRoot(vaultId));
+  return result;
+}
+
 const clips = new Map<string, AbortController>();
 async function withClip<T>(
   requestId: string,
@@ -299,6 +309,7 @@ export async function handleCommand(
       return info;
     }
     case "close_vault":
+      stopPdfTexts();
       appState.gitTrust.revoke(vaultRoot(str("vaultId")));
       stopVaultWatcher();
       appState.vaults?.close(str("vaultId"));
@@ -530,16 +541,25 @@ export async function handleCommand(
         dbPath(str("vaultId")),
         str("path"),
       );
+    case "reading_list":
+      return readingItems(dbPath(str("vaultId")), hiddenFolders());
     case "rebuild_vault_index":
-      return rebuildIndex(dbPath(str("vaultId")), vaultRoot(str("vaultId")));
+      return thenReadPdfs(
+        str("vaultId"),
+        rebuildIndex(dbPath(str("vaultId")), vaultRoot(str("vaultId"))),
+      );
     case "index_open_vault":
-      return indexVault(dbPath(str("vaultId")), vaultRoot(str("vaultId")));
+      return thenReadPdfs(
+        str("vaultId"),
+        indexVault(dbPath(str("vaultId")), vaultRoot(str("vaultId"))),
+      );
     case "index_file_path":
       indexFilePath(
         dbPath(str("vaultId")),
         vaultRoot(str("vaultId")),
         str("path"),
       );
+      if (isPdfPath(str("path"))) thenReadPdfs(str("vaultId"), null);
       return null;
     case "index_file_paths":
       indexSavedFiles(
@@ -547,6 +567,8 @@ export async function handleCommand(
         vaultRoot(str("vaultId")),
         args.paths as string[],
       );
+      if ((args.paths as string[]).some(isPdfPath))
+        thenReadPdfs(str("vaultId"), null);
       return null;
     case "remove_indexed_file":
       removeIndexedPath(dbPath(str("vaultId")), str("path"));
@@ -811,6 +833,8 @@ export async function handleCommand(
     case "end_recording":
       endRecording(str("vaultId"), str("path"), args.keep === true);
       return null;
+    case "read_sound":
+      return readSound(vaultRoot(str("vaultId")), str("path"));
     case "note_opened":
       vaultRoot(str("vaultId"));
       rememberNote(str("vaultId"), str("path"));

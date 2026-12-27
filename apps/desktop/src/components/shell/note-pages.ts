@@ -1,4 +1,5 @@
 import { WEEK_NAV } from "@/features/daily-week/week-nav";
+import { READING_NAV } from "@/features/library/reading-list";
 import { TODOS_NAV } from "@/features/note-todos/queries";
 import { REVIEW_NAV } from "@/features/review/queries";
 
@@ -11,6 +12,7 @@ export const NOTE_PAGES = {
   [TODOS_NAV]: "To-dos",
   [REVIEW_NAV]: "To review",
   [WEEK_NAV]: "Daily notes",
+  [READING_NAV]: "Reading list",
   [MAP_NAV]: "Map",
   [PROPERTIES_NAV]: "Properties",
   [SEARCH_NAV]: "Search results",

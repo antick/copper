@@ -1,0 +1,112 @@
+.copper-read-aloud {
+  position: absolute;
+  z-index: 190;
+  bottom: calc(var(--status-height) + 14px);
+  left: 50%;
+  display: flex;
+  width: max-content;
+  max-width: min(720px, calc(100% - 32px));
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--elevated-bg);
+  box-shadow: var(--shadow-card);
+  padding: 7px 8px 7px 10px;
+  color: var(--text-primary);
+  font-size: 13px;
+  transform: translateX(-50%);
+}
+
+.copper-read-aloud > svg {
+  flex: none;
+  color: var(--text-secondary);
+}
+
+.copper-read-aloud > p {
+  margin: 0;
+  padding: 0 8px;
+}
+
+.copper-read-aloud > button {
+  flex: none;
+}
+
+.copper-read-aloud .copper-read-aloud-play {
+  background: var(--accent-muted);
+  color: var(--accent);
+}
+
+.copper-read-aloud-text {
+  display: grid;
+  width: 260px;
+  min-width: 90px;
+  flex: 0 1 auto;
+  padding: 0 8px;
+}
+
+.copper-read-aloud-text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.copper-read-aloud-text strong {
+  font-weight: 600;
+}
+
+.copper-read-aloud-text span {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.copper-read-aloud select {
+  height: 26px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background: var(--elevated-bg);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12px;
+}
+
+.copper-read-aloud-voice {
+  width: 130px;
+  min-width: 70px;
+  flex: 0 1 auto;
+}
+
+.copper-read-sentence {
+  border-radius: 2px;
+  background: var(--accent-muted);
+}
+
+::highlight(copper-read-aloud) {
+  background-color: var(--accent-muted);
+}
+
+@media (forced-colors: active) {
+  .copper-read-sentence {
+    background: Mark;
+    color: MarkText;
+    forced-color-adjust: none;
+  }
+
+  ::highlight(copper-read-aloud) {
+    background-color: Mark;
+    color: MarkText;
+  }
+}
+
+/* What else floats at the bottom makes room for the player. */
+.copper-shell:has(.copper-read-aloud) .copper-format-bar {
+  bottom: 74px;
+}
+
+.copper-shell:has(.copper-read-aloud) .copper-notice-region {
+  bottom: calc(var(--status-height) + 124px);
+}
+
+.copper-shell:has(.copper-read-aloud) .copper-recording {
+  bottom: calc(var(--status-height) + 178px);
+}

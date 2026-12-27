@@ -1,4 +1,5 @@
 import { copperInvoke } from "@/lib/copper/invoke";
+import type { ReadingItem } from "../../../shared/reading-list";
 import type { WebClip, WebClipResult, WebPage } from "../../../shared/web-clip";
 
 export interface LibraryItem {
@@ -36,6 +37,11 @@ export function findNote(
   path: string,
 ): Promise<string | null> {
   return copperInvoke<string | null>("find_library_note", { vaultId, path });
+}
+
+/** PDFs and clipped pages, with their place on the reading list. */
+export function reading(vaultId: string): Promise<ReadingItem[]> {
+  return copperInvoke<ReadingItem[]>("reading_list", { vaultId });
 }
 
 /** Opens a Vault PDF in the operating system's default viewer. */

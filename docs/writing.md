@@ -121,6 +121,14 @@ If you use the assistant, you can turn on **Ask a question about each note** in 
 
 Run **Open week of daily notes** from the command palette to read and write seven days on one page. A day without a note has an empty field. Copper makes the note from your template when you write the first letter.
 
+## Turn a recording into text
+
+Choose **Write as text** on a recording in a note. The first time, Copper asks to download an open speech model of 78 MB from huggingface.co. After that it works without the internet, and your recordings stay on your computer.
+
+The text goes below the recording. Each part has its time, and a click on it plays from there. You can stop at any time, and then nothing is written. Read the text through, because the model gets some words wrong.
+
+Files over 150 MB are too large. **Remove the downloaded speech model** in the command palette frees the space.
+
 ## Fact cards
 
 A `card` block shows the properties of the note, with the picture from `picture`, `image`, `cover` or `photo`:

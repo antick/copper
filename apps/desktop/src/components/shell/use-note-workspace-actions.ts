@@ -45,6 +45,8 @@ import {
 import { journalNotePath } from "@/features/journal/journal-notes";
 import { companionNote } from "@/features/library/companion-note";
 import { renameSavedPages } from "@/features/library/pdf-last-page";
+import { renameReadingPlaces } from "@/features/library/reading-place";
+import { moveTranscribing } from "@/features/media/transcribe";
 import { useSettings } from "@/features/settings/settings-provider";
 import type {
   SessionAction,
@@ -182,10 +184,12 @@ export function useNoteWorkspaceActions({
     let warning = "";
     if (vaultId) {
       moveRecording(vaultId, from, to);
+      moveTranscribing(vaultId, from, to);
       moveFolds(vaultId, from, to);
       moveDelimiters(vaultId, from, to);
       updatePreviewPath({ vaultId, from, to });
       renameSavedPages(vaultId, from, to);
+      renameReadingPlaces(vaultId, from, to);
       try {
         if (withMarks) warning = renamePassages(vaultId, from, to);
       } catch {

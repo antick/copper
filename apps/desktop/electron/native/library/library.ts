@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { PDF_NOTE } from "../../../shared/reading-list";
 import {
   isArchivedNote,
   linkTarget,
@@ -19,7 +20,7 @@ import { assertMovable, assertUnlocked } from "../locks";
 import type { LinkPreview } from "../note-links";
 import { resolveInVault, toPosix } from "../path";
 
-export const LIBRARY_ITEM_TYPE = "library-item";
+export const LIBRARY_ITEM_TYPE = PDF_NOTE;
 
 export interface LibraryItem {
   pdfPath: string;
@@ -47,6 +48,8 @@ export function companionNoteContents(
   pdfPath: string,
   notePath: string,
   added: string,
+  /** A PDF that was just added starts on the reading list. */
+  unread = false,
 ): string {
   const pdfName = path.posix.basename(pdfPath);
   const title = pdfName.replace(/\.pdf$/i, "");
@@ -54,7 +57,7 @@ export function companionNoteContents(
 type: ${LIBRARY_ITEM_TYPE}
 source: ${yamlString(pdfPath)}
 added: ${added}
----
+${unread ? "reading: unread\n" : ""}---
 
 # ${title}
 
@@ -124,7 +127,10 @@ export function importPdf(
       throw error;
     }
     if (
-      !writeNew(noteAbsolute, companionNoteContents(pdfPath, notePath, added))
+      !writeNew(
+        noteAbsolute,
+        companionNoteContents(pdfPath, notePath, added, true),
+      )
     ) {
       fs.rmSync(pdfAbsolute);
       continue;

@@ -39,6 +39,7 @@ import {
   shouldIndexEntry,
   shouldIndexFile,
 } from "./eligibility";
+import { deletePdf, isPdfPath, notePdf } from "./pdf-index";
 
 function openRecovering(dbPath: string): Database.Database {
   try {
@@ -99,6 +100,7 @@ const isCopperPath = (relative: string) =>
 
 function deletePath(db: Database.Database, relative: string): void {
   deleteBoard(db, relative);
+  deletePdf(db, relative);
   db.prepare("DELETE FROM journal_read_errors WHERE path = ?").run(relative);
   db.prepare("DELETE FROM headings WHERE file_path = ?").run(relative);
   db.prepare("DELETE FROM links WHERE source_path = ?").run(relative);
@@ -444,7 +446,8 @@ function indexDir(
       continue;
     }
     const board = isBoardPath(absolute);
-    if (!entry.isFile() || !(board || isMarkdownPath(absolute))) {
+    const pdf = isPdfPath(absolute);
+    if (!entry.isFile() || !(board || pdf || isMarkdownPath(absolute))) {
       continue;
     }
     seen.add(relative);
@@ -462,6 +465,11 @@ function indexDir(
         handleFileError(db, relative, error);
         continue;
       }
+    }
+    if (pdf) {
+      // Its text is read later, so it does not count as indexed.
+      notePdf(db, absolute, relative);
+      continue;
     }
     if (board) writeBoardIndex(db, absolute, relative);
     else writeFileIndex(db, root, absolute, relative);
@@ -484,7 +492,8 @@ export function refreshVaultIndex(dbPath: string, vaultRoot: string): number {
       for (const row of db
         .prepare(
           `SELECT path, mtime_ns, size_bytes FROM files
-           UNION ALL SELECT path, mtime_ns, size_bytes FROM boards`,
+           UNION ALL SELECT path, mtime_ns, size_bytes FROM boards
+           UNION ALL SELECT path, mtime_ns, size_bytes FROM pdf_files`,
         )
         .all() as Array<{
         path: string;
@@ -562,6 +571,8 @@ function indexPath(
     const known = shouldIndexFile(actual.relative);
     if (known && isBoardPath(actual.absolute)) {
       writeBoardIndex(db, actual.absolute, actual.relative);
+    } else if (known && isPdfPath(actual.absolute)) {
+      notePdf(db, actual.absolute, actual.relative);
     } else if (known && isMarkdownPath(actual.absolute)) {
       writeFileIndex(db, vaultRoot, actual.absolute, actual.relative);
     } else {

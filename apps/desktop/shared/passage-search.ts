@@ -7,6 +7,8 @@ export interface Passage {
   heading?: string;
   /** Id of the card, group or arrow on a board. */
   item?: string;
+  /** Page of a PDF. It has no lines. */
+  page?: number;
   /** Part of the line that is shown, with the place of the match in it. */
   text: string;
   from: number;

@@ -1,4 +1,5 @@
 import { defaultPreferences } from "../../../shared/preferences";
+import { OFFERED_LANGUAGES } from "../../../shared/speech";
 
 // The bridge accepts data, never executable callbacks or renderer trust flags.
 type Rule = (value: unknown) => boolean;
@@ -37,6 +38,8 @@ const workflow = list(
 );
 const sha256: Rule = (value) =>
   typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
+const spokenLanguage: Rule = (value) =>
+  typeof value === "string" && OFFERED_LANGUAGES.includes(value);
 const vault = { vaultId: sha256 };
 const file = { ...vault, path: text };
 const entity = { ...vault, id: text };
@@ -309,6 +312,7 @@ const commands: Record<string, Record<string, Rule>> = {
   capture_open_main: {},
   create_library_note: file,
   find_library_note: file,
+  reading_list: vault,
   open_pdf_externally: file,
   rebuild_vault_index: vault,
   index_open_vault: vault,
@@ -398,6 +402,13 @@ const commands: Record<string, Record<string, Rule>> = {
   },
   append_recording: { ...file, data: text },
   end_recording: { ...file, keep: boolean },
+  read_sound: file,
+  speech_model: {},
+  download_speech_model: {},
+  cancel_speech_download: {},
+  remove_speech_model: {},
+  stop_speech: {},
+  write_speech: { sound: text, language: optional(spokenLanguage) },
   note_opened: file,
   load_settings: {},
   export_settings: {},

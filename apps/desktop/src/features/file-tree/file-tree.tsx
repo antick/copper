@@ -25,6 +25,7 @@ import {
   type VisibleTreeRow,
   withoutHiddenFolders,
 } from "@/features/file-tree/types";
+import { readingMenuItems } from "@/features/library/reading-list";
 import { useLocks } from "@/features/locks/locks";
 import { collectMarkdownNotes } from "@/features/search/notes-from-tree";
 import { useSettings } from "@/features/settings/settings-provider";
@@ -273,12 +274,17 @@ export function FileTree({
         archived={row.node.path.startsWith("Archive/")}
         places={
           vaultId
-            ? placeItems(
-                vaultId,
-                row.node.path,
-                row.node.kind === "directory",
-                locks,
-              )
+            ? [
+                ...(row.node.kind === "directory"
+                  ? []
+                  : readingMenuItems(vaultId, row.node.path)),
+                ...placeItems(
+                  vaultId,
+                  row.node.path,
+                  row.node.kind === "directory",
+                  locks,
+                ),
+              ]
             : undefined
         }
         onNewNote={(returnFocus) => requestNewNote(row.node.path, returnFocus)}

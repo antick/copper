@@ -5,6 +5,8 @@ allowBuilds:
   better-sqlite3: true
   electron-winstaller: true
   esbuild: true
+  # Only prints a hint about its version.
+  protobufjs: false
 onlyBuiltDependencies:
   - better-sqlite3
   - electron

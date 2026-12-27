@@ -78,7 +78,12 @@ export function FileEmbed({
   return (
     <section className="copper-file-embed" aria-label={fileName(path)}>
       {kind === "audio" || kind === "video" ? (
-        <MediaPlayer vaultId={vaultId} path={path} embedded />
+        <MediaPlayer
+          vaultId={vaultId}
+          path={path}
+          embedded
+          note={/\.(md|markdown)$/i.test(from) ? from : undefined}
+        />
       ) : (
         <Suspense fallback={<p className="note-embed-message">Opening…</p>}>
           {kind === "pdf" ? (
