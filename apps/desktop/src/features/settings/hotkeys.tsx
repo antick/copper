@@ -131,6 +131,20 @@ export function HotkeysSettings({
     }
     // The other command gives its key away.
     store({ ...changes, ...(taken ? { [taken.id]: "" } : {}), [row.id]: key });
+    tell(row, taken, key);
+  }
+  /** Gives a command its first keys back, also when another one took them. */
+  function reset(row: Row) {
+    const { [row.id]: _gone, ...rest } = changes;
+    const taken = rows.find(
+      ({ id, place: other }) =>
+        other === row.place && row.first.includes(rest[id] ?? ""),
+    );
+    store(taken ? { ...rest, [taken.id]: "" } : rest);
+    tell(row, taken, taken ? rest[taken.id] : "");
+  }
+  /** Says which command lost its key to another one. */
+  function tell(row: Row, taken: Row | undefined, key: string) {
     setHint(
       taken
         ? {
@@ -249,11 +263,7 @@ export function HotkeysSettings({
                       {changed && !active ? (
                         <IconButton
                           label={`Reset the shortcut of ${row.label}`}
-                          onClick={() => {
-                            const { [row.id]: _gone, ...rest } = changes;
-                            setHint(undefined);
-                            store(rest);
-                          }}
+                          onClick={() => reset(row)}
                         >
                           <RotateCcw size={13} />
                         </IconButton>

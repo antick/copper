@@ -698,6 +698,11 @@ The user SHALL be able to change, turn off and reset the shortcut of each comman
 - **WHEN** the user gives "New note" the key of "Save"
 - **THEN** "New note" uses it, "Save" has none, and the page says so
 
+#### Scenario: Reset a key that is used
+
+- **WHEN** the user then resets the shortcut of "Save"
+- **THEN** "Save" has its first key again, "New note" has none, and the page says so
+
 #### Scenario: Open editor
 
 - **WHEN** the key of a format changes while a note is open

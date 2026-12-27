@@ -133,7 +133,19 @@ it("records keys, takes them from another command and resets", () => {
   fireEvent.click(
     screen.getByRole("button", { name: "Reset the shortcut of Save" }),
   );
-  expect(JSON.parse(saved.settings.shortcuts)).toEqual({ "new-note": "Mod-s" });
+  // Its first key goes back to it, so the other command loses it.
+  expect(JSON.parse(saved.settings.shortcuts)).toEqual({ "new-note": "" });
+  expect(screen.getByRole("status")).toHaveTextContent(
+    "“New note” used Ctrl+S and has no shortcut now.",
+  );
+  rerender(<HotkeysSettings place="app" platform="linux" />);
+  fireEvent.click(
+    screen.getByRole("button", { name: "Reset the shortcut of New note" }),
+  );
+  expect(saved.settings.shortcuts).toBe("");
+  expect(screen.queryByRole("status")).toBeNull();
+  rerender(<HotkeysSettings place="app" platform="linux" />);
+  change(/^New note: Ctrl\+N/, down("s", { ctrlKey: true }));
   rerender(<HotkeysSettings place="app" platform="linux" />);
   fireEvent.click(screen.getByRole("button", { name: "Reset all" }));
   expect(saved.settings.shortcuts).toBe("");
