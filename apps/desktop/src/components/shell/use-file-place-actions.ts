@@ -52,7 +52,10 @@ export function useFilePlaceActions({
     for (const { from, to } of moves) {
       try {
         const { review } = await copper.files.previewRename(id, from, to);
-        const result = await copper.files.rename(id, from, to, { review });
+        const result = await copper.files.rename(id, from, to, {
+          review,
+          after: done.filter(({ undo }) => undo).at(-1)?.undo,
+        });
         done.push({ from, to, undo: result.undo });
         links += result.updated.length;
         queryClient.removeQueries({ queryKey: ["file", id, from] });

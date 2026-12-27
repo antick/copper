@@ -4,9 +4,7 @@ import { X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { IconButton } from "@/components/ui/icon-button";
 import { findHeading } from "@/features/editor/extensions/note-headings";
-import { noteImageCandidates } from "@/features/editor/note-image-path";
 import { OUTLINE_EVENT } from "@/features/editor/outline-event";
-import { findVaultFile } from "@/features/embeds/find-vault-file";
 import {
   collectSupportedFilePaths,
   type FileTreeNode,
@@ -19,6 +17,8 @@ import {
   type NoteProblem,
 } from "../../../shared/check-note";
 import { kindOfName } from "../../../shared/file-kinds";
+import { findVaultFile } from "../../../shared/find-vault-file";
+import { noteImageCandidates } from "../../../shared/note-image-path";
 import {
   checkWriting,
   type WritingReport,

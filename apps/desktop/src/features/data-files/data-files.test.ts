@@ -6,7 +6,6 @@ import {
   withoutComments,
 } from "@/features/data-files/data-value";
 import { attachmentPlace } from "@/features/editor/attachment-place";
-import { findVaultFile } from "@/features/embeds/find-vault-file";
 import {
   emptySketchNote,
   sketchJson,
@@ -23,6 +22,7 @@ import {
   withRow,
   writeCsv,
 } from "../../../shared/csv";
+import { findVaultFile } from "../../../shared/find-vault-file";
 
 const read = (text: string) => parseCsv(text, guessDelimiter(text));
 

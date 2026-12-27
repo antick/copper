@@ -7,7 +7,6 @@ import { hasDataView } from "@/features/data-files/data-file-pane";
 import { readData } from "@/features/data-files/data-value";
 import { fileKeys } from "@/features/editor/file-keys";
 import { BoardDrawing } from "@/features/embeds/board-drawing";
-import { findVaultFile } from "@/features/embeds/find-vault-file";
 import { collectSupportedFilePaths } from "@/features/file-tree/types";
 import { MediaPlayer } from "@/features/media/media-player";
 import { vaultKeys } from "@/features/vault/queries";
@@ -16,6 +15,7 @@ import { messageOf } from "@/lib/message-of";
 import { fileName } from "@/lib/paths";
 import { parseCsv } from "../../../shared/csv";
 import { kindOfName } from "../../../shared/file-kinds";
+import { findVaultFile } from "../../../shared/find-vault-file";
 import "./file-embed.css";
 
 const PdfPage = lazy(() => import("@/features/embeds/pdf-page"));

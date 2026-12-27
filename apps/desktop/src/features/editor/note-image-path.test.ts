@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   loadFirstCandidate,
   noteImageCandidates,
-} from "@/features/editor/note-image-path";
+} from "../../../shared/note-image-path";
 
 describe("note image paths", () => {
   it("tries the note's folder first, then the Vault root", () => {

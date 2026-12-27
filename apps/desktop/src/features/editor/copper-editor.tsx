@@ -67,10 +67,6 @@ import {
   takeNoteHeading,
   takeNoteLine,
 } from "@/features/editor/note-heading-requests";
-import {
-  loadFirstCandidate,
-  noteImageCandidates,
-} from "@/features/editor/note-image-path";
 import { NoteOutline } from "@/features/editor/note-outline";
 import { PassageNotes } from "@/features/editor/passage-notes-panel";
 import { takeReview } from "@/features/editor/passage-review";
@@ -91,7 +87,6 @@ import { useSectionMoves } from "@/features/editor/use-section-moves";
 import { countWritten } from "@/features/editor/word-goal";
 import { type EmbedContext, noteEmbed } from "@/features/embeds/embed-view";
 import { FactCardView } from "@/features/embeds/fact-card";
-import { findVaultFile } from "@/features/embeds/find-vault-file";
 import { reactView } from "@/features/embeds/react-view";
 import { exportNote } from "@/features/export/note-export";
 import { isMarkdownPath } from "@/features/file-tree/file-names";
@@ -127,7 +122,12 @@ import {
   MISSING_DOCUMENT_MESSAGE,
 } from "../../../shared/document-save";
 import { kindOfName } from "../../../shared/file-kinds";
+import { findVaultFile } from "../../../shared/find-vault-file";
 import { noteParagraphs, withBlockId } from "../../../shared/note-blocks";
+import {
+  loadFirstCandidate,
+  noteImageCandidates,
+} from "../../../shared/note-image-path";
 import { fitsWikiLink } from "../../../shared/note-links";
 import { findTodoLine } from "../../../shared/note-todos";
 import {

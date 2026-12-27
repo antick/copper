@@ -46,6 +46,7 @@ import {
   trashPath,
 } from "../native/files/service";
 import { scanTree } from "../native/files/tree";
+import { moveFloatingNote } from "../native/floating-note";
 import { readFocus, writeFocus } from "../native/focus";
 import {
   GitCommandError,
@@ -200,6 +201,14 @@ const searchOptions = (args: Record<string, unknown>): NoteSearchOptions => ({
   ...(typeof args.self === "string" ? { self: args.self } : {}),
 });
 
+function followFloatingNote(root: string, from: string, to: string) {
+  try {
+    moveFloatingNote(appState.configDir, root, from, to);
+  } catch (error) {
+    console.error("Couldn’t follow the floating note:", error);
+  }
+}
+
 const todoPlace = (args: Record<string, unknown>): TodoPlace => ({
   path: String(args.path),
   line: Number(args.line),
@@ -350,6 +359,7 @@ export async function handleCommand(
           : renameWithLinks(
               ...paths,
               typeof args.review === "string" ? args.review : undefined,
+              typeof args.after === "string" ? args.after : undefined,
             );
       try {
         followRecapFolders(
@@ -363,6 +373,7 @@ export async function handleCommand(
         console.error("Couldn’t update the recap folders:", error);
       }
       followVersions(str("vaultId"), str("from"), renamed.path);
+      followFloatingNote(paths[0], str("from"), renamed.path);
       return renamed;
     }
     case "archive_file":
@@ -370,6 +381,7 @@ export async function handleCommand(
       const move = command === "archive_file" ? archiveFile : restoreFile;
       const moved = move(vaultRoot(str("vaultId")), str("path"));
       followVersions(str("vaultId"), str("path"), moved);
+      followFloatingNote(vaultRoot(str("vaultId")), str("path"), moved);
       return moved;
     }
     case "trash_path": {

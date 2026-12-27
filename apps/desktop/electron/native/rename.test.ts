@@ -190,3 +190,70 @@ it("requires a new review when an oversized board prevents inspection", () => {
   const preview = previewRename(root, db, "b.md", "c.md");
   expect(preview).toMatchObject({ unchecked: true, updated: ["a.md"] });
 });
+
+it("undoes several moves of one action, also between linked notes", () => {
+  const files = {
+    "a.md": "See [[b]]",
+    "b.md": "[a](a.md) [c](c.md)",
+    "c.md": "[[a]] [b](b.md)",
+  };
+  for (const [name, text] of Object.entries(files))
+    fs.writeFileSync(path.join(root, name), text);
+  indexVault(db, root);
+  const done: { from: string; to: string; undo: string }[] = [];
+  for (const name of Object.keys(files)) {
+    const to = `Sub/${name}`;
+    const { review } = previewRename(root, db, name, to);
+    const { undo = "" } = renameWithLinks(
+      root,
+      db,
+      name,
+      to,
+      review,
+      done.at(-1)?.undo,
+    );
+    done.push({ from: name, to, undo });
+  }
+  expect(fs.readdirSync(path.join(root, "Sub"))).toHaveLength(3);
+  for (const { from, to, undo } of [...done].reverse())
+    undoRename(root, db, to, from, undo);
+  for (const [name, text] of Object.entries(files))
+    expect(fs.readFileSync(path.join(root, name), "utf8")).toBe(text);
+});
+
+it("keeps a changed note out of an undo, and ends the undo of older actions", () => {
+  const move = (from: string, to: string, after?: string) => {
+    const { review } = previewRename(root, db, from, to);
+    return renameWithLinks(root, db, from, to, review, after).undo ?? "";
+  };
+  const first = move("b.md", "Sub/b.md");
+  const second = move("a.md", "Sub/a.md", first);
+  fs.writeFileSync(path.join(root, "Sub/b.md"), "changed by hand");
+  undoRename(root, db, "Sub/a.md", "a.md", second);
+  expect(() => undoRename(root, db, "Sub/b.md", "b.md", first)).toThrow(
+    "Undo expired",
+  );
+  const old = move("a.md", "c.md");
+  move("c.md", "d.md");
+  expect(() => undoRename(root, db, "c.md", "a.md", old)).toThrow();
+});
+
+it("follows only the picture that an embed shows when several share a name", () => {
+  const write = (name: string, text: string) => {
+    fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
+    fs.writeFileSync(path.join(root, name), text);
+  };
+  const read = (name: string) => fs.readFileSync(path.join(root, name), "utf8");
+  write("x/photo.png", "x");
+  write("y/photo.png", "y");
+  for (const place of ["x", "y"]) write(`${place}/note.md`, "![[photo.png]]");
+  write("far.md", "![[y/photo.png]] ![[photo.png]]");
+  indexVault(db, root);
+  renameWithLinks(root, db, "y/photo.png", "y/sunset.png");
+  expect(read("x/note.md")).toBe("![[photo.png]]");
+  expect(read("y/note.md")).toBe("![[sunset.png]]");
+  expect(read("far.md")).toBe("![[y/sunset.png]] ![[photo.png]]");
+  // A picture that takes a name in use needs its folder.
+  renameWithLinks(root, db, "y/sunset.png", "z/photo.png");
+  expect(read("y/note.md")).toBe("![[z/photo.png]]");
+});

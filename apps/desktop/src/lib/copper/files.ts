@@ -145,7 +145,8 @@ export function rename(
   vaultId: string,
   from: string,
   to: string,
-  options?: { review: string } | { undo: string },
+  /** `after` is the undo of an earlier move that belongs to the same action. */
+  options?: { review: string; after?: string } | { undo: string },
 ): Promise<RenameResult> {
   return copperInvoke<RenameResult>("rename_path", {
     vaultId,

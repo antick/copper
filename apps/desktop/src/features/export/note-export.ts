@@ -2,10 +2,6 @@ import {
   documentDraftKey,
   readDocumentDraft,
 } from "@/features/editor/document-drafts";
-import {
-  loadFirstCandidate,
-  noteImageCandidates,
-} from "@/features/editor/note-image-path";
 import { buildSite, pageLink, sitePaths } from "@/features/export/site-export";
 import { collectSupportedFilePaths } from "@/features/file-tree/types";
 import {
@@ -24,6 +20,10 @@ import {
   renderExportArticle,
 } from "@/reader/export-document";
 import { parseLiveList } from "../../../shared/live-list";
+import {
+  loadFirstCandidate,
+  noteImageCandidates,
+} from "../../../shared/note-image-path";
 import { resolveVaultPath } from "../../../shared/vault-links";
 
 export { noteTitle, stripFrontmatter } from "@/reader/export-document";

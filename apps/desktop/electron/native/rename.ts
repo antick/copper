@@ -31,8 +31,34 @@ interface Undo {
   edits: Pick<LinkEdit, "source" | "place" | "contents" | "hash">[];
 }
 
-// Keep only the last operation, in memory. Never accept replacement text from IPC.
-let last: Undo | undefined;
+// Keep only the last operation, in memory. It can have moved several items one
+// after the other. Never accept replacement text from IPC.
+let kept: Undo[] = [];
+
+/** Whether the moved item is still as the rename left it. */
+function untouched(undo: Undo): boolean {
+  try {
+    return stamp(undo.root, undo.to) === undo.stamp;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Changes links while other undo steps wait. Their items can hold some of these
+ * links, and Copper's own changes must not end their undo.
+ */
+function changingLinks(change: () => void): void {
+  const valid = kept.filter(untouched);
+  change();
+  kept = valid.flatMap((undo) => {
+    try {
+      return [{ ...undo, stamp: stamp(undo.root, undo.to) }];
+    } catch {
+      return [];
+    }
+  });
+}
 
 function stamp(root: string, relative: string) {
   const digest = createHash("sha256");
@@ -130,13 +156,17 @@ function finish(root: string, dbPath: string, result: RenameResult) {
   return result;
 }
 
-/** Recompute the reviewed changes before moving anything. */
+/**
+ * Recompute the reviewed changes before moving anything. `after` is the undo
+ * token of an earlier rename that belongs to the same action.
+ */
 export function renameWithLinks(
   root: string,
   dbPath: string,
   from: string,
   to: string,
   review?: string,
+  after?: string,
 ): RenameResult {
   from = normalizeRelative(from);
   to = normalizeRelative(to);
@@ -149,26 +179,32 @@ export function renameWithLinks(
     failed: changes.failed,
     unchecked: changes.unchecked,
   };
-  last = undefined;
+  if (!after || !kept.some(({ token }) => token === after)) kept = [];
   const edits: Undo["edits"] = [];
-  for (const { source, place, contents, next, hash } of changes.edits) {
-    try {
-      const saved = saveFile(root, place, next, hash);
-      edits.push({ source, place, contents, hash: saved.hash });
-      result.updated.push(place);
-    } catch {
-      result.failed++;
+  changingLinks(() => {
+    for (const { source, place, contents, next, hash } of changes.edits) {
+      try {
+        const saved = saveFile(root, place, next, hash);
+        edits.push({ source, place, contents, hash: saved.hash });
+        result.updated.push(place);
+      } catch {
+        result.failed++;
+      }
     }
-  }
+  });
   finish(root, dbPath, result);
   if (review !== undefined) {
     try {
       const token = randomUUID();
-      last = { root, from, to, edits, stamp: stamp(root, to), token };
+      kept = [
+        ...kept,
+        { root, from, to, edits, stamp: stamp(root, to), token },
+      ];
       // The notice expires after 12 seconds. Allow time for a pending flush,
       // then release any captured note text even if no other rename follows.
       setTimeout(() => {
-        if (last?.token === token) last = undefined;
+        // The steps before it belong to the same action.
+        if (kept.at(-1)?.token === token) kept = [];
       }, 60_000).unref();
       result.undo = token;
     } catch {
@@ -185,10 +221,9 @@ export function undoRename(
   to: string,
   token: string,
 ): RenameResult {
-  const undo = last;
+  const undo = kept.find((item) => item.token === token);
   if (
     !undo ||
-    undo.token !== token ||
     undo.root !== root ||
     undo.from !== to ||
     undo.to !== from ||
@@ -204,14 +239,16 @@ export function undoRename(
     failed: 0,
     unchecked: false,
   };
-  last = undefined;
-  for (const edit of undo.edits) {
-    try {
-      saveFile(root, edit.source, edit.contents, edit.hash);
-      result.updated.push(edit.source);
-    } catch {
-      result.failed++;
+  kept = kept.filter((item) => item !== undo);
+  changingLinks(() => {
+    for (const edit of undo.edits) {
+      try {
+        saveFile(root, edit.source, edit.contents, edit.hash);
+        result.updated.push(edit.source);
+      } catch {
+        result.failed++;
+      }
     }
-  }
+  });
   return finish(root, dbPath, result);
 }

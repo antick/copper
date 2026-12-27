@@ -3,7 +3,6 @@ import { FilePlus2, FileText } from "lucide-react";
 import type { ReactNode } from "react";
 import { MentionsSection } from "@/features/backlinks/mentions-section";
 import { fileKeys } from "@/features/editor/file-keys";
-import { findVaultFile } from "@/features/embeds/find-vault-file";
 import { useVaultTree } from "@/features/file-tree/queries";
 import { collectSupportedFilePaths } from "@/features/file-tree/types";
 import { useNoteList } from "@/features/search/queries";
@@ -11,6 +10,7 @@ import { requestApp } from "@/lib/app-requests";
 import { copper } from "@/lib/copper";
 import { extractWikiLinks } from "@/lib/pills";
 import { kindOfName } from "../../../shared/file-kinds";
+import { findVaultFile } from "../../../shared/find-vault-file";
 import { BacklinkButton } from "./backlink-button";
 
 export function BacklinksSection({
