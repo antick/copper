@@ -425,3 +425,58 @@ it("keeps the order of the rows in the preview of a split", async () => {
   expect(column()).toEqual(["Z, A", "B, C", "M, B"]);
   expect(sorted("Age")).toBe("ascending");
 });
+
+it("keeps the focus and the summary on the right column around a split", async () => {
+  const user = userEvent.setup();
+  disk.text = "Name,Age\nA-B,1\nC-D,2\n";
+  show();
+  const split = async () => {
+    await user.click(await screen.findByRole("button", { name: "Name" }));
+    await user.click(screen.getByRole("button", { name: "Clean up" }));
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Split a column…" }),
+    );
+    await user.selectOptions(
+      await screen.findByRole("combobox", { name: "at" }),
+      "Hyphen",
+    );
+  };
+  await split();
+  await user.click(screen.getByRole("button", { name: "2" }));
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(screen.getByRole("button", { name: "Age" })).toHaveFocus();
+  // A column that only the preview had stands for the one that was split.
+  await split();
+  await user.click(screen.getByRole("button", { name: "B" }));
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(screen.getByRole("button", { name: "Name" })).toHaveFocus();
+
+  await split();
+  await user.click(screen.getByRole("button", { name: "Add 2 columns" }));
+  await user.click(screen.getByRole("button", { name: "Column Name 1" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Summary" }));
+  expect(
+    await screen.findByRole("region", { name: "Summary of Name 1" }),
+  ).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "A-B" }));
+  await user.keyboard("{Control>}z{/Control}");
+  expect(screen.queryByRole("button", { name: "Name 1" })).toBeNull();
+  expect(screen.queryByRole("region", { name: /Summary/ })).toBeNull();
+});
+
+it("shows the summary of a name also in a locked file", async () => {
+  disk.locks = ["people.csv"];
+  show();
+  await screen.findByText("This file is locked.");
+  const name = screen.getByRole("button", { name: "Age" });
+  await userEvent.hover(name.closest("th") as HTMLElement);
+  expect(
+    await screen.findByRole(
+      "region",
+      { name: "Summary of Age" },
+      {
+        timeout: 2000,
+      },
+    ),
+  ).toBeVisible();
+});

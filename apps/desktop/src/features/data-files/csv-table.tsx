@@ -71,6 +71,9 @@ export function CsvTable({ vaultId, path }: { vaultId: string; path: string }) {
   );
 }
 
+const widthOf = ({ rows }: Csv) =>
+  rows.reduce((most, row) => Math.max(most, row.length), 0);
+
 function Sheet({
   contents,
   vaultId,
@@ -117,18 +120,12 @@ function Sheet({
   const [, setAsked] = useState(0);
 
   const [head = [], ...body] = table.rows;
-  const width = useMemo(
-    () => table.rows.reduce((most, row) => Math.max(most, row.length), 0),
-    [table.rows],
-  );
+  const width = useMemo(() => widthOf(table), [table]);
   const savedNames = useMemo(
     () =>
       Array.from(
         {
-          length: saved.rows.reduce(
-            (most, row) => Math.max(most, row.length),
-            0,
-          ),
+          length: widthOf(saved),
         },
         (_, column) => nameOf(saved, column),
       ),
@@ -200,6 +197,11 @@ function Sheet({
     const next = from.current.pop();
     if (!next) return;
     to.current.push(table);
+    // The numbers stand for other columns then.
+    if (widthOf(next) !== width) {
+      setSort(undefined);
+      setSummary(undefined);
+    }
     setTable(next);
     onChange(writeCsv(next));
   }
@@ -217,12 +219,17 @@ function Sheet({
   function endCleaning(apply: boolean) {
     setCleaning(undefined);
     setOnlyMarked(false);
-    if (apply && result && !readOnly) {
+    const applied = apply && result && !readOnly;
+    if (applied) {
       if (cleaning?.kind === "split") reshape(result.table);
       else change(result.table);
     }
     // The row that had the focus can be gone.
-    focusCell({ row: 0, column: at.column });
+    const column =
+      applied || cleaning?.kind !== "split"
+        ? at.column
+        : (savedColumn(at.column) ?? cleaning.column);
+    focusCell({ row: 0, column });
   }
   const focusOn = (part: string) =>
     frame.current?.querySelector<HTMLElement>(part)?.focus();
@@ -248,7 +255,7 @@ function Sheet({
   /** Shows a summary while the pointer rests on a name, or takes it away. */
   function restOn(column?: number) {
     window.clearTimeout(rest.current);
-    if (summary?.stays || still || editing !== null) return;
+    if (summary?.stays || cleaning || editing !== null) return;
     if (column === summary?.column) return;
     rest.current = window.setTimeout(
       () =>
