@@ -636,6 +636,11 @@ button.copper-source-reference {
   ):hover {
   filter: none;
 }
+/* The editor of a day blurs all but the sentence with the cursor itself. */
+[data-private]
+:is(.copper-week-days > section, .copper-week-unsaved article):focus-within {
+  filter: none;
+}
 [data-private]
   :is(.copper-note-row, .copper-tree-row):is(:hover, :focus-visible)
   :is(.copper-note-body, .copper-tree-name) {
