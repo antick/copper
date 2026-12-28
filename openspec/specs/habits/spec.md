@@ -28,6 +28,11 @@ The user SHALL be able to add habits for each day, chosen weekdays, a number of 
 
 The user SHALL be able to rename, change, reorder, archive and delete habits, and correct earlier days. Deleting SHALL ask first.
 
+#### Scenario: Changes on two computers
+
+- **WHEN** one computer renames or checks in a habit and another one moves or archives it before a sync
+- **THEN** both changes stay
+
 #### Scenario: Archive
 
 - **WHEN** the user archives a habit

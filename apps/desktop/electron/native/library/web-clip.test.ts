@@ -3,7 +3,16 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  it,
+  vi,
+} from "vitest";
+import { setLock } from "../locks";
 import { saveWebClip } from "./web-clip";
 
 const PNG = Buffer.from(
@@ -78,6 +87,24 @@ it("leaves nothing behind when it is canceled", async () => {
   setTimeout(() => controller.abort(), 50);
   await expect(saving).rejects.toThrow("Canceled");
   expect(files()).toEqual([]);
+});
+
+it("clips a page again beside a locked note, and keeps its picture", async () => {
+  const page = clip("Page", [`${base}/a.png`]);
+  await saveWebClip(root, page, local);
+  setLock(root, "Library/Inbox/Page.md", true);
+  expect((await saveWebClip(root, page, local)).path).toBe(
+    "Library/Inbox/Page-2.md",
+  );
+  // A clip that fails takes out only its own pictures.
+  fs.writeFileSync(path.join(root, "Library/Inbox/note.md"), "mine");
+  setLock(root, "Library/Inbox/note.md", true);
+  const write = vi.spyOn(fs, "writeFileSync").mockImplementationOnce(() => {
+    throw new Error("Disk full");
+  });
+  await expect(saveWebClip(root, page, local)).rejects.toThrow("Disk full");
+  write.mockRestore();
+  expect(files()).toContain("attachments/Page.png");
 });
 
 it("doesn't download pictures from private addresses", async () => {

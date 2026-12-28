@@ -63,6 +63,8 @@ export function addToFolder(
   size: number,
   contents: () => Buffer,
   write: (destination: string) => void,
+  /** Tells about a file that was not there before. */
+  onAdded?: (path: string) => void,
 ): string {
   const validation = validateAttachmentFolder(attachmentFolder);
   if (!validation.valid) {
@@ -89,6 +91,7 @@ export function addToFolder(
     assertUnlocked(resolveInVault(root, relative));
     try {
       write(destination);
+      onAdded?.(relative);
       return relative;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
@@ -121,6 +124,7 @@ export function savePastedImage(
   attachmentFolder: string,
   name: string,
   data: string,
+  onAdded?: (path: string) => void,
 ): string {
   const bytes = Buffer.from(data, "base64");
   if (bytes.length > MAX_PASTED_IMAGE_BYTES)
@@ -150,5 +154,6 @@ export function savePastedImage(
     bytes.length,
     () => bytes,
     (destination) => fs.writeFileSync(destination, bytes, { flag: "wx" }),
+    onAdded,
   );
 }

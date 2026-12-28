@@ -66,6 +66,7 @@ ${unread ? "reading: unread\n" : ""}---
 }
 
 function writeNew(absolute: string, contents: string): boolean {
+  if (exists(absolute)) return false;
   assertUnlocked(absolute);
   try {
     fs.writeFileSync(absolute, contents, { flag: "wx" });

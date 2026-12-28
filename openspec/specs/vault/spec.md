@@ -206,6 +206,11 @@ The user SHALL be able to lock a file or a folder. Copper SHALL refuse to change
 - **WHEN** the user opens a locked note
 - **THEN** it shows as locked, cannot be typed in and offers to unlock
 
+#### Scenario: New file beside a locked one
+
+- **WHEN** a copy, a clipped page or the note of a PDF would get the name of a locked file
+- **THEN** it gets the next free name, and the locked file and its pictures stay
+
 #### Scenario: Folder with a locked note
 
 - **WHEN** the user moves a folder that holds a locked note

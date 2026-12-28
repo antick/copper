@@ -516,13 +516,18 @@ export async function handleCommand(
         dbPath(str("vaultId")),
         str("body"),
       );
-    case "create_library_note":
-      return ensureCompanionNote(
-        vaultRoot(str("vaultId")),
+    case "create_library_note": {
+      const root = vaultRoot(str("vaultId"));
+      const item = ensureCompanionNote(
+        root,
         dbPath(str("vaultId")),
         str("path"),
         localDay(),
       );
+      if (item.restoredFrom)
+        followReview(root, item.restoredFrom, item.notePath);
+      return item;
+    }
     case "open_pdf_externally": {
       const root = vaultRoot(str("vaultId"));
       const absolute = resolveInVault(root, str("path"));

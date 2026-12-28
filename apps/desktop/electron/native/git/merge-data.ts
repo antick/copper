@@ -11,7 +11,8 @@ const same = (a: unknown, b: unknown) =>
 /**
  * Joins two lists that began as one. An item stays when both sides have it or
  * when one side added it, and goes when one side took it out. `join` settles
- * an item that both sides changed, also when one of them removed it.
+ * an item that both sides changed, also when one of them removed it. The order
+ * comes from the side that changed it, and from ours when both did.
  */
 function joinLists<Item>(
   base: readonly Item[],
@@ -23,7 +24,12 @@ function joinLists<Item>(
   const [before, own, other] = [base, ours, theirs].map(
     (list) => new Map(list.map((item) => [keyOf(item), item])),
   );
-  return [...new Set([...own.keys(), ...other.keys()])].flatMap((key) => {
+  const moved = !same(
+    [...before.keys()].filter((key) => own.has(key)),
+    [...own.keys()].filter((key) => before.has(key)),
+  );
+  const [first, second] = moved ? [own, other] : [other, own];
+  return [...new Set([...first.keys(), ...second.keys()])].flatMap((key) => {
     const [was, a, b] = [before.get(key), own.get(key), other.get(key)];
     if (a !== undefined && b !== undefined) return [join(a, b, was)];
     const left = a ?? b;
@@ -47,16 +53,28 @@ const joinTexts = (
     (text) => text,
   ).sort();
 
-const joinHabit = (ours: Habit, theirs: Habit, base?: Habit): Habit => ({
-  // Names and rules come from the side that changed them.
-  ...(base && same({ ...base, done: [] }, { ...ours, done: [] })
-    ? theirs
-    : ours),
-  done: joinTexts(base?.done ?? [], ours.done, theirs.done),
-});
+/** Each part comes from the side that changed it, and from ours if both did. */
+const joinHabit = (ours: Habit, theirs: Habit, base?: Habit): Habit => {
+  const from = (key: "name" | "rule" | "archived") =>
+    base && same(base[key], ours[key]) ? theirs : ours;
+  const { archived } = from("archived");
+  return {
+    id: ours.id,
+    name: from("name").name,
+    rule: from("rule").rule,
+    ...(archived ? { archived } : {}),
+    done: joinTexts(base?.done ?? [], ours.done, theirs.done),
+  };
+};
 
-/** The later answer counts, and then the later day. */
-const joinReview = (ours: ReviewedNote, theirs: ReviewedNote) => {
+/** If both sides changed it, the later answer counts, and then the later day. */
+const joinReview = (
+  ours: ReviewedNote,
+  theirs: ReviewedNote,
+  base?: ReviewedNote,
+) => {
+  if (base && same(base, ours)) return theirs;
+  if (base && same(base, theirs)) return ours;
   const age = ({ last = "", due }: ReviewedNote) => `${last} ${due}`;
   return age(theirs) > age(ours) ? theirs : ours;
 };

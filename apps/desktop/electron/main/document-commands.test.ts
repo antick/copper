@@ -269,6 +269,31 @@ it("keeps the schedule of a note through a rename, its undo, Archive and a move 
   await rename("Ideas", "Thoughts");
   expect(await places()).toEqual([["Thoughts/Ask.md", 4]]);
 });
+it("keeps the schedule of a PDF's note that comes back from Archive", async () => {
+  fs.writeFileSync(path.join(root, "p.pdf"), "%PDF-1.4");
+  const create = () =>
+    invoke("create_library_note", { path: "p.pdf" }) as Promise<{
+      notePath: string;
+      restoredFrom?: string;
+    }>;
+  const { notePath } = await create();
+  const load = async () =>
+    (await invoke("load_review", {})) as {
+      data: { notes: { path: string }[] };
+      revision: string;
+    };
+  await invoke("save_review", {
+    raw: `{"version":1,"notes":[{"path":"${notePath}","due":"2026-12-28","days":4}]}`,
+    revision: (await load()).revision,
+  });
+  await invoke("archive_file", { path: notePath });
+  indexVault(indexPathFor(appState.dataDir, vaultId), root);
+  expect((await create()).restoredFrom).toBe(`Archive/${notePath}`);
+  expect((await load()).data.notes.map(({ path: at }) => at)).toEqual([
+    notePath,
+  ]);
+});
+
 it("checks the review and the habits before they are written", async () => {
   const { revision } = (await invoke("load_habits", {})) as {
     revision: string;

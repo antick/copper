@@ -273,6 +273,20 @@ describe("a locked file", () => {
     expect(readFile(root, "L/a.md")[0]).toContain("call");
   });
 
+  it("goes on to the next free name beside a locked file", () => {
+    put("a.md");
+    put("a copy.md");
+    put("p.pdf");
+    put("p.md", "mine");
+    setLock(root, "a copy.md", true);
+    setLock(root, "p.md", true);
+    expect(duplicateFile(root, "a.md")).toBe("a copy 2.md");
+    expect(createCompanionNote(root, "p.pdf", "2026-12-28").notePath).toBe(
+      "p-2.md",
+    );
+    expect(read("p.md")).toBe("mine");
+  });
+
   it("does not get a note back from Archive", () => {
     put("Archive/L/old.md");
     expect(() => restoreFile(root, "Archive/L/old.md")).toThrow(LOCKED);
@@ -605,6 +619,61 @@ describe("Git", () => {
         expect(habits.map(({ id }) => id).join("")).toBe("bcadefgh");
       },
     );
+  });
+
+  it("takes the order and each part of a habit from the side that changed it", () => {
+    const habit = (id: string, more = {}) => ({
+      id,
+      name: id,
+      rule: { kind: "daily" },
+      done: [] as string[],
+      ...more,
+    });
+    const merged = (...sides: object[][]) => {
+      const [base, ours, theirs] = sides.map((habits) =>
+        Buffer.from(vaultFileText({ version: 1, habits })),
+      );
+      return parseHabits(
+        mergeData(".copper/habits.json", base, ours, theirs) ?? "",
+      ).habits;
+    };
+    const [a, b, c] = ["a", "b", "c"].map((id) => habit(id));
+    const checked = habit("a", { done: ["2026-12-01"] });
+    expect(merged([a, b, c], [checked, b, c], [c, a, b])).toEqual([
+      c,
+      checked,
+      b,
+    ]);
+    expect(
+      merged([a, b, c], [c, a, b, habit("d")], [a, b, c]).map(({ id }) => id),
+    ).toEqual(["c", "a", "b", "d"]);
+    const renamed = habit("a", { name: "Walk" });
+    const archived = habit("a", { archived: true });
+    const both = [habit("a", { name: "Walk", archived: true })];
+    expect(merged([a], [renamed], [archived])).toEqual(both);
+    expect(merged([a], [archived], [renamed])).toEqual(both);
+  });
+
+  it("keeps a schedule that only one computer changed", () => {
+    const old = {
+      path: "a.md",
+      due: "2027-03-01",
+      days: 63,
+      last: "2026-12-28",
+    };
+    const again = { path: "a.md", due: "2026-12-29", days: 1 };
+    const text = (...notes: object[]) =>
+      Buffer.from(vaultFileText({ version: 1, notes }));
+    const other = { path: "b.md", due: "2027-01-01", days: 4 };
+    for (const [ours, theirs] of [
+      [text(again), text(old, other)],
+      [text(old, other), text(again)],
+    ])
+      expect(
+        JSON.parse(
+          mergeData(".copper/review.json", text(old), ours, theirs) ?? "",
+        ).notes,
+      ).toEqual([again, other]);
   });
 
   it("joins the history of an issue from two computers", () => {

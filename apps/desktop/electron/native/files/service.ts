@@ -304,6 +304,7 @@ export function duplicateFile(root: string, relativeInput: string): string {
       `${stem} copy${n === 1 ? "" : ` ${n}`}${extension}`,
     );
     const target = resolveInVault(root, copy);
+    if (fs.existsSync(target)) continue;
     assertUnlocked(target);
     try {
       fs.copyFileSync(absolute, target, fs.constants.COPYFILE_EXCL);
