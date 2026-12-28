@@ -264,6 +264,44 @@ describe("repeating issues", () => {
       isOver(all);
     });
 
+    it.each(["archived", "changed"])(
+      "goes on with canceled repeats when their column is %s to done",
+      (kind) => {
+        const { id, workflow } = createProject(root, db, { name: "Site" });
+        const wont = { id: "site--wont", label: "Won’t", category: "canceled" };
+        const own = [...workflow, wont] as typeof workflow;
+        updateProject(root, db, id, { workflow: own });
+        const weekly = add("Weekly", { project: id, repeat: "every week" });
+        const over = add("Over", { project: id });
+        updateIssue(root, db, weekly.id, { status: wont.id });
+        updateIssue(root, db, over.id, { status: wont.id });
+        updateProjectWorkflow(
+          root,
+          db,
+          id,
+          kind === "archived"
+            ? {
+                workflow,
+                archivedStatusId: wont.id,
+                fallbackStatusId: "done",
+              }
+            : {
+                workflow: own.map((column) =>
+                  column.id === wont.id
+                    ? { ...column, category: "completed" }
+                    : column,
+                ),
+              },
+        );
+        expect(getIssue(root, weekly.id).repeat).toBeUndefined();
+        expect(
+          listIssues(db)
+            .filter(({ status }) => status === "todo")
+            .map(({ title, repeat }) => [title, repeat]),
+        ).toEqual([["Weekly", "every week"]]);
+      },
+    );
+
     it("takes everything back after an error", () => {
       const all = setUp();
       const before = listIssues(db);

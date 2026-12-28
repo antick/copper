@@ -140,7 +140,7 @@ When a column is archived into a finished one, or its kind changes to a finished
 
 #### Scenario: Canceled work was done after all
 
-- **WHEN** a repeating issue goes from Canceled to Done
+- **WHEN** a repeating issue goes from Canceled to Done, also when its column changes
 - **THEN** the next issue is added once
 
 #### Scenario: Archive a column into Done

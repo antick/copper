@@ -407,7 +407,15 @@ function changeWorkflow(
   const { finished } = statusReader(dbPath);
   const issues = listIssues(dbPath)
     .filter((issue) => issue.project === id)
-    .map((issue) => ({ issue, open: !finished(issue) }));
+    .map((issue) => ({
+      issue,
+      open: !finished(issue),
+      // Canceled work kept its repeat, which goes on when it was done after all.
+      waits:
+        Boolean(issue.repeat) &&
+        finished(issue) &&
+        !finished(issue, "completed"),
+    }));
   const isArchived = ({ status }: TaskIssue) =>
     input.archivedStatusId !== undefined && status === input.archivedStatusId;
   const fallback = workflow.find((item) => item.id === input.fallbackStatusId);
@@ -418,7 +426,7 @@ function changeWorkflow(
   const creations: TaskCreationSnapshot[] = [];
   const trackWrite = (snapshot: TaskWriteSnapshot) => writes.push(snapshot);
   try {
-    for (const { issue, open } of issues) {
+    for (const { issue, open, waits } of issues) {
       const moves = isArchived(issue);
       const column = moves
         ? fallback
@@ -427,7 +435,7 @@ function changeWorkflow(
       // Also an issue that stays, when its column now means that it is done.
       const ends =
         column.category === "completed" || column.category === "canceled";
-      if (open && ends)
+      if ((open && ends) || (waits && column.category === "completed"))
         finishIssueForTransaction(
           root,
           dbPath,
