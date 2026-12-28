@@ -121,8 +121,8 @@ export function usePdfRuler({
     );
   }
 
-  /** The first line that is on screen. */
-  async function start(): Promise<RulerPlace | null> {
+  /** The first line on screen, or the next one that way when there is none. */
+  async function start(by: 1 | -1 = 1): Promise<RulerPlace | null> {
     const page = viewer.current?.currentPageNumber;
     if (!pdf || !page) return null;
     const lines = await pages(page);
@@ -132,6 +132,12 @@ export function usePdfRuler({
         lineOnScreen(container.current, { page, lines, line });
       return !box || box.top >= -1;
     });
+    // Only the empty end of the page shows.
+    if (first < 0 && lines.length) {
+      if (by > 0 && page < pdf.numPages)
+        return { page: page + 1, lines: await pages(page + 1), line: 0 };
+      return { page, lines, line: lines.length - 1 };
+    }
     return { page, lines, line: Math.max(0, first) };
   }
 
@@ -147,7 +153,7 @@ export function usePdfRuler({
     const now = place.current;
     if (!pdf || !now) return;
     let next: RulerPlace | null;
-    if (!inSight(now)) next = await start();
+    if (!inSight(now)) next = await start(by);
     else if (now.lines[now.line + by]) next = { ...now, line: now.line + by };
     else {
       const page = now.page + by;
@@ -157,12 +163,12 @@ export function usePdfRuler({
       }
       const lines = await pages(page);
       next = { page, lines, line: by > 0 ? 0 : Math.max(0, lines.length - 1) };
-      // A page without text has no line to scroll to.
-      if (!lines.length && place.current && viewer.current)
-        viewer.current.currentPageNumber = page;
     }
     // The ruler was turned off while the page was read.
     if (!next || !place.current) return;
+    // A page without text has no line to scroll to.
+    if (!next.lines.length && viewer.current)
+      viewer.current.currentPageNumber = next.page;
     if (container.current) keepInView(container.current, next);
     show(next);
   }

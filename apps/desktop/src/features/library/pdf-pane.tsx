@@ -539,6 +539,12 @@ export function PdfPane({
     }
   }
 
+  /** Menus are drawn elsewhere, so they do not say which place is in use. */
+  const used = ({ target, currentTarget }: React.SyntheticEvent) => {
+    if (target instanceof Node && currentTarget.contains(target))
+      onActive(inList(target));
+  };
+
   return (
     <section
       ref={frameRef}
@@ -546,8 +552,8 @@ export function PdfPane({
       aria-label={title ?? "PDF"}
       data-main={main || undefined}
       onKeyDown={onKeyDown}
-      onFocusCapture={(event) => onActive(inList(event.target))}
-      onPointerDownCapture={(event) => onActive(inList(event.target))}
+      onFocusCapture={used}
+      onPointerDownCapture={used}
     >
       <div
         className="copper-pdf-toolbar"

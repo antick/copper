@@ -29,6 +29,9 @@ const mocks = vi.hoisted(() => ({
   save: vi.fn(),
   download: vi.fn(),
   cancel: vi.fn(async () => null),
+  readSound: vi.fn(
+    async (_vault: string, _path: string) => new Uint8Array([1, 2]),
+  ),
   write: vi.fn(),
   remove: vi.fn(async () => ({ ready: false })),
   stop: vi.fn(async () => null),
@@ -52,7 +55,7 @@ vi.mock("@/lib/copper", () => ({
       write: mocks.write,
       removeModel: mocks.remove,
       stop: mocks.stop,
-      readSound: async () => new Uint8Array([1, 2]),
+      readSound: mocks.readSound,
     },
   },
 }));
@@ -223,6 +226,29 @@ it("follows a note that gets another name meanwhile", async () => {
       expect.stringContaining("Hello."),
     ),
   );
+});
+
+it("follows a recording that moves during the download", async () => {
+  mocks.ready = false;
+  let finish: () => void = () => undefined;
+  mocks.download.mockReturnValue(
+    new Promise((resolve) => {
+      finish = () => {
+        mocks.ready = true;
+        resolve({ ready: true });
+      };
+    }),
+  );
+  show();
+  await press("Write as text");
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Download and write" }),
+  );
+  await waitFor(() => expect(mocks.download).toHaveBeenCalled());
+  act(() => moveTranscribing("v", "attachments", "media"));
+  await act(async () => finish());
+  await waitFor(() => expect(mocks.write).toHaveBeenCalled());
+  expect(mocks.readSound).toHaveBeenCalledWith("v", "media/Garden talk.webm");
 });
 
 it("says why a recording can’t be written", async () => {

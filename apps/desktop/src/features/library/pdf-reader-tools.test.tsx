@@ -403,6 +403,19 @@ describe("reading ruler", () => {
     await waitFor(() => expect(note()).toBe("Line 1 of 6, page 2"));
   });
 
+  it("goes on where only the empty end of a page is on screen", async () => {
+    const { user } = await setup();
+    await user.click(button("Reading ruler"));
+    await waitFor(() => expect(note()).toBe("Line 1 of 6, page 1"));
+    scrollTo(400);
+    await user.keyboard("{ArrowUp}");
+    await waitFor(() => expect(note()).toBe("Line 6 of 6, page 1"));
+    scrollTo(400);
+    await down(user);
+    await waitFor(() => expect(note()).toBe("Line 1 of 6, page 2"));
+    expect(viewer().container.scrollTop).toBeGreaterThan(400);
+  });
+
   it("leaves the arrow keys to fields", async () => {
     const { user } = await setup();
     await user.click(button("Reading ruler"));
@@ -779,4 +792,21 @@ describe("colors", () => {
     await user.click(button("Yellow (1)"));
     expect(within(list).getByText("text of page 1")).toBeInTheDocument();
   });
+});
+
+it("leads to the place in use after a color was changed", async () => {
+  mocks.contents = "# Paper\n\n> text of page 2\n> [p. 2](paper.pdf#page=2)\n";
+  const { user } = await setup();
+  await user.click(button("Second place"));
+  await waitFor(() => expect(mocks.viewers).toHaveLength(2));
+  await user.click(
+    await screen.findByRole("button", { name: "Highlights (1)" }),
+  );
+  await user.click(pageField(1));
+  await user.click(button("Color: Yellow"));
+  await user.click(await screen.findByRole("menuitemradio", { name: "Pink" }));
+  await screen.findByRole("button", { name: "Color: Pink" });
+  await user.click(button(/^text of page 2/));
+  expect(viewer(1).currentPageNumber).toBe(2);
+  expect(viewer(0).currentPageNumber).toBe(1);
 });

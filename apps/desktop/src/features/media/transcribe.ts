@@ -154,7 +154,8 @@ export async function writeAsText(
       if (stopped()) return;
     }
     show({ phase: "preparing", part: 0 });
-    const sound = await soundOf(vaultId, recording);
+    // It can have another name since the download began.
+    const sound = await soundOf(vaultId, now.recording);
     if (stopped()) return;
     show({ phase: "writing", part: 0 });
     const parts = await listen(sound, language, own);

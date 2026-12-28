@@ -236,6 +236,11 @@ The PDF reader SHALL offer a ruler that marks the current line and dims what fol
 - **WHEN** a page has no text
 - **THEN** the ruler says so and the page stays readable
 
+#### Scenario: Only the end of a page is on screen
+
+- **WHEN** no text of the page is on screen and the user moves the ruler down
+- **THEN** it goes to the first line of the next page
+
 #### Scenario: PDF changed on disk
 
 - **WHEN** another program writes the PDF again while the ruler is on
