@@ -802,6 +802,16 @@ describe("Git", () => {
       ["Full/a.md", "Full/b.md"],
     ],
     [
+      "a folder in which work went on",
+      "Work",
+      (at: string) => {
+        renamePath(at, "Work", "Job");
+        fs.writeFileSync(path.join(at, "Job/a.md"), "All new\n");
+        fs.writeFileSync(path.join(at, "Job/new.md"), "More\n");
+      },
+      ["Job"],
+    ],
+    [
       "a folder that one note left",
       "Work",
       (at: string) => renamePath(at, "Work/a.md", "a2.md"),
@@ -834,6 +844,28 @@ describe("Git", () => {
       }
     },
   );
+
+  it("keeps the first lock of a Vault inside, whose folder was renamed", async () => {
+    const { local, remote } = makeLinkedClones();
+    try {
+      push(remote, () => {
+        fs.mkdirSync(path.join(remote, "Inner/.copper"), { recursive: true });
+        fs.writeFileSync(path.join(remote, "Inner/a.md"), "a\n");
+        fs.writeFileSync(path.join(remote, "Inner/.copper/x.json"), "{}\n");
+      });
+      gitSetup(local, ["pull"]);
+      push(remote, () => setLock(path.join(remote, "Inner"), "a.md", true));
+      renamePath(local, "Inner", "In2");
+      await publishGitVault(local);
+      expect(fs.readdirSync(path.join(local, "In2/.copper")).sort()).toEqual([
+        "locks.json",
+        "x.json",
+      ]);
+      expect(isLocked(local, "In2/a.md")).toBe(true);
+    } finally {
+      fs.rmSync(path.dirname(local), { recursive: true, force: true });
+    }
+  });
 
   it("gives no answer to a new note that is like a deleted one", () => {
     const fresh = { path: "a.md", due: "2026-12-27", days: 0 };

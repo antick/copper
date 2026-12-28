@@ -63,20 +63,22 @@ export async function joinChangedData(
       if (from.startsWith(vault) && to.startsWith(vault))
         names.set(from.slice(vault.length), to.slice(vault.length));
     }
-    if (!names.size) return { names, files: [] };
-    const all = await runner(root, [
-      "ls-tree",
-      "-r",
-      "-z",
-      "--name-only",
-      "--full-tree",
-      side,
-    ]);
-    const files = all.stdout
-      .split("\0")
-      .filter((file) => file.length > vault.length && file.startsWith(vault))
-      .map((file) => file.slice(vault.length));
-    return { names, files };
+    if (!names.size) return { names, files: [], before: [] };
+    const filesOf = async (version: string) => {
+      const all = await runner(root, [
+        "ls-tree",
+        "-r",
+        "-z",
+        "--name-only",
+        "--full-tree",
+        version,
+      ]);
+      return all.stdout
+        .split("\0")
+        .filter((file) => file.length > vault.length && file.startsWith(vault))
+        .map((file) => file.slice(vault.length));
+    };
+    return { names, files: await filesOf(side), before: await filesOf(base) };
   };
   const ours = new Set(await changed("HEAD"));
   const theirs = new Set(await changed("MERGE_HEAD"));
@@ -124,6 +126,12 @@ export async function applyKeepBoth(
   const siblings: string[] = [];
   for (const entry of entries) {
     const { ours, theirs } = entry;
+    // One of Copper's own lists is of no use under another name.
+    if (!ours && theirs && isJoined(entry.path)) {
+      writeVaultFile(root, entry.path, theirs);
+      await runner(root, ["add", "--", entry.path]);
+      continue;
+    }
     const sibling = nextSiblingRelative(root, entry.path, suffix);
     if (ours) {
       withLocks(() => writeVaultFile(root, entry.path, ours));

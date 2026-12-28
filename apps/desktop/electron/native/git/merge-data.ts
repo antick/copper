@@ -134,26 +134,27 @@ export interface Moves {
   names: ReadonlyMap<string, string>;
   /** All files of this side. */
   files: readonly string[];
+  /** All files of the last shared version. */
+  before: readonly string[];
 }
 export interface Renames {
   ours: Moves;
   theirs: Moves;
 }
-const NO_MOVES: Moves = { names: new Map(), files: [] };
+const NO_MOVES: Moves = { names: new Map(), files: [], before: [] };
 const NO_RENAMES: Renames = { ours: NO_MOVES, theirs: NO_MOVES };
 
 /**
  * Where a locked item is on the side that renamed it. A folder has a new name
  * when all its files moved to one new place. Else its files are locked there.
  */
-function placesAfter(place: string, { names, files }: Moves): string[] {
+function placesAfter(place: string, { names, files, before }: Moves): string[] {
   const now = names.get(place);
   if (now !== undefined) return [now];
   const inside = `${place}/`;
   const moved = [...names].filter(([from]) => from.startsWith(inside));
   if (!moved.length || files.some((file) => file.startsWith(inside)))
     return [place];
-  const targets = moved.map(([, to]) => to);
   const folders = new Set(
     moved.map(([from, to]) => {
       const rest = from.slice(place.length);
@@ -161,14 +162,12 @@ function placesAfter(place: string, { names, files }: Moves): string[] {
     }),
   );
   const [folder] = folders;
-  // Other files that were in the new folder before stay free.
+  // A folder that was there before has files that nobody locked.
   return folders.size === 1 &&
     folder &&
-    files.every(
-      (file) => !file.startsWith(`${folder}/`) || targets.includes(file),
-    )
+    !before.some((file) => file.startsWith(`${folder}/`))
     ? [folder]
-    : targets;
+    : moved.map(([, to]) => to);
 }
 
 /** Gives locks that the other side does not have the names from there. */

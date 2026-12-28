@@ -233,8 +233,13 @@ The user SHALL be able to lock a file or a folder. Copper SHALL refuse to change
 
 #### Scenario: Renamed before the lock arrived
 
-- **WHEN** one computer locks a file or folder and another one renames it before they sync with Git
-- **THEN** the lock is on the new name
+- **WHEN** one computer locks a file or folder and syncs, and another one renamed it before it got the lock
+- **THEN** the lock is on the new name after the next sync
+
+#### Scenario: Renamed before the lock was synced
+
+- **WHEN** a rename from another computer arrives for a file that is locked here
+- **THEN** the sync stops and asks the user to unlock it
 
 #### Scenario: First lock comes from another computer
 
