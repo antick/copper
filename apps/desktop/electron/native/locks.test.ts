@@ -676,6 +676,49 @@ describe("Git", () => {
       ).toEqual([again, other]);
   });
 
+  it("joins the answer to a note that the other computer renamed", () => {
+    const note = (at: string, more = {}) => ({
+      path: at,
+      due: "2026-12-28",
+      days: 4,
+      ...more,
+    });
+    const answered = { due: "2027-01-07", days: 10, last: "2026-12-28" };
+    const text = (notes: object[]) =>
+      Buffer.from(vaultFileText({ version: 1, notes }));
+    const joined = (base: object[], ours: object[], theirs: object[]) =>
+      JSON.parse(
+        mergeData(
+          ".copper/review.json",
+          text(base),
+          text(ours),
+          text(theirs),
+        ) ?? "",
+      ).notes;
+    const base = [note("a.md"), note("x.md", { days: 9 })];
+    const renamed = [note("b.md"), note("x.md", { days: 9 })];
+    const theirs = [note("a.md", answered), note("x.md", { days: 9 })];
+    const both = [note("b.md", answered), note("x.md", { days: 9 })];
+    expect(joined(base, renamed, theirs)).toEqual(both);
+    expect(joined(base, theirs, renamed)).toEqual(both);
+    // Notes of one folder can have the same days, but not the same names.
+    expect(
+      joined(
+        [note("A/1.md"), note("A/2.md")],
+        [note("B/1.md"), note("B/2.md")],
+        [note("A/1.md"), note("A/2.md", answered)],
+      ),
+    ).toEqual([note("B/1.md"), note("B/2.md", answered)]);
+    // Without a sure match nothing is guessed.
+    expect(
+      joined(
+        [note("a.md")],
+        [note("b.md"), note("c.md")],
+        [note("a.md", answered)],
+      ),
+    ).toEqual([note("a.md", answered), note("b.md"), note("c.md")]);
+  });
+
   it("joins the history of an issue from two computers", () => {
     const line = (day: number, by: string) =>
       `${JSON.stringify({ at: `2026-12-0${day}T09:00:00.000Z`, by, field: "title" })}\n`;

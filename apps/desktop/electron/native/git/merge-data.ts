@@ -79,6 +79,39 @@ const joinReview = (
   return age(theirs) > age(ours) ? theirs : ours;
 };
 
+/**
+ * Gives a note its new name in the lists of the other side, so that a rename
+ * on one computer and an answer on the other one meet. A renamed note has the
+ * same schedule, and several of them also the same file name.
+ */
+function followRenames(
+  base: readonly ReviewedNote[],
+  moved: readonly ReviewedNote[],
+  other: readonly ReviewedNote[],
+): [base: ReviewedNote[], other: ReviewedNote[]] {
+  const without = (list: readonly ReviewedNote[], from: typeof list) =>
+    list.filter(({ path }) => !from.some((note) => note.path === path));
+  const gone = without(base, moved);
+  const added = without(without(moved, base), other);
+  const nameOf = ({ path }: ReviewedNote) => path.split("/").at(-1);
+  const match = (note: ReviewedNote, list: readonly ReviewedNote[]) => {
+    const alike = list.filter((one) => same({ ...one, path: note.path }, note));
+    const named = alike.filter((one) => nameOf(one) === nameOf(note));
+    const found = named.length ? named : alike;
+    return found.length === 1 ? found[0] : undefined;
+  };
+  const names = new Map(
+    gone.flatMap((note) => {
+      const now = match(note, added);
+      return now && match(now, gone) === note ? [[note.path, now.path]] : [];
+    }),
+  );
+  const [first, second] = [base, other].map((list) =>
+    list.map((note) => ({ ...note, path: names.get(note.path) ?? note.path })),
+  );
+  return [first, second];
+}
+
 type Merge = (
   base: string | null,
   ours: string | null,
@@ -102,9 +135,11 @@ const MERGES: Record<string, Merge> = {
     });
   },
   [`${COPPER_DIR}/review.json`]: (...sides) => {
-    const [base, ours, theirs] = sides.map((text) =>
+    let [base, ours, theirs] = sides.map((text) =>
       text === null ? [] : parseReview(text).notes,
     );
+    [base, theirs] = followRenames(base, ours, theirs);
+    [base, ours] = followRenames(base, theirs, ours);
     return vaultFileText({
       version: 1,
       notes: joinLists(base, ours, theirs, ({ path }) => path, joinReview).sort(
