@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { removeIndexedPath } from "../index/indexer";
+import { indexVault, removeIndexedPath } from "../index/indexer";
 import { changeNoteTodo } from "../note-todos";
 import { readActivity } from "./activity";
 import {
@@ -117,6 +117,24 @@ describe("issue fields", () => {
       "waits for it",
     );
     expect(getIssue(root, a).blockedBy).toBeUndefined();
+  });
+
+  it("changes other blockers of an issue that is in a loop", () => {
+    const [a, b, c, d] = ["A", "B", "C", "D"].map((title) => add(title).id);
+    updateIssue(root, db, b, { blockedBy: [a] });
+    // Two computers added a blocker each, and a sync joined them.
+    updateIssue(root, db, a, { blockedBy: [c] });
+    const file = path.join(root, getIssue(root, a).path);
+    fs.writeFileSync(file, source(a).replace(`- ${c}`, `- ${b}\n  - ${c}`));
+    indexVault(db, root);
+    expect(getIssue(root, a).blockedBy).toEqual([b, c]);
+    updateIssue(root, db, a, { blockedBy: [b] });
+    updateIssue(root, db, a, { blockedBy: [b, d] });
+    expect(getIssue(root, a).blockedBy).toEqual([b, d]);
+    updateIssue(root, db, a, { blockedBy: [d] });
+    expect(() => updateIssue(root, db, a, { blockedBy: [b, d] })).toThrow(
+      "waits for it",
+    );
   });
 
   it("keeps a blocker that is gone", () => {

@@ -27,6 +27,7 @@ import { notesInFolder, searchNotes } from "../search";
 import { loadSettings } from "../settings";
 import { readSynonyms } from "../synonyms";
 import { agentIssues } from "../tasks/agent-issues";
+import { ISSUES_DIR } from "../tasks/constants";
 import { planTaskMoves } from "../tasks/storage-plan";
 import { type VaultInfo, VaultManager } from "../vaults";
 
@@ -304,6 +305,16 @@ export function createMcpServer(place: McpPlace) {
           labels.some((label) =>
             rules.tags.some((tag) => tagCovers(tag, label.toLowerCase())),
           ),
+        assertCanAdd: () => {
+          if (folderAround(root, ISSUES_DIR, settings.hiddenFolders))
+            throw new Error("New issues go to a folder that Copper hides.");
+          const folder = folderAround(root, ISSUES_DIR, rules.folders);
+          if (folder)
+            throw new Error(
+              `New issues go to the folder “${folder}”, which is kept from AI.`,
+            );
+          assertWritable(root, ISSUES_DIR, rules);
+        },
         changes: ({ path }, run) => {
           assertWritable(root, path, rules);
           const [before] = readFile(root, path);

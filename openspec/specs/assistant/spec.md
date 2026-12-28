@@ -494,6 +494,11 @@ Hidden folders, folders that are only for reading and notes kept from AI SHALL h
 - **WHEN** a program changes an issue in a folder that is only for reading
 - **THEN** Copper refuses and the file stays as it is
 
+#### Scenario: New issue in such a folder
+
+- **WHEN** a program adds an issue, or ends one that repeats, and new issues go to a folder with these limits
+- **THEN** Copper refuses and adds no issue
+
 #### Scenario: New description
 
 - **WHEN** a program replaces the description of an issue

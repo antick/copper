@@ -18,7 +18,7 @@ import { defaultSettings, saveSettings } from "../settings";
 import { readActivity } from "../tasks/activity";
 import { answerIssue } from "../tasks/issue-work";
 import { createProject, updateProject } from "../tasks/project-service";
-import { createIssue, getIssue } from "../tasks/service";
+import { createIssue, getIssue, listIssues } from "../tasks/service";
 import { VaultManager } from "../vaults";
 import { createMcpServer } from "./mcp";
 
@@ -437,6 +437,59 @@ describe("issues", () => {
         text: expect.stringContaining("not change it"),
       });
     expect(read("Done/a.md")).toBe(text("DONE-1"));
+  });
+
+  it.each([
+    ["only for reading", { readOnly: [".copper/tasks"] }, []],
+    ["kept from AI", { folders: [".copper/tasks"] }, []],
+    ["hidden", {}, [".copper/tasks"]],
+  ])("adds no issue where new ones are %s", (_kind, limits, hiddenFolders) => {
+    saveSettings(dataDir, {
+      ...defaultSettings,
+      mcpAccess: "write",
+      hiddenFolders,
+    });
+    writeVaultAssistant(root, { ...rules, ...limits });
+    put(
+      "Chores/water.md",
+      "---\ntype: issue\nid: DO-1\nstatus: todo\nrepeat: every week\n---\n# Water\n",
+    );
+    const app = connect();
+    expect(app.use("create_issue", { title: "New" }).error).toBe(true);
+    // The end of a repeating issue would add one too.
+    const end = { id: "DO-1", status: "done" };
+    expect(app.use("update_issue", end).error).toBe(true);
+    expect(read("Chores/water.md")).toContain("status: todo");
+    expect(listIssues(db()).map(({ id: issue }) => issue)).toEqual(["DO-1"]);
+    // Without the repeat it can end.
+    expect(app.use("update_issue", { ...end, repeat: "" }).error).toBeFalsy();
+  });
+
+  it("keeps text above the title, and the title once", () => {
+    allow("write");
+    put(
+      "login.md",
+      "---\ntype: issue\nid: WEB-1\nstatus: todo\n---\nIntro\n\n# Fix login\n\nText\n",
+    );
+    const app = connect();
+    const edit = (more = {}) => {
+      const { body } = JSON.parse(app.use("read_issue", { id: "WEB-1" }).text);
+      app.use("update_issue", {
+        id: "WEB-1",
+        body: `${body.trim()}!`,
+        ...more,
+      });
+      return getIssue(root, "WEB-1").body?.trim();
+    };
+    expect(edit()).toBe("Intro\n\n# Fix login\n\nText!");
+    expect(edit({ title: "Fix sign-in" })).toBe(
+      "Intro\n\n# Fix sign-in\n\nText!!",
+    );
+    app.use("create_issue", { title: "Next", body: "Why\n\n# Next\n\nHow" });
+    const next = listIssues(db()).find(({ title }) => title === "Next");
+    expect(getIssue(root, next?.id ?? "").body?.trim()).toBe(
+      "# Next\n\nWhy\n\nHow",
+    );
   });
 
   it("starts an issue again in a project without its status", () => {

@@ -2,7 +2,8 @@
 import { isDay, TODO_PRIORITIES } from "../../../shared/note-todos";
 import { CopperError } from "../errors";
 import { ISSUE_PRIORITIES, type IssuePriority } from "./constants";
-import { statusCategory, statusReader } from "./issue-status";
+import { headingTitle, replaceHeading } from "./fields";
+import { isFinished, statusCategory, statusReader } from "./issue-status";
 import { claimIssue, handToUser, releaseIssue } from "./issue-work";
 import { listProjects } from "./project-service";
 import {
@@ -24,6 +25,8 @@ export interface AgentPlace {
   hides?: (item: Pick<TaskIssue, "path" | "labels">) => boolean;
   /** Runs a change of an issue, or refuses it. */
   changes?: <T>(issue: TaskIssue, run: () => T) => T;
+  /** Refuses a new issue where this program must not write. */
+  assertCanAdd?: () => void;
 }
 
 export interface IssueListOptions {
@@ -73,12 +76,18 @@ export type AgentIssue = ReturnType<typeof brief>;
 
 const ORDER = [...TODO_PRIORITIES, "none"];
 
-/** A program sends the title back when it changes the text that it read. */
-function withoutTitle(body: string, titles: readonly (string | undefined)[]) {
-  const [line, heading] = /^\s*#[ \t]+([^\r\n]+)/.exec(body) ?? [];
-  return line && titles.some((title) => title?.trim() === heading.trim())
-    ? body.slice(line.length).trimStart()
-    : body;
+/**
+ * The text of an issue with its title once. A program sends the title back
+ * when it changes the text that it read, and text can stand above it.
+ */
+function textOf(sent: string, title: string | undefined, now?: TaskIssue) {
+  const body = sent.trim();
+  const heading = headingTitle(body, "");
+  const has = [title, now?.title].some((one) => one?.trim() === heading);
+  // The heading of a file is the title. A new file gets it from its title.
+  if (!now) return has ? body.replace(/^#\s+.*$\s*/m, "") : body;
+  const next = title?.trim() ?? now.title;
+  return `${has ? replaceHeading(body, next) : `# ${next}\n\n${body}`}\n`;
 }
 
 export function agentIssues(place: AgentPlace) {
@@ -171,7 +180,6 @@ export function agentIssues(place: AgentPlace) {
     const { title, body, labels, estimate } = input;
     if (title !== undefined && !title.trim())
       throw CopperError.invalid("The title is empty");
-    const text = body && withoutTitle(body, [title, now?.title]);
     return Object.fromEntries(
       Object.entries({
         title,
@@ -185,11 +193,7 @@ export function agentIssues(place: AgentPlace) {
         blockedBy,
         repeat: orNull(input.repeat),
         estimate: estimate === 0 ? null : estimate,
-        // The heading of the file is the title.
-        body:
-          text === undefined || !now
-            ? text
-            : `# ${title?.trim() ?? now.title}\n\n${text.trim()}\n`,
+        body: body === undefined ? undefined : textOf(body, title, now),
       }).filter(([, value]) => value !== undefined),
     );
   }
@@ -237,6 +241,7 @@ export function agentIssues(place: AgentPlace) {
       };
     },
     create(input: AgentIssueInput & { title: string }) {
+      place.assertCanAdd?.();
       return createIssue(
         root,
         db,
@@ -254,6 +259,14 @@ export function agentIssues(place: AgentPlace) {
         const next = inputOf(input, issue);
         if (!Object.keys(next).length)
           throw CopperError.invalid("Say what to change");
+        const after = { ...issue, ...next } as TaskIssue;
+        // The end of a repeating issue adds the next one.
+        if (
+          after.repeat &&
+          !isFinished(db, issue) &&
+          isFinished(db, after, "completed")
+        )
+          place.assertCanAdd?.();
         return updateIssue(root, db, issue.id, next, by);
       }),
     comment: (id: string, text: string) =>

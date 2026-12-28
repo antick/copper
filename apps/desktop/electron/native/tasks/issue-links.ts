@@ -62,21 +62,21 @@ export function checkIssueLinks(
 ): void {
   if (!parent && !blockedBy?.length) return;
   const links = readLinks(dbPath);
-  const added = [
-    ...(parent && parent !== now?.parent ? [parent] : []),
-    ...(blockedBy ?? []).filter((item) => !now?.blockedBy?.includes(item)),
-  ];
-  for (const item of added)
+  const holder = parent && parent !== now?.parent ? parent : undefined;
+  const blockers = (blockedBy ?? []).filter(
+    (item) => !now?.blockedBy?.includes(item),
+  );
+  for (const item of [...(holder ? [holder] : []), ...blockers])
     if (!links.has(item))
       throw CopperError.notFound(`Issue ${item} was not found`);
   const loop =
-    parent &&
-    wayTo(parent, id, (item) => [links.get(item)?.parent ?? []].flat());
+    holder &&
+    wayTo(holder, id, (item) => [links.get(item)?.parent ?? []].flat());
   if (loop)
     throw CopperError.invalid(
-      `${parent} can’t hold ${id}, because it is part of it: ${loop.join(" in ")}`,
+      `${holder} can’t hold ${id}, because it is part of it: ${loop.join(" in ")}`,
     );
-  for (const blocker of blockedBy ?? []) {
+  for (const blocker of blockers) {
     const way = wayTo(blocker, id, (item) => links.get(item)?.blockedBy ?? []);
     if (way)
       throw CopperError.invalid(
