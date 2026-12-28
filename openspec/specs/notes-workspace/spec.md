@@ -852,6 +852,11 @@ Folders and saved views SHALL offer cards beside list, table and board. A card S
 
 Copper SHALL turn a recording in a note into text on this computer after a one-time download that the user agrees to. Each part SHALL carry its time, which plays the recording from there. Progress SHALL be shown and the work can be stopped.
 
+#### Scenario: Time in a note window
+
+- **WHEN** the user opens a time in a note window that does not show the player
+- **THEN** the recording opens in the main window and plays from there
+
 #### Scenario: Offline
 
 - **WHEN** the model is there and the computer has no network

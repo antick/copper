@@ -4,6 +4,7 @@ import { expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { MARKS_SAVED } from "@/features/editor/passage-notes";
 import { passageKey } from "@/features/editor/passage-review";
+import { listenForMediaTime, playFrom } from "@/features/media/media-time";
 import { openSearchPage, openVaultSearch } from "@/features/search/open-search";
 import { SettingsProvider } from "@/features/settings/settings-provider";
 import { requestApp } from "@/lib/app-requests";
@@ -90,6 +91,20 @@ it("goes with its note to another place", () => {
   expect(isRecentCopperSave("v", "Work/Plan.md")).toBe(true);
   unmount();
   window.copperDesktop = undefined;
+});
+
+it("plays a recording in the main window from the time of a link", () => {
+  show();
+  invoke.mockClear();
+  expect(playFrom("v", "Talk.webm", 750)).toBe(false);
+  requestApp("open-note", { path: "Talk.webm" });
+  expect(invoke.mock.calls).toEqual([
+    ["note_window", { action: "main", path: "Talk.webm", seconds: 750 }],
+  ]);
+  // A player that shows here later stays quiet.
+  const play = vi.fn();
+  listenForMediaTime("v", "Talk.webm", play)();
+  expect(play).not.toHaveBeenCalled();
 });
 
 it("gives what it can't do to the main window", () => {

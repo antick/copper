@@ -438,7 +438,10 @@ export function useNoteWorkspaceActions({
       if (template && lines.length) {
         try {
           const { values } = await copper.properties.read(vaultId, path);
-          const tags = propertyTags(values.tags);
+          const tags =
+            typeof values.tags === "string"
+              ? propertyTags(values.tags)
+              : [values.tags ?? []].flat();
           await copper.properties.update(vaultId, path, {
             ...properties,
             ...(tag ? { tags: [...new Set([...tags, tag])] } : {}),

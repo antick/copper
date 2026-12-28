@@ -215,7 +215,7 @@ describe("a new note in a view of a folder with a template", () => {
     await user.click(screen.getByRole("button", { name: "New note" }));
   };
 
-  it.each([[["plan", "work"]], ["plan, work"], ["plan work"]])(
+  it.each([[["plan", 2026]], ["plan, work"], ["plan work"]])(
     "adds the filters of the view to the tags %j",
     async (tags) => {
       mocks.readProperties.mockResolvedValueOnce({
@@ -228,7 +228,10 @@ describe("a new note in a view of a folder with a template", () => {
         expect(mocks.updateProperties).toHaveBeenCalledWith(
           "demo",
           "Trips/Untitled.md",
-          { status: "active", tags: ["plan", "work", "travel"] },
+          {
+            status: "active",
+            tags: ["plan", Array.isArray(tags) ? 2026 : "work", "travel"],
+          },
         ),
       );
       expect(mocks.createFile).toHaveBeenCalledWith(

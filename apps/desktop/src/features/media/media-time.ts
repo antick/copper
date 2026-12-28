@@ -42,6 +42,14 @@ export function playFrom(
   return detail.taken;
 }
 
+/** Takes a request that waits, for a window without a player for the file. */
+export function takeWaitingTime(vaultId: string, path: string) {
+  const key = keyOf(vaultId, path);
+  const seconds = pending.get(key);
+  pending.delete(key);
+  return seconds;
+}
+
 /** Lets a player take requests for its file, also one that waits. */
 export function listenForMediaTime(
   vaultId: string,
@@ -49,8 +57,7 @@ export function listenForMediaTime(
   play: (seconds: number) => void,
 ) {
   const key = keyOf(vaultId, path);
-  const waiting = pending.get(key);
-  pending.delete(key);
+  const waiting = takeWaitingTime(vaultId, path);
   if (waiting !== undefined) play(waiting);
   const listen = (event: Event) => {
     const { detail } = event as CustomEvent<Asked>;

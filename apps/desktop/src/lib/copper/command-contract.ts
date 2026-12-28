@@ -237,7 +237,12 @@ const commands: Record<string, Record<string, Rule>> = {
   },
   app_info: {},
   open_note_window: { ...file, float: boolean },
-  note_window: { action: text, path: optional(text), text: optional(text) },
+  note_window: {
+    action: text,
+    path: optional(text),
+    text: optional(text),
+    seconds: optional(number),
+  },
   floating_shortcut: {},
   stay_on_top: { on: optional(boolean) },
   edit_selection: {
