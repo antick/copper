@@ -93,10 +93,13 @@ function* upTo(root: string, absolute: string) {
 const placeIn = (root: string, absolute: string) =>
   toPosix(path.relative(root, absolute));
 
-/** Every Vault around a file that has locks. One Vault can hold another. */
+/**
+ * Every Vault around a file that has locks. One Vault can hold another. With
+ * kept locks each folder counts, so that a list can't appear in between.
+ */
 function* vaultsAround(absolute: string) {
   for (let at = path.dirname(absolute); ; at = path.dirname(at)) {
-    if (fs.existsSync(path.join(at, LOCKS_FILE))) yield at;
+    if (kept || fs.existsSync(path.join(at, LOCKS_FILE))) yield at;
     if (path.dirname(at) === at) return;
   }
 }
@@ -123,11 +126,16 @@ const resolve = (root: string) => {
 let kept: Map<string, ReturnType<typeof resolve>> | undefined;
 /**
  * Runs work on many files with one look at the locks, which is slow when there
- * are many of them. Each call of the result uses the same locks. The work must
- * not be a promise.
+ * are many of them. Each call of the result uses the same locks. Those of the
+ * Vault at `root` are read now, also when it has none yet. The work must not
+ * be a promise.
  */
-export function sameLocks() {
+export function sameLocks(root?: string) {
   const own: typeof kept = new Map();
+  if (root !== undefined) {
+    const real = fs.realpathSync(root);
+    own.set(real, resolve(real));
+  }
   return <T>(work: () => T): T => {
     const before = kept;
     kept = own;

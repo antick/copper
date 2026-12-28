@@ -1,7 +1,7 @@
 import { type Habit, parseHabits } from "../../../shared/habits";
 import { LOCKS_FILE } from "../../../shared/locks";
 import { parseReview, type ReviewedNote } from "../../../shared/note-review";
-import { COPPER_DIR } from "../../../shared/task-paths";
+import { ACTIVITY_DIR, COPPER_DIR } from "../../../shared/task-paths";
 import { vaultFileText } from "../../../shared/vault-file";
 import { parseLocks } from "../locks";
 
@@ -96,6 +96,41 @@ const MERGES: Record<string, Merge> = {
   },
 };
 
+/** The history of an issue: one change on each line, oldest first. */
+const mergeActivity: Merge = (...sides) => {
+  const [base, ours, theirs] = sides.map((text) =>
+    (text ?? "").split(/\r?\n/).filter(Boolean),
+  );
+  const timeOf = (line: string) => {
+    try {
+      return String(JSON.parse(line).at ?? "");
+    } catch {
+      return "";
+    }
+  };
+  return joinLists(
+    base,
+    ours,
+    theirs,
+    (line) => line,
+    (line) => line,
+  )
+    .map((line) => ({ line, at: timeOf(line) }))
+    .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
+    .map(({ line }) => `${line}\n`)
+    .join("");
+};
+
+const mergeOf = (path: string): Merge | undefined =>
+  path.startsWith(`${ACTIVITY_DIR}/`) && path.endsWith(".jsonl")
+    ? mergeActivity
+    : Object.hasOwn(MERGES, path)
+      ? MERGES[path]
+      : undefined;
+
+/** Whether `mergeData` knows how to join this file. */
+export const isJoined = (path: string) => mergeOf(path) !== undefined;
+
 /**
  * Joins one of Copper's own lists that two computers changed. Nobody would
  * look for the other half in a second file. Nothing comes back for notes, and
@@ -107,7 +142,7 @@ export function mergeData(
   ours: Buffer | null,
   theirs: Buffer | null,
 ): string | undefined {
-  const merge = Object.hasOwn(MERGES, path) ? MERGES[path] : undefined;
+  const merge = mergeOf(path);
   try {
     const [a, b, c] = [base, ours, theirs].map(
       (side) => side?.toString("utf8") ?? null,

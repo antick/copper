@@ -220,3 +220,8 @@ The user SHALL be able to lock a file or a folder. Copper SHALL refuse to change
 
 - **WHEN** two computers change the list of locks before they sync with Git
 - **THEN** both changes stay and no lock is lost
+
+#### Scenario: First lock comes from another computer
+
+- **WHEN** another computer changes a note, locks it and syncs with Git
+- **THEN** a Vault without locks takes the change and the lock

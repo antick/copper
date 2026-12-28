@@ -21,7 +21,7 @@ Choose **Add a habit…** on Today. A habit can be for every day, for some weekd
 
 Each habit shows its last seven days and its streak. A day off does not end a streak, and today counts only when it is done. **Manage habits…** renames, orders, archives and deletes habits, and corrects earlier days. An archived habit keeps its days.
 
-Copper saves habits in `.copper/habits.json` in your Vault. If another computer changed the file, Copper keeps that version and shows it.
+Copper saves habits in `.copper/habits.json` in your Vault. If another program changed the file, Copper keeps that version and shows it. If two computers change the file before they sync with Git, Copper joins both changes.
 
 ## Week and month
 

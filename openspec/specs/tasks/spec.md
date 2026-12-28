@@ -226,6 +226,11 @@ Copper SHALL record who changed the status, priority, dates, labels, project, pa
 - **WHEN** an AI tool changes the priority
 - **THEN** the history names the tool, the old and the new priority
 
+#### Scenario: Changes on two computers
+
+- **WHEN** two computers change the same issue before they sync with Git
+- **THEN** its history has the changes of both in the order of their times
+
 ### Requirement: More values in the capture line
 
 The end of a new issue's title SHALL also accept a project as `::Name`, a planned day as `plan friday`, an estimate as `~45m` and a repeat as `every 2 weeks`. Each value SHALL be shown before saving and SHALL be able to stay as words. Quick capture SHALL accept the same.

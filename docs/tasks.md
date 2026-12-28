@@ -51,7 +51,7 @@ Choose the calendar sign beside **Projects**. Set how often you want to look at 
 
 ## History
 
-An issue shows who changed its status, dates, priority and links, and when. The lines are in `.copper/tasks/activity`.
+An issue shows who changed its status, dates, priority and links, and when. The lines are in `.copper/tasks/activity`. If two computers change the same issue before they sync with Git, the history has the changes of both.
 
 ## AI tools
 

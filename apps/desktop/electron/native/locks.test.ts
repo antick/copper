@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { parseHabits } from "../../shared/habits";
 import { LOCKS_FILE } from "../../shared/locks";
 import { vaultFileText } from "../../shared/vault-file";
 import { atomicWrite } from "./atomic-write";
@@ -40,6 +41,7 @@ import { startRecording } from "./recordings";
 import { previewRename, renameWithLinks, undoRename } from "./rename";
 import { renameProperty } from "./rename-property";
 import { readDocument, saveDocument } from "./standalone";
+import { readActivity } from "./tasks/activity";
 import { listIssues } from "./tasks/service";
 import { migrateTaskStorage } from "./tasks/storage";
 import { undoEdits } from "./undo-edits";
@@ -466,8 +468,9 @@ describe("Git", () => {
     const { local, remote } = makeLinkedClones();
     try {
       push(remote, () => {
-        fs.mkdirSync(path.join(remote, ".copper"), { recursive: true });
-        fs.writeFileSync(path.join(remote, ".copper", file), first);
+        const at = path.join(remote, ".copper", file);
+        fs.mkdirSync(path.dirname(at), { recursive: true });
+        fs.writeFileSync(at, first);
         for (const name of ["a", "b", "c"])
           fs.writeFileSync(path.join(remote, `${name}.md`), `${name}\n`);
       });
@@ -521,6 +524,74 @@ describe("Git", () => {
         expect(
           fs.readFileSync(path.join(at, ".copper/habits.json"), "utf8"),
         ).toBe(text("Long walk", ["2026-12-01", "2026-12-03", "2026-12-04"])),
+    );
+  });
+
+  it("takes the first lock from another computer", async () => {
+    const { local, remote } = makeLinkedClones();
+    try {
+      push(remote, () => {
+        fs.writeFileSync(path.join(remote, "README.md"), "theirs\n");
+        setLock(remote, "README.md", true);
+        fs.mkdirSync(path.join(remote, "Inner"));
+        fs.writeFileSync(path.join(remote, "Inner/a.md"), "a\n");
+        setLock(path.join(remote, "Inner"), "a.md", true);
+      });
+      fs.writeFileSync(path.join(local, "mine.md"), "mine\n");
+      expect(await publishGitVault(local)).toMatchObject({ kind: "pushed" });
+      expect(readLocks(local)).toEqual(["README.md"]);
+      expect(fs.readFileSync(path.join(local, "README.md"), "utf8")).toBe(
+        "theirs\n",
+      );
+    } finally {
+      fs.rmSync(path.dirname(local), { recursive: true, force: true });
+    }
+  });
+
+  it("keeps a habit once when two computers move it", () => {
+    const habit = (id: string) => ({
+      id,
+      name: id.repeat(3),
+      rule: { kind: "daily" },
+      done: ["2026-12-01", "2026-12-02", "2026-12-03"],
+    });
+    const text = (ids: string) =>
+      vaultFileText({ version: 1, habits: [...ids].map(habit) });
+    const write = (ids: string) => (at: string) =>
+      fs.writeFileSync(path.join(at, ".copper/habits.json"), text(ids));
+    return both(
+      "habits.json",
+      text("abcdefgh"),
+      // Git sees no conflict in these.
+      write("bcadefgh"),
+      write("bcdefagh"),
+      (at) => {
+        const { habits } = parseHabits(
+          fs.readFileSync(path.join(at, ".copper/habits.json"), "utf8"),
+        );
+        expect(habits.map(({ id }) => id).join("")).toBe("bcadefgh");
+      },
+    );
+  });
+
+  it("joins the history of an issue from two computers", () => {
+    const line = (day: number, by: string) =>
+      `${JSON.stringify({ at: `2026-12-0${day}T09:00:00.000Z`, by, field: "title" })}\n`;
+    const file = ".copper/tasks/activity/A-1.jsonl";
+    const write = (text: string) => (at: string) =>
+      fs.writeFileSync(path.join(at, file), text);
+    return both(
+      "tasks/activity/A-1.jsonl",
+      line(1, "first"),
+      write(line(1, "first") + line(3, "ours")),
+      write(line(1, "first") + line(2, "theirs") + line(4, "theirs")),
+      (at) =>
+        expect(readActivity(at, "A-1").map(({ by }) => by)).toEqual([
+          "first",
+          "theirs",
+          "ours",
+          "theirs",
+        ]),
     );
   });
 

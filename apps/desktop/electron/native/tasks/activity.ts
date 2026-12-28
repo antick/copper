@@ -1,10 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
-import { TASKS_DIR } from "../../../shared/task-paths";
+import { ACTIVITY_DIR } from "../../../shared/task-paths";
 import { resolveInVault } from "../path";
 import type { IssueChange, TaskIssue } from "./types";
 
-const ACTIVITY_DIR = `${TASKS_DIR}/activity`;
 const MOST_SHOWN = 200;
 
 const FIELDS = [

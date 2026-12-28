@@ -1,8 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
+import { COPPER_DIR } from "../../../shared/task-paths";
 import { assertUnlocked } from "../locks";
 import { toPosix } from "../path";
-import { mergeData } from "./merge-data";
+import { isJoined, mergeData } from "./merge-data";
 import { runGit } from "./run";
 import {
   absoluteInVault,
@@ -14,9 +15,50 @@ import type { GitHostKind, GitRunner } from "./types";
 
 interface UnmergedEntry {
   path: string;
-  base: Buffer | null;
   ours: Buffer | null;
   theirs: Buffer | null;
+}
+
+/**
+ * Joins Copper's own lists that both sides changed. Git can merge the lines of
+ * such a file without a conflict, and still leave the same item in it twice.
+ */
+export async function joinChangedData(
+  root: string,
+  runner: GitRunner = runGit,
+): Promise<void> {
+  const found = await runner(root, ["merge-base", "HEAD", "MERGE_HEAD"], {
+    allowFailure: true,
+  });
+  const base = found.stdout.trim();
+  if (found.code !== 0 || !base) return;
+  const changed = async (side: string) => {
+    const { stdout } = await runner(root, [
+      "diff",
+      "--name-only",
+      "-z",
+      "--no-renames",
+      base,
+      side,
+      "--",
+      COPPER_DIR,
+    ]);
+    return stdout.split("\0").filter(isJoined);
+  };
+  const theirs = new Set(await changed("MERGE_HEAD"));
+  for (const file of await changed("HEAD")) {
+    if (!theirs.has(file)) continue;
+    const merged = mergeData(
+      file,
+      await show(root, `${base}:${file}`, runner),
+      await show(root, `HEAD:${file}`, runner),
+      await show(root, `MERGE_HEAD:${file}`, runner),
+    );
+    // A list that is damaged on one side stays as Git left it.
+    if (merged === undefined) continue;
+    writeVaultFile(root, file, Buffer.from(merged));
+    await runner(root, ["add", "--", file]);
+  }
 }
 
 export async function applyKeepBoth(
@@ -31,12 +73,6 @@ export async function applyKeepBoth(
   const siblings: string[] = [];
   for (const entry of entries) {
     const { ours, theirs } = entry;
-    const merged = mergeData(entry.path, entry.base, ours, theirs);
-    if (merged !== undefined) {
-      writeVaultFile(root, entry.path, Buffer.from(merged));
-      await runner(root, ["add", "--", entry.path]);
-      continue;
-    }
     const sibling = nextSiblingRelative(root, entry.path, suffix);
     if (ours) {
       withLocks(() => writeVaultFile(root, entry.path, ours));
@@ -77,21 +113,19 @@ async function unmergedEntries(
   for (const filePath of paths) {
     entries.push({
       path: toPosix(filePath),
-      base: await showStage(root, filePath, 1, runner),
-      ours: await showStage(root, filePath, 2, runner),
-      theirs: await showStage(root, filePath, 3, runner),
+      ours: await show(root, `:2:${filePath}`, runner),
+      theirs: await show(root, `:3:${filePath}`, runner),
     });
   }
   return entries;
 }
 
-async function showStage(
+async function show(
   root: string,
-  filePath: string,
-  stage: 1 | 2 | 3,
+  file: string,
   runner: GitRunner,
 ): Promise<Buffer | null> {
-  const result = await runner(root, ["show", `:${stage}:${filePath}`], {
+  const result = await runner(root, ["show", file], {
     allowFailure: true,
     binary: true,
   });

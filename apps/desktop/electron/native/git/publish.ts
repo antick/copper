@@ -1,4 +1,4 @@
-import { isLocked, readLocks, sameLocks } from "../locks";
+import { isLocked, sameLocks } from "../locks";
 import {
   GIT_COPPER_TEMP_EXCLUDES,
   GIT_FORCE_FLAGS,
@@ -7,7 +7,7 @@ import {
   gitCommitMessage,
 } from "./constants";
 import { isVaultRootGitRepo } from "./detect";
-import { applyKeepBoth } from "./keep-both";
+import { applyKeepBoth, joinChangedData } from "./keep-both";
 import { GitCommandError, runGit } from "./run";
 import { readOriginHost, unsafeGitState } from "./status";
 import type { GitFailReason, GitPublishResult, GitRunner } from "./types";
@@ -46,13 +46,13 @@ export async function publishGitVault(
     return errorResult(startedUnsafe);
   }
 
+  // The merge changes the list itself, so it is read once, before.
+  let withLocks: ReturnType<typeof sameLocks>;
   try {
-    readLocks(root);
+    withLocks = sameLocks(root);
   } catch {
     return errorResult("locks_damaged");
   }
-  // The merge changes the list itself, so it is read once, before.
-  const withLocks = sameLocks();
   const lockedOf = (paths: string[]) =>
     withLocks(() => paths.filter((path) => isLocked(root, path)));
 
@@ -149,6 +149,7 @@ export async function publishGitVault(
           await runner(root, ["merge", "--abort"], { allowFailure: true });
           return errorResult("locked", touched);
         }
+        await joinChangedData(root, runner);
       }
       if (merged.code === 1 || (await hasUnmerged(root, runner))) {
         siblingPaths = await applyKeepBoth(root, host, runner, withLocks);
