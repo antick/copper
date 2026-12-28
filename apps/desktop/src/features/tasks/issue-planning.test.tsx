@@ -39,6 +39,8 @@ const store = vi.hoisted(() => ({
   release: vi.fn(),
   update: vi.fn(),
   createError: "",
+  create: vi.fn(),
+  saving: undefined as Promise<void> | undefined,
 }));
 vi.mock("@/lib/copper", () => ({
   copper: {
@@ -70,6 +72,8 @@ vi.mock("@/lib/copper", () => ({
         return store.issues[at];
       },
       createIssue: async (_vault: string, input: CreateIssueInput) => {
+        store.create(input);
+        await store.saving;
         if (store.createError) throw new Error(store.createError);
         const issue = make(`T-${store.issues.length + 1}`, input as never);
         store.issues.push(issue);
@@ -150,6 +154,8 @@ const rows = () =>
     .map((row) => within(row).getAllByRole("cell")[0].textContent);
 
 beforeEach(() => {
+  store.saving = undefined;
+  store.create.mockClear();
   vi.clearAllMocks();
   appClient.clear();
   store.createError = "";
@@ -297,6 +303,29 @@ it("links issues, adds sub-issues and shows the history", async () => {
     "Robot changed the priority from Low to High",
   );
   expect(history).toHaveTextContent("You created the issue");
+});
+
+it("adds a sub-issue once and keeps the title that is typed next", async () => {
+  let saved: () => void = () => undefined;
+  store.saving = new Promise((resolve) => {
+    saved = resolve;
+  });
+  const user = open({ kind: "issue", issue: "T-1" });
+  await user.click(
+    await screen.findByRole("button", { name: "Add a sub-issue" }),
+  );
+  const field = screen.getByRole("textbox", { name: "Title of the sub-issue" });
+  await user.type(field, "First{Enter}{Enter}");
+  await user.clear(field);
+  await user.type(field, "Second");
+  await act(async () => saved());
+  const children = screen.getByRole("region", { name: "Sub-issues" });
+  expect(await within(children).findByText("First")).toBeInTheDocument();
+  expect(store.create).toHaveBeenCalledTimes(1);
+  expect(field).toHaveValue("Second");
+  await user.type(field, "{Enter}");
+  await waitFor(() => expect(field).toHaveValue(""));
+  expect(store.create).toHaveBeenCalledTimes(2);
 });
 
 it("sets a repeat by its parts and names an unknown one", async () => {

@@ -223,6 +223,17 @@ function readIssueAt(root: string, relative: string): TaskIssue {
   return issueFromParsed(relative, parseFrontmatter(source));
 }
 
+/** Reads a known issue again. Only when it moved are all notes searched. */
+function readAgain(root: string, { id, path }: TaskIssue): TaskIssue {
+  try {
+    const issue = readIssueAt(root, path);
+    if (issue.id === id) return issue;
+  } catch {
+    // The search tells what is wrong.
+  }
+  return getIssue(root, id);
+}
+
 function findIssuePath(root: string, id: string): string {
   return findTaskPath(root, "issue", id);
 }
@@ -363,8 +374,9 @@ function updateIssueInternal(
   input: UpdateIssueInput & ExtrasChange,
   onWrite?: (snapshot: TaskWriteSnapshot) => void,
   by?: string,
+  /** A search reads every note, so a caller that knows the file says it. */
+  relative = findIssuePath(root, id),
 ): TaskIssue {
-  const relative = findIssuePath(root, id);
   const [source, revision] = readFile(root, relative);
   const parsed = parseFrontmatter(source);
   const current = issueFromParsed(relative, parsed);
@@ -405,7 +417,7 @@ function updateIssueInternal(
   }
   // A caller that follows the writes takes them back after an error.
   (onWrite ? indexFilePath : indexSavedFile)(dbPath, root, relative);
-  const changed = getIssue(root, id);
+  const changed = readIssueAt(root, relative);
   const changes = changedFields(current, changed);
   const forget = recordChanges(root, current.id, changes, by);
   if (snapshot) snapshot.forget = forget;
@@ -563,11 +575,8 @@ export function updateIssue(
   by?: string,
 ): TaskIssue {
   checkExtras(input);
-  const plan = () => {
-    const before = getIssue(root, id);
-    return { before, end: finishing(dbPath, before, input) };
-  };
-  const { before: first, end: planned } = plan();
+  const first = getIssue(root, id);
+  const planned = finishing(dbPath, first, input);
   if (planned?.repeat !== null) {
     const back = input.undo ? endUndone(root, dbPath, first, input) : {};
     const changed = updateIssueInternal(
@@ -577,13 +586,15 @@ export function updateIssue(
       { ...input, ...planned, ...back },
       undefined,
       by,
+      first.path,
     );
     if (planned) rememberEnd(root, dbPath, first);
     return changed;
   }
   return withCreationLock(dbPath, () => {
     // Another program can have finished it while this one waited.
-    const { before, end } = plan();
+    const before = readAgain(root, first);
+    const end = finishing(dbPath, before, input);
     const writes: TaskWriteSnapshot[] = [];
     try {
       const done = updateIssueInternal(
@@ -593,6 +604,7 @@ export function updateIssue(
         { ...input, ...end },
         (snapshot) => writes.push(snapshot),
         by,
+        before.path,
       );
       if (end) rememberEnd(root, dbPath, before);
       return end?.repeat === null
@@ -651,7 +663,15 @@ export function finishIssueForTransaction(
   const before = getIssue(root, id);
   const end = endOf(before, category === "completed");
   const input = { status, ...end };
-  const done = updateIssueInternal(root, dbPath, id, input, onWrite);
+  const done = updateIssueInternal(
+    root,
+    dbPath,
+    id,
+    input,
+    onWrite,
+    undefined,
+    before.path,
+  );
   if (end.repeat !== null) return;
   const next = addNextIssue(
     root,
@@ -693,7 +713,7 @@ function mutateIssueComments(
   const next = writeFrontmatter({ ...parsed, values }, source);
   if (next !== source) saveFile(root, relative, next, revision.hash);
   indexSavedFile(dbPath, root, relative);
-  return getIssue(root, id);
+  return readIssueAt(root, relative);
 }
 
 export function addIssueComment(
@@ -757,11 +777,13 @@ export function moveIssue(
   id: string,
   input: MoveIssueInput,
 ): TaskIssue {
-  const place = () => placeIssue(root, dbPath, id, input);
+  const first = getIssue(root, id);
   // The next issue needs a new id. The state is read again under the lock.
-  return finishing(dbPath, getIssue(root, id), input)?.repeat === null
-    ? withCreationLock(dbPath, place)
-    : place();
+  return finishing(dbPath, first, input)?.repeat === null
+    ? withCreationLock(dbPath, () =>
+        placeIssue(root, dbPath, id, input, readAgain(root, first)),
+      )
+    : placeIssue(root, dbPath, id, input, first);
 }
 
 function placeIssue(
@@ -769,6 +791,7 @@ function placeIssue(
   dbPath: string,
   id: string,
   input: MoveIssueInput,
+  before: TaskIssue,
 ): TaskIssue {
   const issues = listIssues(dbPath);
   const current =
@@ -778,7 +801,6 @@ function placeIssue(
     throw CopperError.notFound(`Issue ${id} was not found`);
   }
   const status = input.status ?? current.status;
-  const before = getIssue(root, id);
   const end = finishing(dbPath, before, input);
   const column = issues
     .filter(
@@ -798,6 +820,8 @@ function placeIssue(
         id,
         { status, rank, ...end },
         onWrite,
+        undefined,
+        before.path,
       );
       if (end) rememberEnd(root, dbPath, before);
       return end?.repeat === null

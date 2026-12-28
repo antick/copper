@@ -1,5 +1,5 @@
 import { Plus, X } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { useTaskContext } from "@/features/tasks/issue-facts";
 import { IssuePicker } from "@/features/tasks/issue-picker";
 import { StatusMark } from "@/features/tasks/task-marks";
@@ -18,6 +18,8 @@ export function IssueRelations({
   const context = useTaskContext();
   const [title, setTitle] = useState<string>();
   const [error, setError] = useState("");
+  /** A second Enter must not add the same issue again. */
+  const saving = useRef(false);
   if (!context) return null;
   const { issues, facts, open, create, projects } = context;
   const own = facts.get(issue.id);
@@ -55,7 +57,9 @@ export function IssueRelations({
   );
   async function addChild() {
     const name = title?.trim();
+    if (saving.current) return;
     if (!name) return setTitle(undefined);
+    saving.current = true;
     setError("");
     try {
       await create({
@@ -64,9 +68,12 @@ export function IssueRelations({
         project: issue.project,
         status: "todo",
       });
-      setTitle("");
+      // The next title can be there already.
+      setTitle((now) => (now?.trim() === name ? "" : now));
     } catch (cause) {
       setError(messageOf(cause));
+    } finally {
+      saving.current = false;
     }
   }
 

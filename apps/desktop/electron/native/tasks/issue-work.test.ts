@@ -18,6 +18,7 @@ import {
   updateProjectWorkflow,
 } from "./project-service";
 import {
+  addIssueComment,
   createIssue,
   getIssue,
   listIssues,
@@ -105,6 +106,33 @@ describe("issue fields", () => {
     const before = source(issue.id);
     expect(() => updateIssue(root, db, issue.id, input)).toThrow(message);
     expect(source(issue.id)).toBe(before);
+  });
+
+  it("searches the notes once for a change", () => {
+    const { id } = add("Task");
+    const other = add("Other");
+    // Every search starts at the top of the Vault.
+    const list = vi.spyOn(fs, "readdirSync");
+    const searches = (change: () => unknown) => {
+      list.mockClear();
+      change();
+      return list.mock.calls.filter(([place]) => place === root).length;
+    };
+    expect(
+      searches(() => updateIssue(root, db, id, { priority: "high" })),
+    ).toBe(1);
+    expect(searches(() => updateIssue(root, db, id, { status: "done" }))).toBe(
+      1,
+    );
+    expect(
+      searches(() => moveIssue(root, db, id, { status: other.status })),
+    ).toBe(1);
+    expect(searches(() => addIssueComment(root, db, id, "Hi"))).toBe(1);
+    list.mockRestore();
+    expect(getIssue(root, id)).toMatchObject({
+      priority: "high",
+      status: other.status,
+    });
   });
 
   it("refuses loops of parents and of blockers", () => {
