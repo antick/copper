@@ -734,6 +734,39 @@ describe("Git", () => {
     ).toEqual([note("a.md", answered), note("b.md"), note("c.md")]);
   });
 
+  it.each(["first", "second"])(
+    "joins the first answer to a note that the %s computer renamed",
+    (renames) => {
+      const fresh = { path: "a.md", due: "2026-12-28", days: 0 };
+      const answer = { due: "2026-12-31", days: 3, last: "2026-12-28" };
+      const text = (...notes: object[]) => vaultFileText({ version: 1, notes });
+      const write = (at: string, contents: string) =>
+        fs.writeFileSync(path.join(at, ".copper/review.json"), contents);
+      const rename = (at: string) => {
+        renamePath(at, "a.md", "New/b.md");
+        write(at, text({ ...fresh, path: "New/b.md" }));
+      };
+      const review = (at: string) => {
+        write(at, text({ ...fresh, ...answer }));
+        fs.writeFileSync(path.join(at, "README.md"), "more\n");
+      };
+      return both(
+        "review.json",
+        text(fresh),
+        renames === "first" ? rename : review,
+        renames === "first" ? review : rename,
+        (at) => {
+          expect(
+            JSON.parse(
+              fs.readFileSync(path.join(at, ".copper/review.json"), "utf8"),
+            ).notes,
+          ).toEqual([{ ...answer, path: "New/b.md" }]);
+          expect(fs.existsSync(path.join(at, "New/b.md"))).toBe(true);
+        },
+      );
+    },
+  );
+
   it("joins the history of an issue from two computers", () => {
     const line = (day: number, by: string) =>
       `${JSON.stringify({ at: `2026-12-0${day}T09:00:00.000Z`, by, field: "title" })}\n`;

@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { assertUnlocked } from "../locks";
 import { toPosix } from "../path";
-import { isJoined, mergeData } from "./merge-data";
+import { isJoined, mergeData, REVIEW_FILE } from "./merge-data";
 import { runGit } from "./run";
 import {
   absoluteInVault,
@@ -42,14 +42,44 @@ export async function joinChangedData(
     ]);
     return stdout.split("\0").filter(isJoined);
   };
+  /** Renames of a side in the folder of a Vault, as paths of that Vault. */
+  const renamed = async (side: string, vault: string) => {
+    const { stdout } = await runner(root, [
+      "diff",
+      "--name-status",
+      "-z",
+      "--find-renames",
+      "--diff-filter=R",
+      base,
+      side,
+    ]);
+    const names = new Map<string, string>();
+    const parts = stdout.split("\0");
+    // Each rename is its score, the old path and the new one.
+    for (let at = 0; at + 2 < parts.length; at += 3) {
+      const [, from, to] = parts.slice(at, at + 3);
+      if (from.startsWith(vault) && to.startsWith(vault))
+        names.set(from.slice(vault.length), to.slice(vault.length));
+    }
+    return names;
+  };
   const theirs = new Set(await changed("MERGE_HEAD"));
   for (const file of await changed("HEAD")) {
     if (!theirs.has(file)) continue;
+    const vault = file.endsWith(REVIEW_FILE)
+      ? file.slice(0, -REVIEW_FILE.length)
+      : undefined;
     const merged = mergeData(
       file,
       await show(root, `${base}:${file}`, runner),
       await show(root, `HEAD:${file}`, runner),
       await show(root, `MERGE_HEAD:${file}`, runner),
+      vault === undefined
+        ? undefined
+        : {
+            ours: await renamed("HEAD", vault),
+            theirs: await renamed("MERGE_HEAD", vault),
+          },
     );
     // A list that is damaged on one side stays as Git left it.
     if (merged === undefined) continue;

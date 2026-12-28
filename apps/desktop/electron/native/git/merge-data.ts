@@ -5,6 +5,8 @@ import { ACTIVITY_DIR, COPPER_DIR } from "../../../shared/task-paths";
 import { vaultFileText } from "../../../shared/vault-file";
 import { parseLocks } from "../locks";
 
+export const REVIEW_FILE = `${COPPER_DIR}/review.json`;
+
 const same = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);
 
@@ -81,14 +83,15 @@ const joinReview = (
 
 /**
  * Gives a note its new name in the lists of the other side, so that a rename
- * on one computer and an answer on the other one meet. A renamed note has the
- * same schedule. Without an answer yet, or with several of them, it also needs
- * the same file name, as after a move of its folder.
+ * on one computer and an answer on the other one meet. Git knows most renames.
+ * Any other renamed note has the same schedule. Without an answer yet, or with
+ * several of them, it also needs the same file name.
  */
 function followRenames(
   base: readonly ReviewedNote[],
   moved: readonly ReviewedNote[],
   other: readonly ReviewedNote[],
+  known: ReadonlyMap<string, string>,
 ): [base: ReviewedNote[], other: ReviewedNote[]] {
   const without = (list: readonly ReviewedNote[], from: typeof list) =>
     list.filter(({ path }) => !from.some((note) => note.path === path));
@@ -103,31 +106,45 @@ function followRenames(
     return found.length === 1 ? found[0] : undefined;
   };
   const names = new Map(
-    gone.flatMap((note) => {
-      const now = match(note, added);
-      return now && match(now, gone) === note ? [[note.path, now.path]] : [];
+    gone.flatMap(({ path }) => {
+      const now = added.find((note) => note.path === known.get(path));
+      return now ? [[path, now.path]] : [];
     }),
   );
+  const taken = new Set(names.values());
+  const lost = gone.filter(({ path }) => !names.has(path));
+  const free = added.filter(({ path }) => !taken.has(path));
+  for (const note of lost) {
+    const now = match(note, free);
+    if (now && match(now, lost) === note) names.set(note.path, now.path);
+  }
   const [first, second] = [base, other].map((list) =>
     list.map((note) => ({ ...note, path: names.get(note.path) ?? note.path })),
   );
   return [first, second];
 }
 
+/** The new names that Git found on each side, by the old ones. */
+export interface Renames {
+  ours: ReadonlyMap<string, string>;
+  theirs: ReadonlyMap<string, string>;
+}
+const NO_RENAMES: Renames = { ours: new Map(), theirs: new Map() };
+
 type Merge = (
-  base: string | null,
-  ours: string | null,
-  theirs: string | null,
+  /** The last shared version, ours and theirs. */
+  sides: readonly (string | null)[],
+  renames: Renames,
 ) => string;
 
 const MERGES: Record<string, Merge> = {
-  [LOCKS_FILE]: (...sides) => {
+  [LOCKS_FILE]: (sides) => {
     const [base, ours, theirs] = sides.map((text) =>
       text === null ? [] : parseLocks(text),
     );
     return vaultFileText({ locked: joinTexts(base, ours, theirs) });
   },
-  [`${COPPER_DIR}/habits.json`]: (...sides) => {
+  [`${COPPER_DIR}/habits.json`]: (sides) => {
     const [base, ours, theirs] = sides.map((text) =>
       text === null ? [] : parseHabits(text).habits,
     );
@@ -136,12 +153,12 @@ const MERGES: Record<string, Merge> = {
       habits: joinLists(base, ours, theirs, ({ id }) => id, joinHabit),
     });
   },
-  [`${COPPER_DIR}/review.json`]: (...sides) => {
+  [REVIEW_FILE]: (sides, renames) => {
     let [base, ours, theirs] = sides.map((text) =>
       text === null ? [] : parseReview(text).notes,
     );
-    [base, theirs] = followRenames(base, ours, theirs);
-    [base, ours] = followRenames(base, theirs, ours);
+    [base, theirs] = followRenames(base, ours, theirs, renames.ours);
+    [base, ours] = followRenames(base, theirs, ours, renames.theirs);
     return vaultFileText({
       version: 1,
       notes: joinLists(base, ours, theirs, ({ path }) => path, joinReview).sort(
@@ -152,7 +169,7 @@ const MERGES: Record<string, Merge> = {
 };
 
 /** The history of an issue: one change on each line, oldest first. */
-const mergeActivity: Merge = (...sides) => {
+const mergeActivity: Merge = (sides) => {
   const [base, ours, theirs] = sides.map((text) =>
     (text ?? "").split(/\r?\n/).filter(Boolean),
   );
@@ -197,13 +214,14 @@ export function mergeData(
   base: Buffer | null,
   ours: Buffer | null,
   theirs: Buffer | null,
+  renames = NO_RENAMES,
 ): string | undefined {
   const merge = mergeOf(path);
   try {
-    const [a, b, c] = [base, ours, theirs].map(
+    const sides = [base, ours, theirs].map(
       (side) => side?.toString("utf8") ?? null,
     );
-    return merge?.(a, b, c);
+    return merge?.(sides, renames);
   } catch {
     return undefined;
   }
