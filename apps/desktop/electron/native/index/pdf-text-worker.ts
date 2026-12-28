@@ -16,10 +16,13 @@ import type { PdfPageText, PdfTextAsk, PdfTextReply } from "./pdf-text";
 const GROUP = 20;
 const say = (reply: PdfTextReply) => parentPort?.postMessage(reply);
 
-/** Letters and signs of languages that write without spaces. */
+/**
+ * Letters and signs of languages that write without spaces, also beside words
+ * and numbers in Latin letters.
+ */
 const NO_SPACES = String.raw`[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\u3000-\u303f\u30fc\uff01-\uff65]`;
 const LINE_IN_WORD = new RegExp(
-  `(?<=${NO_SPACES})[^\\S\\n]*\\n\\s*(?=${NO_SPACES})`,
+  `(?<=${NO_SPACES}) ?\\n\\s*| ?\\n\\s*(?=${NO_SPACES})`,
   "gu",
 );
 
@@ -36,6 +39,7 @@ function sentences(items: readonly object[]): string {
   }
   return text
     .replace(/(\p{Ll})[-\u00ad\u2010]\n(?=\p{Ll})/gu, "$1")
+    .replace(/[^\S\n]+/g, " ")
     .replace(LINE_IN_WORD, "")
     .replace(/\s+/g, " ")
     .replace(/([.!?…]["”’)\]]?) (?=[^\p{Ll}])|([。！？])/gu, "$1$2\n")

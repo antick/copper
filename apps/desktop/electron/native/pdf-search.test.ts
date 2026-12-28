@@ -297,19 +297,57 @@ describe("text of PDFs", () => {
           "한국",
           "사람",
         ],
+        ["安装PDF", "文件之前。在2024", "年发布。使用Python开发。"],
       ]),
     );
     indexVault(db, root);
     await read();
-    for (const word of ["阳光", "充足的阳光", "カーテン"]) {
+    for (const word of [
+      "阳光",
+      "充足的阳光",
+      "カーテン",
+      "PDF文件",
+      "2024年",
+    ]) {
       expect(await paths(word), word).toEqual(["Library/guide.pdf"]);
       expect(await paths(word, { matchCase: true }), word).toEqual([
         "Library/guide.pdf",
       ]);
     }
+    // The index finds the page, so the result names it and shows its text.
+    const [mixed] = await search("Python开发");
+    expect(mixed.passages[0]).toMatchObject({ page: 2 });
+    expect(mixed.passages[0].text).toContain("PDF文件");
     // Korean has spaces between its words.
     expect(await paths("한국 사람", { matchCase: true })).toHaveLength(1);
     expect(await paths("한국사람", { matchCase: true })).toEqual([]);
+  });
+
+  it("finds text after an abbreviation and shows its sentence", async () => {
+    write(
+      "Library/guide.pdf",
+      testPdf([
+        ["The start."],
+        ["As shown in Fig. 3 the leaf grows. Ask Dr. Smith about it."],
+      ]),
+    );
+    indexVault(db, root);
+    await read();
+    for (const [query, options] of [
+      ["Fig. 3", { matchCase: true }],
+      ["Dr. Smith", { wholeWord: true }],
+      ["Dr\\. S\\w+", { pattern: true }],
+      ['"Dr. Smith"', {}],
+    ] as const) {
+      const [found] = await search(query, options);
+      expect(found?.passages, query).toHaveLength(1);
+      expect(found.passages[0], query).toMatchObject({ page: 2 });
+      expect(found.passages[0].match, query).toMatch(/^(Fig. 3|Dr. Smith)$/);
+    }
+    // Text in one sentence is still shown with that sentence only.
+    const [grows] = await search("leaf grows", { matchCase: true });
+    expect(grows.passages[0].text).toBe("3 the leaf grows.");
+    expect(await search("fig. 3", { matchCase: true })).toEqual([]);
   });
 
   it("says when an exact search did not look at every PDF", async () => {

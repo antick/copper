@@ -27,23 +27,24 @@ export const passagePlace = ({ heading, page, line }: Passage) =>
     .filter(Boolean)
     .join(" · ");
 
+/** Words that would be marked inside most others. */
+const isShort = (word: string) => /^\p{sc=Latin}{0,2}$/u.test(word);
+
 /** Words to mark in a PDF: those of the search, and what the page has. */
-export const searchWords = (
+export function searchWords(
   query: string,
   { match }: Passage,
   exact = false,
-): string[] =>
-  exact
-    ? [match]
-    : [
-        ...new Set([
-          ...textClauses(parseNoteQuery(query))
-            .filter(({ not }) => !not)
-            .map(({ value }) => value),
-          // Another form or a synonym of a word.
-          match,
-        ]),
-      ];
+): string[] {
+  if (exact) return [match];
+  const words = textClauses(parseNoteQuery(query))
+    .filter(({ not }) => !not)
+    .map(({ value }) => value);
+  // The match can be another form or a synonym of a word.
+  const all = [...new Set([...words, match])].filter(Boolean);
+  const long = all.filter((word) => !isShort(word));
+  return long.length ? long : all;
+}
 
 const rowKey = ({ hit, passage, more }: SearchRow) =>
   `${hit.path}:${more ? "more" : passage ? (passage.item ?? passage.page ?? passage.line) : ""}`;

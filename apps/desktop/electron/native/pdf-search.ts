@@ -78,6 +78,13 @@ function hit(
   };
 }
 
+/**
+ * A page without the line ends that were added after its sentences. Such an
+ * end can also stand after "Fig." or "Dr.".
+ */
+const wholePage = (body: string) =>
+  body.replace(/([。！？])\n/g, "$1").replaceAll("\n", " ");
+
 /** The line of a page that says most of the search. */
 function pagePassage(
   body: string,
@@ -179,7 +186,17 @@ export function matchPdfs(
       const own = (pages.get(id) ?? []).sort((a, b) => a.page - b.page);
       const passages = own.slice(0, limit).flatMap((row) => {
         const text = String(body.get(row.id));
-        return pagePassage(text, row.page, findTermLines(text, forms, 1)) ?? [];
+        const whole = wholePage(text);
+        const inLines = (lines: string) =>
+          pagePassage(lines, row.page, findTermLines(lines, forms, 1));
+        return (
+          inLines(text) ??
+          inLines(whole) ?? {
+            // The index knows the page, so its start is better than nothing.
+            page: row.page,
+            ...linePassage(whole, 0, 0),
+          }
+        );
       });
       return hit(file.get(id) as PdfRow, passages, own.length);
     });
@@ -210,11 +227,15 @@ export async function exactPdfs(
   let letters = 0;
   // SQLite only folds ASCII letters, so others are left to the expression.
   const known = !options.pattern && /^\p{ASCII}+$/u.test(query);
+  // Words can stand on both sides of an added line end.
+  const searched = /\s/.test(query.trim())
+    ? "replace(p.body, char(10), ' ')"
+    : "p.body";
   const rows = db
     .prepare(
       `SELECT p.id, p.file_id AS file, p.page, p.body
        FROM pdf_pages p JOIN pdf_files f ON f.id = p.file_id
-       WHERE ${where} ${known ? "AND p.body LIKE @like ESCAPE '\\'" : ""}
+       WHERE ${where} ${known ? `AND ${searched} LIKE @like ESCAPE '\\'` : ""}
        ORDER BY f.mtime_ns DESC, p.file_id, p.page
        ${known ? `LIMIT ${EXACT_PAGES + 1}` : ""}`,
     )
@@ -231,7 +252,8 @@ export async function exactPdfs(
       onLeftOut();
       break;
     }
-    pages.push(row);
+    // The sentences come first, because they are what a result shows.
+    pages.push({ ...row, body: `${row.body}\n${wholePage(row.body)}` });
   }
   let found: FoundLines[];
   try {
