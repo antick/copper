@@ -308,6 +308,39 @@ describe("repeating issues", () => {
     }
   });
 
+  it.each([
+    ["is archived", undefined],
+    ["means done from now on", "completed" as const],
+  ])(
+    "adds the next one where it is open when the column %s",
+    (_name, category) => {
+      const { id, workflow } = createProject(root, db, { name: "Site" });
+      const usual = workflow.map((column) =>
+        column.id === "todo" ? { ...column, hidden: true } : column,
+      );
+      const week = { id: "site--week", label: "This week" };
+      updateProject(root, db, id, {
+        workflow: [...usual, { ...week, category: "unstarted" }],
+      });
+      const place = { project: id, status: week.id };
+      const issue = add("Report", { ...place, repeat: "every week" });
+      updateProjectWorkflow(
+        root,
+        db,
+        id,
+        category
+          ? { workflow: [...usual, { ...week, category }] }
+          : {
+              workflow: usual,
+              archivedStatusId: week.id,
+              fallbackStatusId: "done",
+            },
+      );
+      const next = listIssues(db).find((item) => item.id !== issue.id);
+      expect(next).toMatchObject({ status: "todo", repeat: "every week" });
+    },
+  );
+
   it("keeps work of programs in columns that the project shows", () => {
     const { id, workflow } = createProject(root, db, { name: "Site" });
     updateProject(root, db, id, {

@@ -127,8 +127,12 @@ export function agentIssues(place: AgentPlace) {
   function inputOf(input: AgentIssueInput, now?: TaskIssue): UpdateIssueInput {
     const { due, planned, status } = input;
     // Links that are there can stay, also those to hidden or deleted issues.
-    for (const id of [input.parent, ...(input.blockedBy ?? [])])
-      if (id && id !== now?.parent && !now?.blockedBy?.includes(id)) find(id);
+    const linked = (id: string) =>
+      !id || id === now?.parent || now?.blockedBy?.includes(id)
+        ? id
+        : find(id).id;
+    const parent = input.parent && linked(input.parent);
+    const blockedBy = input.blockedBy?.map(linked);
     const priority = input.priority === "" ? "none" : input.priority;
     if (
       priority !== undefined &&
@@ -165,7 +169,7 @@ export function agentIssues(place: AgentPlace) {
       !statusCategory(db, { status: now.status, project });
     const orNull = (value: string | undefined) =>
       value === undefined ? undefined : value || null;
-    const { title, body, labels, blockedBy, estimate } = input;
+    const { title, body, labels, estimate } = input;
     if (title !== undefined && !title.trim())
       throw CopperError.invalid("The title is empty");
     const text = body && withoutTitle(body, [title, now?.title]);
@@ -178,7 +182,7 @@ export function agentIssues(place: AgentPlace) {
         labels: labels?.map((label) => label.trim()).filter(Boolean),
         due: orNull(due),
         planned: orNull(planned),
-        parent: orNull(input.parent),
+        parent: orNull(parent),
         blockedBy,
         repeat: orNull(input.repeat),
         estimate: estimate === 0 ? null : estimate,

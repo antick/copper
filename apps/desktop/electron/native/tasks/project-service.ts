@@ -433,6 +433,7 @@ function changeWorkflow(
           dbPath,
           issue.id,
           column,
+          workflow,
           trackWrite,
           (snapshot) => creations.push(snapshot),
         );

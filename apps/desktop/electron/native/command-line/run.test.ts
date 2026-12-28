@@ -337,6 +337,16 @@ it("refuses options that a use of issue does not have", () => {
   expect(json(["issue", "show", id]).issue).not.toHaveProperty("claimed_by");
 });
 
+it("knows the ids of a parent and of blockers in lower case", () => {
+  const [one, two] = ["One", "Two"].map((title) => json(["issue", title]).id);
+  const { id } = json(["issue", "Three", `--parent=${one.toLowerCase()}`]);
+  run(["issue", "update", id, `--blocked-by=${two.toLowerCase()}`]);
+  expect(json(["issue", "show", id]).issue).toMatchObject({
+    parent: one,
+    blocked_by: [two],
+  });
+});
+
 it("keeps the text of an issue when there is no input for it", () => {
   const { id, path: file } = json(["issue", "Paint", "--body=The door"]);
   const change = (body: string, input?: string) =>

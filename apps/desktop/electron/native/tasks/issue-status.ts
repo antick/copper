@@ -1,6 +1,6 @@
 import { openIndex } from "../index/db";
 import { TYPE_PROJECT } from "./constants";
-import type { TaskIssue, WorkflowCategory } from "./types";
+import type { TaskIssue, TaskWorkflowColumn, WorkflowCategory } from "./types";
 import { DEFAULT_WORKFLOW, parseWorkflow } from "./workflow";
 
 type Placed = Pick<TaskIssue, "status" | "project">;
@@ -42,26 +42,33 @@ export function statusReader(dbPath: string) {
     const kind = category(issue);
     return kind === "completed" || (!only && kind === "canceled");
   };
-  /** A usual status, or one like it when the project hides its column. */
-  const visible = (issue: Placed, status: string) => {
-    const columns = issue.project ? workflowOf(issue.project) : [];
-    const usual = columns.find(({ id }) => id === status);
-    if (!usual?.hidden) return status;
-    const alike = columns.filter(
-      ({ id, category, hidden }) =>
-        !hidden &&
-        category === usual.category &&
-        // Work that goes on is not work for a check.
-        id !== "in_review",
-    );
-    const stays = alike.some(({ id }) => id === issue.status);
-    return stays ? issue.status : (alike[0]?.id ?? status);
-  };
-  return { category, finished, visible };
+  const columnsOf = ({ project }: Placed) =>
+    project ? workflowOf(project) : [];
+  return { category, finished, columnsOf };
 }
 
-export const visibleStatus = (dbPath: string, issue: Placed, status: string) =>
-  statusReader(dbPath).visible(issue, status);
+/** A usual status, or one like it when the project hides its column. */
+export function visibleStatus(
+  dbPath: string,
+  issue: Placed,
+  status: string,
+  /** For a change of the columns that is not in the index yet. */
+  columns: readonly TaskWorkflowColumn[] = statusReader(dbPath).columnsOf(
+    issue,
+  ),
+): string {
+  const usual = columns.find(({ id }) => id === status);
+  if (!usual?.hidden) return status;
+  const alike = columns.filter(
+    ({ id, category, hidden }) =>
+      !hidden &&
+      category === usual.category &&
+      // Work that goes on is not work for a check.
+      id !== "in_review",
+  );
+  const stays = alike.some(({ id }) => id === issue.status);
+  return stays ? issue.status : (alike[0]?.id ?? status);
+}
 
 export const statusCategory = (dbPath: string, issue: Placed) =>
   statusReader(dbPath).category(issue);

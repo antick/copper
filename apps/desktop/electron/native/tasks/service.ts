@@ -435,6 +435,7 @@ function addNextIssue(
   done: TaskIssue,
   issueIdPrefix?: string,
   by?: string,
+  columns?: readonly TaskWorkflowColumn[],
 ): TaskIssue | undefined {
   const rule = parseRepeat(done.repeat);
   if (!rule) return;
@@ -451,7 +452,7 @@ function addNextIssue(
     {
       title: done.title,
       project: done.project,
-      status: visibleStatus(dbPath, done, DEFAULT_ISSUE_STATUS),
+      status: visibleStatus(dbPath, done, DEFAULT_ISSUE_STATUS, columns),
       priority: done.priority,
       labels: done.labels,
       due: done.due || !done.planned ? next.day : null,
@@ -628,6 +629,8 @@ export function finishIssueForTransaction(
   dbPath: string,
   id: string,
   { id: status, category }: Pick<TaskWorkflowColumn, "id" | "category">,
+  /** All columns of the project after the change. */
+  columns: readonly TaskWorkflowColumn[],
   onWrite: (snapshot: TaskWriteSnapshot) => void,
   onCreate: (snapshot: TaskCreationSnapshot) => void,
 ): void {
@@ -636,7 +639,14 @@ export function finishIssueForTransaction(
   const input = { status, ...end };
   const done = updateIssueInternal(root, dbPath, id, input, onWrite);
   if (end.repeat !== null) return;
-  const next = addNextIssue(root, dbPath, { ...done, repeat: before.repeat });
+  const next = addNextIssue(
+    root,
+    dbPath,
+    { ...done, repeat: before.repeat },
+    undefined,
+    undefined,
+    columns,
+  );
   if (next)
     onCreate(snapshotTaskCreation(next.path, readFile(root, next.path)[0]));
 }
