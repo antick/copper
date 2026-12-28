@@ -74,6 +74,30 @@
   color: var(--accent);
   font-size: 12.5px;
 }
+.copper-search-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 14px 8px;
+}
+.copper-search-kinds button {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.copper-search-kinds button span {
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+.copper-search-kinds button:hover {
+  background: var(--pane-bg);
+}
+.copper-search-kinds button[aria-pressed="true"] {
+  background: var(--accent-muted);
+  color: var(--text-primary);
+}
 .copper-search-options {
   display: flex;
   flex: none;

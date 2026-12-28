@@ -30,6 +30,7 @@ const VAULT_COMMANDS = new Set([
   "capture_note",
   "create_issue",
   "create_journal_entry",
+  "list_projects",
   "read_binary_file",
   "save_pasted_image",
   "suggest_links",

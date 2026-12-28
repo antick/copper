@@ -21,6 +21,7 @@ Copper never replaces a file that it did not add. The Linux `.deb` package alrea
 | `copper read "Inbox/Plan.md"` | Prints a file of the Vault. |
 | `copper note "An idea"` | Adds a note. `--title` and `--folder` are optional. |
 | `copper issue "Call Sam" --due 2026-12-31` | Adds an issue. It also takes `--body`, `--priority`, `--label` and `--project`. |
+| `copper issues --ready` | Lists open issues, most urgent first. See [Issues](#issues). |
 | `copper journal "A thought"` | Adds a Journal entry. |
 | `copper board --title Plan < boxes.json` | Adds a board from boxes and arrows. |
 | `copper open "Inbox/Plan.md"` | Shows a file in Copper. `--heading` goes to a heading. |
@@ -51,6 +52,23 @@ Copper prints the path of the new file. It does not replace a file unless you ad
 
 A path can start at the Vault or at the folder you are in. Inside a Vault, the command uses that Vault.
 
+## Issues
+
+| Command | What it does |
+| --- | --- |
+| `copper issues` | Lists open issues. `--ready`, `--status`, `--project`, `--label` and `--limit` narrow the list. |
+| `copper issue show WEB-14` | Prints an issue with its comments. |
+| `copper issue claim WEB-14` | Takes an issue. It fails when another program has it. |
+| `copper issue update WEB-14 --status in_review` | Changes values. An empty text such as `--due=` takes one out. |
+| `copper issue comment WEB-14 "Done with the text"` | Adds a comment. |
+| `copper issue ask WEB-14 "Which photo?" --option Coast --option Harbor` | Asks you. Your answer becomes a comment. |
+| `copper issue hand-over WEB-14 "Check the second table"` | Lets you check finished work. |
+| `copper issue release WEB-14` | Gives the issue back. |
+
+`issue` and `issue update` also take `--plan`, `--repeat`, `--estimate`, `--parent` and `--blocked-by`.
+
+`--as` names the program that works. You see the name in the issue. A program can also set `COPPER_AGENT`.
+
 ## Boards
 
 ```json
@@ -73,11 +91,11 @@ Copper places the cards. `shape` and `label` are optional.
 
 - `--json` prints one JSON object. It has `"ok": true` with the answer, or `"ok": false` with an `error` that has a `code` and a `message`.
 - The exit code is 0 when it worked, 1 when it failed and 2 when the command was wrong.
-- `--key` makes it safe to run a command again. The same key with the same content gives the first answer and adds nothing. Copper remembers keys for 30 days.
+- `--key` makes it safe to run a command again. The same key with the same content gives the first answer and changes nothing. It works for commands that add something and for changes of an issue. Copper remembers keys for 30 days.
 - If a run with a key was stopped halfway or could not store its answer, a repeat fails with `unknown_outcome`. Check the Vault, then use a new key.
 
 ## What it can reach
 
 - Only Vaults that you opened in Copper, and only files inside them.
-- It adds files. It never deletes them or changes their text. Only `copper mcp` can change notes, when you allow it.
+- It adds files and changes issues. It never deletes files or changes the text of a note. Only `copper mcp` can change notes, when you allow it.
 - `read` can print any text file in the Vault, also in folders that you hid. `search` leaves hidden folders out.

@@ -8,6 +8,7 @@ import type { RenameResult } from "@/lib/copper/files";
 import type { GitStatus } from "@/lib/copper/git";
 import type { JournalEntry } from "@/lib/copper/journal";
 import type { NoteTodoItem } from "@/lib/copper/note-todos";
+import type { ReviewData } from "../../../shared/note-review";
 
 export function uniqueNotePathForTest(
   existing: ReadonlySet<string>,
@@ -26,10 +27,14 @@ const mocks = vi.hoisted(() => ({
   ),
   notePathByTitle: vi.fn(async (): Promise<string | null> => null),
   todos: [] as NoteTodoItem[],
+  review: { version: 1, notes: [] } as ReviewData,
   journalProblems: [] as { path: string; reason: string }[],
   journalEntries: [] as JournalEntry[],
   gitStatus: { kind: "not_git" } as GitStatus,
   noteText: "# Note\n",
+  locks: [] as string[],
+  locksError: "",
+  readFile: undefined as ((path: string) => string) | undefined,
   createFile: vi.fn(async () => undefined),
   createFolder: vi.fn(async (path: string) => path),
   previewRename: vi.fn(
@@ -75,6 +80,11 @@ const mocks = vi.hoisted(() => ({
   trashFile: vi.fn(async () => undefined),
   stayOnTop: vi.fn(async (on?: boolean) => on ?? false),
   updateProperties: vi.fn(async () => undefined),
+  readProperties: vi.fn(async () => ({
+    raw: "",
+    body: "",
+    values: {} as Record<string, unknown>,
+  })),
   moveNote: vi.fn(async () => undefined),
   exportNote: vi.fn(async (): Promise<"saved" | "canceled"> => "saved"),
 }));
@@ -181,6 +191,15 @@ vi.mock("@/lib/copper", () => ({
               },
             ],
       }),
+      locks: async () => {
+        if (mocks.locksError) throw new Error(mocks.locksError);
+        return mocks.locks;
+      },
+      setLock: async (_vaultId: string, path: string, locked: boolean) => {
+        mocks.locks = mocks.locks.filter((lock) => lock !== path);
+        if (locked) mocks.locks = [...mocks.locks, path];
+        return mocks.locks;
+      },
       createFile: mocks.createFile,
       createFolder: mocks.createFolder,
       previewRename: mocks.previewRename,
@@ -191,8 +210,8 @@ vi.mock("@/lib/copper", () => ({
       exportNote: mocks.exportNote,
       binaryMetadata: async () => ({ mimeType: "image/png", size: 8 }),
       readBinary: async () => new Uint8Array(8),
-      read: async () => [
-        mocks.noteText,
+      read: async (_vaultId: string, path: string) => [
+        mocks.readFile?.(path) ?? mocks.noteText,
         { path: "Inbox/copper.md", hash: "revision", size: 7, mtimeNs: 1 },
       ],
       save: mocks.saveFile,
@@ -237,6 +256,7 @@ vi.mock("@/lib/copper", () => ({
       },
       query: async () => mocks.searchHits,
       passages: async () => mocks.searchHits,
+      findPassages: async () => ({ hits: mocks.searchHits }),
       records: async () => [
         {
           path: "Trips/Lisbon.md",
@@ -289,7 +309,7 @@ vi.mock("@/lib/copper", () => ({
       listenToVaultEvents: async () => () => undefined,
     },
     properties: {
-      read: async () => ({ raw: "", body: "", values: {} }),
+      read: mocks.readProperties,
       update: mocks.updateProperties,
       move: mocks.moveNote,
     },
@@ -299,6 +319,16 @@ vi.mock("@/lib/copper", () => ({
     },
     noteTodos: {
       list: async () => mocks.todos,
+    },
+    vaultFiles: {
+      read: async (_vaultId: string, name: string) => ({
+        data: name === "review" ? mocks.review : null,
+        revision: "",
+      }),
+      write: async (_vaultId: string, name: string, data: ReviewData) => {
+        if (name === "review") mocks.review = data;
+        return "";
+      },
     },
     tasks: {
       listIssues: async () => [
@@ -404,7 +434,11 @@ export function renderShell({
 export function resetAppShellMocks() {
   mocks.navigationLayout = "note-list";
   mocks.emptyTree = false;
+  mocks.locks = [];
+  mocks.locksError = "";
+  mocks.readFile = undefined;
   mocks.searchHits = [];
+  mocks.review = { version: 1, notes: [] };
   mocks.backlinks = [];
   mocks.suggestLinks.mockReset();
   mocks.notePathByTitle.mockReset();

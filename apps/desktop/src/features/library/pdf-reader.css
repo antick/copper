@@ -86,7 +86,6 @@
 }
 
 .copper-pdf-body {
-  container-type: inline-size;
   position: relative;
   min-height: 0;
   flex: 1;
@@ -111,10 +110,6 @@
   border: 0;
   margin: 0 auto 16px;
   box-shadow: var(--shadow-card);
-}
-
-::highlight(copper-pdf-highlight) {
-  background-color: rgba(250, 204, 21, 0.45);
 }
 
 .copper-pdf-list {
@@ -167,7 +162,7 @@
 
 .copper-pdf-loading {
   position: absolute;
-  inset: 38px 0 0;
+  inset: 0;
   display: grid;
   place-content: center;
   color: var(--text-tertiary);
@@ -177,7 +172,8 @@
 .copper-pdf-popover {
   position: absolute;
   z-index: 30;
-  width: 272px;
+  width: 300px;
+  max-width: calc(100% - 16px);
   border: 1px solid var(--border-subtle);
   border-radius: 8px;
   background: var(--elevated-bg);
@@ -243,21 +239,6 @@
   padding: 8px 12px;
 }
 
-/* No room beside the page: list the highlights below it. */
-@container (max-width: 560px) {
-  .copper-pdf-scroll:has(~ .copper-pdf-list) {
-    right: 0;
-    bottom: 40%;
-  }
-
-  .copper-pdf-list {
-    top: 60%;
-    left: 0;
-    width: auto;
-    border-top: 1px solid var(--border-subtle);
-    border-left: 0;
-  }
-}
 .copper-pdf-list button[aria-current] {
   background: var(--nav-selected-bg);
   color: var(--nav-selected-fg);
@@ -293,7 +274,7 @@
   touch-action: none;
   user-select: none;
 }
-.copper-pdf-box-layer[data-panel] {
+.copper-pdf-box-layer:has(~ .copper-pdf-list) {
   right: 280px;
 }
 .copper-pdf-box-layer > p {
@@ -314,9 +295,9 @@
 .copper-pdf-area {
   position: absolute;
   z-index: 3;
-  border: 2px solid rgb(202 138 4 / 80%);
+  border: 2px solid color-mix(in srgb, var(--copper-pdf-color) 80%, #000);
   border-radius: 3px;
-  background: rgb(250 204 21 / 16%);
+  background: color-mix(in srgb, var(--copper-pdf-color) 18%, transparent);
   pointer-events: none;
 }
 .copper-pdf-area-new {
@@ -339,7 +320,7 @@
 .copper-pdf-locked {
   position: absolute;
   z-index: 20;
-  inset: 38px 0 0;
+  inset: 0;
   background: var(--app-bg);
 }
 .copper-pdf-trailing .copper-text-button:disabled {

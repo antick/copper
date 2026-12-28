@@ -10,6 +10,7 @@ import { moveFolds } from "@/features/editor/extensions/lasting-folds";
 import { followMarks } from "@/features/editor/note-marks";
 import { togglePrivateMode } from "@/features/editor/private-mode";
 import { useVaultTree } from "@/features/file-tree/queries";
+import { takeWaitingTime } from "@/features/media/media-time";
 import {
   useSearchPageRequests,
   useVaultSearchRequests,
@@ -68,8 +69,14 @@ export function NoteWindow({ target }: { target: NoteWindowTarget }) {
     [vaultId],
   );
   const openMain = useCallback(
-    (note?: string) => void copper.system.noteWindow("main", note),
-    [],
+    (note?: string) =>
+      void copper.system.noteWindow(
+        "main",
+        note,
+        // The recording opens there, so it also plays there.
+        note === undefined ? undefined : takeWaitingTime(vaultId, note),
+      ),
+    [vaultId],
   );
   useAppRequest("open-note", ({ path: note }) => openMain(note));
   useAppRequest("new-note", ({ title }) => inMain("create", title));

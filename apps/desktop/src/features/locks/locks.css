@@ -1,0 +1,95 @@
+.copper-lock-bar {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  margin: 8px 14px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--pill-orange-bg);
+  padding: 3px 4px 3px 10px;
+  color: var(--pill-orange-fg);
+  font-size: 12px;
+}
+.copper-lock-bar > svg {
+  flex: none;
+}
+.copper-lock-bar > span {
+  flex: 1;
+  min-width: 0;
+}
+.copper-lock-bar button {
+  flex: none;
+  min-height: 26px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  padding: 0 9px;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+}
+.copper-lock-bar button:hover {
+  background: var(--hover-bg);
+}
+.copper-lock-mark {
+  flex: none;
+  color: var(--text-tertiary);
+}
+/* The bar takes its own height, and the text gets the rest. */
+.copper-editor-document:has(> .copper-lock-bar),
+.copper-sketch:has(> .copper-lock-bar),
+.copper-board:has(> .copper-lock-bar) {
+  display: flex;
+  flex-direction: column;
+}
+.copper-editor-document:has(> .copper-lock-bar) > .copper-editor-host,
+.copper-sketch:has(> .copper-lock-bar) > .excalidraw,
+.copper-board:has(> .copper-lock-bar) > .react-flow {
+  flex: 1;
+  min-height: 0;
+}
+.copper-editor-document[data-side-preview]:has(> .copper-lock-bar) {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+/* The text and the result stand on top of each other here. */
+@media (max-width: 760px) {
+  .copper-editor-document[data-side-preview]:has(> .copper-lock-bar) {
+    grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+.copper-editor-document[data-side-preview] > .copper-lock-bar {
+  grid-column: 1 / -1;
+}
+.copper-locks {
+  display: grid;
+  gap: 2px;
+  max-height: 50vh;
+  margin: 0;
+  overflow: auto;
+  padding: 0;
+  list-style: none;
+}
+.copper-locks li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+}
+.copper-locks li > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.copper-locks-empty {
+  color: var(--text-secondary);
+}
+@media (forced-colors: active) {
+  .copper-lock-bar {
+    border-color: CanvasText;
+  }
+}

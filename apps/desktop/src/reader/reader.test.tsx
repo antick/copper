@@ -13,6 +13,8 @@ import {
   requestNoteLine,
 } from "../features/editor/note-heading-requests";
 import { trackReader } from "../features/editor/reading-location";
+import { MediaPlayer } from "../features/media/media-player";
+import { playFrom } from "../features/media/media-time";
 import { findMatches } from "./find";
 import { Reader } from "./reader";
 import { renderDocument } from "./render";
@@ -57,6 +59,32 @@ it("folds nested sections independently while keeping board columns inside their
   expect(screen.getByText("Tail").closest("[hidden]")).toBeTruthy();
   fireEvent.click(screen.getByText("Expand all"));
   expect(screen.getByText("Doing").closest("[hidden]")).toBeNull();
+});
+
+it("opens the callout and the folded sections around a recording that plays", async () => {
+  vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+  vi.spyOn(HTMLMediaElement.prototype, "readyState", "get").mockReturnValue(4);
+  const { container } = read(
+    "# Talks\n## Monday\n> [!note]- Talk\n> By Ann\n\n# Next\nTail",
+  );
+  const callout = screen.getByText("By Ann");
+  render(<MediaPlayer vaultId="v" path="Talk.webm" />, {
+    container: callout.appendChild(document.createElement("div")),
+  });
+  const player = container.querySelector("audio, video") as HTMLElement;
+  const seen: boolean[] = [];
+  player.scrollIntoView = () => {
+    seen.push(!player.closest("[hidden], details:not([open])"));
+  };
+  for (const name of ["Monday", "Talks", "Next"])
+    fireEvent.click(screen.getByLabelText(`Toggle section ${name}`));
+  expect(player.closest("details")).not.toHaveAttribute("open");
+  expect(playFrom("v", "Talk.webm", 5)).toBe(true);
+  expect(player.closest("details")).toHaveAttribute("open");
+  expect(player.closest("[hidden]")).toBeNull();
+  expect(screen.getByText("Tail").closest("[hidden]")).toBeTruthy();
+  await waitFor(() => expect(seen).toEqual([true]));
+  vi.restoreAllMocks();
 });
 
 it("peeks at a forward reference and reveals a folded equation when jumping", () => {

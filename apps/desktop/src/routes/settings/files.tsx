@@ -49,6 +49,11 @@ export function FilesSettings() {
           description="Relative Vault folder where Add PDF to Library and Clip web page save their files. Existing items stay where they are."
           noun="library folder"
         />
+        <PreferenceSwitch
+          setting="darkPdfPages"
+          label="Dark PDF pages"
+          description="Shows the pages of PDFs in dark colors. The files, saved pictures and exports stay as they are."
+        />
       </SettingsSection>
       <SettingsSection title="Templates">
         <FolderSettingRow

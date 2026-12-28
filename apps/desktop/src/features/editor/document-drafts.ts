@@ -143,6 +143,14 @@ export function hasDraftsElsewhere(vaultId?: string): boolean {
   }
 }
 
+export function onDraftChange(listener: () => void) {
+  window.addEventListener(DOCUMENT_SAVE_STATE_EVENT, listener);
+  return () => window.removeEventListener(DOCUMENT_SAVE_STATE_EVENT, listener);
+}
+
+export const hasDocumentDraft = (vaultId: string, path: string) =>
+  readDocumentDraft(documentDraftKey(vaultId, path)) !== undefined;
+
 export function hasDocumentDrafts(vaultId?: string) {
   return documentDraftTargets(vaultId).length > 0;
 }

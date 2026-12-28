@@ -241,10 +241,13 @@ export function TaskTextPopover({
 export function TaskDatePopover({
   label,
   value,
+  prefix,
   onChange,
 }: {
   label: string;
   value: string;
+  /** Tells two dates apart, such as "Due". */
+  prefix?: string;
   onChange: (value: string) => void;
 }) {
   const id = useId();
@@ -257,7 +260,11 @@ export function TaskDatePopover({
           aria-label={label}
         >
           <CalendarDays size={13} aria-hidden />
-          <span>{formatTaskDate(value) || label}</span>
+          <span>
+            {formatTaskDate(value)
+              ? [prefix, formatTaskDate(value)].filter(Boolean).join(" ")
+              : label}
+          </span>
         </button>
       </Popover.Trigger>
       <Popover.Portal>

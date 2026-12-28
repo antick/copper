@@ -6,6 +6,23 @@
 
 **Today** has your events and time blocks, work that is due or overdue, the next seven days and the notes you changed last. Check an issue or a to-do to finish it. **Today's note** opens your daily note.
 
+Some sections show up only when they have something for you:
+
+- **Waiting on you**: questions and finished work from AI tools.
+- **Planned**: issues you planned for today or for a day that passed. An issue that is also due, or waits on you, shows only there.
+- **To review**: notes that come back today. See [writing.md](writing.md#review-notes).
+- **Projects to review**: projects whose next look is due.
+
+Open **Customize** to hide sections and to change their order. Drag a section, or use the arrow keys on its handle. Each Vault keeps its own arrangement.
+
+### Habits
+
+Choose **Add a habit…** on Today. A habit can be for every day, for some weekdays, for a number of times in a week or for every few days. Click it to check in. Click it again to take that back.
+
+Each habit shows its last seven days and its streak. A day off does not end a streak, and today counts only when it is done. **Manage habits…** renames, orders, archives and deletes habits, and corrects earlier days. An archived habit keeps its days.
+
+Copper saves habits in `.copper/habits.json` in your Vault. If another program changed the file, Copper keeps that version and shows it. If two computers change the file before they sync with Git, Copper joins both changes.
+
 ## Week and month
 
 - Double-click a day or a time to add an event.

@@ -1,5 +1,6 @@
 import { showNotice } from "@/components/shell/notice";
 import { isMarkdownPath } from "@/features/file-tree/file-names";
+import { lockChange } from "@/features/locks/locks";
 import { requestApp } from "@/lib/app-requests";
 import { copper } from "@/lib/copper";
 import { guessPlatform } from "@/lib/copper/platform";
@@ -29,7 +30,10 @@ export function placeItems(
   vaultId: string,
   path: string,
   isFolder = false,
+  /** Locked files and folders of the Vault. */
+  locks: readonly string[] = [],
 ): PlaceItem[] {
+  const lock = lockChange(path, locks, isFolder);
   const folders = {
     macos: "Show in Finder",
     windows: "Show in File Explorer",
@@ -47,6 +51,11 @@ export function placeItems(
       label: "Move to…",
       run: (onReturnFocus) =>
         requestApp("move-files", { paths: [path], onReturnFocus }),
+    },
+    {
+      label: lock.label,
+      run: () =>
+        requestApp("set-lock", { path: lock.path, locked: lock.locked }),
     },
     ...(isMarkdownPath(path)
       ? [

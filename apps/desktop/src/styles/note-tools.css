@@ -610,6 +610,11 @@ button.copper-source-reference {
   .copper-passage,
   .copper-passage-note,
   .copper-note-check li,
+  .copper-review-card h3,
+  .copper-review-question,
+  .copper-review-list li button span,
+  .copper-week-days > section,
+  .copper-week-unsaved article,
   .copper-combined > nav li span,
   .copper-combined-page h2
 ) {
@@ -621,9 +626,19 @@ button.copper-source-reference {
     .copper-passage,
     .copper-passage-note,
     .copper-note-check li,
+    .copper-review-card h3,
+    .copper-review-question,
+    .copper-review-list li button span,
+    .copper-week-days > section,
+    .copper-week-unsaved article,
     .copper-combined > nav li span,
     .copper-combined-page h2
   ):hover {
+  filter: none;
+}
+/* The editor of a day blurs all but the sentence with the cursor itself. */
+[data-private]
+:is(.copper-week-days > section, .copper-week-unsaved article):focus-within {
   filter: none;
 }
 [data-private]

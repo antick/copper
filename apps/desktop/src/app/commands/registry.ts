@@ -32,6 +32,9 @@ export type CommandId =
   | "toggle-right-sidebar"
   | "toggle-live-preview"
   | "rename-file"
+  | "lock-file"
+  | "unlock-file"
+  | "show-locks"
   | "search-in-file"
   | "settings"
   | "publish-vault-git"
@@ -50,6 +53,14 @@ export type CommandId =
   | "toggle-tasks-view"
   | "note-history"
   | "open-todos"
+  | "open-waiting"
+  | "review-projects"
+  | "open-review"
+  | "toggle-review"
+  | "daily-week"
+  | "open-reading-list"
+  | "read-aloud"
+  | "remove-speech-model"
   | "open-link-map"
   | "note-map"
   | "open-properties"
@@ -171,6 +182,17 @@ export const commandDefinitions: CommandDefinition[] = [
     label: "Rename file",
     shortcut: { mac: "F2", default: "F2" },
   },
+  { id: "lock-file", label: "Lock file", shortcut: { mac: "", default: "" } },
+  {
+    id: "unlock-file",
+    label: "Unlock file",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "show-locks",
+    label: "Show locked files and folders",
+    shortcut: { mac: "", default: "" },
+  },
   {
     id: "search-in-file",
     label: "Search in file",
@@ -259,6 +281,46 @@ export const commandDefinitions: CommandDefinition[] = [
   {
     id: "open-todos",
     label: "Open To-dos",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "open-waiting",
+    label: "Open what waits on you",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "review-projects",
+    label: "Review projects",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "open-review",
+    label: "Open notes to review",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "toggle-review",
+    label: "Add this note to review or take it out",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "daily-week",
+    label: "Open week of daily notes",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "remove-speech-model",
+    label: "Remove the downloaded speech model",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "read-aloud",
+    label: "Read this note aloud",
+    shortcut: { mac: "", default: "" },
+  },
+  {
+    id: "open-reading-list",
+    label: "Open reading list",
     shortcut: { mac: "", default: "" },
   },
   {

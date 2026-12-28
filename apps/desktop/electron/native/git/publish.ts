@@ -1,3 +1,4 @@
+import { isLocked, sameLocks } from "../locks";
 import {
   GIT_COPPER_TEMP_EXCLUDES,
   GIT_FORCE_FLAGS,
@@ -6,7 +7,7 @@ import {
   gitCommitMessage,
 } from "./constants";
 import { isVaultRootGitRepo } from "./detect";
-import { applyKeepBoth } from "./keep-both";
+import { applyKeepBoth, joinChangedData } from "./keep-both";
 import { GitCommandError, runGit } from "./run";
 import { readOriginHost, unsafeGitState } from "./status";
 import type { GitFailReason, GitPublishResult, GitRunner } from "./types";
@@ -44,6 +45,16 @@ export async function publishGitVault(
   if (startedUnsafe) {
     return errorResult(startedUnsafe);
   }
+
+  // The merge changes the list itself, so it is read once, before.
+  let withLocks: ReturnType<typeof sameLocks>;
+  try {
+    withLocks = sameLocks(root);
+  } catch {
+    return errorResult("locks_damaged");
+  }
+  const lockedOf = (paths: string[]) =>
+    withLocks(() => paths.filter((path) => isLocked(root, path)));
 
   const branch = await shortBranch(root, runner);
   if (!branch) {
@@ -98,6 +109,21 @@ export async function publishGitVault(
 
     const mergeTarget = await resolveMergeTarget(root, branch, runner);
     if (mergeTarget) {
+      // What the remote changed since both had the same notes.
+      const incoming = lockedOf(
+        await nameOnly(
+          root,
+          [
+            "diff",
+            "--name-only",
+            "-z",
+            "--no-renames",
+            `HEAD...${mergeTarget}`,
+          ],
+          runner,
+        ),
+      );
+      if (incoming.length) return errorResult("locked", incoming);
       const merged = await runner(
         root,
         ["merge", "--no-commit", "--no-edit", mergeTarget],
@@ -110,8 +136,23 @@ export async function publishGitVault(
         }
         return mapRunError(merged.stderr, merged.code);
       }
+      if (startedMerge) {
+        // A change can also follow a file that was moved here.
+        const touched = lockedOf(
+          await nameOnly(
+            root,
+            ["diff", "--name-only", "-z", "--no-renames", "HEAD"],
+            runner,
+          ),
+        );
+        if (touched.length) {
+          await runner(root, ["merge", "--abort"], { allowFailure: true });
+          return errorResult("locked", touched);
+        }
+        await joinChangedData(root, runner);
+      }
       if (merged.code === 1 || (await hasUnmerged(root, runner))) {
-        siblingPaths = await applyKeepBoth(root, host, runner);
+        siblingPaths = await applyKeepBoth(root, host, runner, withLocks);
         if (await hasUnmerged(root, runner)) {
           if (startedMerge) {
             await runner(root, ["merge", "--abort"], { allowFailure: true });

@@ -1,5 +1,6 @@
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import {
+  CalendarClock,
   Clipboard,
   Copy,
   CopyPlus,
@@ -7,9 +8,11 @@ import {
   Flag,
   FolderKanban,
   Gauge,
+  History,
   Tags,
 } from "lucide-react";
 import type { ReactElement } from "react";
+import { showNoteHistory } from "@/features/git/note-history-dialog";
 import {
   ISSUE_PRIORITIES,
   ISSUE_STATUSES,
@@ -28,6 +31,8 @@ import type {
   TaskProject,
   UpdateIssueInput,
 } from "@/lib/copper/tasks";
+import { localDay } from "../../../shared/local-day";
+import { addDays } from "../../../shared/repeat";
 
 function MenuItem({
   children,
@@ -152,6 +157,11 @@ export function IssueContextMenu({
             <ExternalLink size={14} strokeWidth={1.75} /> Open in new tab
           </MenuItem>
           <TaskSourceMenuItem path={issue.path} />
+          {count === 1 ? (
+            <MenuItem onSelect={() => showNoteHistory(issue.path)}>
+              <History size={14} strokeWidth={1.75} /> Version history
+            </MenuItem>
+          ) : null}
           {onDuplicate ? (
             <MenuItem onSelect={() => onDuplicate(issue)}>
               <CopyPlus size={14} strokeWidth={1.75} /> Duplicate
@@ -198,6 +208,17 @@ export function IssueContextMenu({
                 ...(compatible ? {} : { status: "todo" }),
               });
             }}
+          />
+          <PropertySubmenu
+            label="Plan for"
+            icon={<CalendarClock size={14} strokeWidth={1.75} />}
+            options={[
+              { value: localDay(), label: "Today" },
+              { value: addDays(localDay(), 1), label: "Tomorrow" },
+              { value: addDays(localDay(), 7), label: "In a week" },
+              { value: null, label: "No plan" },
+            ]}
+            onSelect={(planned) => onUpdate(ids, { planned })}
           />
           <MenuItem onSelect={() => onEditLabels(ids)}>
             <Tags size={14} strokeWidth={1.75} /> Set labels…

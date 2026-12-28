@@ -37,6 +37,12 @@ in this adoption. See the PR validation report for commands actually run.
 | Word, ePub and website export | document-reader | Acceptance in Microsoft Word and in e-book readers |
 | Floating note, note windows, tray, links from other apps, recordings | desktop-platform, notes-workspace | Packaged acceptance on macOS and Windows: tray, Dock and taskbar menus, `copper://` registration, screen sharing protection, microphone permission |
 | Assistant | assistant | Real ChatGPT, Claude and API key accounts: checked only with stand-in servers |
+| Habits and note review | habits, note-review | Two computers that change the files at the same time; questions with a real assistant account; the week starts on Sunday everywhere |
+| Read aloud | library | Real voices on macOS, Windows and Linux: checked only with stand-in voices |
+| Recordings as text | notes-workspace | Checked in the packaged app on Linux only; long recordings and more languages |
+| Text of PDFs in search | search-index | Very large Libraries on a slow computer; the command line and other AI apps do not search it |
+| Locks | vault | Short file names on Windows and network drives |
+| Issues for AI tools | tasks, assistant | Real AI apps over MCP: checked only with test messages |
 | Marketing site | landing-site | Accessibility, responsive layout and download link policy |
 
 Detailed product intent in `PLAN.md` and release checklists in

@@ -1,0 +1,202 @@
+.copper-today .copper-habit {
+  display: flex;
+  width: 100%;
+  height: auto;
+  min-height: 44px;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 6px;
+  font-weight: 400;
+  text-align: left;
+}
+.copper-habit-box {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  place-items: center;
+  border: 1.5px solid var(--text-tertiary);
+  border-radius: 5px;
+}
+.copper-habit[aria-pressed="true"] .copper-habit-box {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--text-inverse);
+}
+.copper-habit-text {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 1px;
+}
+.copper-habit-text > * {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.copper-today .copper-habit-text small,
+.copper-habit-text small {
+  display: block;
+  max-width: none;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.copper-habit-days {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+.copper-habit-days i {
+  width: 9px;
+  height: 9px;
+  border: 1px solid var(--text-tertiary);
+  border-radius: 50%;
+}
+.copper-habit-days i[data-done] {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.copper-today .copper-habits-manage {
+  height: 30px;
+  margin-top: 6px;
+  padding: 0 6px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+/* Manage habits */
+.copper-habits-dialog {
+  display: grid;
+  gap: 14px;
+}
+.copper-habits-dialog ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.copper-habits-dialog li {
+  display: flex;
+  min-height: 46px;
+  align-items: center;
+  gap: 6px;
+}
+.copper-habits-dialog h3 {
+  margin: 0 0 4px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+.copper-habits-dialog > section {
+  padding: 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--pane-bg);
+}
+.copper-habits-dialog > .copper-settings-action {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 6px;
+}
+.copper-habit-form {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px 14px;
+  font-size: 13px;
+}
+.copper-habit-form :is(input[type="text"], input:not([type]), select) {
+  width: 100%;
+}
+.copper-habit-form fieldset {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.copper-habit-form legend {
+  margin-bottom: 6px;
+  padding: 0;
+}
+.copper-habit-form fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.copper-habits-dialog input[type="checkbox"] {
+  accent-color: var(--accent);
+}
+.copper-habit-form footer {
+  display: flex;
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.copper-habit-month {
+  max-width: 320px;
+  margin-top: 14px;
+  font-size: 13px;
+}
+.copper-habit-month > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.copper-habit-month strong {
+  flex: 1;
+}
+.copper-habit-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+  margin-top: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.copper-habit-grid > span {
+  color: var(--text-secondary);
+  font-size: 11px;
+  text-align: center;
+}
+.copper-habit-grid button {
+  height: 30px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.copper-habit-grid button[data-today] {
+  border-color: var(--border-strong);
+}
+.copper-habit-grid button:hover:not(:disabled, [aria-pressed="true"]) {
+  background: var(--hover-bg);
+}
+.copper-habit-grid button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--text-inverse);
+}
+.copper-habit-grid button:disabled {
+  color: var(--text-tertiary);
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* System colors replace the fills, so a border has to tell what is done. */
+@media (forced-colors: active) {
+  .copper-habit-days i[data-done],
+  .copper-habit[aria-pressed="true"] .copper-habit-box {
+    border-color: Highlight;
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+  .copper-habit-grid button[aria-pressed="true"] {
+    border: 2px solid Highlight;
+  }
+}

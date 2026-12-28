@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
@@ -12,13 +13,19 @@ vi.mock("@/features/boards/use-drawing-file", () => ({
     }),
   }),
 }));
+const show = () =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <DataTree vaultId="v" path="a.json" />
+    </QueryClientProvider>,
+  );
 const branch = (name: string) => screen.getByRole("button", { name });
 const row = (name: string) =>
   screen.queryByRole("button", { name: `Copy address of ${name}` });
 
 it("finds a group by its name and shows all of it", async () => {
   const user = userEvent.setup();
-  render(<DataTree vaultId="v" path="a.json" />);
+  show();
   const find = screen.getByRole("searchbox");
   await user.type(find, "address");
   expect(row("name")).toBeNull();
@@ -33,7 +40,7 @@ it("finds a group by its name and shows all of it", async () => {
 
 it("opens the way to a value and leaves out what is beside it", async () => {
   const user = userEvent.setup();
-  render(<DataTree vaultId="v" path="a.json" />);
+  show();
   const find = screen.getByRole("searchbox");
   await user.type(find, "oslo");
   expect(screen.getByText("Oslo")).toBeVisible();

@@ -65,6 +65,8 @@ export function TaskCreateDialog({
   const [projectStatus, setProjectStatus] = useState<ProjectStatus>("planned");
   const [priority, setPriority] = useState<IssuePriority>("none");
   const [project, setProject] = useState(defaultProject ?? "");
+  /** Whether the user chose the project here. It wins over the title then. */
+  const [picked, setPicked] = useState(false);
   const [labels, setLabels] = useState("");
   const [due, setDue] = useState("");
   const [start, setStart] = useState("");
@@ -82,6 +84,7 @@ export function TaskCreateDialog({
     setProjectStatus("planned");
     setPriority("none");
     setProject(defaultProject ?? "");
+    setPicked(false);
     setLabels("");
     setDue("");
     setStart("");
@@ -90,17 +93,22 @@ export function TaskCreateDialog({
     setError(null);
   }, [open, defaultProject, defaultStatus]);
 
-  const selectedProject = projects.find((item) => item.id === project);
+  const quick =
+    kind === "issue"
+      ? parseQuickIssue(title, new Date(), kept, activeProjects(projects))
+      : null;
+  /** The project of the issue. One picked here wins over one in the title. */
+  const chosen = picked ? project : (quick?.project ?? project);
+  const owner = projects.find((item) => item.id === chosen);
   const statusOptions = [
     { value: "backlog", label: "Backlog" },
-    ...visibleProjectWorkflow(selectedProject).map(({ id, label }) => ({
+    ...visibleProjectWorkflow(owner).map(({ id, label }) => ({
       value: id,
       label,
     })),
   ];
-
-  const quick =
-    kind === "issue" ? parseQuickIssue(title, new Date(), kept) : null;
+  // Another project can have no such column.
+  const placed = validStatusForProject(status, owner) ? status : "todo";
 
   async function submit() {
     const name = quick?.title ?? title.trim();
@@ -124,13 +132,16 @@ export function TaskCreateDialog({
         await onSubmitIssue({
           title: name,
           body: descriptionRef.current?.getValue().trim() || undefined,
-          status,
           // A value picked in the form wins over one in the title.
           priority:
             priority === "none" ? (quick?.priority ?? priority) : priority,
-          project: project || null,
+          project: chosen || null,
+          status: placed,
           labels: [...new Set([...parsedLabels, ...(quick?.labels ?? [])])],
           due: due || quick?.due || null,
+          ...(quick?.planned ? { planned: quick.planned } : {}),
+          ...(quick?.estimate ? { estimate: quick.estimate } : {}),
+          ...(quick?.repeat ? { repeat: quick.repeat } : {}),
         });
       }
       onOpenChange(false);
@@ -183,7 +194,9 @@ export function TaskCreateDialog({
               onChange={(event) => setTitle(event.target.value)}
             />
             <QuickValues
-              found={quick?.found ?? []}
+              found={(quick?.found ?? []).filter(
+                (item) => !picked || item.kind !== "project",
+              )}
               onKeep={(text) => setKept((current) => [...current, text])}
             />
             {kind === "issue" ? (
@@ -201,7 +214,7 @@ export function TaskCreateDialog({
                 <>
                   <TaskSelectMenu
                     label="Issue status"
-                    value={status}
+                    value={placed}
                     options={statusOptions}
                     icon={<Gauge size={13} />}
                     onChange={setStatus}
@@ -214,7 +227,7 @@ export function TaskCreateDialog({
                   />
                   <TaskSelectMenu
                     label="Issue project"
-                    value={project}
+                    value={chosen}
                     options={[
                       {
                         value: "",
@@ -229,11 +242,7 @@ export function TaskCreateDialog({
                     ]}
                     onChange={(nextProject) => {
                       setProject(nextProject);
-                      const owner = projects.find(
-                        (item) => item.id === nextProject,
-                      );
-                      if (!validStatusForProject(status, owner))
-                        setStatus("todo");
+                      setPicked(true);
                     }}
                   />
                   <TaskTextPopover

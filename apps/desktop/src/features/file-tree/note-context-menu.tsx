@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { placeItems } from "@/features/file-tree/file-place-items";
 import { FileTreeContextMenu } from "@/features/file-tree/file-tree-menu";
+import { readingMenuItems } from "@/features/library/reading-list";
+import { useLocks } from "@/features/locks/locks";
 import { kindOfName } from "../../../shared/file-kinds";
 
 export interface NoteFileActions {
@@ -22,6 +24,7 @@ export function NoteContextMenu({
   actions?: NoteFileActions;
   onPin?: (path: string) => void;
 }) {
+  const locks = useLocks(actions?.vaultId);
   if (!actions) return children;
   return (
     <FileTreeContextMenu
@@ -35,7 +38,14 @@ export function NoteContextMenu({
       onArchive={() => actions.onArchive(path)}
       onRestore={() => actions.onRestore(path)}
       onTrash={() => actions.onTrash(path)}
-      places={actions.vaultId ? placeItems(actions.vaultId, path) : undefined}
+      places={
+        actions.vaultId
+          ? [
+              ...readingMenuItems(actions.vaultId, path),
+              ...placeItems(actions.vaultId, path, false, locks),
+            ]
+          : undefined
+      }
     >
       {children}
     </FileTreeContextMenu>

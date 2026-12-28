@@ -67,7 +67,7 @@ export const PREVIEW_DATA_FILES: [string, string][] = [
 ];
 
 /** Two seconds of a quiet tone, so that the player has something to play. */
-export function previewTone(): string {
+export function previewToneBytes(): Uint8Array {
   const rate = 8000;
   const samples = rate * 2;
   const bytes = new DataView(new ArrayBuffer(44 + samples));
@@ -92,8 +92,10 @@ export function previewTone(): string {
       44 + index,
       128 + 40 * Math.sin((index * 440 * 6.283) / rate),
     );
-  return URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
+  return new Uint8Array(bytes.buffer);
 }
+export const previewTone = () =>
+  URL.createObjectURL(new Blob([previewToneBytes()], { type: "audio/wav" }));
 
 PREVIEW_DATA_FILES.push([
   "Data/writing.md",
@@ -183,3 +185,51 @@ PREVIEW_DATA_FILES.push([
   "Data/embeds-card.md",
   "---\nborn: 1815\nknown-for: [Notes, The Engine]\npicture: badge.svg\n---\n\n```card\n```\n\nShe wrote the first program for a machine that was never built.\n",
 ]);
+
+const SHADE = [
+  "A garden without shade is a garden for the morning only. By noon the soil is dry, the leaves hang down and nobody wants to sit outside.",
+  "Leaves cool the air below them. A tree gives off water all day, and that takes heat out of the air. A roof only stops the light.",
+  "Start with one tree on the west side. The afternoon sun is the hottest, so that is where shade helps most.",
+  "Under the tree, plant what grows at the edge of a forest. Ferns, hostas and wild garlic need little light and keep the soil wet.",
+  "Water less often, but longer. Deep roots find their own water in a dry week.",
+];
+PREVIEW_DATA_FILES.push(
+  [
+    "Library/Inbox/Why gardens need shade.md",
+    `---
+type: web-clip
+source: "https://www.example.org/gardens/shade"
+clipped: 2026-12-20
+reading: unread
+---
+
+# Why gardens need shade
+
+${[
+  "The first summer",
+  "What leaves do",
+  "Where to plant",
+  "Below the tree",
+  "Water",
+]
+  .map(
+    (heading, at) => `## ${heading}\n\n${SHADE[at]}\n\n${SHADE.join("\n\n")}`,
+  )
+  .join("\n\n")}
+`,
+  ],
+  [
+    "Library/Inbox/How tides work.md",
+    `---
+type: web-clip
+source: "https://www.example.org/sea/tides"
+clipped: 2026-12-02
+reading: done
+---
+
+# How tides work
+
+The moon pulls at the sea, and the sea follows. Twice a day the water comes and goes.
+`,
+  ],
+);

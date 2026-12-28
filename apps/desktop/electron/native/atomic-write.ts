@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { CopperError } from "./errors";
+import { assertUnlocked } from "./locks";
 
 /** Permissions of a new file before the user's umask, as any other app has them. */
 const NEW_FILE = 0o666;
@@ -11,7 +12,7 @@ export const PRIVATE_FILE = 0o600;
 /**
  * Replaces a file in one step, so a failed write leaves the old text. The file
  * keeps its permissions and, where the system allows it, its group. A link
- * stays a link: the file behind it is written.
+ * stays a link: the file behind it is written. A locked file is refused.
  */
 export function atomicWrite(
   filePath: string,
@@ -19,6 +20,7 @@ export function atomicWrite(
   beforeReplace?: () => void,
   mode?: number,
 ): void {
+  assertUnlocked(filePath);
   const target = fs.lstatSync(filePath, { throwIfNoEntry: false });
   if (target?.isSymbolicLink()) filePath = fs.realpathSync(filePath);
   const before = target && fs.statSync(filePath, { throwIfNoEntry: false });

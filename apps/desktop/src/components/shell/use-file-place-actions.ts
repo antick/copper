@@ -4,6 +4,7 @@ import { trashWithPassages } from "@/features/editor/passage-review";
 import type { useFileNameDialog } from "@/features/file-tree/file-name-dialog";
 import { isMarkdownPath } from "@/features/file-tree/file-names";
 import type { FileTreeNode } from "@/features/file-tree/types";
+import { useChangeLock } from "@/features/locks/locks";
 import { vaultKeys } from "@/features/vault/queries";
 import { useAppRequest } from "@/lib/app-requests";
 import { copper } from "@/lib/copper";
@@ -12,6 +13,7 @@ import { flushOpenDocuments } from "@/lib/copper/events";
 import { indexSavedFile, rescanAfterMove } from "@/lib/copper/index-saved";
 import { messageOf } from "@/lib/message-of";
 import { fileName } from "@/lib/paths";
+import { leftLocked } from "../../../shared/locks";
 import { isArchivedPath } from "../../../shared/task-paths";
 
 function foldersOf(root?: FileTreeNode): string[] {
@@ -38,6 +40,7 @@ export function useFilePlaceActions({
   onOpen: (path: string) => void;
 }) {
   const queryClient = useQueryClient();
+  const changeLock = useChangeLock(vaultId);
 
   async function refresh(id: string) {
     await rescanAfterMove(id);
@@ -49,6 +52,7 @@ export function useFilePlaceActions({
     const done: { from: string; to: string; undo?: string }[] = [];
     const problems: string[] = [];
     let links = 0;
+    const locked = new Set<string>();
     for (const { from, to } of moves) {
       try {
         const { review } = await copper.files.previewRename(id, from, to);
@@ -58,6 +62,7 @@ export function useFilePlaceActions({
         });
         done.push({ from, to, undo: result.undo });
         links += result.updated.length;
+        for (const path of result.locked ?? []) locked.add(path);
         queryClient.removeQueries({ queryKey: ["file", id, from] });
         const warning = onRenamed(from, to);
         if (warning) problems.push(warning);
@@ -72,6 +77,7 @@ export function useFilePlaceActions({
         links
           ? `Updated links in ${links} ${links === 1 ? "note" : "notes"}.`
           : "",
+        leftLocked([...locked]),
         ...problems,
       ]
         .filter(Boolean)
@@ -90,7 +96,13 @@ export function useFilePlaceActions({
     await flushOpenDocuments(id);
     for (const { from, to, undo } of [...done].reverse())
       try {
-        await copper.files.rename(id, to, from, undo ? { undo } : undefined);
+        const { locked } = await copper.files.rename(
+          id,
+          to,
+          from,
+          undo ? { undo } : undefined,
+        );
+        if (locked?.length) problems.push(leftLocked(locked));
         queryClient.removeQueries({ queryKey: ["file", id, to] });
         onRenamed(to, from);
       } catch (cause) {
@@ -135,6 +147,11 @@ export function useFilePlaceActions({
       },
     });
   });
+
+  useAppRequest(
+    "set-lock",
+    ({ path, locked }) => void changeLock(path, locked),
+  );
 
   useAppRequest("duplicate-file", ({ path }) => {
     if (!vaultId) return;

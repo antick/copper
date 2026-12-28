@@ -12,6 +12,10 @@ import {
   TASK_VISIBLE_PROPERTIES,
   type TaskVisibleProperty,
 } from "@/features/tasks/task-selectors";
+import type {
+  IssueRules,
+  IssueViewDefinition,
+} from "@/lib/copper/task-settings";
 import type { TaskIssue, UpdateIssueInput } from "@/lib/copper/tasks";
 
 export function useTaskIssueControls(
@@ -20,6 +24,7 @@ export function useTaskIssueControls(
   openLabels: OpenTaskLabels,
 ) {
   const [filter, setFilter] = useState<IssueFilter>("all");
+  const [rules, setRules] = useState<IssueRules>({});
   const [groupBy, setGroupBy] = useState<IssueGroupBy>("none");
   const [sort, setSort] = useState<IssueSort>("rank");
   const [query, setQuery] = useState("");
@@ -53,7 +58,18 @@ export function useTaskIssueControls(
     [issues, openLabels, updateIssues],
   );
 
+  /** Takes over the state of a saved view, or the plain list without one. */
+  const showView = useCallback((view?: Omit<IssueViewDefinition, "id">) => {
+    setFilter(view?.status ?? "all");
+    setRules(view?.rules ?? {});
+    setGroupBy(view?.groupBy ?? "none");
+    setSort(view?.sort ?? "rank");
+  }, []);
+
   return {
+    showView,
+    rules,
+    setRules,
     filter,
     setFilter,
     groupBy,

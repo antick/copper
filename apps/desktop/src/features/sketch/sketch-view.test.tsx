@@ -13,6 +13,7 @@ import { flushOpenDocuments } from "@/lib/copper/events";
 const mocks = vi.hoisted(() => ({
   change: undefined as ((...args: unknown[]) => void) | undefined,
   returnUrl: "",
+  viewOnly: false,
   openLink: undefined as ((...args: unknown[]) => void) | undefined,
   sketches: [] as {
     items: Promise<unknown[]>;
@@ -21,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   }[],
   loadShapes: vi.fn(),
   saveShapes: vi.fn(),
+  locks: [] as string[],
   read: vi.fn(),
   save: vi.fn(),
 }));
@@ -34,10 +36,12 @@ vi.mock("@excalidraw/excalidraw", async () => {
       excalidrawAPI: (api: unknown) => void;
       onLibraryChange: (items: unknown[]) => void;
       libraryReturnUrl: string;
+      viewModeEnabled: boolean;
       onChange: (...args: unknown[]) => void;
       onLinkOpen: (...args: unknown[]) => void;
     }) => {
       mocks.change = props.onChange;
+      mocks.viewOnly = props.viewModeEnabled;
       mocks.openLink = props.onLinkOpen;
       mocks.returnUrl = props.libraryReturnUrl;
       // Excalidraw reports the scene once it has loaded.
@@ -71,7 +75,11 @@ vi.mock("@excalidraw/excalidraw", async () => {
 });
 vi.mock("@/lib/copper", () => ({
   copper: {
-    files: { read: mocks.read, save: mocks.save },
+    files: {
+      locks: async () => mocks.locks,
+      read: mocks.read,
+      save: mocks.save,
+    },
     sketchLibrary: { load: mocks.loadShapes, save: mocks.saveShapes },
   },
 }));
@@ -96,6 +104,7 @@ async function setup() {
 
 beforeEach(() => {
   mocks.sketches = [];
+  mocks.locks = [];
   mocks.loadShapes.mockReset().mockResolvedValue([{ id: "old" }]);
   mocks.saveShapes.mockReset().mockResolvedValue(undefined);
   localStorage.clear();
@@ -259,4 +268,14 @@ it("never replaces a change on disk that arrives during a stroke", async () => {
     drawn("mine"),
     "h1",
   );
+});
+
+it("only shows a sketch that is locked", async () => {
+  mocks.locks = ["s.excalidraw"];
+  const { unmount } = await setup();
+  expect(await screen.findByText("This sketch is locked.")).toBeVisible();
+  expect(mocks.viewOnly).toBe(true);
+  draw("b");
+  unmount();
+  expect(mocks.save).not.toHaveBeenCalled();
 });

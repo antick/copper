@@ -33,7 +33,7 @@ function passageQuery(
       path,
     ],
     queryFn: () =>
-      copper.search.passages(
+      copper.search.findPassages(
         vaultId ?? "",
         query,
         path ? { ...options, path } : options,
@@ -50,18 +50,21 @@ export const usePassages = (
   vaultId: string | undefined,
   text: string,
   options: SearchOptions & { any?: boolean },
-) => useQuery(passageQuery(vaultId, text, options));
+) => {
+  const found = useQuery(passageQuery(vaultId, text, options));
+  return { ...found, data: found.data?.hits, leftOut: found.data?.leftOut };
+};
 
 /** All passages of some notes. Those that are not there yet are left out. */
 export const useNotePassages = (
   vaultId: string | undefined,
   text: string,
-  options: SearchOptions,
+  options: SearchOptions & { any?: boolean },
   paths: readonly string[],
 ) =>
   useQueries({
     queries: paths.map((path) => passageQuery(vaultId, text, options, path)),
-    combine: (results) => results.flatMap(({ data }) => data ?? []),
+    combine: (results) => results.flatMap(({ data }) => data?.hits ?? []),
   });
 
 export function useNoteList(

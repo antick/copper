@@ -8,9 +8,14 @@ interface AppRequests {
   /** Creates a note called after a name, such as a link without a note. */
   "new-note": { title: string; contents?: string; folder?: string };
   "open-note": { path: string };
+  /** Leaves the page or view that covers the open tabs. */
+  "show-tabs": Record<string, never>;
   /** Asks for a folder and moves files or folders there. */
   "move-files": { paths: string[]; onReturnFocus?: () => void };
   "duplicate-file": { path: string };
+  "set-lock": { path: string; locked: boolean };
+  /** Lists the locked files and folders. */
+  "show-locks": Record<string, never>;
   "remove-files": { paths: string[]; to: "trash" | "archive" };
   /** Opens the choices for an export. */
   "export-notes": {

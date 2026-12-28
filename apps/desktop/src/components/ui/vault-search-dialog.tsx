@@ -1,15 +1,17 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { Search, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
 import { requestBoardItem } from "@/features/boards/board-item-requests";
 import { requestNoteLine } from "@/features/editor/note-heading-requests";
+import { requestPdfPage } from "@/features/library/pdf-page-requests";
 import { FilterBuilder } from "@/features/search/filter-builder";
 import { openSearchPage } from "@/features/search/open-search";
 import { PassagePreview } from "@/features/search/passage-preview";
 import {
   PassageResults,
+  searchWords,
   useSearchRows,
 } from "@/features/search/passage-results";
 import { useNoteList, usePassages } from "@/features/search/queries";
@@ -20,6 +22,12 @@ import { parseNoteQuery, textClauses } from "../../../shared/note-query";
 import type { Passage } from "../../../shared/passage-search";
 
 const NO_HITS: PassageHit[] = [];
+const KINDS = [
+  { id: "all", label: "All" },
+  { id: "note", label: "Notes" },
+  { id: "pdf", label: "PDFs" },
+  { id: "board", label: "Boards" },
+] as const;
 const OPTIONS = [
   { id: "matchCase", label: "Match case", sign: "Aa" },
   { id: "wholeWord", label: "Whole word", sign: "ab|" },
@@ -56,27 +64,36 @@ export function VaultSearchDialog({
   const [filtering, setFiltering] = useState(false);
   /** The query that may match with any of its words. */
   const [anyFor, setAnyFor] = useState<string>();
+  const [kind, setKind] = useState<(typeof KINDS)[number]["id"]>("all");
   const exact = isExact(options);
   const searching = Boolean(query.trim());
   const recent = useNoteList(vaultId, "all", "");
   const any = !exact && anyFor === query;
-  const found = usePassages(
-    vaultId,
-    query,
-    any ? { ...options, any } : options,
-  );
+  const asked = any ? { ...options, any } : options;
+  const found = usePassages(vaultId, query, asked);
   const parsed = parseNoteQuery(query);
   const words = textClauses(parsed).filter(({ not }) => !not);
   const canLoosen =
     !exact && !any && words.length > 1 && parsed.groups.length > 1;
+  const hits = searching ? (found.data ?? NO_HITS) : NO_HITS;
+  const count = (id: string) =>
+    hits.filter((hit) => id === "all" || (hit.kind ?? "note") === id).length;
+  // A kind that is gone from the results no longer filters them.
+  const shownKind = count(kind) ? kind : "all";
   const { rows, expand } = useSearchRows(
     vaultId,
     query,
-    options,
-    searching ? (found.data ?? NO_HITS) : NO_HITS,
+    asked,
+    useMemo(
+      () =>
+        shownKind === "all"
+          ? hits
+          : hits.filter((hit) => (hit.kind ?? "note") === shownKind),
+      [hits, shownKind],
+    ),
   );
   const notes = recent.data ?? [];
-  const count = searching ? rows.length : notes.length;
+  const rowCount = searching ? rows.length : notes.length;
   const row = searching ? (rows[index] ?? rows[0]) : undefined;
   const current = searching ? row?.hit : (notes[index] ?? notes[0]);
   function openResult(
@@ -87,6 +104,13 @@ export function VaultSearchDialog({
       : undefined,
   ) {
     if (vaultId && passage?.item) requestBoardItem(vaultId, path, passage.item);
+    else if (vaultId && passage?.page)
+      requestPdfPage({
+        vaultId,
+        path,
+        page: passage.page,
+        words: searchWords(query, passage, exact),
+      });
     else if (vaultId && passage?.line)
       requestNoteLine(vaultId, path, {
         line: passage.line,
@@ -155,7 +179,7 @@ export function VaultSearchDialog({
                 Math.max(
                   0,
                   Math.min(
-                    count - 1,
+                    rowCount - 1,
                     index + (event.key === "ArrowDown" ? 1 : -1),
                   ),
                 ),
@@ -210,7 +234,7 @@ export function VaultSearchDialog({
               placeholder={
                 options.pattern
                   ? "Search with a regular expression…"
-                  : "Search notes and boards…"
+                  : "Search notes, PDFs and boards…"
               }
               onChange={(event) => {
                 browsing.current = false;
@@ -301,6 +325,32 @@ export function VaultSearchDialog({
               know this filter.
             </p>
           ) : null}
+          {searching && KINDS.filter(({ id }) => count(id)).length > 2 ? (
+            <fieldset
+              className="copper-search-kinds"
+              aria-label="Kinds of results"
+            >
+              {KINDS.filter(({ id }) => count(id)).map(({ id, label }) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={shownKind === id}
+                  onClick={() => {
+                    setIndex(0);
+                    setKind(id);
+                  }}
+                >
+                  {label} <span>{count(id)}</span>
+                </button>
+              ))}
+            </fieldset>
+          ) : null}
+          {searching && found.leftOut ? (
+            <p className="copper-search-hint" role="status">
+              There is too much text in your PDFs, so not all of them were
+              searched. Search without an option to look in all.
+            </p>
+          ) : null}
           <div
             className="copper-vault-search-results"
             data-peek={peek && !!current}
@@ -315,7 +365,7 @@ export function VaultSearchDialog({
               </p>
             ) : searching && !rows.length && canLoosen ? (
               <p className="copper-search-hint" role="status">
-                No note has every word.
+                Nothing has every word.
                 <button
                   type="button"
                   className="copper-text-button"

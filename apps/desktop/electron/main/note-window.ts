@@ -52,6 +52,8 @@ export interface WorkspacePlace {
   search?: string;
   /** Makes a note with this name. */
   create?: string;
+  /** Plays the recording from here. */
+  seconds?: number;
 }
 let showMain: (
   folder?: string,
@@ -232,16 +234,17 @@ export async function noteWindowInvoke(
   )
     throw new Error("Untrusted note window sender");
   if (command === "note_window") {
-    const { action, path, text } = args as {
+    const { action, path, text, seconds } = args as {
       action: string;
       path?: string;
       text?: string;
+      seconds?: number;
     };
     const root = appState.vaults?.get(target.vaultId)?.path;
     if (action === "close") window.close();
     else if (action === "pin") window.setAlwaysOnTop(!window.isAlwaysOnTop());
     else if (action === "main") {
-      showMain(root, undefined, path ?? target.path);
+      showMain(root, undefined, path ?? target.path, false, { seconds });
       if (!path && !target.float) window.close();
     } else if ((action === "search" || action === "create") && text)
       showMain(root, undefined, undefined, false, { [action]: text });

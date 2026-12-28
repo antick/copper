@@ -28,7 +28,7 @@ import type { ExportFormat } from "./export-document";
 import { FileProperties } from "./file-properties";
 import { findMatches, markMatches } from "./find";
 import { moveSection, renderDocument, type SectionSwap } from "./render";
-import { sectionFolds } from "./sections";
+import { REVEAL_EVENT, sectionFolds } from "./sections";
 import { share } from "./share";
 import "./reader.css";
 
@@ -288,6 +288,11 @@ export function Reader({
         paragraphs: root.querySelectorAll("p").length,
       });
       folds.current = sectionFolds(root);
+      const reveal = ({ target }: Event) => {
+        if (target instanceof Element) folds.current?.reveal(target);
+      };
+      root.addEventListener(REVEAL_EVENT, reveal);
+      stops.push(() => root.removeEventListener(REVEAL_EVENT, reveal));
       hidePeek = equationPeeks(root);
       for (const img of root.querySelectorAll<HTMLImageElement>(
         "img[data-local]",

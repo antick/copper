@@ -7,9 +7,14 @@ import { clock, day, duration, sum, useFocus, useTime } from "./provider";
 export function FocusLink({
   target,
   issue = false,
+  estimate: own,
+  onEstimate,
 }: {
   target: Target;
   issue?: boolean;
+  /** Minutes in the file of the issue. An older one is still in Focus. */
+  estimate?: number;
+  onEstimate?: (minutes: number | null) => void;
 }) {
   const f = useFocus();
   const [invalid, setInvalid] = useState(false);
@@ -17,7 +22,8 @@ export function FocusLink({
   const sessions = f.d.sessions.filter((e) => e.key === target.key);
   const seconds = sum(sessions),
     total = duration(seconds),
-    estimate = f.d.estimates[target.key] * 60;
+    minutes = own ?? f.d.estimates[target.key],
+    estimate = minutes * 60;
   const label = f.d.timer ? "Show active timer" : "Start focus session";
   const action = (
     <Tooltip
@@ -43,19 +49,23 @@ export function FocusLink({
           placeholder="—"
           min={1}
           max={1440}
-          defaultValue={f.d.estimates[target.key]}
+          key={minutes}
+          defaultValue={minutes}
           onChange={() => setInvalid(false)}
           onBlur={(e) => {
             const n = e.target.valueAsNumber;
             if (!e.target.validity.valid) {
-              e.target.value = String(f.d.estimates[target.key] ?? "");
+              e.target.value = String(minutes ?? "");
               setInvalid(true);
               return;
             }
+            if ((n || undefined) === minutes) return;
             const estimates = { ...f.d.estimates };
-            if (n) estimates[target.key] = n;
+            if (n && !onEstimate) estimates[target.key] = n;
             else delete estimates[target.key];
-            f.save({ estimates });
+            if (target.key in f.d.estimates || !onEstimate)
+              f.save({ estimates });
+            onEstimate?.(n || null);
           }}
         />{" "}
         min

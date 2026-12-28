@@ -2,6 +2,7 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
   Archive,
   ArchiveRestore,
+  BookMarked,
   BookOpen,
   ChevronRight,
   Circle,
@@ -25,10 +26,12 @@ import {
   Trash2,
   TriangleAlert,
   Type,
+  Volume2,
   X,
 } from "lucide-react";
 import type React from "react";
 import { type ReactNode, useRef, useState } from "react";
+import { runCommand } from "@/app/commands/registry";
 import { DocumentTitle } from "@/components/shell/document-title";
 import { DropCapItem } from "@/components/shell/drop-cap-item";
 import { focusEditorPane } from "@/components/shell/editor-pane-focus";
@@ -53,6 +56,9 @@ import { placeItems } from "@/features/file-tree/file-place-items";
 import type { SupportedFileKind } from "@/features/file-tree/types";
 import { FocusLink } from "@/features/focus/links";
 import { showNoteHistory } from "@/features/git/note-history-dialog";
+import { readingMenuItems } from "@/features/library/reading-list";
+import { useLocks } from "@/features/locks/locks";
+import { ReviewItem } from "@/features/review/review-item";
 import { EditorTypographyControls } from "@/features/settings/editor-typography-controls";
 import { SettingsDialog } from "@/features/settings/settings-dialog";
 import { tabFolders } from "@/features/tabs/tab-folders";
@@ -63,6 +69,7 @@ import type { FolderStyles } from "@/lib/copper/folder-styles";
 import { messageOf } from "@/lib/message-of";
 import { fileStem } from "@/lib/paths";
 import { isEditorKind } from "../../../shared/file-kinds";
+import { lockAround } from "../../../shared/locks";
 import { isTaskSourcePath } from "../../../shared/task-paths";
 
 /** Drag data type that carries a note tab's path between editor panes. */
@@ -210,6 +217,8 @@ export function EditorPane({
   onDismissExportMessage?: () => void;
 }) {
   const markdown = fileKind === "markdown";
+  const locks = useLocks(vaultId);
+  const locked = Boolean(path && lockAround(path, locks));
   const folders = tabFolders(tabs.map((tab) => tab.path));
   const assistantReady = useAssistantReady();
   const [typographyOpen, setTypographyOpen] = useState(false);
@@ -252,6 +261,7 @@ export function EditorPane({
           label: tab.path.split("/").at(-1) ?? tab.path,
           detail: folders.get(tab.path),
           preview: tab.preview,
+          locked: lockAround(tab.path, locks) !== undefined,
           group: tab.group,
           onGroup: onGroupTab,
           onNewWindow:
@@ -387,21 +397,44 @@ export function EditorPane({
                       </DropdownMenu.SubTrigger>
                       <DropdownMenu.Portal>
                         <DropdownMenu.SubContent className="copper-menu">
-                          {placeItems(vaultId, path).map(({ label, run }) => (
-                            <DropdownMenu.Item
-                              key={label}
-                              className="copper-menu-item"
-                              onSelect={() =>
-                                run(() => menuTrigger.current?.focus())
-                              }
-                            >
-                              {label}
-                            </DropdownMenu.Item>
-                          ))}
+                          {placeItems(vaultId, path, false, locks).map(
+                            ({ label, run }) => (
+                              <DropdownMenu.Item
+                                key={label}
+                                className="copper-menu-item"
+                                onSelect={() =>
+                                  run(() => menuTrigger.current?.focus())
+                                }
+                              >
+                                {label}
+                              </DropdownMenu.Item>
+                            ),
+                          )}
                         </DropdownMenu.SubContent>
                       </DropdownMenu.Portal>
                     </DropdownMenu.Sub>
                   ) : null}
+                  {markdown ? (
+                    <DropdownMenu.Item
+                      className="copper-menu-item copper-menu-item-with-icon"
+                      onSelect={() => runCommand("read-aloud")}
+                    >
+                      <Volume2 size={14} strokeWidth={1.75} />
+                      Read aloud
+                    </DropdownMenu.Item>
+                  ) : null}
+                  {vaultId && path
+                    ? readingMenuItems(vaultId, path).map(({ label, run }) => (
+                        <DropdownMenu.Item
+                          key={label}
+                          className="copper-menu-item copper-menu-item-with-icon"
+                          onSelect={run}
+                        >
+                          <BookMarked size={14} strokeWidth={1.75} />
+                          {label}
+                        </DropdownMenu.Item>
+                      ))
+                    : null}
                   {split && onClosePane ? (
                     <DropdownMenu.Item
                       className="copper-menu-item copper-menu-item-with-icon"
@@ -535,6 +568,12 @@ export function EditorPane({
                       </DropdownMenu.Item>
                       {vaultId && path && !archived ? (
                         <DropCapItem vaultId={vaultId} path={path} />
+                      ) : null}
+                      {vaultId &&
+                      path &&
+                      !archived &&
+                      !isTaskSourcePath(path) ? (
+                        <ReviewItem vaultId={vaultId} path={path} />
                       ) : null}
                       {path ? (
                         <DropdownMenu.Item
@@ -691,7 +730,7 @@ export function EditorPane({
           <DocumentTitle
             key={path}
             path={path}
-            onRename={onRename}
+            onRename={locked ? undefined : onRename}
             buttonRef={titleButton}
             folderStyles={folderStyles}
             onOpenFolder={onOpenFolder}

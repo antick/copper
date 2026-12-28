@@ -18,6 +18,7 @@ export function ActivityRail({
   onOpenCalendar,
   notesActive = true,
   tasksActive = false,
+  tasksWaiting = 0,
   journalActive = false,
   settingsActive = false,
   onOpenNotes,
@@ -33,6 +34,8 @@ export function ActivityRail({
   onOpenCalendar?: () => void;
   notesActive?: boolean;
   tasksActive?: boolean;
+  /** Issues that wait for an answer of the user. */
+  tasksWaiting?: number;
   journalActive?: boolean;
   settingsActive?: boolean;
   onOpenNotes?: () => void;
@@ -58,13 +61,23 @@ export function ActivityRail({
             <NotebookPen size={16} strokeWidth={1.75} />
           </IconButton>
         </Tooltip>
-        <Tooltip content="Tasks" side="right">
+        <Tooltip
+          content={
+            tasksWaiting ? `Tasks · ${tasksWaiting} waiting on you` : "Tasks"
+          }
+          side="right"
+        >
           <IconButton
             label="Tasks"
             aria-pressed={tasksActive}
             onClick={onOpenTasks}
           >
             <SquareKanban size={16} strokeWidth={1.75} />
+            {tasksWaiting ? (
+              <span className="copper-rail-badge" aria-hidden>
+                {Math.min(tasksWaiting, 99)}
+              </span>
+            ) : null}
           </IconButton>
         </Tooltip>
         <Tooltip content="Journal" side="right">

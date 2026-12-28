@@ -1,0 +1,38 @@
+## ADDED Requirements
+
+### Requirement: Review notes
+
+The user SHALL be able to add a note to review. When it is due, Copper SHALL show its title first and its text on request, and the answers Forgot, Hard, Good and Easy SHALL set the next day. It SHALL work without AI and offline.
+
+#### Scenario: Remembered
+
+- **WHEN** the user answers Good
+- **THEN** the note comes back after a longer time than before
+
+#### Scenario: Forgotten
+
+- **WHEN** the user answers Forgot
+- **THEN** the note comes back on the next day
+
+#### Scenario: Renamed note
+
+- **WHEN** a note under review is renamed in Copper
+- **THEN** its schedule stays
+
+### Requirement: Review entry
+
+Notes SHALL show To review in the sidebar when a note is under review, with the number that is due.
+
+#### Scenario: First note
+
+- **WHEN** the user adds the first note to review
+- **THEN** To review appears in the sidebar
+
+### Requirement: Question from AI
+
+The user SHALL be able to turn on a question about each note. It SHALL be off by default, SHALL obey the notes kept from AI and SHALL NOT hold up the review.
+
+#### Scenario: Note kept from AI
+
+- **WHEN** a note in review is kept from AI
+- **THEN** no request is sent and the title shows

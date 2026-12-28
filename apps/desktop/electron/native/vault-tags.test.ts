@@ -50,6 +50,7 @@ it("renames a tag with the ones below it, and undoes it", () => {
   expect(undoEdits(dir, result.undo ?? "")).toEqual({
     changed: ["a.md"],
     failed: ["b.md"],
+    locked: [],
   });
   expect(fs.readFileSync(at("a.md")).equals(before[0])).toBe(true);
 });

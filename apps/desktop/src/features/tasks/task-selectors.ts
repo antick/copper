@@ -17,6 +17,7 @@ export const TASK_VISIBLE_PROPERTIES = [
   "priority",
   "project",
   "labels",
+  "planned",
   "due",
 ] as const;
 
@@ -76,6 +77,10 @@ export function duplicateIssueInput(issue: TaskIssue): CreateIssueInput {
     priority: issue.priority,
     labels: [...issue.labels],
     due: issue.due,
+    planned: issue.planned,
+    parent: issue.parent,
+    estimate: issue.estimate,
+    repeat: issue.repeat,
     body: taskDescription(issue.body),
     afterId: issue.id,
   };

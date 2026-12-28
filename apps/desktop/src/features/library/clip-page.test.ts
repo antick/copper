@@ -20,7 +20,7 @@ it("keeps the article with full links and pictures", () => {
   );
   expect(clip.title).toBe("Lisbon");
   expect(clip.contents).toMatch(
-    /^---\ntype: web-clip\nsource: "https:\/\/www\.example\.com\/trips\/lisbon"\nclipped: 2026-12-25\n---\n\n# Lisbon\n\n## Food\n/,
+    /^---\ntype: web-clip\nsource: "https:\/\/www\.example\.com\/trips\/lisbon"\nclipped: 2026-12-25\nreading: unread\n---\n\n# Lisbon\n\n## Food\n/,
   );
   expect(clip.contents).toContain("[Food list](https://www.example.com/food)");
   expect(clip.contents).toContain(

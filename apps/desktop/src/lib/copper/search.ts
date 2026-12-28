@@ -15,18 +15,24 @@ export interface SearchHit {
 
 export interface PassageHit extends SearchHit {
   /** Absent in lists that come from elsewhere. */
-  kind?: "note" | "board";
+  kind?: "note" | "board" | "pdf";
   passages?: Passage[];
   total?: number;
 }
 
-/** Notes and boards with the lines that match. */
-export function passages(
+export interface FoundPassages {
+  hits: PassageHit[];
+  /** There was too much text in PDFs, so some were not looked at. */
+  leftOut?: boolean;
+}
+
+/** Notes, boards and PDFs with the lines that match. */
+export function findPassages(
   vaultId: string,
   text: string,
   { matchCase, wholeWord, pattern, path, any }: PassageOptions = {},
-): Promise<PassageHit[]> {
-  return copperInvoke<PassageHit[]>("search_passages", {
+): Promise<FoundPassages> {
+  return copperInvoke<FoundPassages>("search_passages", {
     vaultId,
     query: text,
     matchCase,
@@ -36,6 +42,10 @@ export function passages(
     any,
   });
 }
+
+export const passages = async (
+  ...search: Parameters<typeof findPassages>
+): Promise<PassageHit[]> => (await findPassages(...search)).hits;
 
 export function query(
   vaultId: string,

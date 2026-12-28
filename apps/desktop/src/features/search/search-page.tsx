@@ -3,17 +3,20 @@ import { useEffect, useMemo, useState } from "react";
 import { fileKeys } from "@/features/editor/file-keys";
 import { requestNoteLine } from "@/features/editor/note-heading-requests";
 import { JournalMarkdown } from "@/features/journal/journal-markdown";
+import { requestPdfPage } from "@/features/library/pdf-page-requests";
 import {
   openVaultSearch,
   searchPageQuery,
   tagQuery,
   useSearchPageRequests,
 } from "@/features/search/open-search";
+import { passagePlace, searchWords } from "@/features/search/passage-results";
 import { usePassages } from "@/features/search/queries";
 import { copper } from "@/lib/copper";
 import type { PassageHit } from "@/lib/copper/search";
 import { messageOf } from "@/lib/message-of";
 import { noteParagraphs } from "../../../shared/note-blocks";
+import type { Passage } from "../../../shared/passage-search";
 import "./search-page.css";
 
 const PAGE = 25;
@@ -48,6 +51,41 @@ export function matchingBlocks(
   return [...blocks.values()].sort((a, b) => a.line - b.line);
 }
 
+function PdfPassages({
+  pdf,
+  onOpen,
+}: {
+  pdf: PassageHit;
+  onOpen: (passage?: Passage) => void;
+}) {
+  return (
+    <article>
+      <h2>
+        <button type="button" onClick={() => onOpen(pdf.passages?.[0])}>
+          {pdf.title}
+        </button>
+        <small>{pdf.path}</small>
+      </h2>
+      {pdf.passages?.map((passage) => (
+        <div key={passage.page} className="copper-search-block">
+          <button
+            type="button"
+            className="copper-text-button"
+            onClick={() => onOpen(passage)}
+          >
+            {passagePlace(passage)}
+          </button>
+          <p>
+            {passage.text.slice(0, passage.from)}
+            <mark>{passage.text.slice(passage.from, passage.to)}</mark>
+            {passage.text.slice(passage.to)}
+          </p>
+        </div>
+      ))}
+    </article>
+  );
+}
+
 /** Matching passages of many notes, to read one after the other. */
 export function SearchPage({
   vaultId,
@@ -68,9 +106,11 @@ export function SearchPage({
   );
   const shown = notes.slice(0, limit);
   const texts = useQueries({
-    queries: shown.map(({ path }) => ({
+    queries: shown.map(({ path, kind }) => ({
       queryKey: fileKeys.detail(vaultId, path),
       queryFn: () => copper.files.read(vaultId, path),
+      // The search has the text of a PDF already.
+      enabled: kind !== "pdf",
     })),
   });
   return (
@@ -80,7 +120,13 @@ export function SearchPage({
         <p role="status">
           {found.isPending
             ? "Searching…"
-            : `${notes.length} ${notes.length === 1 ? "note" : "notes"}`}
+            : `${notes.length} ${
+                notes.some(({ kind }) => kind === "pdf")
+                  ? "notes and PDFs"
+                  : notes.length === 1
+                    ? "note"
+                    : "notes"
+              }`}
           <button
             type="button"
             className="copper-text-button"
@@ -94,6 +140,23 @@ export function SearchPage({
         <p role="alert">Couldn’t search: {messageOf(found.error)}</p>
       ) : null}
       {shown.map((note, at) => {
+        if (note.kind === "pdf")
+          return (
+            <PdfPassages
+              key={note.path}
+              pdf={note}
+              onOpen={(passage) => {
+                if (passage?.page)
+                  requestPdfPage({
+                    vaultId,
+                    path: note.path,
+                    page: passage.page,
+                    words: searchWords(query, passage),
+                  });
+                onOpen(note.path);
+              }}
+            />
+          );
         const source = texts[at]?.data?.[0];
         const blocks =
           source === undefined ? [] : matchingBlocks(source, note.passages);

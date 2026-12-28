@@ -152,11 +152,11 @@ export function OtherAppsSettings({ vaultId }: { vaultId?: string }) {
   return (
     <SettingsSection title="Other AI apps">
       <SettingsRow
-        label="Let other apps use your notes"
-        description="An app on this computer that supports MCP can then search and read notes, except the ones you keep from AI. What such an app sends to its model is up to that app."
+        label="Let other apps use your notes and issues"
+        description="An app on this computer that supports MCP can then search and read notes and issues, except the ones you keep from AI. With changes it can also work on issues and ask you. What such an app sends to its model is up to that app."
         control={
           <SettingsSelect
-            aria-label="Let other apps use your notes"
+            aria-label="Let other apps use your notes and issues"
             value={settings.mcpAccess}
             disabled={save.isPending}
             onChange={(event) =>
@@ -164,8 +164,8 @@ export function OtherAppsSettings({ vaultId }: { vaultId?: string }) {
             }
           >
             <option value="off">Off</option>
-            <option value="read">Read notes</option>
-            <option value="write">Read and change notes</option>
+            <option value="read">Read</option>
+            <option value="write">Read and change</option>
           </SettingsSelect>
         }
       />

@@ -1,11 +1,7 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { Check, Filter, Search, SlidersHorizontal } from "lucide-react";
+import { Check, Search, SlidersHorizontal } from "lucide-react";
 import { forwardRef, type ReactNode } from "react";
-import type {
-  IssueFilter,
-  IssueGroupBy,
-  IssueSort,
-} from "@/features/tasks/filter-issues";
+import type { IssueGroupBy, IssueSort } from "@/features/tasks/filter-issues";
 import {
   TASK_VISIBLE_PROPERTIES,
   type TaskVisibleProperty,
@@ -19,17 +15,11 @@ const GROUPS: readonly { value: IssueGroupBy; label: string }[] = [
   { value: "label", label: "Label" },
 ];
 
-const FILTERS: readonly { value: IssueFilter; label: string }[] = [
-  { value: "all", label: "Any status" },
-  { value: "active", label: "Active" },
-  { value: "backlog", label: "Backlog" },
-  { value: "done", label: "Completed" },
-];
-
 const SORTS: readonly { value: IssueSort; label: string }[] = [
   { value: "rank", label: "Manual" },
   { value: "updated", label: "Updated" },
   { value: "priority", label: "Priority" },
+  { value: "planned", label: "Planned date" },
   { value: "due", label: "Due date" },
   { value: "id", label: "Identifier" },
 ];
@@ -39,8 +29,7 @@ export const TaskToolbar = forwardRef<
   {
     query: string;
     onQueryChange: (value: string) => void;
-    filter: IssueFilter;
-    onFilterChange: (value: IssueFilter) => void;
+    filterMenu: ReactNode;
     groupBy: IssueGroupBy;
     onGroupByChange: (value: IssueGroupBy) => void;
     sort: IssueSort;
@@ -53,8 +42,7 @@ export const TaskToolbar = forwardRef<
   {
     query,
     onQueryChange,
-    filter,
-    onFilterChange,
+    filterMenu,
     groupBy,
     onGroupByChange,
     sort,
@@ -78,29 +66,7 @@ export const TaskToolbar = forwardRef<
         />
         <kbd>/</kbd>
       </label>
-      <DropdownMenu.Root>
-        <DropdownMenu.Trigger asChild>
-          <button
-            type="button"
-            className="copper-task-toolbar-button"
-            aria-label={`Filter: ${labelOf(FILTERS, filter)}`}
-            data-active={filter !== "all" || undefined}
-          >
-            <Filter size={14} aria-hidden />
-            {filter === "all" ? "Filter" : labelOf(FILTERS, filter)}
-          </button>
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Portal>
-          <DropdownMenu.Content className="copper-task-menu" sideOffset={5}>
-            <ToolbarChoices
-              label="Status"
-              value={filter}
-              options={FILTERS}
-              onChange={onFilterChange}
-            />
-          </DropdownMenu.Content>
-        </DropdownMenu.Portal>
-      </DropdownMenu.Root>
+      {filterMenu}
       <DropdownMenu.Root>
         <DropdownMenu.Trigger asChild>
           <button
@@ -161,15 +127,8 @@ export const TaskToolbar = forwardRef<
   );
 });
 
-function labelOf<T extends string>(
-  options: readonly { value: T; label: string }[],
-  value: T,
-) {
-  return options.find((option) => option.value === value)?.label ?? value;
-}
-
 /** One choice of a menu. The menu stays open, so several can change. */
-function ToolbarChoices<T extends string>({
+export function ToolbarChoices<T extends string>({
   label,
   value,
   options,

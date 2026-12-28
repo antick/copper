@@ -18,6 +18,7 @@ import { forwardRef, type HTMLAttributes, type MouseEvent } from "react";
 import { FolderIcon } from "@/features/file-tree/folder-icon";
 import { treeVisibleName } from "@/features/file-tree/tree-visible-name";
 import type { FileTreeNode, VisibleTreeRow } from "@/features/file-tree/types";
+import { LockMark } from "@/features/locks/lock-bar";
 import { useSettings } from "@/features/settings/settings-provider";
 import type { FolderStyle } from "@/lib/copper/folder-styles";
 import { LEFT_ROW_INSET } from "@/lib/left-pane-layout";
@@ -73,6 +74,8 @@ export const FileTreeRow = forwardRef<
     noteCount?: number;
     /** Icon and color chosen for a folder. */
     folderStyle?: FolderStyle;
+    /** Copper does not change it, by its own lock or the one of a folder. */
+    locked?: boolean;
   } & HTMLAttributes<HTMLDivElement>
 >(function FileTreeRow(
   {
@@ -86,6 +89,7 @@ export const FileTreeRow = forwardRef<
     onPinFile,
     noteCount,
     folderStyle,
+    locked = false,
     ...props
   },
   ref,
@@ -111,9 +115,14 @@ export const FileTreeRow = forwardRef<
       aria-expanded={hasChildren ? row.expanded : undefined}
       aria-label={row.node.name}
       aria-description={
-        isFolder && noteCount
-          ? `${noteCount} ${noteCount === 1 ? "item" : "items"}`
-          : undefined
+        [
+          isFolder && noteCount
+            ? `${noteCount} ${noteCount === 1 ? "item" : "items"}`
+            : "",
+          locked ? "Locked" : "",
+        ]
+          .filter(Boolean)
+          .join(", ") || undefined
       }
       aria-level={row.depth + 1}
       tabIndex={focused ? 0 : -1}
@@ -155,6 +164,7 @@ export const FileTreeRow = forwardRef<
         />
       )}
       <span className="copper-tree-name">{visibleName}</span>
+      {locked ? <LockMark /> : null}
       {!isFolder && row.node.typeLabel && !showExtensions ? (
         <span className="copper-tree-type" aria-hidden="true">
           {row.node.typeLabel}

@@ -2,7 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { CopperError } from "./errors";
 import { addToFolder } from "./files/attachments";
-import { resolveInVault } from "./path";
+import { classifyKnownName } from "./files/classification";
+import { isInsideRoot, resolveInVault } from "./path";
 
 /**
  * Recordings that still grow, by Vault and path. Only these can be added to or
@@ -88,4 +89,28 @@ export function endRecording(
   } finally {
     growing.delete(keyOf(vaultId, relative));
   }
+}
+
+/** Whether a recording still grows at a place, which can't be locked then. */
+export function isRecordingIn(root: string, relative: string): boolean {
+  const place = resolveInVault(root, relative);
+  return [...growing.values()].some(({ file }) => isInsideRoot(place, file));
+}
+
+/** Read as a whole to be decoded. About seven hours of a recording by Copper. */
+const MOST_SOUND = 150 * 1024 * 1024;
+
+/** The bytes of sound or video, to turn what is said into text. */
+export function readSound(
+  root: string,
+  relative: string,
+  most = MOST_SOUND,
+): Buffer {
+  const file = resolveInVault(root, relative);
+  const kind = classifyKnownName(path.basename(file))?.kind;
+  if (kind !== "audio" && kind !== "video")
+    throw CopperError.invalid("This file has no sound");
+  if (fs.statSync(file).size > most)
+    throw CopperError.invalid("This file is too large to turn into text");
+  return fs.readFileSync(file);
 }

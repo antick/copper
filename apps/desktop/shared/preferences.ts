@@ -15,6 +15,8 @@ export interface Preferences {
   vimKeys: boolean;
   /** Shows formatting controls over selected text. */
   selectionBar: boolean;
+  /** Asks AI for a question about each note in review. */
+  reviewQuestions: boolean;
   /** Shows each AI request before it goes out. */
   previewRequests: boolean;
   /** What other AI apps may do: `off`, `read` or `write`. */
@@ -37,6 +39,8 @@ export interface Preferences {
   codeSize: number;
   justifyText: boolean;
   reduceMotion: boolean;
+  /** Shows the pages of PDFs in dark colors. The files stay as they are. */
+  darkPdfPages: boolean;
   /** Themes that the user made, as JSON. */
   ownThemes: string;
   /** Ids of the own themes that take the place of the chosen ones. */
@@ -66,6 +70,7 @@ export const defaultPreferences: Preferences = {
   shortcuts: "",
   vimKeys: false,
   selectionBar: true,
+  reviewQuestions: false,
   previewRequests: false,
   mcpAccess: "off",
   floatingShortcut: "",
@@ -79,6 +84,7 @@ export const defaultPreferences: Preferences = {
   codeSize: 13,
   justifyText: false,
   reduceMotion: false,
+  darkPdfPages: false,
   ownThemes: "",
   ownLightTheme: "",
   ownDarkTheme: "",

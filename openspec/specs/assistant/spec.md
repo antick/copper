@@ -455,3 +455,75 @@ The user SHALL be able to choose with a slider how long a rewritten passage will
 
 - **WHEN** the user sets the slider to 50 percent and asks for the text
 - **THEN** the proposal shows beside the original and nothing changes yet
+
+### Requirement: Work on issues from other programs
+
+The command line and MCP SHALL list, read, create, change, comment on, claim and release issues, and SHALL be able to ask the user a question or hand work over for a check. MCP SHALL need the choice to change files for all but listing and reading. A claim SHALL succeed for one program only, and Copper SHALL record which program made each change.
+
+#### Scenario: Edit the text that was read
+
+- **WHEN** a program reads an issue, changes its text and sends all of it back
+- **THEN** the issue has its title once
+
+#### Scenario: Hidden column
+
+- **WHEN** a program claims an issue of a project that hides In Progress
+- **THEN** the issue goes to a visible column of the same kind, when there is one
+
+#### Scenario: Two claims
+
+- **WHEN** two programs claim the same issue at the same time
+- **THEN** one gets it and the other is told who holds it
+
+#### Scenario: Read only
+
+- **WHEN** a program with read access claims an issue
+- **THEN** Copper refuses and changes no file
+
+#### Scenario: Finished issue
+
+- **WHEN** a program claims an issue that is done
+- **THEN** Copper refuses
+
+### Requirement: Limits for issues over MCP
+
+Hidden folders, folders that are only for reading and notes kept from AI SHALL have the same limits for issues as for notes. MCP SHALL keep the text of an issue from before each change.
+
+#### Scenario: Issue in a folder that is only for reading
+
+- **WHEN** a program changes an issue in a folder that is only for reading
+- **THEN** Copper refuses and the file stays as it is
+
+#### Scenario: New issue in such a folder
+
+- **WHEN** a program adds an issue, or ends one that repeats, and new issues go to a folder with these limits
+- **THEN** Copper refuses and adds no issue
+
+#### Scenario: New description
+
+- **WHEN** a program replaces the description of an issue
+- **THEN** the version history of the issue has the earlier text
+
+#### Scenario: Link to a hidden issue
+
+- **WHEN** a program names a hidden issue as a parent or blocker, or a hidden project
+- **THEN** the answer is the same as for one that does not exist
+
+### Requirement: Waiting on you
+
+Copper SHALL list questions and finished work that programs hand to the user. The user SHALL be able to answer, approve or ask for changes there. An answer SHALL become a comment and give the issue back.
+
+#### Scenario: Answer a question
+
+- **WHEN** the user picks an answer
+- **THEN** the answer is a comment on the issue and the issue leaves the list
+
+#### Scenario: Approve
+
+- **WHEN** the user approves finished work
+- **THEN** the issue is done
+
+#### Scenario: Ask for changes
+
+- **WHEN** the user asks for changes without a text
+- **THEN** Copper asks for the text first

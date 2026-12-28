@@ -13,6 +13,7 @@ import {
 import { validateNoteFolder } from "../../../src/lib/copper/attachment-folder";
 import { CopperError } from "../errors";
 import { safeStem, savePastedImage } from "../files/attachments";
+import { assertUnlocked } from "../locks";
 import { resolveInVault, toPosix } from "../path";
 import { download, type PageOptions } from "../web-fetch";
 
@@ -63,6 +64,8 @@ export async function saveWebClip(
   const validation = validateNoteFolder(clip.folder);
   if (!validation.valid) throw CopperError.invalid(validation.message);
   const { folder } = validation;
+  // Before the pictures, so that a locked folder needs no download.
+  assertUnlocked(resolveInVault(root, folder));
   const wanted = clip.pictures.slice(0, MAX_CLIP_PICTURES);
   const pictures = await downloadPictures(
     wanted.map((picture) => picture.url),
@@ -72,6 +75,7 @@ export async function saveWebClip(
 
   // The characters after the first six would break a [[link]] to the note.
   const stem = safeStem(clip.title, '<>:"|?*/\\[]#^') || "Web page";
+  /** Only new files. A picture that was there before belongs to other notes. */
   const written: string[] = [];
   try {
     let { contents } = clip;
@@ -86,12 +90,12 @@ export async function saveWebClip(
           clip.attachmentFolder,
           stem,
           bytes.toString("base64"),
+          (path) => written.push(path),
         );
       } catch {
         missed += 1;
         continue;
       }
-      written.push(saved);
       contents = contents.replaceAll(
         `](${target})`,
         () => `](${linkTarget(relativePath(`${folder}/note.md`, saved))})`,
@@ -102,10 +106,12 @@ export async function saveWebClip(
       const notePath = toPosix(
         path.join(folder, `${stem}${n === 1 ? "" : `-${n}`}.md`),
       );
+      const absolute = resolveInVault(root, notePath);
+      // A locked note with this name stays as it is.
+      if (fs.existsSync(absolute)) continue;
       try {
-        fs.writeFileSync(resolveInVault(root, notePath), contents, {
-          flag: "wx",
-        });
+        assertUnlocked(absolute);
+        fs.writeFileSync(absolute, contents, { flag: "wx" });
         return { path: notePath, missed };
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;

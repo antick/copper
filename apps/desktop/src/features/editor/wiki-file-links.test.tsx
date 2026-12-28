@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { NoticeBar } from "@/components/shell/notice";
+import { takePdfPage } from "@/features/library/pdf-page-requests";
 import { CopperEditor } from "./copper-editor";
 
 const file = (path: string, fileKind: string) => ({
@@ -18,7 +19,7 @@ vi.mock("@/lib/copper", () => ({
   copper: {
     files: {
       read: async (_vault: string, path: string) => [
-        "[[report.pdf#page=3]] [[Node.js]] [[lost.pdf]]",
+        "[[report.pdf#page=3]] [[Node.js]] [[lost.pdf]] [[report.pdf#page=7&color=green|colored]]",
         { path, hash: "h", size: 1, mtimeNs: 1 },
       ],
       tree: async () => ({
@@ -60,6 +61,12 @@ it("opens files and notes that a wiki link names", async () => {
     ),
   );
   await waitFor(() => expect(onLink).toHaveBeenCalledWith("Files/report.pdf"));
+  expect(takePdfPage("wiki-files", "Files/report.pdf")).toBe(3);
+  // The color of a highlight comes after its page.
+  await user.click(screen.getByText("colored", { selector: "a" }));
+  await waitFor(() =>
+    expect(takePdfPage("wiki-files", "Files/report.pdf")).toBe(7),
+  );
   await user.click(screen.getByText("Node.js", { selector: "a" }));
   await waitFor(() => expect(onLink).toHaveBeenCalledWith("Node.js.md"));
   await user.click(screen.getByText("lost.pdf", { selector: "a" }));

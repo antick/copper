@@ -1,5 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
+import { isDay } from "../../../shared/note-todos";
+import { parseRepeat } from "../../../shared/repeat";
 import { isArchivedTaskPath } from "../../../shared/task-paths";
 import { ARCHIVE_DIR } from "../constants";
 import { CopperError } from "../errors";
@@ -41,8 +43,10 @@ import {
   replaceHeading,
 } from "./fields";
 import { slugifyTitle } from "./ids";
+import { statusReader } from "./issue-status";
 import {
   ensureTaskFolders,
+  finishIssueForTransaction,
   listIssues,
   updateIssueForTransaction,
 } from "./service";
@@ -51,6 +55,7 @@ import { fallbackTaskId } from "./task-identity";
 import { findTaskPath } from "./task-lookup";
 import type {
   CreateProjectInput,
+  TaskIssue,
   TaskProject,
   TaskProjectCounts,
   UpdateProjectInput,
@@ -63,8 +68,8 @@ import {
   parseWorkflow,
   projectIcon,
 } from "./workflow";
-import type { TaskWriteSnapshot } from "./write-rollback";
-import { rollbackTaskWrites } from "./write-rollback";
+import type { TaskCreationSnapshot, TaskWriteSnapshot } from "./write-rollback";
+import { rollbackTaskCreations, rollbackTaskWrites } from "./write-rollback";
 
 function emptyCounts(): TaskProjectCounts {
   return Object.fromEntries(
@@ -92,11 +97,41 @@ function projectFromParsed(
     target: asOptionalString(parsed.values[FRONTMATTER_KEYS.target]),
     icon: projectIcon(parsed.values[FRONTMATTER_KEYS.icon]),
     workflow: parseWorkflow(id, parsed.values[FRONTMATTER_KEYS.workflow]),
+    ...reviewOf(parsed.values),
     archived:
       isArchivedTaskPath(relative) || relative.startsWith(`${ARCHIVE_DIR}/`),
     counts,
     body: parsed.body,
   };
+}
+
+/** How often to look at a project, and when that was last done. */
+function reviewOf(values: Record<string, unknown>) {
+  const review = asOptionalString(values[FRONTMATTER_KEYS.review]);
+  const reviewed = asOptionalString(values[FRONTMATTER_KEYS.reviewed]);
+  return {
+    ...(review ? { review } : {}),
+    ...(reviewed && isDay(reviewed) ? { reviewed } : {}),
+  };
+}
+
+function withReview(
+  values: Record<string, unknown>,
+  { review, reviewed }: UpdateProjectInput,
+) {
+  if (review && !parseRepeat(review))
+    throw CopperError.invalid(`Copper does not know the interval “${review}”`);
+  if (reviewed && !isDay(reviewed))
+    throw CopperError.invalid("The day of a review looks like 2026-12-31");
+  const next = { ...values };
+  for (const [key, value] of [
+    [FRONTMATTER_KEYS.review, review],
+    [FRONTMATTER_KEYS.reviewed, reviewed],
+  ] as const) {
+    if (value) next[key] = value;
+    else if (value === null) delete next[key];
+  }
+  return next;
 }
 
 function writeProjectValues(
@@ -184,6 +219,7 @@ export function listProjects(dbPath: string): TaskProject[] {
         target: asOptionalString(values.target),
         icon: projectIcon(values.icon),
         workflow: parseWorkflow(row.id, values.workflow),
+        ...reviewOf(values),
         archived:
           isArchivedTaskPath(row.path) ||
           row.path.startsWith(`${ARCHIVE_DIR}/`),
@@ -308,7 +344,7 @@ function updateProjectInternal(
   ) {
     throw CopperError.invalid("Project workflow is invalid");
   }
-  const values = writeProjectValues(parsed.values, {
+  const values = writeProjectValues(withReview(parsed.values, input), {
     id,
     status: input.status ?? current.status,
     labels: input.labels ?? current.labels,
@@ -352,34 +388,71 @@ export function updateProjectWorkflow(
   id: string,
   input: UpdateProjectWorkflowInput,
 ): TaskProject {
+  return withCreationLock(dbPath, () =>
+    changeWorkflow(root, dbPath, id, input),
+  );
+}
+
+function changeWorkflow(
+  root: string,
+  dbPath: string,
+  id: string,
+  input: UpdateProjectWorkflowInput,
+): TaskProject {
   getProject(root, dbPath, id);
   const workflow = parseWorkflow(id, input.workflow);
   if (JSON.stringify(workflow) !== JSON.stringify(input.workflow)) {
     throw CopperError.invalid("Project workflow is invalid");
   }
-  const affected = input.archivedStatusId
-    ? listIssues(dbPath).filter(
-        (issue) =>
-          issue.project === id && issue.status === input.archivedStatusId,
-      )
-    : [];
-  if (
-    affected.length &&
-    !workflow.some((item) => item.id === input.fallbackStatusId)
-  ) {
+  const { finished } = statusReader(dbPath);
+  const issues = listIssues(dbPath)
+    .filter((issue) => issue.project === id)
+    .map((issue) => ({
+      issue,
+      open: !finished(issue),
+      // Canceled work kept its repeat, which goes on when it was done after all.
+      waits:
+        Boolean(issue.repeat) &&
+        finished(issue) &&
+        !finished(issue, "completed"),
+    }));
+  const isArchived = ({ status }: TaskIssue) =>
+    input.archivedStatusId !== undefined && status === input.archivedStatusId;
+  const fallback = workflow.find((item) => item.id === input.fallbackStatusId);
+  if (!fallback && issues.some(({ issue }) => isArchived(issue))) {
     throw CopperError.invalid("Choose a valid fallback column");
   }
   const writes: TaskWriteSnapshot[] = [];
+  const creations: TaskCreationSnapshot[] = [];
   const trackWrite = (snapshot: TaskWriteSnapshot) => writes.push(snapshot);
   try {
-    for (const issue of affected) {
-      updateIssueForTransaction(
-        root,
-        dbPath,
-        issue.id,
-        { status: input.fallbackStatusId },
-        trackWrite,
-      );
+    for (const { issue, open, waits } of issues) {
+      const moves = isArchived(issue);
+      const column = moves
+        ? fallback
+        : workflow.find((item) => item.id === issue.status);
+      if (!column) continue;
+      // Also an issue that stays, when its column now means that it is done.
+      const ends =
+        column.category === "completed" || column.category === "canceled";
+      if ((open && ends) || (waits && column.category === "completed"))
+        finishIssueForTransaction(
+          root,
+          dbPath,
+          issue.id,
+          column,
+          workflow,
+          trackWrite,
+          (snapshot) => creations.push(snapshot),
+        );
+      else if (moves)
+        updateIssueForTransaction(
+          root,
+          dbPath,
+          issue.id,
+          { status: column.id },
+          trackWrite,
+        );
     }
     return updateProjectForTransaction(
       root,
@@ -390,6 +463,7 @@ export function updateProjectWorkflow(
     );
   } catch (error) {
     rollbackTaskWrites(root, dbPath, writes);
+    rollbackTaskCreations(root, dbPath, creations);
     throw error;
   }
 }

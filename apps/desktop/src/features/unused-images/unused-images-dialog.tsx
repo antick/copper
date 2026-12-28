@@ -8,6 +8,7 @@ import { copper } from "@/lib/copper";
 import { flushOpenDocuments } from "@/lib/copper/events";
 import { messageOf } from "@/lib/message-of";
 import { fileName } from "@/lib/paths";
+import { leftLocked } from "../../../shared/locks";
 import type { UnusedImage } from "../../../shared/unused-image";
 import "./unused-images.css";
 import { fileSize } from "../../../shared/file-size";
@@ -73,7 +74,11 @@ function UnusedImages({
     setError(undefined);
     try {
       await flushOpenDocuments(vaultId);
-      const { trashed, kept } = await copper.files.trashUnusedImages(
+      const {
+        trashed,
+        kept,
+        locked = [],
+      } = await copper.files.trashUnusedImages(
         vaultId,
         chosen.map(({ path }) => path),
       );
@@ -83,7 +88,7 @@ function UnusedImages({
           kept.length
             ? ` ${countOf(kept.length)} ${kept.length === 1 ? "is" : "are"} in use now and stayed.`
             : ""
-        }`,
+        }${locked.length ? ` ${leftLocked(locked)}` : ""}`,
       });
       onClose();
     } catch (cause) {

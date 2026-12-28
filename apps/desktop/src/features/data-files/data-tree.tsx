@@ -22,7 +22,7 @@ const STEP = 200;
 export function DataTree({ vaultId, path }: { vaultId: string; path: string }) {
   const file = useDrawingFile(vaultId, path);
   return (
-    <DataFileState file={file} path={path}>
+    <DataFileState file={file} path={path} vaultId={vaultId}>
       {(contents) => <Tree contents={contents} path={path} />}
     </DataFileState>
   );

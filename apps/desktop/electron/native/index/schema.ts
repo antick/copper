@@ -1,6 +1,6 @@
 import type Database from "better-sqlite3";
 
-export const INDEX_SCHEMA_VERSION = 23;
+export const INDEX_SCHEMA_VERSION = 25;
 
 export const INITIAL_SCHEMA = `
 PRAGMA journal_mode = WAL;
@@ -80,6 +80,37 @@ CREATE VIRTUAL TABLE IF NOT EXISTS fts_notes USING fts5(
 );
 CREATE VIRTUAL TABLE IF NOT EXISTS fts_words USING fts5vocab(fts_notes, 'row');
 
+-- PDFs of the Vault. Their text comes later, from a worker.
+CREATE TABLE IF NOT EXISTS pdf_files (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  path TEXT NOT NULL UNIQUE,
+  parent_path TEXT NOT NULL,
+  name TEXT NOT NULL,
+  title TEXT NOT NULL,
+  mtime_ns INTEGER NOT NULL,
+  size_bytes INTEGER NOT NULL,
+  pages INTEGER,
+  -- waiting, read or unreadable
+  state TEXT NOT NULL DEFAULT 'waiting'
+);
+
+CREATE TABLE IF NOT EXISTS pdf_pages (
+  id INTEGER PRIMARY KEY,
+  file_id INTEGER NOT NULL,
+  page INTEGER NOT NULL,
+  body TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS pdf_pages_file ON pdf_pages (file_id, page);
+
+-- Holds words only. Its row ids are those of pdf_pages.
+CREATE VIRTUAL TABLE IF NOT EXISTS fts_pdf_pages USING fts5(
+  body,
+  content = '',
+  contentless_delete = 1,
+  tokenize = "unicode61 remove_diacritics 2 categories 'L* N* Co M*'"
+);
+CREATE VIRTUAL TABLE IF NOT EXISTS fts_pdf_words USING fts5vocab(fts_pdf_pages, 'row');
+
 CREATE TABLE IF NOT EXISTS tasks (
   path TEXT PRIMARY KEY,
   kind TEXT NOT NULL,
@@ -91,7 +122,9 @@ CREATE TABLE IF NOT EXISTS tasks (
   rank TEXT,
   title TEXT,
   created TEXT,
-  updated TEXT
+  updated TEXT,
+  -- Fields that few issues have, as JSON.
+  extra TEXT
 );
 
 CREATE TABLE IF NOT EXISTS task_labels (

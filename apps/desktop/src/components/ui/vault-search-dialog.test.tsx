@@ -6,11 +6,21 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { VaultSearchDialog } from "@/components/ui/vault-search-dialog";
 import { takeBoardItem } from "@/features/boards/board-item-requests";
 import { takeNoteLine } from "@/features/editor/note-heading-requests";
+import {
+  takePdfPage,
+  takePdfWords,
+} from "@/features/library/pdf-page-requests";
 
-const mocks = vi.hoisted(() => ({ passages: vi.fn() }));
+const mocks = vi.hoisted(() => ({ passages: vi.fn(), leftOut: false }));
 vi.mock("@/lib/copper", () => ({
   copper: {
-    search: { passages: mocks.passages, notes: async () => [] },
+    search: {
+      findPassages: async (...search: unknown[]) => ({
+        hits: await mocks.passages(...search),
+        leftOut: mocks.leftOut,
+      }),
+      notes: async () => [],
+    },
     files: { tree: async () => undefined },
     noteTodos: { list: async () => [] },
   },
@@ -118,6 +128,24 @@ describe("Vault search", () => {
     expect(takeBoardItem("v", "Plan.canvas")).toBe("n1");
   });
 
+  it("loads more matches with any of the words when the user asked for that", async () => {
+    const user = userEvent.setup();
+    const answer = mocks.passages.getMockImplementation();
+    mocks.passages.mockImplementation(async (...search) =>
+      search[2].any ? answer?.(...search) : [],
+    );
+    await user.type(screen.getByRole("textbox"), "harbor frost");
+    await user.click(
+      await screen.findByRole("button", { name: "Match any word" }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "22 more matches" }),
+    );
+    await waitFor(() =>
+      expect(screen.getAllByText(/^Food · Line/)).toHaveLength(22),
+    );
+  });
+
   it("sends exact options and shows what is wrong", async () => {
     const user = userEvent.setup();
     await user.type(screen.getByRole("textbox"), "har(");
@@ -137,5 +165,60 @@ describe("Vault search", () => {
     );
     // A list keeps only the words, so it can't be saved with options.
     expect(screen.queryByRole("button", { name: "Save as list" })).toBeNull();
+  });
+
+  it("shows PDFs with their pages and opens the page with its words", async () => {
+    const page = (number: number, match = "harbor") => ({
+      page: number,
+      text: `The ${match} here`,
+      from: 4,
+      to: 4 + match.length,
+      match,
+      column: 4,
+    });
+    const pdf = {
+      path: "Library/guide.pdf",
+      title: "guide",
+      snippet: "",
+      tags: [],
+      mtimeNs: 0,
+      kind: "pdf",
+      total: 2,
+      passages: [page(8), page(17, "harbors")],
+    };
+    const note = { ...pdf, path: "Trip.md", title: "Trip", kind: "note" };
+    mocks.passages.mockResolvedValue([
+      { ...note, total: 1, passages: [passage(3)] },
+      pdf,
+    ]);
+    const user = userEvent.setup();
+    await user.type(screen.getByRole("textbox"), 'harbor "at sea" -fog');
+    const second = await screen.findByRole("button", { name: /Page 17/ });
+    expect(screen.getByRole("button", { name: /Page 8/ })).toBeVisible();
+    await user.click(second);
+    expect(onOpen).toHaveBeenLastCalledWith("Library/guide.pdf");
+    expect(takePdfPage("v", "Library/guide.pdf")).toBe(17);
+    expect(takePdfWords("v", "Library/guide.pdf")).toEqual([
+      "harbor",
+      "at sea",
+      "harbors",
+    ]);
+    expect(takePdfWords("v", "Library/guide.pdf")).toBeUndefined();
+    expect(screen.queryByText(/not all of them were/)).toBeNull();
+    mocks.leftOut = true;
+    await user.type(screen.getByRole("textbox"), " more");
+    expect(await screen.findByText(/not all of them were/)).toBeVisible();
+    mocks.leftOut = false;
+
+    await user.click(screen.getByRole("button", { name: "PDFs 1" }));
+    expect(screen.queryByText("Trip")).toBeNull();
+    expect(screen.getByText("guide")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Boards/ })).toBeNull();
+    // Another search can have no PDF, and then all results show.
+    mocks.passages.mockResolvedValue([
+      { ...note, total: 1, passages: [passage(3)] },
+    ]);
+    await user.type(screen.getByRole("textbox"), "x");
+    expect(await screen.findByText("Trip")).toBeVisible();
   });
 });

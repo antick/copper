@@ -16,6 +16,8 @@ folder. There is no account and no cloud. The SQLite search index lives in app d
 
 *Show notes inside notes, calculate and see your links on a map. See [Writing in notes](docs/writing.md).*
 
+*Repeat, link, filter and review your work. See [Tasks](docs/tasks.md).*
+
 *See events, due work and time blocks together. See [Calendar](docs/calendar.md).*
 
 ![A board with cards, a sticky note, a shape and an arrow to a note](docs/images/board.png)
@@ -229,7 +231,8 @@ uses app dialogs, including in the folder tree.
 
 Type `[[` in a note to link to another note or heading, and `/` for blocks and
 your templates. Templates are the notes in the `Templates` folder; they can use
-`{{title}}`, `{{date}}` and `{{time}}`. Choose **New view…** from the Folders **+**
+`{{title}}`, `{{date}}` and `{{time}}`. A folder can have its own template. Lock
+files, show notes as cards and clean CSV files: see [docs/files.md](docs/files.md). Choose **New view…** from the Folders **+**
 menu to see notes as a table or board, filtered and grouped by their properties.
 Paste images and formatted text straight into a note; `Ctrl+Shift+V` pastes plain
 text. Click an image to change its size, or type `/` and choose **Task board** for

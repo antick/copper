@@ -28,6 +28,24 @@ afterEach(() => {
 });
 
 describe("Vault filesystem invalidation", () => {
+  it("reads the locks again when their list changes outside", async () => {
+    vi.spyOn(copper.search, "indexFile").mockResolvedValue(undefined);
+    vi.spyOn(copper.search, "removeIndexed").mockResolvedValue(undefined);
+    const invalidate = vi
+      .spyOn(queryClient, "invalidateQueries")
+      .mockResolvedValue(undefined);
+    for (const type of ["modified", "removed"] as const) {
+      invalidate.mockClear();
+      await handleVaultFileSystemEvent("v", {
+        type,
+        path: ".copper/locks.json",
+      });
+      expect(invalidate).toHaveBeenCalledWith({
+        queryKey: ["vault", "v", "locks"],
+      });
+    }
+  });
+
   it("refreshes Journal only for Journal files changed outside Copper", async () => {
     vi.spyOn(copper.search, "indexFile").mockResolvedValue(undefined);
     const invalidate = vi

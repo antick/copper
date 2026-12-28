@@ -31,7 +31,7 @@ const hit = {
 };
 vi.mock("@/lib/copper", () => ({
   copper: {
-    search: { passages: async () => [hit] },
+    search: { findPassages: async () => ({ hits: [hit] }) },
     files: {
       read: async () => ["Secret words\n", { hash: "h" }],
       saveMarks: async () => undefined,
@@ -96,4 +96,32 @@ it("blurs cuts", async () => {
   act(() => requestCuts());
   expectPrivate(screen.getByText("Secret cut"));
   view.destroy();
+});
+
+it("blurs the days of a week but not the one with the cursor", () => {
+  render(
+    <>
+      <div className="copper-week-unsaved">
+        <article>
+          <textarea aria-label="Not saved" />
+        </article>
+      </div>
+      <div className="copper-week-days">
+        <section>
+          <textarea aria-label="Monday" />
+        </section>
+        <section>
+          <textarea aria-label="Tuesday" />
+        </section>
+      </div>
+    </>,
+  );
+  const fields = screen.getAllByRole("textbox");
+  for (const field of fields) expectPrivate(field);
+  for (const field of fields) {
+    act(() => field.focus());
+    document.documentElement.setAttribute("data-private", "");
+    expect(fields.filter((one) => !blurred(one))).toEqual([field]);
+    document.documentElement.removeAttribute("data-private");
+  }
 });

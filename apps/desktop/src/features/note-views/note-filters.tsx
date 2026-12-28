@@ -10,6 +10,7 @@ import {
   type NoteTest,
   type NoteView,
   type PropertyUse,
+  TITLE_FIELD,
 } from "@/lib/copper/note-views";
 
 /** The row of filters above a table or board, with its columns or grouping. */
@@ -129,6 +130,28 @@ export function NoteFilters({
                   {fieldLabel(property)}
                 </option>
               ))}
+          </select>
+        </label>
+      ) : search.view === "cards" ? (
+        <label className="copper-note-group">
+          Sort by
+          <select
+            value={search.sortBy ?? "updated"}
+            onChange={({ target }) =>
+              onChange({
+                sortBy: target.value,
+                // The newest first, and names from A to Z.
+                descending: target.value === "updated",
+              })
+            }
+          >
+            {[
+              ...new Set([TITLE_FIELD, ...options(search.sortBy ?? "updated")]),
+            ].map((property) => (
+              <option key={property} value={property}>
+                {fieldLabel(property)}
+              </option>
+            ))}
           </select>
         </label>
       ) : (

@@ -14,6 +14,12 @@ import {
   issueColumnWidth,
 } from "@/features/tasks/issue-column-header";
 import { IssueContextMenu } from "@/features/tasks/issue-context-menu";
+import { nestIssues, useTaskContext } from "@/features/tasks/issue-facts";
+import {
+  IssueFold,
+  IssueMarks,
+  PlannedDay,
+} from "@/features/tasks/issue-marks";
 import type { TaskVisibleProperty } from "@/features/tasks/task-selectors";
 import {
   TaskDate,
@@ -38,6 +44,7 @@ const COLUMN_LABELS: Record<IssueColumnId, string> = {
   priority: "Priority",
   project: "Project",
   labels: "Labels",
+  planned: "Planned",
   due: "Due",
 };
 
@@ -59,6 +66,7 @@ export function IssueList({
   onUpdate,
   onEditLabels,
   onDuplicate,
+  filtered = false,
   onClearFilters,
   columnWidths,
   onColumnWidthsChange,
@@ -80,6 +88,8 @@ export function IssueList({
   onUpdate: (ids: string[], input: UpdateIssueInput) => void;
   onEditLabels: (ids: string[]) => void;
   onDuplicate?: (issue: TaskIssue) => void;
+  /** More filters than the words are in use. */
+  filtered?: boolean;
   onClearFilters: () => void;
   columnWidths: Partial<Record<IssueColumnId, number>>;
   onColumnWidthsChange: (
@@ -97,6 +107,8 @@ export function IssueList({
       ),
     [filter, groupBy, issues, project, projects, query, sort],
   );
+  const context = useTaskContext();
+  const folded = context?.folded;
   const flat = useMemo(
     () =>
       grouped.flatMap((group) => [
@@ -109,13 +121,14 @@ export function IssueList({
                 label: group.label,
               },
             ]),
-        ...group.issues.map((issue) => ({
+        ...nestIssues(group.issues, folded).map(({ issue, depth }) => ({
           kind: "issue" as const,
           key: issue.id,
           issue,
+          depth,
         })),
       ]),
-    [groupBy, grouped],
+    [folded, groupBy, grouped],
   );
   const parentRef = useRef<HTMLDivElement>(null);
   const virtualize = flat.length > LIST_VIRTUALIZE_AFTER;
@@ -125,14 +138,18 @@ export function IssueList({
     estimateSize: () => 42,
     enabled: virtualize,
   });
-  const columns = 2 + visibleProperties.size;
+  // An empty column would only take room from the others.
+  const plans = flat.some(
+    (item) => item.kind === "issue" && item.issue.planned,
+  );
   const columnIds: IssueColumnId[] = [
     "id",
     "title",
-    ...(["status", "priority", "project", "labels", "due"] as const).filter(
-      (id) => visibleProperties.has(id),
-    ),
+    ...(
+      ["status", "priority", "project", "labels", "planned", "due"] as const
+    ).filter((id) => visibleProperties.has(id) && (id !== "planned" || plans)),
   ];
+  const columns = columnIds.length;
   const tableWidth = columnIds.reduce(
     (total, id) => total + issueColumnWidth(id, columnWidths),
     0,
@@ -145,14 +162,14 @@ export function IssueList({
     return (
       <TaskState
         kind="empty"
-        title={query ? "No matching issues" : "No issues here"}
+        title={query || filtered ? "No matching issues" : "No issues here"}
         detail={
-          query
+          query || filtered
             ? "Try another search or clear the current controls."
             : "Create an issue to start this view."
         }
         action={
-          query ? (
+          query || filtered ? (
             <button
               type="button"
               className="copper-text-button"
@@ -268,11 +285,28 @@ export function IssueList({
                       onToggle(issue.id);
                     } else if (event.key === "Enter") {
                       onOpen(issue.id, "peek");
+                    } else if (
+                      // Left folds the sub-issues and right shows them.
+                      event.key ===
+                        (folded?.has(issue.id) ? "ArrowRight" : "ArrowLeft") &&
+                      context?.facts.get(issue.id)?.children.length
+                    ) {
+                      event.preventDefault();
+                      context.toggleFold(issue.id);
                     }
                   }}
                 >
                   <td className="copper-task-id">{issue.id}</td>
-                  <td className="copper-task-table-title">{issue.title}</td>
+                  <td className="copper-task-table-title">
+                    <span
+                      className="copper-issue-title"
+                      style={{ paddingLeft: item.depth * 18 }}
+                    >
+                      <IssueFold issue={issue} />
+                      <span>{issue.title}</span>
+                      <IssueMarks issue={issue} />
+                    </span>
+                  </td>
                   {visibleProperties.has("status") ? (
                     <td>
                       <TaskStatus
@@ -319,6 +353,11 @@ export function IssueList({
                   {visibleProperties.has("labels") ? (
                     <td>
                       <TaskLabels labels={issue.labels} />
+                    </td>
+                  ) : null}
+                  {columnIds.includes("planned") ? (
+                    <td>
+                      <PlannedDay issue={issue} />
                     </td>
                   ) : null}
                   {visibleProperties.has("due") ? (

@@ -1,11 +1,7 @@
 import { LayoutGrid, List } from "lucide-react";
 import type { Dispatch, ReactNode, RefObject } from "react";
 import { PaneResizer } from "@/components/ui/pane-resizer";
-import type {
-  IssueFilter,
-  IssueGroupBy,
-  IssueSort,
-} from "@/features/tasks/filter-issues";
+import type { IssueGroupBy, IssueSort } from "@/features/tasks/filter-issues";
 import type { ProjectAction } from "@/features/tasks/project-context-menu";
 import { ProjectList } from "@/features/tasks/project-list";
 import { reorderProjectIds } from "@/features/tasks/task-project-navigation";
@@ -14,19 +10,19 @@ import type { TaskTabsAction, TaskTabsState } from "@/features/tasks/task-tabs";
 import { TaskToolbar } from "@/features/tasks/task-toolbar";
 import { TaskTopBar } from "@/features/tasks/task-top-bar";
 import type { TasksDestination, TasksView } from "@/lib/copper/settings";
+import type { IssueViewDefinition } from "@/lib/copper/task-settings";
 import type { TaskIssue, TaskProject } from "@/lib/copper/tasks";
 import { isMacPlatform } from "@/lib/platform";
 
 export function TaskIssueToolbar({
   searchRef,
   query,
-  filter,
+  filterMenu,
   groupBy,
   sort,
   visibleProperties,
   view,
   onQueryChange,
-  onFilterChange,
   onGroupByChange,
   onSortChange,
   onToggleProperty,
@@ -34,13 +30,12 @@ export function TaskIssueToolbar({
 }: {
   searchRef: RefObject<HTMLInputElement | null>;
   query: string;
-  filter: IssueFilter;
+  filterMenu: ReactNode;
   groupBy: IssueGroupBy;
   sort: IssueSort;
   visibleProperties: ReadonlySet<TaskVisibleProperty>;
   view: TasksView;
   onQueryChange: (value: string) => void;
-  onFilterChange: (value: IssueFilter) => void;
   onGroupByChange: (value: IssueGroupBy) => void;
   onSortChange: (value: IssueSort) => void;
   onToggleProperty: (value: TaskVisibleProperty) => void;
@@ -51,8 +46,7 @@ export function TaskIssueToolbar({
       ref={searchRef}
       query={query}
       onQueryChange={onQueryChange}
-      filter={filter}
-      onFilterChange={onFilterChange}
+      filterMenu={filterMenu}
       groupBy={groupBy}
       onGroupByChange={onGroupByChange}
       sort={sort}
@@ -97,6 +91,11 @@ export function TaskWorkspaceFrame({
   projectOrder,
   onPinnedProjectsChange,
   onProjectOrderChange,
+  views,
+  selectedView,
+  onSelectView,
+  onViewsChange,
+  reviewCount,
 }: {
   children: ReactNode;
   projects: TaskProject[];
@@ -118,6 +117,12 @@ export function TaskWorkspaceFrame({
   projectOrder: string[];
   onPinnedProjectsChange: (ids: string[]) => void;
   onProjectOrderChange: (ids: string[]) => void;
+  views: IssueViewDefinition[];
+  selectedView: string | null;
+  onSelectView: (id: string, mode?: "current" | "tab") => void;
+  onViewsChange: (views: IssueViewDefinition[]) => void;
+  /** Projects whose review is due. */
+  reviewCount: number;
 }) {
   return (
     <div className="copper-panes copper-panes-tasks">
@@ -137,6 +142,11 @@ export function TaskWorkspaceFrame({
             onSelectDestination={onSelectDestination}
             onSelectProject={onSelectProject}
             onNewProject={onNewProject}
+            views={views}
+            selectedView={selectedView}
+            onSelectView={onSelectView}
+            onViewsChange={onViewsChange}
+            reviewCount={reviewCount}
             onProjectAction={onProjectAction}
             onPinnedChange={(id, pinned) =>
               onPinnedProjectsChange(
@@ -170,6 +180,7 @@ export function TaskWorkspaceFrame({
           dispatch={onTabsAction}
           issues={issues}
           projects={projects}
+          views={views}
           leftCollapsed={leftCollapsed}
           onRestoreSidebar={onToggleLeft}
           onShowArchived={onShowArchived}

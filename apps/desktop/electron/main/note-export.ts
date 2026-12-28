@@ -11,6 +11,7 @@ import {
   session,
   type WebContents,
 } from "electron";
+import { assertUnlocked } from "../native/locks";
 
 export type NoteExportFormat = "pdf" | "html";
 
@@ -140,6 +141,7 @@ export async function exportNote(
 ): Promise<"saved" | "canceled"> {
   const target = await askForPlace(sender, payload.name, payload.format);
   if (!target) return "canceled";
+  assertUnlocked(target);
   await writeFile(
     target,
     payload.format === "pdf"
@@ -155,6 +157,7 @@ export async function exportFile(
 ): Promise<"saved" | "canceled"> {
   const target = await askForPlace(sender, payload.name, payload.format);
   if (!target) return "canceled";
+  assertUnlocked(target);
   await writeFile(target, Buffer.from(payload.data, "base64"));
   return "saved";
 }
@@ -174,6 +177,7 @@ export async function writeSite(
   let folder = path.join(parent, base);
   for (let count = 2; existsSync(folder); count += 1)
     folder = path.join(parent, `${base} ${count}`);
+  assertUnlocked(folder);
   for (const page of pages) {
     const file = path.resolve(folder, page.path);
     if (!file.startsWith(folder + path.sep) || !file.endsWith(".html"))

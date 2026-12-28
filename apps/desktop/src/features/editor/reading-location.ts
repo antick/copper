@@ -1,5 +1,6 @@
 import { EditorView } from "@codemirror/view";
 import { useLayoutEffect } from "react";
+import { followReading } from "../library/reading-place";
 import { matchPosition } from "../search/match-position";
 import { renderedHeading } from "./heading-resolver";
 import {
@@ -47,8 +48,10 @@ function trackPosition(vault: string, path: string, scroll: HTMLElement) {
     });
   }
   restore();
+  const stopFollowing = followReading(vault, path, scroll);
   window.addEventListener(NOTE_HEADING_EVENT, restore);
   return () => {
+    stopFollowing();
     window.removeEventListener(NOTE_HEADING_EVENT, restore);
     cancelAnimationFrame(frame);
     views.delete(id);
@@ -134,7 +137,18 @@ export function trackReader(
 ) {
   const stop = trackPosition(vault, path, scroll);
   let mounted = false;
+  let shown: ResizeObserver | undefined;
   function locate() {
+    shown?.disconnect();
+    shown = undefined;
+    // A page covers the tab, which can't scroll until it shows again.
+    if (scroll.closest("[hidden]")) {
+      shown = new ResizeObserver(() => {
+        if (!scroll.closest("[hidden]")) locate();
+      });
+      shown.observe(scroll);
+      return;
+    }
     const heading = takeNoteHeading(vault, path);
     const line = takeNoteLine(vault, path);
     const text = heading ?? line?.raw;
@@ -170,6 +184,7 @@ export function trackReader(
   window.addEventListener(NOTE_HEADING_EVENT, locate);
   return () => {
     stop();
+    shown?.disconnect();
     window.removeEventListener(NOTE_HEADING_EVENT, locate);
   };
 }

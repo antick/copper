@@ -9,12 +9,19 @@ import {
   PREVIEW_DATA_FILES,
   PREVIEW_SVG,
   previewTone,
+  previewToneBytes,
 } from "@/preview/preview-data-files";
+import { previewIssues } from "@/preview/preview-issues";
 import {
   dispatchPreviewJournal,
   PREVIEW_JOURNAL_UNHANDLED,
   seedPreviewJournal,
 } from "@/preview/preview-journal-service";
+import {
+  dispatchPreviewLock,
+  PREVIEW_LOCK_UNHANDLED,
+  previewLocks,
+} from "@/preview/preview-locks";
 import {
   parsePreviewFrontmatter,
   serializePreviewFrontmatter,
@@ -24,6 +31,11 @@ import {
   PREVIEW_TASK_UNHANDLED,
 } from "@/preview/preview-task-service";
 import {
+  dispatchPreviewVaultFile,
+  followPreviewMove,
+  PREVIEW_FILE_UNHANDLED,
+} from "@/preview/preview-vault-files";
+import {
   dispatchPreviewTool,
   PREVIEW_TOOL_UNHANDLED,
 } from "@/preview/preview-vault-tools";
@@ -31,11 +43,12 @@ import { PREVIEW_VAULT_TREE } from "@/preview/preview-vault-tree";
 import { mimeTypeOf } from "../../shared/file-kinds";
 import { parseFocus } from "../../shared/focus";
 import { localDay } from "../../shared/local-day";
+import { lockAround } from "../../shared/locks";
 import { readMentions, replaceMentions } from "../../shared/mentions";
 import { movedValue, type PropertyScalar } from "../../shared/moved-value";
 import { changeLinks, linkExcerpt } from "../../shared/note-links";
 import {
-  changeTodoLine,
+  changeTodoAt,
   findTodoLine,
   findTodos,
   parseTodo,
@@ -193,7 +206,7 @@ const previewFiles = new Map<string, string>([
   ["Boards/Idea.excalidraw", EMPTY_SKETCH],
   [
     "Library/Inbox/sample.md",
-    '---\ntype: library-item\nsource: "Library/Inbox/sample.pdf"\nadded: 2026-12-23\n---\n\n# sample\n\n[Open PDF](sample.pdf)\n',
+    '---\ntype: library-item\nsource: "Library/Inbox/sample.pdf"\nadded: 2026-12-23\nreading: reading\n---\n\n# sample\n\n[Open PDF](sample.pdf)\n',
   ],
   ...PREVIEW_DATA_FILES,
   ["Inbox/copper.md", COPPER_MD],
@@ -260,6 +273,7 @@ updated: 2026-08-29T00:00:00.000Z
 Scope issues by project.
 `,
   ],
+  ...previewIssues(),
 ]);
 
 window.copperMediaUrl = previewTone;
@@ -277,6 +291,7 @@ const previewBinaryFiles = new Map<string, Uint8Array>([
   ],
 ]);
 
+let previewSpeech = false;
 let previewSession = {
   tabs: [{ path: "Inbox/copper.md", preview: false }],
   activePath: "Inbox/copper.md" as string | null,
@@ -435,7 +450,17 @@ let previewOnTop = false;
 let previewShapes: unknown[] = [];
 
 function dispatch(cmd: string, args?: Record<string, unknown>): unknown {
+  const fileResult = dispatchPreviewVaultFile(cmd, args ?? {});
+  if (fileResult !== PREVIEW_FILE_UNHANDLED) return fileResult;
+  const result = dispatchCommand(cmd, args);
+  followPreviewMove(cmd, args ?? {}, result);
+  return result;
+}
+
+function dispatchCommand(cmd: string, args?: Record<string, unknown>): unknown {
   const payload = (args ?? {}) as Record<string, unknown>;
+  const lockResult = dispatchPreviewLock(cmd, payload);
+  if (lockResult !== PREVIEW_LOCK_UNHANDLED) return lockResult;
   const taskResult = dispatchPreviewTask(
     cmd,
     payload,
@@ -623,6 +648,7 @@ function dispatch(cmd: string, args?: Record<string, unknown>): unknown {
       const snapshot = JSON.stringify([...previewFiles]);
       const examples = [];
       const updated: string[] = [];
+      const locked: string[] = [];
       const next = new Map<string, string>();
       for (const [path, contents] of previewFiles) {
         const value = changeLinks(contents, {
@@ -640,6 +666,11 @@ function dispatch(cmd: string, args?: Record<string, unknown>): unknown {
               : null;
           },
         });
+        if (contents !== value && lockAround(path, previewLocks())) {
+          locked.push(path);
+          next.set(path, contents);
+          continue;
+        }
         if (contents !== value) {
           updated.push(path);
           examples.push(linkExcerpt(contents, value));
@@ -647,7 +678,7 @@ function dispatch(cmd: string, args?: Record<string, unknown>): unknown {
         next.set(moved(path), value);
       }
       if (cmd === "preview_rename")
-        return { review: snapshot, updated, examples, failed: 0 };
+        return { review: snapshot, updated, examples, failed: 0, locked };
       if (payload.review !== undefined && payload.review !== snapshot)
         throw new Error("The files changed.");
       let files = next;
@@ -676,7 +707,13 @@ function dispatch(cmd: string, args?: Record<string, unknown>): unknown {
       previewFiles.clear();
       for (const [path, contents] of files) previewFiles.set(path, contents);
       NOTES = NOTES.map((note) => ({ ...note, path: moved(note.path) }));
-      return { path: to, updated, failed: 0, undo: previewUndo?.token };
+      return {
+        path: to,
+        updated,
+        failed: 0,
+        locked,
+        undo: previewUndo?.token,
+      };
     }
     case "export_note":
       throw new Error("Open Copper on desktop to save an export.");
@@ -697,6 +734,9 @@ function dispatch(cmd: string, args?: Record<string, unknown>): unknown {
         )
         .map((note) => ({
           ...note,
+          ...(note.path.endsWith("/architecture.md")
+            ? { image: "Data/badge.svg" }
+            : {}),
           properties: frontmatterFor(note.path).values,
         }));
     }
@@ -750,6 +790,28 @@ function dispatch(cmd: string, args?: Record<string, unknown>): unknown {
     case "open_capture":
     case "cancel_web_clip":
       return null;
+    // The demo has no speech model, so it writes a sample.
+    case "speech_model":
+    case "remove_speech_model":
+      previewSpeech &&= cmd === "speech_model";
+      return { ready: previewSpeech };
+    case "download_speech_model":
+      previewSpeech = true;
+      return { ready: true };
+    case "cancel_speech_download":
+    case "stop_speech":
+      return null;
+    case "read_sound":
+      return previewToneBytes();
+    case "write_speech":
+      return {
+        language: "en",
+        next: 30,
+        parts: [
+          { from: 0, to: 9, text: "We start with the beds near the wall." },
+          { from: 9, to: 20, text: "The soil comes on Friday." },
+        ],
+      };
     case "clip_web_page":
       throw new Error("The demo can’t download pages");
     case "add_pdf_to_library":
@@ -841,7 +903,9 @@ function dispatch(cmd: string, args?: Record<string, unknown>): unknown {
     case "link_mentions": {
       const path = String(payload.path);
       const name = previewName(path);
-      const linked = payload.sources as string[];
+      const sources = payload.sources as string[];
+      const isOpen = (source: string) => !lockAround(source, previewLocks());
+      const linked = sources.filter(isOpen);
       for (const source of linked)
         previewFiles.set(
           source,
@@ -851,7 +915,11 @@ function dispatch(cmd: string, args?: Record<string, unknown>): unknown {
             (written) => `[[${name}|${written}]]`,
           ),
         );
-      return { linked, failed: 0 };
+      return {
+        linked,
+        failed: 0,
+        locked: sources.filter((source) => !isOpen(source)),
+      };
     }
     case "list_note_todos":
       return [...previewFiles].flatMap(([path, contents]) =>
@@ -878,9 +946,12 @@ function dispatch(cmd: string, args?: Record<string, unknown>): unknown {
               labels: todo.tags,
             }) as { id: string; path: string })
           : null;
-      lines[at] = issue
-        ? replaceTodo(todo.raw, `${todo.text} ([${issue.id}](${issue.path}))`)
-        : changeTodoLine(todo.raw, payload.change as TodoChange);
+      if (issue)
+        lines[at] = replaceTodo(
+          todo.raw,
+          `${todo.text} ([${issue.id}](${issue.path}))`,
+        );
+      else changeTodoAt(lines, at, payload.change as TodoChange);
       dispatch("save_file", { path, contents: lines.join("\n") });
       const note = dispatch("read_file", { path });
       return issue ? { issue, note } : note;

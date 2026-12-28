@@ -9,6 +9,7 @@ import {
   type TodoChange,
 } from "../../shared/note-todos";
 import { calendarFolderOf } from "../../shared/preferences";
+import { parseRepeat } from "../../shared/repeat";
 import { isTextEncoding } from "../../shared/text-encoding";
 import type { WebClip } from "../../shared/web-clip";
 import { followRecapFolders } from "../native/assistant/config";
@@ -68,6 +69,7 @@ import {
   rebuildIndex,
   removeIndexedPath,
 } from "../native/index/indexer";
+import { isPdfPath } from "../native/index/pdf-index";
 import {
   archiveJournalEntry,
   createJournalEntry,
@@ -82,9 +84,11 @@ import {
   importPdf,
   openLibraryNote,
 } from "../native/library/library";
+import { readingItems } from "../native/library/reading-list";
 import { saveWebClip } from "../native/library/web-clip";
 import { linkMap } from "../native/link-map";
 import { suggestLinks } from "../native/link-suggestions";
+import { assertUnlocked, readLocks, setLock } from "../native/locks";
 import { parseFrontmatter } from "../native/markdown/frontmatter";
 import { linkMentions, unlinkedMentions } from "../native/mentions";
 import { loadNoteMarks, saveNoteMarks } from "../native/note-marks";
@@ -102,10 +106,13 @@ import { resolveInVault } from "../native/path";
 import {
   appendRecording,
   endRecording,
+  isRecordingIn,
+  readSound,
   startRecording,
 } from "../native/recordings";
 import { previewRename, renameWithLinks, undoRename } from "../native/rename";
 import { renameProperty } from "../native/rename-property";
+import { followReview, habitsFile, reviewFile } from "../native/review";
 import { notePathByTitle, notesInFolder, searchNotes } from "../native/search";
 import {
   type CopperSettings,
@@ -118,6 +125,12 @@ import {
 import { readSettingsFile, settingsFile } from "../native/settings-transfer";
 import { loadSketchLibrary, saveSketchLibrary } from "../native/sketch-library";
 import { readSynonyms, writeSynonyms } from "../native/synonyms";
+import { readActivity } from "../native/tasks/activity";
+import {
+  answerIssue,
+  type IssueAnswer,
+  releaseIssue,
+} from "../native/tasks/issue-work";
 import {
   archiveProject,
   createProject,
@@ -153,6 +166,7 @@ import { checkVault, hasOtherSettings } from "../native/vault-check";
 import { listTags, renameTag } from "../native/vault-tags";
 import { downloadPage } from "../native/web-fetch";
 import { APP_IDENTITY } from "./identity";
+import { readPdfTexts, stopPdfTexts } from "./pdf-texts";
 import {
   moveRecentNotes,
   refreshRecentNotes,
@@ -236,6 +250,12 @@ function platformName(): string {
   return "linux";
 }
 
+/** The index knows which PDFs changed. Their text is read after this. */
+function thenReadPdfs<T>(vaultId: string, result: T): T {
+  readPdfTexts(dbPath(vaultId), vaultRoot(vaultId));
+  return result;
+}
+
 const clips = new Map<string, AbortController>();
 async function withClip<T>(
   requestId: string,
@@ -289,6 +309,7 @@ export async function handleCommand(
       return info;
     }
     case "close_vault":
+      stopPdfTexts();
       appState.gitTrust.revoke(vaultRoot(str("vaultId")));
       stopVaultWatcher();
       appState.vaults?.close(str("vaultId"));
@@ -390,6 +411,7 @@ export async function handleCommand(
       }
       followVersions(str("vaultId"), str("from"), renamed.path);
       followOpenNote(str("vaultId"), str("from"), renamed.path);
+      followReview(paths[0], str("from"), renamed.path);
       return renamed;
     }
     case "archive_file":
@@ -398,13 +420,23 @@ export async function handleCommand(
       const moved = move(vaultRoot(str("vaultId")), str("path"));
       followVersions(str("vaultId"), str("path"), moved);
       followOpenNote(str("vaultId"), str("path"), moved);
+      followReview(vaultRoot(str("vaultId")), str("path"), moved);
       return moved;
     }
     case "trash_path": {
       const root = vaultRoot(str("vaultId"));
       await trashPath(root, str("path"), moveToTrash(root));
       refreshRecentNotes();
+      followReview(root, str("path"));
       return null;
+    }
+    case "list_locks":
+      return readLocks(vaultRoot(str("vaultId")));
+    case "set_lock": {
+      const root = vaultRoot(str("vaultId"));
+      if (args.locked === true && isRecordingIn(root, str("path")))
+        throw CopperError.invalid("A recording still runs here. End it first.");
+      return setLock(root, str("path"), args.locked === true);
     }
     case "duplicate_file":
       return duplicateFile(vaultRoot(str("vaultId")), str("path"));
@@ -484,13 +516,18 @@ export async function handleCommand(
         dbPath(str("vaultId")),
         str("body"),
       );
-    case "create_library_note":
-      return ensureCompanionNote(
-        vaultRoot(str("vaultId")),
+    case "create_library_note": {
+      const root = vaultRoot(str("vaultId"));
+      const item = ensureCompanionNote(
+        root,
         dbPath(str("vaultId")),
         str("path"),
         localDay(),
       );
+      if (item.restoredFrom)
+        followReview(root, item.restoredFrom, item.notePath);
+      return item;
+    }
     case "open_pdf_externally": {
       const root = vaultRoot(str("vaultId"));
       const absolute = resolveInVault(root, str("path"));
@@ -509,16 +546,27 @@ export async function handleCommand(
         dbPath(str("vaultId")),
         str("path"),
       );
+    case "reading_list":
+      return readingItems(dbPath(str("vaultId")), hiddenFolders());
     case "rebuild_vault_index":
-      return rebuildIndex(dbPath(str("vaultId")), vaultRoot(str("vaultId")));
+      // The new index has none of the pages that were read so far.
+      stopPdfTexts();
+      return thenReadPdfs(
+        str("vaultId"),
+        rebuildIndex(dbPath(str("vaultId")), vaultRoot(str("vaultId"))),
+      );
     case "index_open_vault":
-      return indexVault(dbPath(str("vaultId")), vaultRoot(str("vaultId")));
+      return thenReadPdfs(
+        str("vaultId"),
+        indexVault(dbPath(str("vaultId")), vaultRoot(str("vaultId"))),
+      );
     case "index_file_path":
       indexFilePath(
         dbPath(str("vaultId")),
         vaultRoot(str("vaultId")),
         str("path"),
       );
+      if (isPdfPath(str("path"))) thenReadPdfs(str("vaultId"), null);
       return null;
     case "index_file_paths":
       indexSavedFiles(
@@ -526,6 +574,8 @@ export async function handleCommand(
         vaultRoot(str("vaultId")),
         args.paths as string[],
       );
+      if ((args.paths as string[]).some(isPdfPath))
+        thenReadPdfs(str("vaultId"), null);
       return null;
     case "remove_indexed_file":
       removeIndexedPath(dbPath(str("vaultId")), str("path"));
@@ -535,8 +585,9 @@ export async function handleCommand(
         ...searchOptions(args),
         archive: str("folder") === "Archive",
       });
-    case "search_passages":
-      return searchPassages(
+    case "search_passages": {
+      let leftOut = false;
+      const hits = await searchPassages(
         dbPath(str("vaultId")),
         str("query"),
         {
@@ -547,7 +598,12 @@ export async function handleCommand(
           any: args.any === true,
         },
         searchOptions(args),
+        () => {
+          leftOut = true;
+        },
       );
+      return { hits, leftOut };
+    }
     case "load_vault_assistant":
       return readVaultAssistant(vaultRoot(str("vaultId")));
     case "save_vault_assistant":
@@ -693,6 +749,8 @@ export async function handleCommand(
         throw CopperError.invalid("Invalid due date");
       if (change.priority && !TODO_PRIORITIES.includes(change.priority))
         throw CopperError.invalid("Invalid priority");
+      if (change.repeat && !parseRepeat(change.repeat))
+        throw CopperError.invalid("Invalid repeat");
       const saved = changeNoteTodo(root, todoPlace(args), change);
       indexSavedFile(dbPath(str("vaultId")), root, str("path"));
       return saved;
@@ -753,6 +811,7 @@ export async function handleCommand(
         filters: [{ name: "Calendar", extensions: ["ics"] }],
       });
       if (!filePath) return false;
+      assertUnlocked(filePath);
       fs.writeFileSync(filePath, text);
       return true;
     }
@@ -787,6 +846,8 @@ export async function handleCommand(
     case "end_recording":
       endRecording(str("vaultId"), str("path"), args.keep === true);
       return null;
+    case "read_sound":
+      return readSound(vaultRoot(str("vaultId")), str("path"));
     case "note_opened":
       vaultRoot(str("vaultId"));
       rememberNote(str("vaultId"), str("path"));
@@ -804,6 +865,7 @@ export async function handleCommand(
         filters: [{ name: "Copper settings", extensions: ["json"] }],
       });
       if (!filePath) return false;
+      assertUnlocked(filePath);
       fs.writeFileSync(
         filePath,
         settingsFile(loadSettings(appState.configDir)),
@@ -835,6 +897,22 @@ export async function handleCommand(
     case "save_sketch_library":
       saveSketchLibrary(appState.configDir, args.items as unknown[]);
       return null;
+    case "load_review":
+      return reviewFile.read(vaultRoot(str("vaultId")));
+    case "save_review":
+      return reviewFile.write(
+        vaultRoot(str("vaultId")),
+        str("raw"),
+        str("revision"),
+      );
+    case "load_habits":
+      return habitsFile.read(vaultRoot(str("vaultId")));
+    case "save_habits":
+      return habitsFile.write(
+        vaultRoot(str("vaultId")),
+        str("raw"),
+        str("revision"),
+      );
     case "load_focus":
       return readFocus(vaultRoot(str("vaultId")));
     case "save_focus":
@@ -897,6 +975,22 @@ export async function handleCommand(
         dbPath(str("vaultId")),
         str("id"),
         str("commentId"),
+      );
+    case "issue_activity":
+      return readActivity(vaultRoot(str("vaultId")), str("id"));
+    case "release_issue":
+      return releaseIssue(
+        vaultRoot(str("vaultId")),
+        dbPath(str("vaultId")),
+        str("id"),
+      );
+    case "answer_issue":
+      return answerIssue(
+        vaultRoot(str("vaultId")),
+        dbPath(str("vaultId")),
+        str("id"),
+        str("action") as IssueAnswer,
+        typeof args.text === "string" ? args.text : "",
       );
     case "list_projects":
       vaultRoot(str("vaultId"));

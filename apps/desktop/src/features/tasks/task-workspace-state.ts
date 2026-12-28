@@ -103,12 +103,14 @@ export function useTaskNavigation({
   destination,
   project,
   view,
+  savedView = null,
   onTabsAction,
   onNavigate,
 }: {
   destination: TasksDestination;
   project: string | null;
   view: TasksView;
+  savedView?: string | null;
   onTabsAction: Dispatch<TaskTabsAction>;
   onNavigate: () => void;
 }) {
@@ -154,11 +156,13 @@ export function useTaskNavigation({
                 project,
                 view: next === "board" ? "board" : "issues",
               }
-            : {
-                kind: "destination",
-                destination: destination === "project" ? "all" : destination,
-                view: next,
-              },
+            : savedView
+              ? { kind: "view", id: savedView, view: next }
+              : {
+                  kind: "destination",
+                  destination: destination === "project" ? "all" : destination,
+                  view: next,
+                },
       });
     },
   };

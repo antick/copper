@@ -8,6 +8,7 @@ import {
   minutesBetween,
   moveDay,
   moveTime,
+  startOfWeek,
 } from "../../../shared/calendar";
 import type { Entry } from "../../../shared/focus";
 import { journalEntryTitle } from "../../../shared/journal";
@@ -249,7 +250,7 @@ export const dateOfDay = (day: string) => {
   return new Date(year, month, date);
 };
 export const weekOf = (day: string) => {
-  const first = moveDay(day, -dateOfDay(day).getDay());
+  const first = startOfWeek(day);
   return Array.from({ length: 7 }, (_, at) => moveDay(first, at));
 };
 export function monthOf(day: string): string[] {

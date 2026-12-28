@@ -1,11 +1,13 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
+  BookMarked,
   FilePlus2,
   FolderPlus,
   Globe,
   ListTodo,
   NotepadText,
   Plus,
+  Repeat2,
   Star,
   StickyNote,
   Table2,
@@ -24,7 +26,9 @@ import {
 } from "@/features/file-tree/note-context-menu";
 import { useVaultTree } from "@/features/file-tree/queries";
 import type { FileTreeNode } from "@/features/file-tree/types";
+import { READING_NAV, useReadingItems } from "@/features/library/reading-list";
 import { TODOS_NAV, useNoteTodos } from "@/features/note-todos/queries";
+import { REVIEW_NAV, useDueCount } from "@/features/review/queries";
 import { useNoteList } from "@/features/search/queries";
 import { SavedSearchNavList } from "@/features/search/saved-search-nav-list";
 import type { SavedSearchesModel } from "@/features/search/use-saved-searches";
@@ -39,6 +43,8 @@ const NAV = [
   { id: "all", label: "All Notes", icon: StickyNote },
   { id: "favorites", label: "Favorites", icon: Star },
   { id: TODOS_NAV, label: "To-dos", icon: ListTodo },
+  { id: READING_NAV, label: "Reading list", icon: BookMarked },
+  { id: REVIEW_NAV, label: "To review", icon: Repeat2 },
   { id: MAP_NAV, label: "Map", icon: Waypoints },
 ] as const;
 
@@ -46,6 +52,7 @@ type FolderLookProps = Pick<
   ComponentProps<typeof FileTree>,
   | "folderStyles"
   | "onFolderStyle"
+  | "onShowCards"
   | "hiddenFolders"
   | "onHideFolder"
   | "onLinksUpdated"
@@ -112,11 +119,17 @@ export function LeftSidebar({
   const addButton = useRef<HTMLButtonElement>(null);
   const all = useNoteList(vaultId, "all", "");
   const todos = useNoteTodos(vaultId);
+  const reviewDue = useDueCount(vaultId);
+  const reading = (useReadingItems(vaultId).data ?? []).filter(
+    ({ state }) => state,
+  );
   const { templatesFolder } = useSettings();
   const counts: Partial<Record<string, number>> = {
     all: withoutTemplates(all.data ?? [], templatesFolder).length,
     favorites: favorites?.length ?? 0,
     [TODOS_NAV]: (todos.data ?? []).filter((todo) => !todo.done).length,
+    [REVIEW_NAV]: reviewDue,
+    [READING_NAV]: reading.filter(({ state }) => state !== "done").length,
   };
   const pinnedEmpty =
     !favorites?.length && !savedSearches?.pinnedSearches.length;
@@ -134,7 +147,12 @@ export function LeftSidebar({
       />
       <div className="copper-scroll copper-left-extras">
         <ul className="copper-nav-list">
-          {NAV.map((item) => {
+          {NAV.filter(({ id }) => {
+            // Only there while a note is in review.
+            if (id === REVIEW_NAV) return reviewDue !== undefined;
+            // It comes with the first item, and stays while it is open.
+            return id !== READING_NAV || reading.length || selectedNav === id;
+          }).map((item) => {
             const Icon = item.icon;
             const count = counts[item.id];
             return (

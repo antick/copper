@@ -7,6 +7,7 @@ import {
   refreshAfterRename,
   vaultKeys,
 } from "@/features/vault/queries";
+import { vaultFileKey } from "@/features/vault/vault-files";
 import { copper } from "@/lib/copper";
 import type { RenameResult } from "@/lib/copper/files";
 import {
@@ -44,11 +45,20 @@ export function useFileMutations(
       void queryClient.invalidateQueries({
         queryKey: ["vault", vaultId, "notes"],
       });
+      refreshReview(vaultId);
     }
+  }
+
+  /** Notes in review follow a move and go away with a deleted note. */
+  function refreshReview(id: string) {
+    void queryClient.invalidateQueries({
+      queryKey: vaultFileKey(id, "review"),
+    });
   }
 
   async function rescanFolderChanges(id: string) {
     const warning = await rescanAfterMove(id);
+    refreshReview(id);
     await Promise.all([
       invalidateIndexedViews(queryClient, id),
       queryClient.invalidateQueries({ queryKey: vaultKeys.tree(id) }),
@@ -66,9 +76,9 @@ export function useFileMutations(
   }
 
   const createFile = useMutation({
-    mutationFn: (path: string) =>
-      copper.files.createFile(vaultId ?? "", path, ""),
-    onSuccess: async (_result, path) => {
+    mutationFn: ({ path, contents }: { path: string; contents: string }) =>
+      copper.files.createFile(vaultId ?? "", path, contents),
+    onSuccess: async (_result, { path }) => {
       if (vaultId) await indexSavedFile(vaultId, path);
       invalidateTree();
     },

@@ -52,7 +52,8 @@ rely on Claude Code, use an Anthropic API key.
   text or the entries in view. Properties are left out. Suggestions also send your folder names
   and existing tags, but no names of hidden folders and none that you keep from AI. A question in a calculation sends only
   that question, the lines above it in its block and the values of the names in the note. A rewrite
-  sends only the selected text, the note's name and your instruction.
+  sends only the selected text, the note's name and your instruction. If you turn on questions in
+  **To review**, the text of each due note is sent when its card opens. This is off at first.
 - **Where it goes:** straight from your computer to the provider you chose. Copper has no server in
   between. The provider's own terms and retention apply.
 - **Keys and sign-ins** are encrypted with your system's secure storage, outside your Vaults, and
@@ -73,11 +74,12 @@ A **writing style note** says how you write. Rewrites and drafts follow it, so i
 
 Copper can let another AI app on your computer search and read your notes through the Model Context Protocol (MCP). It is off until you turn it on in **Settings → Assistant**.
 
-1. Choose **Read notes** or **Read and change notes**.
+1. Choose **Read** or **Read and change**.
 2. Copy the setup text into the MCP settings of the other app.
 
 - Notes that you keep from AI and hidden folders stay out of reach.
 - Folders under **Only for reading** can't be changed.
-- Before each change, Copper keeps the version from before in the history of the note. The other app can add and change text. It can't delete or move notes.
+- The app can also list and read issues. With **Read and change** it can add, change and claim them, ask you a question and hand over finished work. See [Tasks](tasks.md#ai-tools). Issues with a label that matches a tag you keep from AI stay out of reach.
+- Before each change, Copper keeps the version from before in the history of the note. The history of an issue names the app. The other app can add and change text. It can't delete or move notes.
 - What the other app sends to its model is up to that app.
 - Turning it off works at once.

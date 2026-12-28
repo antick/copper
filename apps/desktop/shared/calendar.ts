@@ -66,6 +66,12 @@ export const minutesBetween = (from: string, to: string) =>
 export const moveDay = (day: string, days: number) =>
   textOf(wallOf(dayOf(day)) + days * DAY_MS, true);
 
+/** 0 is Sunday. */
+export const weekdayOf = (day: string) =>
+  new Date(wallOf(dayOf(day))).getUTCDay();
+/** The first day of the week around a day. Weeks start on Sunday. */
+export const startOfWeek = (day: string) => moveDay(day, -weekdayOf(day));
+
 /** The instant of a local time, for reminders. */
 export const instantOfTime = (time: string) => localInstant(wallOf(time));
 

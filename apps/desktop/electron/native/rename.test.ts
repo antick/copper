@@ -26,6 +26,7 @@ const updated = {
   updated: ["a.md"],
   failed: 0,
   unchecked: false,
+  locked: [],
 };
 
 it("follows links with a healthy index", () => {

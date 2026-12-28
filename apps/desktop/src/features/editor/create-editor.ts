@@ -452,10 +452,32 @@ export function setCopperEditorReadOnly(view: EditorView, readOnly: boolean) {
     });
 }
 
+/** Only what differs, so the cursor and the place on screen stay. */
+function changedPart(before: string, after: string) {
+  // The editor has no Windows line endings to compare with.
+  if (after.includes("\r"))
+    return { from: 0, to: before.length, insert: after };
+  const least = Math.min(before.length, after.length);
+  let start = 0;
+  while (start < least && before[start] === after[start]) start++;
+  let end = 0;
+  while (
+    end < least - start &&
+    before[before.length - 1 - end] === after[after.length - 1 - end]
+  )
+    end++;
+  return {
+    from: start,
+    to: before.length - end,
+    insert: after.slice(start, after.length - end),
+  };
+}
+
 export function syncCopperEditorDocument(view: EditorView, contents: string) {
-  if (view.state.doc.toString() === contents) return;
+  const current = view.state.doc.toString();
+  if (current === contents) return;
   view.dispatch({
-    changes: { from: 0, to: view.state.doc.length, insert: contents },
+    changes: changedPart(current, contents),
     annotations: [
       Transaction.addToHistory.of(false),
       documentSync.of(true),

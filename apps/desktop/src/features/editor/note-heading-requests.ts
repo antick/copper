@@ -1,3 +1,5 @@
+import { stopWaitingForStart } from "@/features/library/reading-place";
+
 /**
  * Requests to show a heading from links such as `[[Note#Heading]]`. A request
  * waits here until the editor of that note takes it, so it also works when the
@@ -15,6 +17,7 @@ export function requestNoteHeading(
   heading: string,
 ) {
   pending.set(keyFor(vaultId, path), heading);
+  stopWaitingForStart(vaultId, path);
   window.dispatchEvent(new Event(NOTE_HEADING_EVENT));
 }
 
@@ -39,6 +42,7 @@ export function requestNoteLine(vaultId: string, path: string, line: NoteLine) {
   // The editor has no Windows line endings, but the file can.
   const raw = line.raw.replace(/\r$/, "");
   lines.set(keyFor(vaultId, path), { ...line, raw });
+  stopWaitingForStart(vaultId, path);
   window.dispatchEvent(new Event(NOTE_HEADING_EVENT));
 }
 

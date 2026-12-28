@@ -3,6 +3,10 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { ClipPageDialog } from "@/features/library/clip-page-dialog";
+import {
+  readingPlace,
+  saveReadingPlace,
+} from "@/features/library/reading-place";
 
 const mock = vi.hoisted(() => ({
   fetchPage: vi.fn(),
@@ -56,6 +60,17 @@ it("saves a page into the Library and shows the note", async () => {
     missed: 0,
   });
   expect(mock.cancelClip).not.toHaveBeenCalled();
+});
+
+it("opens a new page at its start, also with the name of an old one", async () => {
+  const path = "Library/Inbox/River.md";
+  saveReadingPlace("v", path, { part: 0.5, line: 40 });
+  localStorage.setItem(`read:v:${path}`, "400");
+  const user = open();
+  await user.type(screen.getByLabelText("Web address"), "example.com/a{Enter}");
+  await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  expect(readingPlace("v", path)).toBeNull();
+  expect(localStorage.getItem(`read:v:${path}`)).toBeNull();
 });
 
 it("leaves the pictures on their site when asked", async () => {

@@ -44,6 +44,20 @@ describe("git copy", () => {
     expect(gitIdleLabel(git({}))).toBe("Up to date");
   });
 
+  it("names the locked note that keeps an update out", () => {
+    expect(
+      gitSuccessLabel(
+        {
+          kind: "error",
+          reason: "locked",
+          changedPaths: ["Lease.md", "b.md"],
+          siblingPaths: [],
+        },
+        "github",
+      ),
+    ).toBe("The remote changed “Lease.md” and 1 more. Unlock to update");
+  });
+
   it("maps blocking reasons and keep-both success", () => {
     expect(gitReasonCopy("no_remote")).toBe(
       "This folder has Git, but no remote",

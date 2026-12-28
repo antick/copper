@@ -10,11 +10,13 @@ export interface NoteRecord {
   snippet: string;
   tags: string[];
   mtimeNs: number;
+  /** Vault path of the first image in the note. */
+  image?: string;
   properties: Record<string, PropertyValue>;
 }
 
 /** How a saved search shows its notes. */
-export type NoteViewMode = "list" | "table" | "board";
+export type NoteViewMode = "list" | "table" | "board" | "cards";
 
 /**
  * The note's title as a field. Records leave out a property of that name, so
@@ -85,7 +87,9 @@ export function normalizeNoteView(raw: Record<string, unknown>): NoteView {
     })
     .slice(0, MAX_FILTERS);
   return {
-    ...(raw.view === "table" || raw.view === "board" ? { view: raw.view } : {}),
+    ...(raw.view === "table" || raw.view === "board" || raw.view === "cards"
+      ? { view: raw.view }
+      : {}),
     ...(groupBy ? { groupBy } : {}),
     ...(sortBy ? { sortBy } : {}),
     ...(raw.descending === true ? { descending: true } : {}),

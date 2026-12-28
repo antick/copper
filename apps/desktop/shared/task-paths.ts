@@ -3,6 +3,8 @@ export const COPPER_DIR = ".copper";
 export const TASKS_DIR = `${COPPER_DIR}/tasks`;
 export const ISSUES_DIR = `${TASKS_DIR}/issues`;
 export const PROJECTS_DIR = `${TASKS_DIR}/projects`;
+/** The history of each issue. */
+export const ACTIVITY_DIR = `${TASKS_DIR}/activity`;
 export const TASK_ARCHIVE_DIR = `${TASKS_DIR}/archive`;
 export const ARCHIVED_ISSUES_DIR = `${TASK_ARCHIVE_DIR}/issues`;
 export const ARCHIVED_PROJECTS_DIR = `${TASK_ARCHIVE_DIR}/projects`;

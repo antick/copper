@@ -6,6 +6,7 @@ import { EXPORT_FLAG, type ExportJob } from "../../shared/export-job";
 import type { AppCommand } from "../native/command-line/app-commands";
 import { indexPathFor } from "../native/index/db";
 import { indexVault } from "../native/index/indexer";
+import { assertUnlocked } from "../native/locks";
 import { handleCommand } from "./handlers";
 import { type NoteExportFormat, renderPdf, writeSite } from "./note-export";
 import { resolvePreloadScript } from "./preload-path";
@@ -41,6 +42,7 @@ async function save(
       path.basename(output),
       args.pages as { path: string; html: string }[],
     );
+  assertUnlocked(output);
   const data =
     command === "export_file"
       ? Buffer.from(String(args.data), "base64")

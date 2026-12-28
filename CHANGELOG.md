@@ -4,6 +4,33 @@
 
 ### Added
 
+- **Repeat issues and to-dos.** Finish one and Copper adds the next, with new dates and an unticked checklist. In a note, write `[repeat:: every week]`. See [docs/tasks.md](docs/tasks.md).
+- Split an issue into sub-issues, and say which issues block it. The list folds sub-issues and marks blocked work.
+- **Ready now** shows only issues that you can start. Filter issues by priority, label, project, due date and plan, and keep the filters as a view in the sidebar.
+- Plan a day for an issue apart from its due date. A missed plan moves to today and does not look overdue.
+- **Project review** reminds you to look at each project as often as you choose, and tells you when it has no next step.
+- An issue shows who changed it and when.
+- Type a project, a planned day, an estimate and a repeat at the end of a new issue's title, such as `Order paper ::Garden plan ~45m every 2 weeks`. Quick capture reads them too.
+- **Review notes** so that you remember them. A note comes back after a longer time with each good answer. This works without AI, and AI can ask you a question about each note if you turn it on.
+- **Habits** on Today, with a streak and the last seven days. They can be for every day, some weekdays, a number of times in a week or every few days.
+- Read and write the daily notes of a week on one page.
+- Hide and reorder the sections of **Today**. It now also shows planned issues, notes and projects to review, and what waits on you.
+- Vault search finds **words inside PDFs**. A result names the page and opens it with the words marked.
+- A **reading list** shows your PDFs and clipped pages with how far you got, so that you can go on where you stopped.
+- Copper can **read notes aloud** with the voices on your computer, and marks each sentence.
+- Turn a **recording into text** below it in the note. It works on your computer after one 78 MB download, and a click on a time plays from there.
+- **Lock** a note, file or folder so that Copper, its command line and connected AI tools can't change, move or delete it until you unlock it. Other programs can still change the file. See [docs/files.md](docs/files.md).
+- Choose a **template for a folder**. New notes there and in the folders below start from it.
+- Show a folder or saved view as **cards** with the first picture, the start of the text and tags.
+- See what a CSV column holds: its kind, empty and different values, smallest, largest, average, total and spread.
+- **Clean up** a CSV file: remove repeated rows, trim spaces or split a column. You see the change first and can undo it in one step.
+- Read a PDF line by line with a **reading ruler**. It dims what comes next, follows columns and moves with the arrow keys.
+- Show PDF pages in **dark colors**. Photos keep their colors, and files, saved pictures and exports stay the same.
+- Keep two places of a PDF open beside each other, each with its own page, zoom and search.
+- Go back to where you were in a PDF after a link, a contents entry, a search or a highlight, with the buttons or `Alt+Left` and `Alt+Right`.
+- Rest on a link in a PDF to see where it goes, then go there or open it beside your page.
+- Highlight PDFs in yellow, green, blue or pink, and filter the list by color. Highlights you already have stay yellow.
+- Let AI tools work on issues with `copper issue` or MCP. A tool claims an issue, so that no other takes it. **Waiting on you** collects their questions and finished work.
 - **Search for all words.** A search lists notes that hold every word, best match first. When no note has them all, Copper offers notes with any of them. Search also finds other forms of a word, synonyms of your Vault, and words in Chinese, Japanese and other languages without spaces.
 - Narrow a search with filters such as `tag:work`, `folder:Projects`, `has:todo`, `changed:7d`, `-word` and `OR`. **Filters** builds them for you. Open all results on one page.
 - Put a live list of notes in a note with a `query` block. It follows your notes, and exports keep the results.
@@ -128,6 +155,7 @@
 
 ### Changed
 
+- The estimate of an issue is saved in its file when you change it. It was only in Focus before.
 - A search with several words shows only notes that hold all of them. Before, one word was enough.
 - An identical picture that you paste again uses the file that is already in the folder.
 - `⌘K` and `⌘P`, or `Ctrl+K` and `Ctrl+P`, open one list of commands and notes. It finds the text of notes, works with the arrow keys and can create a note.

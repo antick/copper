@@ -1,4 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  type Query,
+  type QueryClient,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { copper } from "@/lib/copper";
 import type {
   CreateIssueInput,
@@ -25,6 +31,66 @@ export const taskKeys = {
   project: (vaultId: string, id: string) =>
     ["vault", vaultId, "tasks", "project", id] as const,
 };
+
+const TEXT_EVENT = "copper:task-text";
+interface TaskText {
+  vaultId: string;
+  id: string;
+  body: string;
+}
+
+/** Hears when the file of an issue or a project got another text. */
+export function onTaskText(hear: (text: TaskText) => void) {
+  const listen = (event: Event) =>
+    hear((event as CustomEvent<TaskText>).detail);
+  window.addEventListener(TEXT_EVENT, listen);
+  return () => window.removeEventListener(TEXT_EVENT, listen);
+}
+
+/**
+ * Shows changed files in Tasks. The editor of an issue or a project keeps
+ * the text that it began with, so it hears of the new one.
+ */
+export async function refreshTaskFiles(
+  queryClient: QueryClient,
+  vaultId: string,
+  paths: readonly string[],
+) {
+  const isFile = ({ state }: Query) =>
+    paths.includes((state.data as TaskIssue | undefined)?.path ?? "");
+  const all = { queryKey: ["vault", vaultId, "tasks"], predicate: isFile };
+  queryClient.removeQueries({ ...all, type: "inactive" });
+  await queryClient.invalidateQueries({ queryKey: all.queryKey });
+  for (const { state } of queryClient.getQueryCache().findAll(all)) {
+    const { id, body = "" } = state.data as TaskIssue;
+    window.dispatchEvent(
+      new CustomEvent<TaskText>(TEXT_EVENT, { detail: { vaultId, id, body } }),
+    );
+  }
+}
+
+/** Shows a change before it is saved. Null takes a field out. */
+function withInput(issue: TaskIssue, input: UpdateIssueInput): TaskIssue {
+  const { parent, planned, repeat, estimate, ...rest } = input;
+  return {
+    ...issue,
+    ...rest,
+    ...(parent === undefined ? {} : { parent: parent ?? undefined }),
+    ...(planned === undefined ? {} : { planned: planned ?? undefined }),
+    ...(repeat === undefined ? {} : { repeat: repeat ?? undefined }),
+    ...(estimate === undefined ? {} : { estimate: estimate ?? undefined }),
+  };
+}
+
+const withProjectInput = (
+  project: TaskProject,
+  { review, reviewed, ...rest }: UpdateProjectInput,
+): TaskProject => ({
+  ...project,
+  ...rest,
+  ...(review === undefined ? {} : { review: review ?? undefined }),
+  ...(reviewed === undefined ? {} : { reviewed: reviewed ?? undefined }),
+});
 
 export function useTaskIssues(vaultId: string | undefined) {
   return useQuery({
@@ -93,12 +159,12 @@ export function useUpdateIssue(vaultId: string | undefined) {
       );
       queryClient.setQueryData<TaskIssue[]>(taskKeys.issues(vaultId), (rows) =>
         rows?.map((issue) =>
-          issue.id === id ? { ...issue, ...input } : issue,
+          issue.id === id ? withInput(issue, input) : issue,
         ),
       );
       queryClient.setQueryData<TaskIssue>(
         taskKeys.issue(vaultId, id),
-        (current) => (current ? { ...current, ...input } : current),
+        (current) => (current ? withInput(current, input) : current),
       );
       return { previous, previousIssue };
     },
@@ -251,12 +317,12 @@ export function useUpdateProject(vaultId: string | undefined) {
         taskKeys.projects(vaultId),
         (rows) =>
           rows?.map((project) =>
-            project.id === id ? { ...project, ...input } : project,
+            project.id === id ? withProjectInput(project, input) : project,
           ),
       );
       queryClient.setQueryData<TaskProject>(
         taskKeys.project(vaultId, id),
-        (project) => (project ? { ...project, ...input } : project),
+        (project) => (project ? withProjectInput(project, input) : project),
       );
       return { previous, previousProject };
     },

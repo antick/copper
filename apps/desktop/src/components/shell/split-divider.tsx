@@ -31,6 +31,7 @@ export function SplitDivider({
   sizes,
   containerRef,
   minPanePx,
+  label = `Resize editor panes ${index + 1} and ${index + 2}`,
   onResize,
 }: {
   /** The divider sits between pane `index` and pane `index + 1`. */
@@ -38,6 +39,7 @@ export function SplitDivider({
   sizes: readonly number[];
   containerRef: RefObject<HTMLElement | null>;
   minPanePx: number;
+  label?: string;
   onResize: (sizes: number[]) => void;
 }) {
   const width = () => containerRef.current?.getBoundingClientRect().width ?? 0;
@@ -56,7 +58,7 @@ export function SplitDivider({
     <div
       role="separator"
       aria-orientation="vertical"
-      aria-label={`Resize editor panes ${index + 1} and ${index + 2}`}
+      aria-label={label}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={percent}

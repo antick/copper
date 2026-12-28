@@ -1,4 +1,3 @@
-import { EditorView } from "@codemirror/view";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowDown,
@@ -20,7 +19,7 @@ import {
 import { showNotice } from "@/components/shell/notice";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
-import { CopperEditor } from "@/features/editor/copper-editor";
+import { crossSections, LazyEditor } from "@/features/combined/lazy-editor";
 import { fileKeys } from "@/features/editor/file-keys";
 import { noteFinder } from "@/features/editor/note-finder";
 import { loadNoteLinks, noteLinks } from "@/features/editor/note-links";
@@ -30,7 +29,11 @@ import {
   type FileTreeNode,
 } from "@/features/file-tree/types";
 import { changeNote } from "@/features/library/change-note";
+import { LockBar } from "@/features/locks/lock-bar";
+import { useLock } from "@/features/locks/locks";
 import { useNoteList } from "@/features/search/queries";
+import { newNoteText } from "@/features/templates/folder-template";
+import { TemplateCanceled } from "@/features/templates/template-questions";
 import { vaultKeys } from "@/features/vault/queries";
 import { requestApp } from "@/lib/app-requests";
 import { copper } from "@/lib/copper";
@@ -99,7 +102,10 @@ export function CombinedPane({
         </fieldset>
       ) : null}
       {combined && !list && data ? (
-        <CombinedPage {...props} contents={data[0]} />
+        <>
+          <LockBar vaultId={props.vaultId} path={props.path} what="note" />
+          <CombinedPage {...props} contents={data[0]} />
+        </>
       ) : (
         editor
       )}
@@ -129,6 +135,7 @@ function CombinedPage({
   onOpen,
 }: CombinedProps & { contents: string }) {
   const queryClient = useQueryClient();
+  const locked = useLock(vaultId, path) !== undefined;
   const tree = useVaultTree(vaultId);
   const notes = useNoteList(vaultId, "all", "");
   const page = useRef<HTMLDivElement>(null);
@@ -198,7 +205,7 @@ function CombinedPage({
     change: (contents: string) => string,
     follow?: Pick<NotePart, "label">,
   ) {
-    if (busy) return;
+    if (busy || locked) return;
     setBusy(true);
     try {
       moved.current = follow?.label;
@@ -245,10 +252,12 @@ function CombinedPage({
     const whole = names.length > 1 || !folder || part.relative;
     const created = `${whole ? "" : `${folder}/`}${place}.md`;
     try {
-      await copper.files.createFile(vaultId, created, "");
+      const text = await newNoteText(vaultId, created);
+      await copper.files.createFile(vaultId, created, text);
       await indexSavedFile(vaultId, created);
       await queryClient.invalidateQueries({ queryKey: ["vault", vaultId] });
     } catch (cause) {
+      if (cause instanceof TemplateCanceled) return;
       showNotice({ text: `Couldn’t create the note: ${messageOf(cause)}` });
       return;
     }
@@ -313,7 +322,7 @@ function CombinedPage({
                 type="button"
                 data-part={part.at}
                 data-plan={part.reason === "plan" || undefined}
-                draggable
+                draggable={!locked}
                 style={{ paddingLeft: 8 + part.depth * 14 }}
                 title="Drag it, or hold Alt and press an arrow key"
                 onDragStart={(event) => {
@@ -363,6 +372,7 @@ function CombinedPage({
           <input
             aria-label="Add a note or a plan"
             placeholder="Add a note or a plan"
+            disabled={locked}
             list="copper-combined-names"
             value={name}
             onChange={(event) => setName(event.target.value)}
@@ -416,7 +426,7 @@ function CombinedPage({
               <PartTools
                 part={part}
                 parts={parts}
-                busy={busy}
+                busy={busy || locked}
                 onMove={(by) => move(part, by)}
                 onIndent={(by) => indent(part, by)}
                 onOpen={() => part.path && onOpen(part.path)}
@@ -444,7 +454,7 @@ function CombinedPage({
                   <button
                     type="button"
                     className="copper-text-button"
-                    disabled={busy}
+                    disabled={busy || locked}
                     onClick={() => void create(part)}
                   >
                     Create the note
@@ -504,78 +514,5 @@ function PartTools({
         </Tooltip>
       ))}
     </div>
-  );
-}
-
-/** Up and down go on in the next note at the end of one. */
-function crossSections(event: KeyboardEvent, page: HTMLElement | null) {
-  if (
-    (event.key !== "ArrowDown" && event.key !== "ArrowUp") ||
-    event.altKey ||
-    event.shiftKey ||
-    event.ctrlKey ||
-    event.metaKey ||
-    !page
-  )
-    return;
-  const element = (event.target as HTMLElement).closest<HTMLElement>(
-    ".cm-editor",
-  );
-  const view = element && EditorView.findFromDOM(element);
-  if (!view?.hasFocus) return;
-  const { main } = view.state.selection;
-  const down = event.key === "ArrowDown";
-  if (main.head !== (down ? view.state.doc.length : 0)) return;
-  if (!element) return;
-  const editors = [...page.querySelectorAll<HTMLElement>(".cm-editor")];
-  const next = editors[editors.indexOf(element) + (down ? 1 : -1)];
-  const other = next && EditorView.findFromDOM(next);
-  if (!other) return;
-  event.preventDefault();
-  other.focus();
-  other.dispatch({
-    selection: { anchor: down ? 0 : other.state.doc.length },
-    scrollIntoView: true,
-  });
-}
-
-/** Many editors at once are slow, so each starts when it is almost visible. */
-function LazyEditor({
-  vaultId,
-  path,
-  livePreview,
-  focused,
-  onOpen,
-}: {
-  vaultId: string;
-  path: string;
-  livePreview: boolean;
-  focused: boolean;
-  onOpen: (path: string) => void;
-}) {
-  const place = useRef<HTMLDivElement>(null);
-  const [near, setNear] = useState(typeof IntersectionObserver === "undefined");
-  useEffect(() => {
-    if (near || !place.current) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some(({ isIntersecting }) => isIntersecting)) setNear(true);
-      },
-      { rootMargin: "900px" },
-    );
-    observer.observe(place.current);
-    return () => observer.disconnect();
-  }, [near]);
-  return near ? (
-    <CopperEditor
-      vaultId={vaultId}
-      path={path}
-      fileKind="markdown"
-      livePreviewEnabled={livePreview}
-      focused={focused}
-      onLink={onOpen}
-    />
-  ) : (
-    <div ref={place} className="copper-combined-waiting" />
   );
 }

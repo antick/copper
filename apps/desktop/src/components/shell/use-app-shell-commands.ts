@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { type Dispatch, type SetStateAction, useEffect } from "react";
 import {
   commandFromKeyboard,
@@ -15,14 +16,19 @@ import {
   openAssistant,
   selectedText,
 } from "@/features/assistant/assistant-store";
+import { WEEK_NAV } from "@/features/daily-week/week-nav";
 import { REWRITE_SELECTION_EVENT } from "@/features/editor/copper-editor";
 import { togglePrivateMode } from "@/features/editor/private-mode";
 import { toggleQuietMode } from "@/features/editor/quiet-mode";
 import { requestRecording } from "@/features/editor/recording";
 import { requestNoteExport } from "@/features/export/use-note-export";
 import { showNoteHistory } from "@/features/git/note-history-dialog";
+import { READING_NAV } from "@/features/library/reading-list";
 import { toggleNoteMap } from "@/features/link-map/note-map";
+import { removeSpeechModel } from "@/features/media/transcribe";
 import { TODOS_NAV } from "@/features/note-todos/queries";
+import { requestReadAloud } from "@/features/read-aloud/player";
+import { REVIEW_NAV, toggleReview } from "@/features/review/queries";
 import { switchToLastTab } from "@/features/tabs/recent-tabs";
 import {
   cycleTab,
@@ -73,7 +79,12 @@ export function useAppShellCommands({
   onOpenAssistantSettings,
   vaultId,
   onDailyNote,
+  lock,
+  lockable,
+  reviewPath,
 }: {
+  /** The note on screen, when it can be in review. */
+  reviewPath?: string;
   session: SessionState;
   taskTabs: TaskTabsState;
   workspaceMode: WorkspaceMode;
@@ -100,14 +111,29 @@ export function useAppShellCommands({
   onOpenVault: () => void;
   onOpenAssistantSettings: () => void;
   vaultId?: string;
+  /** The lock that keeps the open file as it is. */
+  lock?: string;
+  /** The open file, unless a page covers it. */
+  lockable?: string;
   /** Opens the note of today, or the one before or after the open one. */
   onDailyNote: (step: -1 | 0 | 1) => void;
 }) {
+  const queryClient = useQueryClient();
   useEffect(() => {
     const openTasks = (event: string) => {
       setSettingsOpen(false);
       setWorkspaceMode("tasks");
       dispatchTaskEvent(event);
+    };
+    const openTasksPage = (destination: "waiting" | "review") => {
+      setSettingsOpen(false);
+      setWorkspaceMode("tasks");
+      dispatchTaskTabs({
+        type: "navigate",
+        target: { kind: "destination", destination, view: "list" },
+      });
+      // An issue that is open over the board would cover the page.
+      dispatchTaskEvent("copper:close-issue");
     };
     const unsubscribers = [
       registerCommand("toggle-left-sidebar", () =>
@@ -180,6 +206,13 @@ export function useAppShellCommands({
         setLivePreviewEnabled((value) => !value),
       ),
       ...(onRenameFile ? [registerCommand("rename-file", onRenameFile)] : []),
+      registerCommand("lock-file", () => {
+        if (lockable) requestApp("set-lock", { path: lockable, locked: true });
+      }),
+      registerCommand("unlock-file", () => {
+        if (lock) requestApp("set-lock", { path: lock, locked: false });
+      }),
+      registerCommand("show-locks", () => requestApp("show-locks", {})),
       registerCommand("search-in-file", () =>
         dispatchTaskEvent("copper:search-document"),
       ),
@@ -225,6 +258,26 @@ export function useAppShellCommands({
         dispatchTaskEvent("copper:toggle-tasks-view"),
       ),
       registerCommand("open-todos", () => onOpenPage(TODOS_NAV)),
+      ...(
+        [
+          ["open-waiting", "waiting"],
+          ["review-projects", "review"],
+        ] as const
+      ).map(([id, destination]) =>
+        registerCommand(id, () => openTasksPage(destination)),
+      ),
+      registerCommand("open-review", () => onOpenPage(REVIEW_NAV)),
+      registerCommand("toggle-review", () => {
+        if (vaultId && reviewPath)
+          void toggleReview(queryClient, vaultId, reviewPath);
+      }),
+      registerCommand("daily-week", () => onOpenPage(WEEK_NAV)),
+      registerCommand("read-aloud", () => {
+        if (!requestReadAloud())
+          showNotice({ text: "Open a note first, to read it aloud." });
+      }),
+      registerCommand("remove-speech-model", () => void removeSpeechModel()),
+      registerCommand("open-reading-list", () => onOpenPage(READING_NAV)),
       registerCommand("open-link-map", () => onOpenPage(MAP_NAV)),
       registerCommand("open-properties", () => onOpenPage(PROPERTIES_NAV)),
       registerCommand("note-map", toggleNoteMap),

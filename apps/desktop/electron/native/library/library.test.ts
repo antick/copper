@@ -46,7 +46,7 @@ describe("library import", () => {
     expect(
       fs.readFileSync(path.join(root, "Library/Inbox/Deep Paper.md"), "utf8"),
     ).toBe(
-      '---\ntype: library-item\nsource: "Library/Inbox/Deep Paper.pdf"\nadded: 2026-12-23\n---\n\n# Deep Paper\n\n[Open PDF](Deep%20Paper.pdf)\n',
+      '---\ntype: library-item\nsource: "Library/Inbox/Deep Paper.pdf"\nadded: 2026-12-23\nreading: unread\n---\n\n# Deep Paper\n\n[Open PDF](Deep%20Paper.pdf)\n',
     );
   });
 
@@ -204,6 +204,28 @@ describe("followLibraryRename", () => {
       { quote: "quote", page: 2, occurrence: 2 },
     ]);
     expect(note).toContain("[other](more.pdf) [web](https://a.test/paper.pdf)");
+  });
+
+  it("keeps the color and the area of a highlight when the PDF moves", () => {
+    const { root, rename, read } = setup();
+    const note = path.join(root, "A/paper.md");
+    fs.appendFileSync(
+      note,
+      "\n> ![Page 3](a.png)\n> [p. 3](paper.pdf#page=3&area=1,2,3,4&color=green)\n",
+    );
+    rename("A/paper.pdf", "B/new.pdf");
+    expect(
+      parseHighlights(read("A/paper.md"), "A/paper.md", "B/new.pdf"),
+    ).toEqual([
+      { quote: "quote", page: 2, occurrence: 2 },
+      {
+        quote: "![Page 3](a.png)",
+        page: 3,
+        occurrence: 1,
+        area: { x: 1, y: 2, width: 3, height: 4 },
+        color: "green",
+      },
+    ]);
   });
 
   it("keeps them working when the note moves", () => {

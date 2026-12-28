@@ -234,6 +234,25 @@ it.each(["pdf", "html"] as const)(
 );
 
 it.each(["html", "pdf"] as const)(
+  "treats a highlight with a color like any other in %s",
+  async (format) => {
+    const quote = (color: string) =>
+      `> Quote\n> [p. 4](paper.pdf#page=4${color})\n`;
+    const exported = async (contents: string) => {
+      files.read.mockResolvedValue([contents]);
+      await exportNote(vaultId, "One.md", format);
+      return files.exportNote.mock.lastCall?.[2] as string;
+    };
+    const plain = await exported(quote(""));
+    const green = await exported(quote("&color=green"));
+    expect(green.replace("&amp;color=green", "")).toBe(plain);
+    expect(parse(green).querySelector("blockquote")?.textContent).toContain(
+      "p. 4",
+    );
+  },
+);
+
+it.each(["html", "pdf"] as const)(
   "resolves visible names and encoded spaces within each %s article",
   async (format) => {
     files.read.mockResolvedValue([

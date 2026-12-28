@@ -3,7 +3,7 @@ import {
   findTermLines,
   foldText,
   isExact,
-  lineExcerpt,
+  linePassage,
   searchExpression,
 } from "../../shared/find-lines";
 import type { NoteQuery } from "../../shared/note-query";
@@ -18,14 +18,15 @@ import { CopperError } from "./errors";
 import type { BoardText } from "./index/board-index";
 import { openIndex } from "./index/db";
 import { matchNotes, type NoteSearchOptions, textUnder } from "./note-search";
+import { exactPdfs, matchPdfs } from "./pdf-search";
 import { scanTexts } from "./scan-texts";
 import { type SearchHit, tagsOf } from "./search";
 import { visibleFolders, visibleNotes } from "./visible-notes";
 
 export interface PassageHit extends SearchHit {
-  kind: "note" | "board";
+  kind: "note" | "board" | "pdf";
   passages: Passage[];
-  /** Lines with a match, also those that are not in `passages`. */
+  /** Lines or pages with a match, also those that are not in `passages`. */
   total: number;
 }
 
@@ -46,14 +47,6 @@ type Db = ReturnType<typeof openIndex>;
 
 const archived = (on: boolean) => `path ${on ? "" : "NOT "}LIKE 'Archive/%'`;
 
-function passage(line: string, from: number, to: number) {
-  return {
-    ...lineExcerpt(line, from, to),
-    match: line.slice(from, to),
-    column: from,
-  };
-}
-
 function notePassages(db: Db, note: NoteRow, found: FoundLines): Passage[] {
   if (!found.matches.length) return [];
   const lines = note.body.split("\n");
@@ -68,7 +61,7 @@ function notePassages(db: Db, note: NoteRow, found: FoundLines): Passage[] {
     return {
       line,
       ...(heading && heading !== note.title ? { heading } : {}),
-      ...passage((lines[at] ?? "").replace(/\r$/, ""), from, to),
+      ...linePassage((lines[at] ?? "").replace(/\r$/, ""), from, to),
     };
   });
 }
@@ -196,7 +189,7 @@ function searchWords(
               {
                 item: item.id,
                 heading: item.kind,
-                ...passage(line, matches[0].from, matches[0].to),
+                ...linePassage(line, matches[0].from, matches[0].to),
               },
             ]
           : [];
@@ -205,7 +198,11 @@ function searchWords(
         ? [boardHit(board, cards, limit)]
         : [];
     });
-    return [...notes, ...boards.slice(0, SEARCH_LIMIT)];
+    return [
+      ...notes,
+      ...matchPdfs(db, query, { ...options, archive, any }, limit, path),
+      ...boards.slice(0, SEARCH_LIMIT),
+    ];
   } finally {
     db.close();
   }
@@ -217,6 +214,7 @@ async function searchExact(
   query: string,
   { archive = false, path = "", ...options }: PassageOptions,
   hidden: readonly string[],
+  onLeftOut?: () => void,
 ): Promise<PassageHit[]> {
   const limit = path ? ALL_PASSAGES : PASSAGES;
   let expression: RegExp;
@@ -280,7 +278,7 @@ async function searchExact(
           matches.map(({ line, from, to }) => ({
             item: board.texts[line].id,
             heading: board.texts[line].kind,
-            ...passage(cardLine(board.texts[line]), from, to),
+            ...linePassage(cardLine(board.texts[line]), from, to),
           })),
           limit,
           total,
@@ -289,6 +287,14 @@ async function searchExact(
     });
     return [
       ...noteHits.slice(0, SEARCH_LIMIT),
+      ...(await exactPdfs(
+        db,
+        query,
+        options,
+        { archive, hidden, path },
+        limit,
+        onLeftOut,
+      )),
       ...boardHits.slice(0, SEARCH_LIMIT),
     ];
   } finally {
@@ -301,9 +307,11 @@ export async function searchPassages(
   query: string,
   options: PassageOptions = {},
   search: NoteSearchOptions = {},
+  /** Called when there is too much text in PDFs to look at all of it. */
+  onLeftOut?: () => void,
 ): Promise<PassageHit[]> {
   if (!query.trim()) return [];
   return isExact(options)
-    ? searchExact(dbPath, query, options, search.hidden ?? [])
+    ? searchExact(dbPath, query, options, search.hidden ?? [], onLeftOut)
     : searchWords(dbPath, query, options, search);
 }

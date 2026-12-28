@@ -1,9 +1,14 @@
 import { useEffect, useMemo } from "react";
 import {
+  filterIssues,
+  groupIssues,
+  type IssueFilter,
+  type IssueGroupBy,
   type IssueSort,
-  matchesIssueSearch,
   sortIssues,
 } from "@/features/tasks/filter-issues";
+import { type IssueFactsMap, nestIssues } from "@/features/tasks/issue-facts";
+import { matchesRules } from "@/features/tasks/issue-rules";
 import {
   normalizeProjectNavigation,
   sameIds,
@@ -18,6 +23,7 @@ import type {
   TasksProjectView,
   TasksView,
 } from "@/lib/copper/settings";
+import type { IssueRules } from "@/lib/copper/task-settings";
 import type { TaskIssue, TaskProject } from "@/lib/copper/tasks";
 
 export function useTaskWorkspaceModel({
@@ -30,6 +36,12 @@ export function useTaskWorkspaceModel({
   view,
   query,
   sort,
+  filter,
+  groupBy,
+  folded,
+  rules,
+  facts,
+  today,
   projectOrder,
   pinnedProjects,
   projectsPending,
@@ -45,6 +57,12 @@ export function useTaskWorkspaceModel({
   view: TasksView;
   query: string;
   sort: IssueSort;
+  filter: IssueFilter;
+  groupBy: IssueGroupBy;
+  folded: ReadonlySet<string>;
+  rules: IssueRules;
+  facts: IssueFactsMap;
+  today: string;
   projectOrder: string[];
   pinnedProjects: string[];
   projectsPending: boolean;
@@ -83,24 +101,48 @@ export function useTaskWorkspaceModel({
   );
   const scopedIssues = useMemo(
     () =>
-      destination === "project" && project
-        ? destinationIssues.filter((issue) => issue.project === project)
-        : destinationIssues,
-    [destination, destinationIssues, project],
+      destinationIssues.filter(
+        (issue) =>
+          (destination !== "project" ||
+            !project ||
+            issue.project === project) &&
+          matchesRules(issue, rules, facts, today),
+      ),
+    [destination, destinationIssues, facts, project, rules, today],
   );
   const selectedProject =
     projectData && !projectData.archived
       ? projectData
       : visibleProjects.find((item) => item.id === project);
-  const navigableIssues = useMemo(
-    () =>
-      sortIssues(
-        scopedIssues.filter((issue) => matchesIssueSearch(issue, query)),
-        sort,
-      ),
-    [query, scopedIssues, sort],
-  );
   const effectiveView = effectiveTaskView(destination, projectView, view);
+  /** The order in which the keyboard goes through the issues. */
+  const navigableIssues = useMemo(() => {
+    // These pages show other things than the issues of the list.
+    if (destination === "waiting" || destination === "review") return [];
+    const found = sortIssues(
+      filterIssues(scopedIssues, filter, null, query, projects),
+      sort,
+    );
+    if (effectiveView !== "list") return found;
+    // As the list shows them. An issue with two labels is in it twice.
+    return [
+      ...new Set(
+        groupIssues(found, groupBy).flatMap((group) =>
+          nestIssues(group.issues, folded).map(({ issue }) => issue),
+        ),
+      ),
+    ];
+  }, [
+    destination,
+    effectiveView,
+    filter,
+    folded,
+    groupBy,
+    projects,
+    query,
+    scopedIssues,
+    sort,
+  ]);
 
   return {
     issues,

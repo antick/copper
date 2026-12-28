@@ -4,6 +4,7 @@ import path from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { indexPathFor } from "../index/db";
+import { setLock } from "../locks";
 import { listIssues } from "../tasks/service";
 import { vaultIdFor } from "../vaults";
 import { addLauncher, isLauncher, removeLauncher } from "./launcher";
@@ -257,4 +258,152 @@ it("adds and removes only its own command", () => {
   fs.rmSync(file);
   fs.symlinkSync("/usr/bin/true", file);
   expect(() => addLauncher(file, program)).toThrow("something else");
+});
+
+it("works on issues for the user", () => {
+  const first = json([
+    "issue",
+    "Water the plants",
+    "--plan=2026-12-29",
+    "--repeat=every 3 days",
+    "--estimate=20",
+  ]);
+  const second = json(["issue", "Buy pots", `--parent=${first.id}`]);
+  run(["issue", "update", first.id, `--blocked-by=${second.id}`]);
+  expect(json(["issues", "--ready"]).issues).toMatchObject([
+    { id: second.id, parent: first.id },
+  ]);
+  expect(run(["issues"]).out).toContain("Water the plants");
+  expect(run(["issue", "claim", second.id, "--as", "Helper"]).out).toBe(
+    `Claimed\t${second.id}\n`,
+  );
+  expect(json(["issue", "claim", second.id, "--as", "Other"])).toMatchObject({
+    code: 1,
+    error: { message: expect.stringContaining("claimed by Helper") },
+  });
+  run([
+    "issue",
+    "ask",
+    second.id,
+    "How many?",
+    "--option=Two",
+    "--option=Three",
+    "--as=Helper",
+  ]);
+  expect(run(["issue", "show", second.id]).out).toContain("# Buy pots");
+  expect(json(["issue", "show", second.id]).issue).toMatchObject({
+    waiting_on_user: "How many?",
+    claimed_by: "Helper",
+  });
+  run(["issue", "comment", first.id], "From a pipe");
+  expect(json(["issue", "show", first.id]).issue).toMatchObject({
+    planned: "2026-12-29",
+    repeat: "every 3 days",
+    estimate_minutes: 20,
+    comments: [{ by: "Command line", body: "From a pipe" }],
+  });
+  expect(
+    json(["issue", "update", first.id, "--plan=", "--status=flying"]).code,
+  ).toBe(1);
+  expect(json(["issue", "update", first.id, "--plan="]).issue.planned).toBe(
+    undefined,
+  );
+});
+
+it("changes an issue once for a key", () => {
+  const { id } = json(["issue", "Paint"]);
+  const say = (text: string) =>
+    json(["issue", "comment", id, text, "--key=one"]);
+  expect(say("Done")).toMatchObject({ repeated: false, issue: { id } });
+  expect(say("Done")).toMatchObject({ repeated: true, issue: { id } });
+  expect(say("Other").error.code).toBe("key_reused");
+  expect(json(["issue", "show", id]).issue.comments).toHaveLength(1);
+});
+
+it("refuses options that a use of issue does not have", () => {
+  const { id } = json(["issue", "Paint"]);
+  const before = files();
+  for (const [args, name] of [
+    [["Other", "--status=done"], "status"],
+    [["comment", id, "x", "--priority=low"], "priority"],
+    [["claim", id, "--option=x"], "option"],
+    [["show", id, "--key=x"], "key"],
+  ] as const)
+    expect(json(["issue", ...args])).toMatchObject({
+      code: 2,
+      error: { message: expect.stringContaining(`has no --${name}`) },
+    });
+  // These take one issue, so nothing after it gets lost.
+  for (const args of [
+    ["show", id, "ISSUE-2"],
+    ["claim", id, "ISSUE-2"],
+    ["release", id, "ISSUE-2"],
+    ["update", id, "Call the bank", "--priority=high"],
+  ])
+    expect(json(["issue", ...args])).toMatchObject({
+      code: 2,
+      error: { message: expect.stringContaining("takes one issue") },
+    });
+  expect(files()).toEqual(before);
+  expect(json(["issue", "show", id]).issue).not.toHaveProperty("claimed_by");
+});
+
+it("knows the ids of a parent and of blockers in lower case", () => {
+  const [one, two] = ["One", "Two"].map((title) => json(["issue", title]).id);
+  const { id } = json(["issue", "Three", `--parent=${one.toLowerCase()}`]);
+  run(["issue", "update", id, `--blocked-by=${two.toLowerCase()}`]);
+  expect(json(["issue", "show", id]).issue).toMatchObject({
+    parent: one,
+    blocked_by: [two],
+  });
+});
+
+it("keeps the text of an issue when there is no input for it", () => {
+  const { id, path: file } = json(["issue", "Paint", "--body=The door"]);
+  const change = (body: string, input?: string) =>
+    run(["issue", "update", id, `--body=${body}`], input).code;
+  const text = () => fs.readFileSync(path.join(root, file), "utf8");
+  expect(change("-")).toBe(2);
+  expect(text()).toContain("The door");
+  expect(change("-", "The wall")).toBe(0);
+  expect(text()).toContain("The wall");
+  expect(change("")).toBe(0);
+  expect(text()).not.toContain("The wall");
+});
+
+it("still adds an issue with a title that starts like a command", () => {
+  expect(json(["issue", "claim"]).title).toBe("claim");
+  expect(json(["issue", "update the site"]).title).toBe("update the site");
+});
+
+it("adds nothing to a locked folder and says why", () => {
+  fs.mkdirSync(path.join(root, "Taxes"));
+  setLock(root, "Taxes", true);
+  const before = files();
+  const boxes = '{"nodes":[{"id":"a","text":"A"}],"edges":[]}';
+  for (const command of ["note", "board"])
+    expect(
+      json([command, "--title", "New", "--folder", "taxes"], boxes),
+    ).toMatchObject({ code: 1, ok: false, error: { code: "locked" } });
+  expect(run(["note", "x", "--folder", "Taxes"]).error).toContain(
+    "is in the locked folder “Taxes”",
+  );
+  expect(files()).toEqual(before);
+});
+
+it("takes values out of an issue with empty text", () => {
+  const { id, path: file } = json([
+    "issue",
+    "Paint",
+    "--label=home",
+    "--estimate=30",
+    "--priority=high",
+  ]);
+  run(["issue", "update", id, "--label=", "--estimate=", "--priority="]);
+  const source = fs.readFileSync(path.join(root, file), "utf8");
+  expect(source).not.toMatch(/estimate|home/);
+  expect(json(["issue", "show", id]).issue).toMatchObject({
+    labels: [],
+    priority: "none",
+  });
 });

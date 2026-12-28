@@ -776,3 +776,103 @@ Before a page is clipped, Copper SHALL say when a note from the same address is 
 
 - **WHEN** the address differs only in words that count visits
 - **THEN** Copper knows the page again
+
+### Requirement: Week page
+
+Copper SHALL show the daily notes of a week on one page where each day can be edited. A day without a note SHALL get one only when the user writes.
+
+#### Scenario: Look at an empty week
+
+- **WHEN** the user opens next week and leaves
+- **THEN** no file is added
+
+#### Scenario: Write in an empty day
+
+- **WHEN** the user writes on Wednesday
+- **THEN** the note of that day is created from the daily template
+
+### Requirement: Unsaved text on the week page
+
+Text of a day that could not be saved SHALL stay on this computer until the user saves or clears it, and SHALL get into the note only once. The week page SHALL list such text above the days, also when its day is not on the page or its note can't be read. The user SHALL be able to edit, save and discard each text there.
+
+#### Scenario: Other names for daily notes
+
+- **WHEN** a day could not be saved and the user then changes the names of daily notes
+- **THEN** the week page shows the text with the path of its note, and the user can save or discard it
+
+#### Scenario: A save fails while the user types
+
+- **WHEN** the note of a day can't be made
+- **THEN** the text and the cursor move to the list, and typing goes on there
+
+#### Scenario: Undo after Discard
+
+- **WHEN** the user discards such text and takes that back
+- **THEN** the page shows the text again, also when its day is on the page by then
+
+#### Scenario: Part of the text is in the note
+
+- **WHEN** a note got the first words, a later save failed and the user saves the text from the list
+- **THEN** the text is in the note once and nothing is left to save
+
+### Requirement: Template for each folder
+
+The user SHALL be able to choose a template for a folder. New notes there and in folders below without their own template SHALL start from it.
+
+#### Scenario: New note in a folder
+
+- **WHEN** the user adds a note in Meetings, which uses the template Meeting
+- **THEN** the note starts with the filled template
+
+#### Scenario: New note in a view of a folder
+
+- **WHEN** the user adds a note in a view that filters on a folder with a template and on a property or tag
+- **THEN** the note starts with the filled template and has the property and the tag
+
+#### Scenario: Title that a file name can't have
+
+- **WHEN** the title of the new note has characters that its file name can't have
+- **THEN** the full title shows as a heading above the filled template, unless the template has it
+
+#### Scenario: Template is gone
+
+- **WHEN** the template was deleted
+- **THEN** an empty note is added and Copper says why
+
+### Requirement: Cards
+
+Folders and saved views SHALL offer cards beside list, table and board. A card SHALL show the first picture, title, start of the text and tags, and SHALL work with the keyboard.
+
+#### Scenario: Note without a picture
+
+- **WHEN** a note has no picture
+- **THEN** its card shows more text and no empty space
+
+### Requirement: Recordings as text
+
+Copper SHALL turn a recording in a note into text on this computer after a one-time download that the user agrees to. Each part SHALL carry its time, which plays the recording from there. Progress SHALL be shown and the work can be stopped.
+
+#### Scenario: Time in a note window
+
+- **WHEN** the user opens a time in a note window that does not show the player
+- **THEN** the recording opens in the main window and plays from there
+
+#### Scenario: Recording under another page
+
+- **WHEN** a time starts a recording in a tab that a page such as the week covers
+- **THEN** Copper leaves the page, so that the player shows
+
+#### Scenario: Recording in a closed part of the note
+
+- **WHEN** a time starts a recording in a closed callout or a folded section of the reading view
+- **THEN** Copper opens them, so that the player shows
+
+#### Scenario: Offline
+
+- **WHEN** the model is there and the computer has no network
+- **THEN** the text is still made
+
+#### Scenario: Stopped download
+
+- **WHEN** the user stops the download
+- **THEN** no part of it is used later

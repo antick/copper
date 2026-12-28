@@ -1,4 +1,5 @@
 import { defaultPreferences } from "../../../shared/preferences";
+import { OFFERED_LANGUAGES } from "../../../shared/speech";
 
 // The bridge accepts data, never executable callbacks or renderer trust flags.
 type Rule = (value: unknown) => boolean;
@@ -37,6 +38,8 @@ const workflow = list(
 );
 const sha256: Rule = (value) =>
   typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
+const spokenLanguage: Rule = (value) =>
+  typeof value === "string" && OFFERED_LANGUAGES.includes(value);
 const vault = { vaultId: sha256 };
 const file = { ...vault, path: text };
 const entity = { ...vault, id: text };
@@ -56,6 +59,11 @@ const issueFields = {
   project: optional(nullable(text)),
   labels: optional(strings),
   due: optional(nullable(text)),
+  parent: optional(nullable(text)),
+  blockedBy: optional(strings),
+  planned: optional(nullable(text)),
+  repeat: optional(nullable(text)),
+  estimate: optional(nullable(number)),
   rank: optional(text),
   body: optional(text),
 };
@@ -67,6 +75,8 @@ const projectFields = {
   target: optional(nullable(text)),
   icon: optional(text),
   workflow: optional(workflow),
+  review: optional(nullable(text)),
+  reviewed: optional(nullable(text)),
   body: optional(text),
 };
 const preferences = Object.fromEntries(
@@ -136,6 +146,7 @@ const session = object({
   activeTasksTabId: nullable(text),
   tasksProjectOrder: strings,
   tasksPinnedProjects: strings,
+  tasksViews: optional(list(record)),
   tasksListColumnWidths: record,
   journalView: optional(record),
   savedSearches: optional(
@@ -156,7 +167,9 @@ const session = object({
     ),
   ),
   folderStyles: optional(record),
+  folderTemplates: optional(record),
   journalCalendar: optional(boolean),
+  todaySections: optional(object({ order: strings, hidden: strings })),
   layouts: optional(
     list(
       object({
@@ -185,6 +198,7 @@ const assistantRequest: Record<string, Rule> = {
       "ask",
       "ideas",
       "draft",
+      "question",
     ].includes(value as string),
   template: optional(text),
   instruction: optional(text),
@@ -223,7 +237,12 @@ const commands: Record<string, Record<string, Rule>> = {
   },
   app_info: {},
   open_note_window: { ...file, float: boolean },
-  note_window: { action: text, path: optional(text), text: optional(text) },
+  note_window: {
+    action: text,
+    path: optional(text),
+    text: optional(text),
+    seconds: optional(number),
+  },
   floating_shortcut: {},
   stay_on_top: { on: optional(boolean) },
   edit_selection: {
@@ -260,6 +279,8 @@ const commands: Record<string, Record<string, Rule>> = {
   restore_file: file,
   trash_path: file,
   duplicate_file: file,
+  list_locks: vault,
+  set_lock: { ...file, locked: boolean },
   file_facts: file,
   show_in_folder: file,
   open_in_app: file,
@@ -296,6 +317,7 @@ const commands: Record<string, Record<string, Rule>> = {
   capture_open_main: {},
   create_library_note: file,
   find_library_note: file,
+  reading_list: vault,
   open_pdf_externally: file,
   rebuild_vault_index: vault,
   index_open_vault: vault,
@@ -349,6 +371,8 @@ const commands: Record<string, Record<string, Rule>> = {
       done: optional(boolean),
       due: optional(nullable(text)),
       priority: optional(nullable(text)),
+      repeat: optional(nullable(text)),
+      undo: optional(object({ raw: text, next: text })),
     }),
   },
   calendar_events: { ...vault, from: text, to: text },
@@ -383,6 +407,13 @@ const commands: Record<string, Record<string, Rule>> = {
   },
   append_recording: { ...file, data: text },
   end_recording: { ...file, keep: boolean },
+  read_sound: file,
+  speech_model: {},
+  download_speech_model: {},
+  cancel_speech_download: {},
+  remove_speech_model: {},
+  stop_speech: {},
+  write_speech: { sound: text, language: optional(spokenLanguage) },
   note_opened: file,
   load_settings: {},
   export_settings: {},
@@ -403,6 +434,10 @@ const commands: Record<string, Record<string, Rule>> = {
   },
   load_focus: vault,
   save_focus: { ...vault, raw: text, revision: sha256 },
+  load_review: vault,
+  save_review: { ...vault, raw: text, revision: sha256 },
+  load_habits: vault,
+  save_habits: { ...vault, raw: text, revision: sha256 },
   save_session: { ...vault, session },
   list_issues: { ...vault, includeArchived: optional(boolean) },
   get_issue: entity,
@@ -413,7 +448,7 @@ const commands: Record<string, Record<string, Rule>> = {
     title: text,
     afterId: optional(nullable(text)),
   },
-  update_issue: { ...entity, ...issueFields },
+  update_issue: { ...entity, ...issueFields, undo: optional(boolean) },
   move_issue: {
     ...entity,
     status: optional(text),
@@ -423,6 +458,14 @@ const commands: Record<string, Record<string, Rule>> = {
   add_issue_comment: { ...entity, body: text },
   update_issue_comment: { ...entity, commentId: text, body: text },
   delete_issue_comment: { ...entity, commentId: text },
+  issue_activity: entity,
+  release_issue: entity,
+  answer_issue: {
+    ...entity,
+    action: (value) =>
+      ["answer", "approve", "changes"].includes(value as string),
+    text: optional(text),
+  },
   list_projects: vault,
   get_project: entity,
   create_project: { ...vault, ...projectFields, name: text },

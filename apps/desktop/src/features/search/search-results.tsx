@@ -8,6 +8,8 @@ import {
   NoteContextMenu,
   type NoteFileActions,
 } from "@/features/file-tree/note-context-menu";
+import { LockMark } from "@/features/locks/lock-bar";
+import { useLock } from "@/features/locks/locks";
 import {
   type TodoProgress,
   useTodoProgress,
@@ -167,6 +169,7 @@ function NoteRow({
   progress?: TodoProgress;
 }) {
   const folder = note.path.split("/").slice(0, -1).join("/");
+  const locked = useLock(vaultId, note.path) !== undefined;
   return (
     <NoteContextMenu path={note.path} actions={fileActions} onPin={onPin}>
       <button
@@ -191,6 +194,12 @@ function NoteRow({
         <div className="copper-note-body">
           <div className="copper-note-title">
             <span>{note.title || note.path}</span>
+            {locked ? (
+              <>
+                <LockMark />
+                <span className="sr-only">Locked</span>
+              </>
+            ) : null}
             {progress ? <TodoRing {...progress} /> : null}
           </div>
           <div className="copper-note-snippet">

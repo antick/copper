@@ -23,20 +23,30 @@ const TASK_COMMANDS = [
   "copper:set-issue-status",
   "copper:set-issue-priority",
   "copper:set-issue-labels",
+  "copper:close-issue",
   "copper:next-issue",
   "copper:previous-issue",
 ] as const;
+
+/** Enter presses the control that has the focus. */
+const pressesControl = (target: EventTarget | null) =>
+  target instanceof Element &&
+  target.closest(
+    "button, a[href], summary, [role=button], [role=option], [role^=menuitem]",
+  ) !== null;
 
 export function useTaskTargetValidation({
   target,
   issues,
   projects,
+  views = [],
   pending,
   dispatch,
 }: {
   target: TasksTabTarget;
   issues: TaskIssue[];
   projects: TaskProject[];
+  views?: readonly { id: string }[];
   pending: boolean;
   dispatch: Dispatch<TaskTabsAction>;
 }) {
@@ -46,13 +56,14 @@ export function useTaskTargetValidation({
       (target.kind === "issue" &&
         !issues.some((item) => item.id === target.issue)) ||
       (target.kind === "project" &&
-        !projects.some((item) => item.id === target.project));
+        !projects.some((item) => item.id === target.project)) ||
+      (target.kind === "view" && !views.some(({ id }) => id === target.id));
     if (missing)
       dispatch({
         type: "replace",
         target: { kind: "destination", destination: "all", view: "board" },
       });
-  }, [dispatch, issues, pending, projects, target]);
+  }, [dispatch, issues, pending, projects, target, views]);
 }
 
 export function useTaskWorkspaceShortcuts({
@@ -95,6 +106,7 @@ export function useTaskWorkspaceShortcuts({
   useEffect(() => {
     const onCommand = (event: Event) => {
       if (event.type === "copper:new-issue") onOpenComposer("issue");
+      if (event.type === "copper:close-issue") onCloseIssue();
       if (event.type === "copper:new-project") onOpenComposer("project");
       if (event.type === "copper:toggle-tasks-view")
         onNavigateView(view === "board" ? "list" : "board");
@@ -136,6 +148,7 @@ export function useTaskWorkspaceShortcuts({
   }, [
     issues,
     navigableIssues,
+    onCloseIssue,
     onNavigateView,
     onOpenComposer,
     onOpenIssue,
@@ -177,6 +190,8 @@ export function useTaskWorkspaceShortcuts({
               ? -1
               : 0;
         if (delta) {
+          // A page without a list scrolls instead.
+          if (!navigableIssues.length) return;
           event.preventDefault();
           const index = navigableIssues.findIndex(
             (issue) => issue.id === selectedIssueId,
@@ -190,7 +205,11 @@ export function useTaskWorkspaceShortcuts({
           );
           const next = navigableIssues[bounded];
           if (next) onOpenIssue(next.id);
-        } else if (event.key === "Enter" && !selectedIssueId) {
+        } else if (
+          event.key === "Enter" &&
+          !selectedIssueId &&
+          !pressesControl(event.target)
+        ) {
           const first = navigableIssues[0];
           if (first) {
             event.preventDefault();

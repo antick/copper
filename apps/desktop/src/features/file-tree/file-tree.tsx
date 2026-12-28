@@ -20,13 +20,21 @@ import {
   useFileMutations,
 } from "@/features/file-tree/mutations";
 import {
+  collectSupportedFilePaths,
   type FileTreeNode,
   type VisibleTreeRow,
   withoutHiddenFolders,
 } from "@/features/file-tree/types";
+import { readingMenuItems } from "@/features/library/reading-list";
+import { useLocks } from "@/features/locks/locks";
 import { collectMarkdownNotes } from "@/features/search/notes-from-tree";
+import { useSettings } from "@/features/settings/settings-provider";
+import { newNoteText } from "@/features/templates/folder-template";
+import { FolderTemplateDialog } from "@/features/templates/folder-template-dialog";
+import { templatePaths } from "@/features/templates/template";
 import { requestApp } from "@/lib/app-requests";
 import type { FolderStyle, FolderStyles } from "@/lib/copper/folder-styles";
+import { lockAround } from "../../../shared/locks";
 
 const VIRTUALIZE_AFTER = 200;
 
@@ -45,6 +53,7 @@ export function FileTree({
   onBeforeFileOperation,
   folderStyles = {},
   onFolderStyle,
+  onShowCards,
   hiddenFolders,
   onHideFolder,
   onLinksUpdated,
@@ -61,6 +70,7 @@ export function FileTree({
   onBeforeFileOperation?: () => Promise<void>;
   folderStyles?: FolderStyles;
   onFolderStyle?: (path: string, style: FolderStyle) => void;
+  onShowCards?: (folder: string) => void;
   hiddenFolders?: readonly string[];
   onHideFolder?: (path: string) => void;
 } & FileChangeCallbacks) {
@@ -68,10 +78,16 @@ export function FileTree({
     () => withoutHiddenFolders(fullTree, hiddenFolders ?? []),
     [fullTree, hiddenFolders],
   );
+  const locks = useLocks(vaultId);
   const [styling, setStyling] = useState<{
     path: string;
     returnFocus: () => void;
   } | null>(null);
+  const [templating, setTemplating] = useState<{
+    path: string;
+    returnFocus: () => void;
+  } | null>(null);
+  const { templatesFolder } = useSettings();
   const mutations = useFileMutations(vaultId, {
     onPathRenamed,
     onPathRemoved,
@@ -168,7 +184,8 @@ export function FileTree({
           folder,
           /\.(md|markdown)$/i.test(name) ? name : `${name}.md`,
         );
-        await mutations.createFile.mutateAsync(path);
+        const contents = vaultId ? await newNoteText(vaultId, path) : "";
+        await mutations.createFile.mutateAsync({ path, contents });
         onFileCreated?.(path);
       },
     });
@@ -257,7 +274,17 @@ export function FileTree({
         archived={row.node.path.startsWith("Archive/")}
         places={
           vaultId
-            ? placeItems(vaultId, row.node.path, row.node.kind === "directory")
+            ? [
+                ...(row.node.kind === "directory"
+                  ? []
+                  : readingMenuItems(vaultId, row.node.path)),
+                ...placeItems(
+                  vaultId,
+                  row.node.path,
+                  row.node.kind === "directory",
+                  locks,
+                ),
+              ]
             : undefined
         }
         onNewNote={(returnFocus) => requestNewNote(row.node.path, returnFocus)}
@@ -304,6 +331,10 @@ export function FileTree({
             ? (returnFocus) => setStyling({ path: row.node.path, returnFocus })
             : undefined
         }
+        onTemplate={(returnFocus) =>
+          setTemplating({ path: row.node.path, returnFocus })
+        }
+        onCards={onShowCards ? () => onShowCards(row.node.path) : undefined}
         onHide={onHideFolder ? () => onHideFolder(row.node.path) : undefined}
         onNewDrawing={
           onNewDrawing && row.node.kind === "directory"
@@ -330,6 +361,7 @@ export function FileTree({
           onPinFile={() => onPinFile?.(row.node.path)}
           noteCount={noteCounts.get(row.node.path)}
           folderStyle={folderStyles[row.node.path]}
+          locked={lockAround(row.node.path, locks) !== undefined}
         />
       </FileTreeContextMenu>
     );
@@ -369,6 +401,18 @@ export function FileTree({
           onChange={(style) => onFolderStyle(styling.path, style)}
           onReturnFocus={styling.returnFocus}
           onClose={() => setStyling(null)}
+        />
+      ) : null}
+      {templating ? (
+        <FolderTemplateDialog
+          folder={templating.path}
+          templates={templatePaths(
+            collectSupportedFilePaths(fullTree),
+            templatesFolder,
+          )}
+          templatesFolder={templatesFolder}
+          onReturnFocus={templating.returnFocus}
+          onClose={() => setTemplating(null)}
         />
       ) : null}
       <div

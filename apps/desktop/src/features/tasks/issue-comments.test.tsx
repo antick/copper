@@ -18,7 +18,9 @@ describe("IssueComments", () => {
       update: vi.fn(async () => undefined),
       delete: vi.fn(async () => undefined),
     };
-    render(<IssueComments comments={[comment]} actions={actions} />);
+    render(
+      <IssueComments draftKey="1" comments={[comment]} actions={actions} />,
+    );
     expect(screen.getByText("Markdown", { selector: "strong" })).toBeVisible();
 
     const composer = screen.getByRole("textbox", { name: "New comment" });
@@ -47,6 +49,7 @@ describe("IssueComments", () => {
       .mockResolvedValue(undefined);
     render(
       <IssueComments
+        draftKey="2"
         comments={[]}
         actions={{ add, update: vi.fn(), delete: vi.fn() }}
       />,

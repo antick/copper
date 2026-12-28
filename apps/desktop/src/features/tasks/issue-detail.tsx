@@ -1,5 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import type { IssueCommentActions } from "@/features/tasks/issue-comments";
+import { hasOwnEscape } from "@/features/tasks/issue-relations";
 import { IssueView } from "@/features/tasks/issue-view";
 import type {
   TaskIssue,
@@ -37,9 +38,13 @@ export function TaskDetail({
           <Dialog.Content
             className="copper-task-detail"
             aria-describedby={undefined}
+            onEscapeKeyDown={(event) => {
+              if (hasOwnEscape(event.target)) event.preventDefault();
+            }}
           >
             <Dialog.Title className="sr-only">{issue.title}</Dialog.Title>
             <IssueView
+              key={issue.id}
               vaultId={vaultId}
               issue={issue}
               projects={projects}

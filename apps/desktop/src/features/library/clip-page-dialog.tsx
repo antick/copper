@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { attachmentPlace } from "@/features/editor/attachment-place";
+import { forgetReadingPlace } from "@/features/library/reading-place";
 import { SettingsButton } from "@/features/settings/settings-controls";
 import { SettingsDialog } from "@/features/settings/settings-dialog";
 import { useSettings } from "@/features/settings/settings-provider";
@@ -95,6 +96,8 @@ export function ClipPageDialog({
         folder: libraryFolder,
         attachmentFolder: attachmentPlace(attachmentFolder, "Web pages.md"),
       });
+      // The name can be of a page that is gone, with a place in it.
+      forgetReadingPlace(vaultId, saved.path);
       // It was too late to cancel, so show what was saved.
       request.current = null;
       await onSaved(saved);

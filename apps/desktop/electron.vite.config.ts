@@ -6,6 +6,7 @@ import react from "@vitejs/plugin-react";
 import { defineConfig, externalizeDepsPlugin } from "electron-vite";
 import { excalidrawAssets } from "./scripts/excalidraw-assets";
 import { rendererCsp } from "./scripts/renderer-csp";
+import { speechRuntime } from "./scripts/speech-runtime";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 // Only the signed release helper opts into updates. Ordinary builds stay local.
@@ -19,11 +20,21 @@ export default defineConfig({
   main: {
     define: releaseDefines,
     // rrule has no form that Node loads by name, so it is bundled.
-    plugins: [externalizeDepsPlugin({ exclude: ["rrule"] })],
+    plugins: [externalizeDepsPlugin({ exclude: ["rrule"] }), speechRuntime()],
     build: {
       rollupOptions: {
         input: {
           index: path.resolve(dirname, "electron/main/index.ts"),
+          // Runs in a process of its own.
+          "speech-worker": path.resolve(
+            dirname,
+            "electron/native/speech/speech-worker.ts",
+          ),
+          // Runs in a worker thread of its own.
+          "pdf-text-worker": path.resolve(
+            dirname,
+            "electron/native/index/pdf-text-worker.ts",
+          ),
         },
       },
     },

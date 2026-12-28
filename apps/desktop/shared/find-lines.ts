@@ -1,5 +1,5 @@
 /** Finds lines of text for Vault search. */
-import { startsUnspaced } from "./unspaced";
+import { startsUnspaced, UNSPACED } from "./unspaced";
 
 /** Lower case without accents. Every letter keeps its place. */
 export function foldText(text: string): string {
@@ -74,6 +74,10 @@ export function searchExpression(
   );
 }
 
+/** Beside a language without spaces, a word has no space of its own either. */
+const WORD_STARTS = `(?:(?<=[${UNSPACED}])|${NO_WORD_BEFORE})`;
+const WORD_ENDS = `(?:(?=[${UNSPACED}])|${NO_WORD_AFTER})`;
+
 /**
  * One word in any of its forms. Words of languages without spaces can start
  * anywhere, and the first form may still be the start of a longer word.
@@ -84,7 +88,7 @@ function wordExpression(forms: readonly string[]): RegExp {
       .map((form, at) => {
         const word = escaped(foldText(form).trim()).replace(/\s+/g, "\\s+");
         if (startsUnspaced(form)) return word;
-        return `${NO_WORD_BEFORE}${word}${at ? NO_WORD_AFTER : ""}`;
+        return `${WORD_STARTS}${word}${at ? WORD_ENDS : ""}`;
       })
       .join("|"),
     "u",
@@ -150,3 +154,10 @@ export function lineExcerpt(line: string, from: number, to: number) {
     to: Math.min(to - start, text.length) + cut.length,
   };
 }
+
+/** A match as Vault search shows it, with its place in the line. */
+export const linePassage = (line: string, from: number, to: number) => ({
+  ...lineExcerpt(line, from, to),
+  match: line.slice(from, to),
+  column: from,
+});

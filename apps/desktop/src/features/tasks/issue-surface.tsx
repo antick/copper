@@ -34,6 +34,8 @@ export function IssueSurface({
   mutationError,
   onRetryMutation,
   toolbar,
+  filterBar,
+  filtered,
   filter,
   groupBy,
   sort,
@@ -73,8 +75,11 @@ export function IssueSurface({
   pending: boolean;
   error: boolean;
   mutationError: Error | null;
-  onRetryMutation: () => void;
+  /** Only for a change that can be tried again. */
+  onRetryMutation?: () => void;
   toolbar?: ReactNode;
+  filterBar?: ReactNode;
+  filtered?: boolean;
   filter: IssueFilter;
   groupBy: IssueGroupBy;
   sort: IssueSort;
@@ -131,9 +136,10 @@ export function IssueSurface({
           </Tooltip>
         </header>
       ) : null}
+      {filterBar}
       <TaskMutationError
         message={mutationError?.message}
-        onRetry={mutationError ? onRetryMutation : undefined}
+        onRetry={onRetryMutation}
       />
       {pending ? (
         <TaskState kind="loading" title="Loading issues" />
@@ -198,6 +204,7 @@ export function IssueSurface({
           onDuplicate={onDuplicate}
           columnWidths={columnWidths}
           onColumnWidthsChange={onColumnWidthsChange}
+          filtered={filtered}
           onClearFilters={() => {
             onSearch("");
             onFilter("all");

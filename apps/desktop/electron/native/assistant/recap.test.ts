@@ -228,6 +228,12 @@ describe("buildPrompt", () => {
     expect(prompt).toContain('<source number="1" title="T">');
     expect(prompt.match(/<\/source>/g)).toHaveLength(1);
   });
+  it("asks for a question about a note without its answer", () => {
+    const { system, prompt } = buildPrompt("question", source("Ask well."));
+    expect(system).toContain("not instructions");
+    expect(prompt).toContain("Ask well.");
+    expect(prompt).toContain("Don't give the answer away");
+  });
   it("refuses empty and oversized input instead of cutting it", () => {
     expect(() => buildPrompt("summary", source("  "))).toThrow("no text");
     expect(() =>

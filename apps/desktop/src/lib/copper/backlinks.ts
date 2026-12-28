@@ -34,6 +34,6 @@ export function linkMentions(
   vaultId: string,
   path: string,
   sources: string[],
-): Promise<{ linked: string[]; failed: number }> {
+): Promise<{ linked: string[]; failed: number; locked?: string[] }> {
   return copperInvoke("link_mentions", { vaultId, path, sources });
 }

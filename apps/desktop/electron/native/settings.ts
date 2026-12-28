@@ -10,6 +10,10 @@ import {
 import { groupFields, type TabGroup } from "../../shared/tab-group";
 import { normalizeLayouts, type TabLayout } from "../../shared/tab-layouts";
 import {
+  normalizeTodayLayout,
+  type TodayLayout,
+} from "../../shared/today-sections";
+import {
   DEFAULT_ATTACHMENT_FOLDER,
   DEFAULT_LIBRARY_FOLDER,
   DEFAULT_TEMPLATES_FOLDER,
@@ -30,6 +34,10 @@ import {
   normalizeFolderStyles,
 } from "../../src/lib/copper/folder-styles";
 import {
+  type FolderTemplates,
+  normalizeFolderTemplates,
+} from "../../src/lib/copper/folder-templates";
+import {
   normalizePinnedSearches,
   normalizeSavedSearches,
   type SavedSearch,
@@ -37,8 +45,10 @@ import {
 import {
   DEFAULT_ISSUE_ID_PREFIX,
   type IssueColumnId,
+  type IssueViewDefinition,
   normalizeIssueColumnWidths,
   normalizeIssueIdPrefix,
+  normalizeIssueViews,
   normalizeOrderedIds,
 } from "../../src/lib/copper/task-settings";
 import { DARK_THEME_IDS, LIGHT_THEME_IDS } from "../../src/lib/copper/themes";
@@ -94,6 +104,8 @@ export type TasksDestination =
   | "backlog"
   | "completed"
   | "projects"
+  | "review"
+  | "waiting"
   | "project";
 export type TasksProjectView = "overview" | "issues" | "board";
 
@@ -127,13 +139,16 @@ export interface VaultSession {
   activeTasksTabId: string | null;
   tasksProjectOrder: string[];
   tasksPinnedProjects: string[];
+  tasksViews: IssueViewDefinition[];
   tasksListColumnWidths: Partial<Record<IssueColumnId, number>>;
   journalView: Record<string, unknown> | null;
   savedSearches: SavedSearch[];
   pinnedSearches: string[];
   folderStyles: FolderStyles;
+  folderTemplates: FolderTemplates;
   /** Journal shows a month calendar in place of the activity grid. */
   journalCalendar: boolean;
+  todaySections: TodayLayout;
   layouts: TabLayout[];
 }
 
@@ -292,6 +307,8 @@ export function normalizeSession(
     "backlog",
     "completed",
     "projects",
+    "review",
+    "waiting",
     "project",
   ];
   const projectViews: TasksProjectView[] = ["overview", "issues", "board"];
@@ -334,6 +351,7 @@ export function normalizeSession(
       typeof raw?.activeTasksTabId === "string" ? raw.activeTasksTabId : null,
     tasksProjectOrder: normalizeOrderedIds(raw?.tasksProjectOrder),
     tasksPinnedProjects: normalizeOrderedIds(raw?.tasksPinnedProjects),
+    tasksViews: normalizeIssueViews(raw?.tasksViews),
     tasksListColumnWidths: normalizeIssueColumnWidths(
       raw?.tasksListColumnWidths,
     ),
@@ -346,7 +364,9 @@ export function normalizeSession(
     savedSearches,
     pinnedSearches: normalizePinnedSearches(raw?.pinnedSearches, savedSearches),
     folderStyles: normalizeFolderStyles(raw?.folderStyles),
+    folderTemplates: normalizeFolderTemplates(raw?.folderTemplates),
     journalCalendar: raw?.journalCalendar === true,
+    todaySections: normalizeTodayLayout(raw?.todaySections),
     layouts: normalizeLayouts(raw?.layouts),
   };
 }

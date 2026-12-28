@@ -21,6 +21,7 @@ import {
   createCopperEditor,
   setCopperEditorCalculations,
   setCopperEditorSpellCheck,
+  syncCopperEditorDocument,
 } from "@/features/editor/create-editor";
 import {
   applyMarkdownFormat,
@@ -28,6 +29,8 @@ import {
 } from "@/features/editor/markdown-format";
 import { useDocumentSave } from "@/features/editor/use-document-save";
 import { useSettings } from "@/features/settings/settings-provider";
+import { onTaskText } from "@/features/tasks/queries";
+import { taskDescription } from "@/features/tasks/task-selectors";
 import type { FlushDocumentsDetail } from "@/lib/copper/events";
 
 const FORMAT_ACTIONS: Array<{
@@ -124,6 +127,23 @@ export const TaskDescriptionEditor = forwardRef<
     window.addEventListener("copper:flush-documents", flush);
     return () => window.removeEventListener("copper:flush-documents", flush);
   }, [persisted, scheduleSave, vaultId]);
+
+  useEffect(
+    () =>
+      onTaskText((text) => {
+        if (!persisted || text.vaultId !== vaultId || text.id !== documentId)
+          return;
+        const next = taskDescription(text.body).replace(/\r\n?/g, "\n");
+        const view = viewRef.current;
+        if (!view) return;
+        const now = view.state.doc.toString();
+        // Copper's own saves are heard too. Text of the user is never replaced.
+        if (next.trim() === now.trim() || scheduleSave.hasPending()) return;
+        initialBody.current = next;
+        syncCopperEditorDocument(view, next);
+      }),
+    [documentId, persisted, scheduleSave, vaultId],
+  );
 
   useEffect(() => {
     const host = hostRef.current;

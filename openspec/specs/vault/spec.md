@@ -196,3 +196,57 @@ Markdown, text, code, data and image files.
 
 - **WHEN** a folder contains a file that Copper cannot show, such as `archive.zip`
 - **THEN** the tree lists it, unless the user turned off Show every file
+
+### Requirement: Locks
+
+The user SHALL be able to lock a file or a folder. Copper SHALL refuse to change, move, rename or delete it, also from the command line and MCP, until the user unlocks it. The file SHALL stay readable and searchable, and Copper SHALL say that other programs can still change it.
+
+#### Scenario: Open a locked note
+
+- **WHEN** the user opens a locked note
+- **THEN** it shows as locked, cannot be typed in and offers to unlock
+
+#### Scenario: New file beside a locked one
+
+- **WHEN** a copy, a clipped page or the note of a PDF would get the name of a locked file
+- **THEN** it gets the next free name, and the locked file and its pictures stay
+
+#### Scenario: Folder with a locked note
+
+- **WHEN** the user moves a folder that holds a locked note
+- **THEN** Copper refuses and names the note
+
+#### Scenario: Folder that is a Vault itself
+
+- **WHEN** the user deletes a folder with its own list of locks that holds a locked note
+- **THEN** Copper refuses and names the note
+
+#### Scenario: Rename elsewhere
+
+- **WHEN** a note that a locked note links to is renamed
+- **THEN** the locked note stays as it is and the message names it
+
+#### Scenario: Two computers
+
+- **WHEN** two computers change the list of locks before they sync with Git
+- **THEN** both changes stay and no lock is lost
+
+#### Scenario: Renamed before the lock arrived
+
+- **WHEN** one computer locks a file or folder and syncs, and another one renamed it before it got the lock
+- **THEN** the lock is on the new name after the next sync
+
+#### Scenario: Renamed folder of a Vault inside
+
+- **WHEN** one computer renames the folder of a Vault inside this one and another one changes its locks or its review before they sync
+- **THEN** the changes of both are in the new folder, and the old one stays away
+
+#### Scenario: Renamed before the lock was synced
+
+- **WHEN** a rename from another computer arrives for a file that is locked here
+- **THEN** the sync stops and asks the user to unlock it
+
+#### Scenario: First lock comes from another computer
+
+- **WHEN** another computer changes a note, locks it and syncs with Git
+- **THEN** a Vault without locks takes the change and the lock

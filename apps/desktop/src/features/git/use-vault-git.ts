@@ -4,6 +4,7 @@ import { queryClient } from "@/app/query-client";
 import { fileKeys } from "@/features/editor/file-keys";
 import { GIT_STATUS_QUERY_KEY } from "@/features/git/constants";
 import { vaultKeys } from "@/features/vault/queries";
+import { vaultFileKey } from "@/features/vault/vault-files";
 import { copper } from "@/lib/copper";
 import {
   flushOpenDocuments,
@@ -72,6 +73,11 @@ export function useVaultGit(vaultId: string | undefined) {
       void queryClient.invalidateQueries({
         queryKey: ["file", vaultId],
       });
+      // Another computer can have changed them, and the window has the focus.
+      for (const name of ["habits", "review"] as const)
+        void queryClient.invalidateQueries({
+          queryKey: vaultFileKey(vaultId, name),
+        });
       await invalidateVaultNoteQueries(vaultId);
       await queryClient.invalidateQueries({ queryKey: gitStatusKey(vaultId) });
       void queryClient.invalidateQueries({ queryKey: vaultKeys.tree(vaultId) });

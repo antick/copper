@@ -61,6 +61,7 @@ export function taskTargetKey(target: TasksTabTarget) {
   if (target.kind === "issue") return `issue:${target.issue}`;
   if (target.kind === "project")
     return `project:${target.project}:${target.view}`;
+  if (target.kind === "view") return `view:${target.id}:${target.view}`;
   return `destination:${target.destination}:${target.view}`;
 }
 
@@ -77,12 +78,13 @@ export function resolveTaskTarget(target: TasksTabTarget) {
     project: target.kind === "project" ? target.project : null,
     projectView,
     view:
-      target.kind === "destination"
+      target.kind === "destination" || target.kind === "view"
         ? target.view
         : projectView === "board"
           ? ("board" as const)
           : ("list" as const),
     issue: target.kind === "issue" ? target.issue : null,
+    savedView: target.kind === "view" ? target.id : null,
   };
 }
 

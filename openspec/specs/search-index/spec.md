@@ -178,3 +178,32 @@ The system SHALL list the tags of the Vault as a tree with counts, SHALL open a 
 
 - **WHEN** a note changed after the rename and the user picks undo
 - **THEN** that note stays as it is and Copper names it
+
+### Requirement: Text of PDFs
+
+Vault search SHALL find words in PDFs and name the page of each match. Opening a match SHALL show that page with the words marked. Reading PDFs SHALL NOT delay the search of notes, and hidden folders SHALL stay out.
+
+#### Scenario: Text after an abbreviation
+
+- **WHEN** the user searches a PDF for the exact text "Fig. 3"
+- **THEN** the result names the page and shows the text
+
+#### Scenario: Word across two lines
+
+- **WHEN** a line of a PDF ends inside a Chinese or Japanese word
+- **THEN** a search for the word finds the page
+
+#### Scenario: Match on page 8
+
+- **WHEN** the user searches for words on page 8 of a PDF
+- **THEN** the result names page 8 and opens there
+
+#### Scenario: Changed PDF
+
+- **WHEN** another program replaces a PDF
+- **THEN** the results follow the new text
+
+#### Scenario: Damaged or protected PDF
+
+- **WHEN** a PDF cannot be read
+- **THEN** notes are still found and the PDF is still listed by name

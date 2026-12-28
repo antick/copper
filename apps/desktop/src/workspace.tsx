@@ -51,19 +51,22 @@ async function boot() {
 }
 
 export async function openDocument(payload: unknown) {
-  const { path, issue, note, today, heading, search, create } = payload as {
-    path: string;
-    issue?: string;
-    note?: string;
-    /** Goes to this heading of the note. */
-    heading?: string;
-    /** Opens the search with these words. */
-    search?: string;
-    /** Makes a note with this name. */
-    create?: string;
-    /** Shows the Today page. */
-    today?: boolean;
-  };
+  const { path, issue, note, today, heading, search, create, seconds } =
+    payload as {
+      path: string;
+      issue?: string;
+      note?: string;
+      /** Goes to this heading of the note. */
+      heading?: string;
+      /** Opens the search with these words. */
+      search?: string;
+      /** Makes a note with this name. */
+      create?: string;
+      /** Plays the recording from here. */
+      seconds?: number;
+      /** Shows the Today page. */
+      today?: boolean;
+    };
   try {
     const { copper } = await import("@/lib/copper");
     const vault = await copper.vaults.openVault(path);
@@ -94,6 +97,11 @@ export async function openDocument(payload: unknown) {
         "@/features/editor/note-heading-requests"
       );
       requestNoteHeading(vault.id, note, heading);
+    }
+    if (note && seconds !== undefined) {
+      const { playFrom } = await import("@/features/media/media-time");
+      // A note that is open can have the player already.
+      if (playFrom(vault.id, note, seconds)) return;
     }
     if (note) {
       sessionStorage.setItem(`viewer-note:${vault.id}`, note);

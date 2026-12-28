@@ -103,7 +103,11 @@ import {
   requestPdfPage,
 } from "@/features/library/pdf-page-requests";
 import { LiveListView } from "@/features/live-lists/live-list";
+import { LockBar } from "@/features/locks/lock-bar";
+import { useLock } from "@/features/locks/locks";
+import { mediaTime, playFrom } from "@/features/media/media-time";
 import { PictureStage } from "@/features/media/picture-stage";
+import { ReadAloudTarget } from "@/features/read-aloud/read-aloud-target";
 import { openVaultSearch, tagQuery } from "@/features/search/open-search";
 import { useSettings } from "@/features/settings/settings-provider";
 import { templateName, templatePaths } from "@/features/templates/template";
@@ -161,6 +165,7 @@ export function CopperEditor({
   onLink,
   onSaveStatus,
   onInteraction,
+  onReady,
   focused = true,
 }: {
   vaultId: string;
@@ -172,6 +177,8 @@ export function CopperEditor({
   onLink?: (path: string) => void;
   onSaveStatus?: (status: DocumentSaveStatus) => void;
   onInteraction?: () => void;
+  /** Called once the text can be changed. */
+  onReady?: (view: EditorView) => void;
   /** Only the focused editor of a split answers in-file search. */
   focused?: boolean;
 }) {
@@ -192,8 +199,19 @@ export function CopperEditor({
     onInteraction,
     focused,
     onLink,
+    onReady,
+    locked: false,
   });
-  current.current = { document, settings, onInteraction, focused, onLink };
+  const locked = useLock(vaultId, path) !== undefined;
+  current.current = {
+    document,
+    settings,
+    onInteraction,
+    focused,
+    onLink,
+    onReady,
+    locked,
+  };
   const { scheduleSave } = document;
 
   useEffect(() => {
@@ -229,7 +247,9 @@ export function CopperEditor({
       }
       setCopperEditorReadOnly(
         view,
-        detail.locked || Boolean(current.current.document.encoding),
+        detail.locked ||
+          current.current.locked ||
+          Boolean(current.current.document.encoding),
       );
     };
     window.addEventListener(DOCUMENT_WRITE_EVENT, write);
@@ -324,8 +344,10 @@ export function CopperEditor({
   }
 
   function openAt(target: string, part: string) {
-    const page = /^page=(\d+)$/.exec(part)?.[1];
-    if (page) requestPdfPage({ vaultId, path: target, page: Number(page) });
+    const seconds = mediaTime(`${target}#${part}`);
+    if (seconds !== null && playFrom(vaultId, target, seconds)) return;
+    const page = pdfPageLink(`${target}#${part}`)?.page;
+    if (page) requestPdfPage({ vaultId, path: target, page });
     else if (part) requestNoteHeading(vaultId, target, part);
     if (target !== path) current.current.onLink?.(target);
   }
@@ -410,6 +432,8 @@ export function CopperEditor({
       return;
     }
     const target = relativePath(path, link.target);
+    const seconds = mediaTime(link.target);
+    if (seconds !== null && playFrom(vaultId, target, seconds)) return;
     const page = pdfPageLink(link.target);
     if (page) requestPdfPage({ vaultId, path: target, page: page.page });
     const fragment = link.target.split("#")[1];
@@ -494,6 +518,10 @@ export function CopperEditor({
       return false;
     }
   }
+
+  useEffect(() => {
+    if (view) current.current.onReady?.(view);
+  }, [view]);
 
   useReadingLocation(view, vaultId, path, !!reading);
   usePublishNoteCount(
@@ -593,6 +621,14 @@ export function CopperEditor({
   const previewLinkRef = useRef(previewEditorLink);
   previewLinkRef.current = previewEditorLink;
 
+  // The editor stays under the reading view, where nobody can stop a sound.
+  useEffect(() => {
+    if (!reading) return;
+    for (const player of hostRef.current?.querySelectorAll<HTMLMediaElement>(
+      "audio, video",
+    ) ?? [])
+      player.pause();
+  }, [reading]);
   useLayoutEffect(() => {
     const host = hostRef.current;
     const payload = document.query.data;
@@ -754,7 +790,9 @@ export function CopperEditor({
     setBoards(boardsOf(view.state));
     setCopperEditorReadOnly(
       view,
-      Boolean(payload[1].encoding) || isDocumentWriteLocked(vaultId, path),
+      Boolean(payload[1].encoding) ||
+        current.current.locked ||
+        isDocumentWriteLocked(vaultId, path),
     );
   }, [
     document.query.data,
@@ -775,9 +813,11 @@ export function CopperEditor({
     if (view)
       setCopperEditorReadOnly(
         view,
-        Boolean(document.encoding) || isDocumentWriteLocked(vaultId, path),
+        Boolean(document.encoding) ||
+          locked ||
+          isDocumentWriteLocked(vaultId, path),
       );
-  }, [view, document.encoding, vaultId, path]);
+  }, [view, document.encoding, locked, vaultId, path]);
 
   useLayoutEffect(() => {
     if (!document.missing) return;
@@ -859,6 +899,11 @@ export function CopperEditor({
       className="copper-editor-document"
       data-side-preview={sideBySide || undefined}
     >
+      <LockBar
+        vaultId={vaultId}
+        path={path}
+        what={fileKind === "markdown" ? "note" : "file"}
+      />
       <ExternalChangeBanner
         visible={document.conflict}
         onReload={document.reload}
@@ -923,6 +968,9 @@ export function CopperEditor({
             link={(ref) => {
               try {
                 const target = relativePath(path, ref);
+                const seconds = mediaTime(ref);
+                if (seconds !== null && playFrom(vaultId, target, seconds))
+                  return;
                 // `paper.pdf#page=3` opens the reader at that page.
                 const page = pdfPageLink(ref);
                 if (page)
@@ -963,6 +1011,15 @@ export function CopperEditor({
         host
       )}
       {sectionDialog}
+      {view && fileKind === "markdown" ? (
+        <ReadAloudTarget
+          vaultId={vaultId}
+          path={path}
+          view={view}
+          reading={Boolean(reading)}
+          focused={focused}
+        />
+      ) : null}
       {view && sideBySide ? (
         <SidePreview
           view={view}
@@ -1009,6 +1066,7 @@ export function CopperEditor({
       focused &&
       !reading &&
       !quietHere &&
+      !locked &&
       fileKind === "markdown" ? (
         <FormatBar view={view} />
       ) : null}
@@ -1016,6 +1074,7 @@ export function CopperEditor({
       settings.selectionBar &&
       focused &&
       !reading &&
+      !locked &&
       fileKind === "markdown" ? (
         <SelectionBar view={view} />
       ) : null}

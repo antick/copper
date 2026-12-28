@@ -107,6 +107,30 @@ The outline beside the page is the list. Drag an entry, or press `Alt` with an a
 
 **List** shows the Markdown. **Export…** makes one document of the page.
 
+## Review notes
+
+Copper can bring a note back after some time, so that you remember it. Run **Add this note to review or take it out** from the command palette. **To review** then shows up in the sidebar with the number of notes that are due.
+
+You see the title first. Try to remember the note, show its text, and choose **Forgot**, **Hard**, **Good** or **Easy**. After **Forgot** the note comes back tomorrow. After the other answers it comes back later each time, at the latest after a year. You can undo an answer.
+
+Copper saves the days in `.copper/review.json` in your Vault, not in your notes. A schedule follows its note when you rename or move it in Copper. An archived note does not come back.
+
+If you use the assistant, you can turn on **Ask a question about each note** in **Settings → Assistant**. This sends the note to your AI. Notes that you keep from AI show their title only.
+
+## Daily notes of a week
+
+Run **Open week of daily notes** from the command palette to read and write seven days on one page. A day without a note has an empty field. Copper makes the note from your template when you write the first letter.
+
+If Copper can't save a day, the text stays on this computer. It moves to a list above the days, where you can go on writing, save it or discard it. The list stays when you changed the folder or the names of your daily notes.
+
+## Turn a recording into text
+
+Choose **Write as text** on a recording in a note. The first time, Copper asks to download an open speech model of 78 MB from huggingface.co. After that it works without the internet, and your recordings stay on your computer.
+
+The text goes below the recording. Each part has its time, and a click on it plays from there. You can stop at any time, and then nothing is written. Read the text through, because the model gets some words wrong.
+
+Files over 150 MB are too large. **Remove the downloaded speech model** in the command palette frees the space.
+
 ## Fact cards
 
 A `card` block shows the properties of the note, with the picture from `picture`, `image`, `cover` or `photo`:

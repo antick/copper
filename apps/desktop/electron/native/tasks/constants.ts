@@ -60,6 +60,16 @@ export const FRONTMATTER_KEYS = {
   target: "target",
   icon: "icon",
   workflow: "workflow",
+  parent: "parent",
+  blockedBy: "blocked_by",
+  planned: "planned",
+  repeat: "repeat",
+  estimate: "estimate",
+  claimedBy: "claimed_by",
+  claimedAt: "claimed_at",
+  waiting: "waiting",
+  review: "review",
+  reviewed: "reviewed",
 } as const;
 
 export const SLUG_MAX_LENGTH = 60;

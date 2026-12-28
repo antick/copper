@@ -89,3 +89,43 @@
 .copper-media[data-embedded] figcaption strong {
   display: none;
 }
+.copper-transcribe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.copper-transcribe .copper-text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 0;
+  font-size: 12px;
+}
+.copper-transcribe select {
+  max-width: 150px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.copper-transcribe progress {
+  width: 130px;
+  height: 6px;
+  accent-color: var(--accent);
+}
+.copper-transcribe-ask {
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--elevated-bg);
+  padding: 10px 12px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.copper-transcribe-ask p {
+  margin: 0 0 6px;
+}
+.copper-transcribe-ask button + button {
+  margin-inline-start: 14px;
+}

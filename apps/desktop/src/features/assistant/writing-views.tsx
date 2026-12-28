@@ -2,6 +2,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
+  isPdf,
   noteFor,
   type PanelProps,
   RunError,
@@ -109,11 +110,17 @@ export function AskView({
         if (notes.size >= MOST_NOTES) break;
         if (!notes.has(hit.path)) notes.set(hit.path, hit.title);
       }
+      // A PDF can be too long to send, or a scan without text.
+      const chosen = new Set(
+        [...notes.keys()]
+          .filter((note) => note === path || !isPdf(note))
+          .slice(0, 6),
+      );
       setFound(
-        [...notes].map(([note, title], index) => ({
+        [...notes].map(([note, title]) => ({
           path: note,
           title: title || fileStem(note),
-          chosen: index < 6,
+          chosen: chosen.has(note),
         })),
       );
       if (!notes.size)
@@ -127,7 +134,13 @@ export function AskView({
     const chosen = (found ?? []).filter((note) => note.chosen);
     void run.start(async (requestId, signal) => {
       const sources = (
-        await Promise.all(chosen.map((note) => readSources(vaultId, note.path)))
+        await Promise.all(
+          chosen.map((note) =>
+            readSources(vaultId, note.path).catch((cause: unknown) => {
+              throw new Error(`${note.title}: ${messageOf(cause)}`);
+            }),
+          ),
+        )
       ).flat();
       signal.throwIfAborted();
       const result = await copper.assistant.run({

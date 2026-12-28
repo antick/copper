@@ -25,6 +25,8 @@ import { WorkspaceTopBar } from "@/components/shell/workspace-top-bar";
 import { PaneResizer } from "@/components/ui/pane-resizer";
 import { BoardPane } from "@/features/boards/board-pane";
 import { CombinedPane } from "@/features/combined/combined-pane";
+import { WEEK_NAV } from "@/features/daily-week/week-nav";
+import { WeekPane } from "@/features/daily-week/week-pane";
 import {
   DataFilePane,
   hasDataView,
@@ -46,6 +48,8 @@ import {
   type SupportedFileKind,
 } from "@/features/file-tree/types";
 import { PdfReaderPane } from "@/features/library/pdf-reader-pane";
+import { READING_NAV, ReadingKeeper } from "@/features/library/reading-list";
+import { ReadingPage } from "@/features/library/reading-page";
 import { LinkMapPane } from "@/features/link-map/link-map-pane";
 import {
   NoteMap,
@@ -61,6 +65,8 @@ import {
   NoteViewSwitch,
 } from "@/features/note-views/note-view-pane";
 import { PropertiesPage } from "@/features/properties/properties-page";
+import { REVIEW_NAV } from "@/features/review/queries";
+import { ReviewPane } from "@/features/review/review-pane";
 import { SearchPage } from "@/features/search/search-page";
 import type { SavedSearchesModel } from "@/features/search/use-saved-searches";
 import { SketchPane } from "@/features/sketch/sketch-pane";
@@ -196,7 +202,11 @@ export function NotesWorkspace({
   /** How folders look in the sidebar and above a note's title. */
   folderLooks?: Pick<
     ComponentProps<typeof LeftSidebar>,
-    "folderStyles" | "onFolderStyle" | "hiddenFolders" | "onHideFolder"
+    | "folderStyles"
+    | "onFolderStyle"
+    | "onShowCards"
+    | "hiddenFolders"
+    | "onHideFolder"
   >;
 }) {
   // Reading mode and save status belong to a pane, keyed by its stable id.
@@ -257,6 +267,9 @@ export function NotesWorkspace({
   };
   function renderPane(pane: (typeof panes)[number], index: number) {
     const focused = pane.focused;
+    // A page over the tabs can have editors of its own. Commands of the window
+    // must not reach the note under it.
+    const takesCommands = focused && !filled;
     const path = pane.activePath;
     const file = focused
       ? { kind: activeFileKind, archived: activeIsArchived }
@@ -377,6 +390,9 @@ export function NotesWorkspace({
             onOpen={actions.openPinned}
           />
         ) : null}
+        {vaultId && path && (markdown || file.kind === "pdf") && !filled ? (
+          <ReadingKeeper vaultId={vaultId} path={path} />
+        ) : null}
         {children ??
           (vaultId && path && file.kind ? (
             file.kind === "image" ? (
@@ -417,13 +433,13 @@ export function NotesWorkspace({
                 {
                   path,
                   vaultId,
-                  focused,
+                  focused: takesCommands,
                   livePreview: livePreviewEnabled && !paneReading,
                   onOpen: onOpenLink ?? actions.openPinned,
                 },
                 <CopperEditor
                   reading={paneReading}
-                  focused={focused}
+                  focused={takesCommands}
                   onEdit={() => setPaneReading(false)}
                   onLink={onOpenLink ?? actions.openPinned}
                   key={`${vaultId}:${path}:${file.kind}`}
@@ -556,6 +572,22 @@ export function NotesWorkspace({
               vaultId={vaultId}
               onOpen={(path) => actions.openPinned(path)}
               onOpenIssue={onOpenIssue}
+            />
+          ) : page === REVIEW_NAV ? (
+            <ReviewPane
+              vaultId={vaultId}
+              onOpen={onOpenLink ?? actions.openPinned}
+            />
+          ) : page === WEEK_NAV ? (
+            <WeekPane
+              vaultId={vaultId}
+              livePreview={livePreviewEnabled}
+              onOpen={onOpenLink ?? actions.openPinned}
+            />
+          ) : page === READING_NAV ? (
+            <ReadingPage
+              vaultId={vaultId}
+              onOpen={(path) => actions.openPinned(path)}
             />
           ) : page === MAP_NAV ? (
             <LinkMapPane

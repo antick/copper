@@ -234,3 +234,135 @@ it("keeps a renamed tag from AI", async () => {
   ).rejects.toThrow("A tag has");
   expect(readVaultAssistant(root)).toEqual(rules);
 });
+
+it("keeps the schedule of a note through a rename, its undo, Archive and a move of its folder", async () => {
+  createFile(root, "Ideas/Ask.md", "Ask well");
+  const load = async () =>
+    (await invoke("load_review", {})) as {
+      data: { notes: { path: string; days: number }[] };
+      revision: string;
+    };
+  const { revision } = await load();
+  await invoke("save_review", {
+    raw: '{"version":1,"notes":[{"path":"Ideas/Ask.md","due":"2026-12-28","days":4}]}',
+    revision,
+  });
+  const places = async () =>
+    (await load()).data.notes.map(({ path: at, days }) => [at, days]);
+  const rename = (from: string, to: string, undo?: string) =>
+    invoke("rename_path", { from, to, ...(undo ? { undo } : {}) });
+  const { review } = (await invoke("preview_rename", {
+    from: "Ideas/Ask.md",
+    to: "Ideas/Questions.md",
+  })) as { review: string };
+  const { undo } = (await invoke("rename_path", {
+    from: "Ideas/Ask.md",
+    to: "Ideas/Questions.md",
+    review,
+  })) as { undo: string };
+  expect(await places()).toEqual([["Ideas/Questions.md", 4]]);
+  await rename("Ideas/Questions.md", "Ideas/Ask.md", undo);
+  expect(await places()).toEqual([["Ideas/Ask.md", 4]]);
+  await invoke("archive_file", { path: "Ideas/Ask.md" });
+  expect(await places()).toEqual([["Archive/Ideas/Ask.md", 4]]);
+  await invoke("restore_file", { path: "Archive/Ideas/Ask.md" });
+  await rename("Ideas", "Thoughts");
+  expect(await places()).toEqual([["Thoughts/Ask.md", 4]]);
+});
+it("keeps the schedule of a PDF's note that comes back from Archive", async () => {
+  fs.writeFileSync(path.join(root, "p.pdf"), "%PDF-1.4");
+  const create = () =>
+    invoke("create_library_note", { path: "p.pdf" }) as Promise<{
+      notePath: string;
+      restoredFrom?: string;
+    }>;
+  const { notePath } = await create();
+  const load = async () =>
+    (await invoke("load_review", {})) as {
+      data: { notes: { path: string }[] };
+      revision: string;
+    };
+  await invoke("save_review", {
+    raw: `{"version":1,"notes":[{"path":"${notePath}","due":"2026-12-28","days":4}]}`,
+    revision: (await load()).revision,
+  });
+  await invoke("archive_file", { path: notePath });
+  indexVault(indexPathFor(appState.dataDir, vaultId), root);
+  expect((await create()).restoredFrom).toBe(`Archive/${notePath}`);
+  expect((await load()).data.notes.map(({ path: at }) => at)).toEqual([
+    notePath,
+  ]);
+});
+
+it("checks the review and the habits before they are written", async () => {
+  const { revision } = (await invoke("load_habits", {})) as {
+    revision: string;
+  };
+  const raw = '{"version":1,"habits":[]}';
+  expect(() =>
+    validateInvocation("save_habits", { vaultId, raw, revision: "old" }),
+  ).toThrow();
+  expect(() =>
+    validateInvocation("save_habits", { vaultId, raw, revision, force: true }),
+  ).toThrow();
+  await expect(
+    invoke("save_habits", { raw: '{"version":1}', revision }),
+  ).rejects.toThrow();
+  await invoke("save_habits", { raw, revision });
+  await expect(invoke("save_habits", { raw, revision })).rejects.toMatchObject({
+    code: "vault_file_changed",
+  });
+  expect(fs.readFileSync(path.join(root, ".copper/habits.json"), "utf8")).toBe(
+    raw,
+  );
+});
+
+it("locks and unlocks through commands, and refuses every change meanwhile", async () => {
+  createFile(root, "Lease.md", "- [ ] sign\n");
+  createFile(root, "Data/a.csv", "a\n");
+  expect(await invoke("set_lock", { path: "Lease.md", locked: true })).toEqual([
+    "Lease.md",
+  ]);
+  await invoke("set_lock", { path: "Data", locked: true });
+  expect(await invoke("list_locks", {})).toEqual(["Data", "Lease.md"]);
+  const refused = expect.objectContaining({ code: "locked" });
+  for (const [command, args] of Object.entries({
+    save_file: { path: "Lease.md", contents: "x" },
+    create_file: { path: "Data/b.csv" },
+    create_folder: { path: "Data/New" },
+    duplicate_file: { path: "Data/a.csv" },
+    trash_path: { path: "Lease.md" },
+    archive_file: { path: "Lease.md" },
+    preview_rename: { from: "Lease.md", to: "x.md" },
+    rename_path: { from: "Data", to: "Other" },
+    update_properties: { path: "Lease.md", values: { a: 1 } },
+    move_note_property: { path: "Lease.md", name: "status", value: "done" },
+    change_note_todo: {
+      path: "Lease.md",
+      line: 1,
+      raw: "- [ ] sign",
+      change: { done: true },
+    },
+  }))
+    await expect(invoke(command, args), command).rejects.toEqual(refused);
+  expect(readFile(root, "Lease.md")[0]).toBe("- [ ] sign\n");
+  await invoke("set_lock", { path: "Lease.md", locked: false });
+  await invoke("save_file", { path: "Lease.md", contents: "signed" });
+});
+
+it("does not lock a place while a recording still grows there", async () => {
+  const sound = Buffer.concat([
+    Buffer.from([0x1a, 0x45, 0xdf, 0xa3]),
+    Buffer.alloc(20),
+  ]).toString("base64");
+  const path = await invoke("start_recording", {
+    attachmentFolder: "attachments",
+    name: "Talk",
+    data: sound,
+  });
+  await expect(
+    invoke("set_lock", { path: "attachments", locked: true }),
+  ).rejects.toThrow(/recording/);
+  await invoke("end_recording", { path, keep: true });
+  await invoke("set_lock", { path: "attachments", locked: true });
+});

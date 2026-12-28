@@ -269,6 +269,7 @@ describe("unused images", () => {
     ).toEqual({
       trashed: ["assets/also free.gif"],
       kept: ["assets/free.png", "A.md"],
+      locked: [],
     });
     expect(trash).toHaveBeenCalledTimes(1);
     expect(fs.existsSync(path.join(root, "A.md"))).toBe(true);

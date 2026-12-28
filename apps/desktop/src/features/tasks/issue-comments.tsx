@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { MarkdownText } from "@/components/ui/markdown-text";
 import { formatTaskTimestamp } from "@/features/tasks/task-selectors";
 import { TaskMutationError } from "@/features/tasks/task-ui";
+import { useDraft } from "@/features/tasks/use-draft";
 import type { TaskComment } from "@/lib/copper/tasks";
 
 type CommentAction =
@@ -18,14 +19,17 @@ export interface IssueCommentActions {
 export function IssueComments({
   comments,
   actions,
+  draftKey,
 }: {
   comments: TaskComment[];
   actions: IssueCommentActions;
+  /** Names the issue, whose unsent text comes back with it. */
+  draftKey: string;
 }) {
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const [draft, setDraft] = useState("");
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editingBody, setEditingBody] = useState("");
+  const [draft = "", setDraft] = useDraft(`${draftKey}:comment`);
+  const [editingId, setEditingId] = useDraft(`${draftKey}:editing`);
+  const [editingBody = "", setEditingBody] = useDraft(`${draftKey}:edit`);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,7 +44,7 @@ export function IssueComments({
         await actions.update(action.id, action.body);
       else await actions.delete(action.id);
       setFailed(null);
-      setEditingId(null);
+      setEditingId(undefined);
       setConfirmDeleteId(null);
       if (action.kind === "add") setDraft("");
       inputRef.current?.focus();
@@ -81,7 +85,7 @@ export function IssueComments({
         {comments.map((comment) => (
           <article key={comment.id} className="copper-issue-comment">
             <header>
-              <strong>You</strong>
+              <strong>{comment.by ?? "You"}</strong>
               <time dateTime={comment.updated}>
                 {formatTaskTimestamp(comment.updated)}
               </time>
@@ -95,7 +99,7 @@ export function IssueComments({
                   onChange={(event) => setEditingBody(event.target.value)}
                 />
                 <div>
-                  <button type="button" onClick={() => setEditingId(null)}>
+                  <button type="button" onClick={() => setEditingId(undefined)}>
                     Cancel
                   </button>
                   <button

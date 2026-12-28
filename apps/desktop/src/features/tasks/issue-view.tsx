@@ -3,11 +3,16 @@ import { useEffect, useState } from "react";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
 import { FocusLink } from "@/features/focus/links";
+import { useLocalDay } from "@/features/journal/use-local-day";
+import { IssueActivity } from "@/features/tasks/issue-activity";
 import {
   type IssueCommentActions,
   IssueComments,
 } from "@/features/tasks/issue-comments";
+import { IssueRelations } from "@/features/tasks/issue-relations";
+import { ClaimLine, WaitingCard } from "@/features/tasks/issue-waiting";
 import { ProjectIcon } from "@/features/tasks/project-icons";
+import { RepeatPopover } from "@/features/tasks/repeat-popover";
 import { TaskDescriptionEditor } from "@/features/tasks/task-description-editor";
 import { taskBody, taskDescription } from "@/features/tasks/task-selectors";
 import { TaskSourceButton } from "@/features/tasks/task-source";
@@ -29,6 +34,7 @@ import type {
   TaskProject,
   UpdateIssueInput,
 } from "@/lib/copper/tasks";
+import { localDay } from "../../../shared/local-day";
 
 export function IssueView({
   vaultId,
@@ -49,6 +55,7 @@ export function IssueView({
   onUpdate: (input: UpdateIssueInput) => Promise<unknown>;
   commentActions: IssueCommentActions;
 }) {
+  const today = localDay(useLocalDay());
   const [title, setTitle] = useState(issue.title);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -130,6 +137,8 @@ export function IssueView({
           />
           <FocusLink
             issue
+            estimate={issue.estimate}
+            onEstimate={(estimate) => void commit({ estimate })}
             key={issue.id}
             target={{
               key: `issue:${issue.id}`,
@@ -138,6 +147,12 @@ export function IssueView({
               project: issueProject?.title ?? "Tasks",
             }}
           />
+          <WaitingCard
+            key={issue.waiting?.at}
+            vaultId={vaultId}
+            issue={issue}
+          />
+          <ClaimLine vaultId={vaultId} issue={issue} />
           <TaskMutationError message={error} />
           {notice ? (
             <p className="copper-task-notice" role="status">
@@ -163,9 +178,11 @@ export function IssueView({
             />
           </div>
           <IssueComments
+            draftKey={`${vaultId}:${issue.id}`}
             comments={issue.comments ?? []}
             actions={commentActions}
           />
+          <IssueActivity vaultId={vaultId} issue={issue} projects={projects} />
         </main>
         <aside
           className="copper-issue-properties"
@@ -234,9 +251,27 @@ export function IssueView({
             }
           />
           <TaskDatePopover
+            label="Planned date"
+            prefix="Plan"
+            value={issue.planned ?? ""}
+            onChange={(planned) => void commit({ planned: planned || null })}
+          />
+          <TaskDatePopover
             label="Due date"
+            prefix="Due"
             value={issue.due ?? ""}
             onChange={(due) => void commit({ due: due || null })}
+          />
+          <RepeatPopover
+            value={issue.repeat}
+            date={issue.due ?? issue.planned}
+            today={today}
+            onChange={(repeat) => void commit({ repeat })}
+          />
+          <IssueRelations
+            draftKey={`${vaultId}:${issue.id}`}
+            issue={issue}
+            onUpdate={(input) => void commit(input)}
           />
         </aside>
       </div>
