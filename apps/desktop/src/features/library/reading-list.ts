@@ -9,6 +9,7 @@ import {
   keepReadingPlace,
   readingPlace,
   saveReadingPlace,
+  showFromStart,
 } from "@/features/library/reading-place";
 import { updateNoteProperties } from "@/features/note-views/queries";
 import { vaultKeys } from "@/features/vault/queries";
@@ -111,12 +112,14 @@ export async function changeReadingState(
 ) {
   const before = item.state ?? null;
   const place = readingPlace(vaultId, item.path);
+  let takeBack = () => {};
   try {
     await setReadingState(client, vaultId, item, state);
     // A page that starts again would else open in the middle.
     if (state === "unread" && before) {
       forgetReadingPlace(vaultId, item.path);
       saveReadingPlace(vaultId, item.path, { part: 0, line: 1 });
+      takeBack = showFromStart(vaultId, item.path);
     }
     showNotice({
       text: !state
@@ -128,7 +131,10 @@ export async function changeReadingState(
         label: "Undo",
         run: () =>
           void setReadingState(client, vaultId, item, before).then(
-            () => place && saveReadingPlace(vaultId, item.path, place),
+            () => {
+              if (place) saveReadingPlace(vaultId, item.path, place);
+              takeBack();
+            },
             (cause: unknown) => showNotice({ text: messageOf(cause) }),
           ),
       },

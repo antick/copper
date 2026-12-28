@@ -303,7 +303,7 @@ Copper SHALL list Library items as unread, reading or done with how far the user
 #### Scenario: Read a page again
 
 - **WHEN** the user marks a clipped page as unread
-- **THEN** it opens at its start the next time
+- **THEN** it opens at its start the next time, also when its tab is still open
 
 #### Scenario: Old item
 

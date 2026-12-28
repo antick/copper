@@ -7,6 +7,7 @@ import { NoticeBar, showNotice } from "@/components/shell/notice";
 import { trackReader } from "@/features/editor/reading-location";
 import { savePage } from "@/features/library/pdf-last-page";
 import {
+  changeReadingState,
   ReadingKeeper,
   readingFacts,
   readingMenuItems,
@@ -162,6 +163,57 @@ it("starts a page again in the reading view when it is unread again", async () =
   );
   expect(localStorage.getItem(`read:v:${page.path}`)).toBeNull();
 });
+
+it.each([
+  ["under a page", 0],
+  ["on screen", 200],
+])(
+  "starts a page again whose tab is %s, and can undo it",
+  async (_where, height) => {
+    const observers: (() => void)[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(private run: () => void) {}
+        observe = () => observers.push(this.run);
+        unobserve = () => {};
+        disconnect = () => {
+          const at = observers.indexOf(this.run);
+          if (at >= 0) observers.splice(at, 1);
+        };
+      },
+    );
+    const scroll = document.createElement("div");
+    scroll.innerHTML =
+      '<p data-source-start="1"></p><p data-source-start="40"></p>';
+    const back = vi.fn();
+    (scroll.lastElementChild as HTMLElement).scrollIntoView = back;
+    let shown = height;
+    Object.defineProperty(scroll, "clientHeight", { get: () => shown });
+    scroll.scrollTop = 700;
+    const stop = followReading("v", page.path, scroll);
+    const mark = () => changeReadingState(queryClient, "v", page, "unread");
+    try {
+      show(<p>Page</p>);
+      saveReadingPlace("v", page.path, { part: 0.6, line: 40 });
+      await act(mark);
+      if (!height) {
+        // A tab that is not drawn keeps its place until it shows.
+        expect(scroll.scrollTop).toBe(700);
+        shown = 200;
+        for (const run of [...observers]) run();
+        expect(observers).toEqual([]);
+      }
+      expect(scroll.scrollTop).toBe(0);
+      await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+      await waitFor(() => expect(back).toHaveBeenCalled());
+      expect(readingPlace("v", page.path)).toMatchObject({ line: 40 });
+    } finally {
+      stop();
+      vi.unstubAllGlobals();
+    }
+  },
+);
 
 it("says when a state can’t be saved", async () => {
   mocks.update.mockRejectedValue(new Error("The file is read-only"));

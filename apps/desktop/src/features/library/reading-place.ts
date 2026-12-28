@@ -175,6 +175,33 @@ function goBack(vaultId: string, path: string) {
   });
 }
 
+/**
+ * Shows an open file from its start. The tab can be under a page, where it
+ * can't scroll, so then it waits until the tab shows again. Returns how to
+ * take it back.
+ */
+export function showFromStart(vaultId: string, path: string): () => void {
+  const scroll = open.get(keyOf(vaultId, path));
+  if (!scroll) return () => undefined;
+  const toStart = () => {
+    scroll.scrollTop = 0;
+  };
+  if (scroll.clientHeight) {
+    toStart();
+    return () => goBack(vaultId, path);
+  }
+  const shown = new ResizeObserver(() => {
+    if (!scroll.clientHeight) return;
+    shown.disconnect();
+    toStart();
+  });
+  shown.observe(scroll);
+  return () => {
+    shown.disconnect();
+    goBack(vaultId, path);
+  };
+}
+
 /** Keeps the place of a note from now on. Returns how to stop. */
 export function keepReadingPlace(vaultId: string, path: string) {
   const key = keyOf(vaultId, path);
