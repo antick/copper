@@ -74,6 +74,14 @@ export type AgentIssue = ReturnType<typeof brief>;
 
 const ORDER = [...TODO_PRIORITIES, "none"];
 
+/** A program sends the title back when it changes the text that it read. */
+function withoutTitle(body: string, titles: readonly (string | undefined)[]) {
+  const [line, heading] = /^\s*#[ \t]+([^\r\n]+)/.exec(body) ?? [];
+  return line && titles.some((title) => title?.trim() === heading.trim())
+    ? body.slice(line.length).trimStart()
+    : body;
+}
+
 export function agentIssues(place: AgentPlace) {
   const { root, db, by, hides } = place;
   const visible = () => listIssues(db).filter((issue) => !hides?.(issue));
@@ -160,6 +168,7 @@ export function agentIssues(place: AgentPlace) {
     const { title, body, labels, blockedBy, estimate } = input;
     if (title !== undefined && !title.trim())
       throw CopperError.invalid("The title is empty");
+    const text = body && withoutTitle(body, [title, now?.title]);
     return Object.fromEntries(
       Object.entries({
         title,
@@ -175,9 +184,9 @@ export function agentIssues(place: AgentPlace) {
         estimate: estimate === 0 ? null : estimate,
         // The heading of the file is the title.
         body:
-          body === undefined || !now
-            ? body
-            : `# ${title?.trim() ?? now.title}\n\n${body.trim()}\n`,
+          text === undefined || !now
+            ? text
+            : `# ${title?.trim() ?? now.title}\n\n${text.trim()}\n`,
       }).filter(([, value]) => value !== undefined),
     );
   }

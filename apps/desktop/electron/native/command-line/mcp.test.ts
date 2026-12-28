@@ -463,6 +463,30 @@ describe("issues", () => {
     expect(getIssue(root, issue.id).status).toBe("done");
   });
 
+  it("has one title after a program edits the text that it read", () => {
+    allow("write");
+    const issue = add("Fix login", { body: "- [ ] one\n- [ ] two" });
+    const app = connect();
+    const edit = (from: string, to: string, more = {}) => {
+      const { body } = JSON.parse(app.use("read_issue", { id: issue.id }).text);
+      app.use("update_issue", {
+        id: issue.id,
+        body: body.replace(from, to),
+        ...more,
+      });
+    };
+    edit("[ ] one", "[x] one");
+    edit("[ ] two", "[x] two");
+    expect(getIssue(root, issue.id).body?.trim()).toBe(
+      "# Fix login\n\n- [x] one\n- [x] two",
+    );
+    // Also with a new title. Another heading is text.
+    edit("- [x] one", "# Steps", { title: "Fix sign-in" });
+    expect(getIssue(root, issue.id).body?.trim()).toBe(
+      "# Fix sign-in\n\n# Steps\n- [x] two",
+    );
+  });
+
   it("keeps the description from before a change", () => {
     allow("write");
     const issue = add("Task", { body: "By the user" });

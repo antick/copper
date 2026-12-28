@@ -59,7 +59,7 @@ import {
 } from "./fields";
 import { allocateIssueId, slugifyTitle } from "./ids";
 import { checkIssueLinks, hasIssue, linkedIds } from "./issue-links";
-import { isFinished } from "./issue-status";
+import { isFinished, visibleStatus } from "./issue-status";
 import { migrateTaskStorage } from "./storage";
 import { discoverTaskIdentities } from "./task-discovery";
 import { fallbackTaskId } from "./task-identity";
@@ -451,6 +451,7 @@ function addNextIssue(
     {
       title: done.title,
       project: done.project,
+      status: visibleStatus(dbPath, done, DEFAULT_ISSUE_STATUS),
       priority: done.priority,
       labels: done.labels,
       due: done.due || !done.planned ? next.day : null,

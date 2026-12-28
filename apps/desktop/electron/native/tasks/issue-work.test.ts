@@ -290,6 +290,24 @@ describe("repeating issues", () => {
     },
   );
 
+  it("adds the next one in a column that the project shows", () => {
+    const { id, workflow } = createProject(root, db, { name: "Site" });
+    updateProject(root, db, id, {
+      workflow: [
+        ...workflow.map((column) =>
+          column.id === "todo" ? { ...column, hidden: true } : column,
+        ),
+        { id: "site--week", label: "This week", category: "unstarted" },
+      ],
+    });
+    for (const finish of [updateIssue, moveIssue]) {
+      const place = { project: id, status: "site--week" };
+      const issue = add("Report", { ...place, repeat: "every week" });
+      const { next } = finish(root, db, issue.id, { status: "done" });
+      expect(getIssue(root, next?.id ?? "").status).toBe("site--week");
+    }
+  });
+
   it("keeps work of programs in columns that the project shows", () => {
     const { id, workflow } = createProject(root, db, { name: "Site" });
     updateProject(root, db, id, {

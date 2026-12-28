@@ -460,6 +460,11 @@ The user SHALL be able to choose with a slider how long a rewritten passage will
 
 The command line and MCP SHALL list, read, create, change, comment on, claim and release issues, and SHALL be able to ask the user a question or hand work over for a check. MCP SHALL need the choice to change files for all but listing and reading. A claim SHALL succeed for one program only, and Copper SHALL record which program made each change.
 
+#### Scenario: Edit the text that was read
+
+- **WHEN** a program reads an issue, changes its text and sends all of it back
+- **THEN** the issue has its title once
+
 #### Scenario: Hidden column
 
 - **WHEN** a program claims an issue of a project that hides In Progress
