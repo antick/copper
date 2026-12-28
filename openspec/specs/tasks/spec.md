@@ -119,6 +119,11 @@ An issue SHALL be able to repeat by day, week, month or year, counted from its d
 - **WHEN** the user finishes an issue that repeats every month and is due on December 31
 - **THEN** a new issue is due on January 31 and the finished one no longer repeats
 
+#### Scenario: Finish late
+
+- **WHEN** a repeating issue was planned after its due date and is finished
+- **THEN** the next one is planned for its due date, not after it
+
 #### Scenario: Finish, undo and finish again
 
 - **WHEN** the user undoes the change and finishes the issue again
@@ -192,6 +197,11 @@ The user SHALL be able to show only issues that can be started: not finished, no
 ### Requirement: Issue filters and saved views
 
 The user SHALL be able to combine status, priority, label, project, due and planned filters, to save them with their order and grouping as a view, and to open, rename, reorder and remove views in the sidebar. Views SHALL be kept per Vault outside Markdown.
+
+#### Scenario: Overdue
+
+- **WHEN** the user filters by Overdue
+- **THEN** finished issues are left out
 
 #### Scenario: Save a view
 

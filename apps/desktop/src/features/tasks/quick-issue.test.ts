@@ -96,6 +96,20 @@ describe("more values in a title", () => {
       kinds: ["project", "due", "estimate", "repeat", "priority"],
     }));
 
+  it("knows a project that ends like a word for a planned day", () => {
+    expect(all("Write intro ::Garden plan friday")).toMatchObject({
+      title: "Write intro",
+      project: "garden-plan",
+      due: "2027-01-01",
+      planned: undefined,
+    });
+    expect(all("Write intro ::Garden plan plan friday")).toMatchObject({
+      title: "Write intro",
+      project: "garden-plan",
+      planned: "2027-01-01",
+    });
+  });
+
   it("keeps an unknown project in the title", () =>
     expect(all("Order paper ::Garden")).toMatchObject({
       title: "Order paper ::Garden",

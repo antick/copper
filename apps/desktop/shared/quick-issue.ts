@@ -161,6 +161,19 @@ export function parseQuickIssue(
     found.unshift({ kind, text, value, ...(label ? { label } : {}) });
     return true;
   };
+  /** Where the words begin that name a project, as in `::Garden plan`. */
+  const projectIn = (all: readonly string[]) => {
+    const back = [...all].reverse().findIndex((word) => word.startsWith("::"));
+    const at = all.length - 1 - back;
+    const name = all.slice(at).join(" ").slice(2).toLowerCase();
+    const project =
+      back >= 0 && at > 0
+        ? projects.find(
+            ({ id, title }) => title.toLowerCase() === name || id === name,
+          )
+        : undefined;
+    return project && { at, project };
+  };
   for (;;) {
     const last = words.at(-1) ?? "";
     const label = /^#([\p{L}\p{N}_][\p{L}\p{N}_/-]*)$/u.exec(last)?.[1];
@@ -185,17 +198,9 @@ export function parseQuickIssue(
       break;
     }
     if (!has("project")) {
-      const back = [...words]
-        .reverse()
-        .findIndex((word) => word.startsWith("::"));
-      const at = back < 0 ? -1 : words.length - 1 - back;
-      const name = words.slice(at).join(" ").slice(2).toLowerCase();
-      const project =
-        at > 0 &&
-        projects.find(
-          ({ id, title }) => title.toLowerCase() === name || id === name,
-        );
-      if (project) {
+      const named = projectIn(words);
+      if (named) {
+        const { at, project } = named;
         const count = words.length - at;
         if (take(count, "project", project.id, project.title)) continue;
         break;
@@ -205,7 +210,11 @@ export function parseQuickIssue(
     const day = pair ?? dayOf(words.slice(-1), now);
     if (!day) break;
     const size = pair ? 2 : 1;
-    if (/^plan(?:ned)?$/i.test(words.at(-size - 1) ?? "")) {
+    if (
+      /^plan(?:ned)?$/i.test(words.at(-size - 1) ?? "") &&
+      // The word can also end the name of a project.
+      (has("project") || !projectIn(words.slice(0, -size)))
+    ) {
       if (!has("planned") && take(size + 1, "planned", day)) continue;
       break;
     }

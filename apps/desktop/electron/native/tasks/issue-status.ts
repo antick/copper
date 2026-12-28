@@ -42,8 +42,26 @@ export function statusReader(dbPath: string) {
     const kind = category(issue);
     return kind === "completed" || (!only && kind === "canceled");
   };
-  return { category, finished };
+  /** A usual status, or one like it when the project hides its column. */
+  const visible = (issue: Placed, status: string) => {
+    const columns = issue.project ? workflowOf(issue.project) : [];
+    const usual = columns.find(({ id }) => id === status);
+    if (!usual?.hidden) return status;
+    const alike = columns.filter(
+      ({ id, category, hidden }) =>
+        !hidden &&
+        category === usual.category &&
+        // Work that goes on is not work for a check.
+        id !== "in_review",
+    );
+    const stays = alike.some(({ id }) => id === issue.status);
+    return stays ? issue.status : (alike[0]?.id ?? status);
+  };
+  return { category, finished, visible };
 }
+
+export const visibleStatus = (dbPath: string, issue: Placed, status: string) =>
+  statusReader(dbPath).visible(issue, status);
 
 export const statusCategory = (dbPath: string, issue: Placed) =>
   statusReader(dbPath).category(issue);

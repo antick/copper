@@ -39,6 +39,8 @@ export function matchesRules(
 ): boolean {
   const { ready, priorities, labels, projects, due, planned } = rules;
   const own = facts.get(issue.id);
+  // Finished work is not late, and nobody plans it anymore.
+  if (own?.finished && (due === "overdue" || planned === "today")) return false;
   return (
     (!ready || own?.ready === true) &&
     (!priorities || priorities.includes(issue.priority)) &&

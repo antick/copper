@@ -277,6 +277,51 @@ describe("repeating issues", () => {
     });
   });
 
+  it.each([
+    ["2026-12-01", "2026-12-28", "2026-12-29", "2026-12-29"],
+    ["2026-12-31", "2026-12-28", "2027-01-07", "2027-01-04"],
+  ])(
+    "plans the next one of %s, planned %s, before it is due",
+    (due, planned, nextDue, nextPlanned) => {
+      const issue = add("Report", { due, planned, repeat: "every week" });
+      expect(updateIssue(root, db, issue.id, { status: "done" }).next).toEqual(
+        expect.objectContaining({ due: nextDue, planned: nextPlanned }),
+      );
+    },
+  );
+
+  it("keeps work of programs in columns that the project shows", () => {
+    const { id, workflow } = createProject(root, db, { name: "Site" });
+    updateProject(root, db, id, {
+      workflow: [
+        ...workflow.map((column) =>
+          ["in_progress", "in_review", "done"].includes(column.id)
+            ? { ...column, hidden: true }
+            : column,
+        ),
+        { id: "site--doing", label: "Doing", category: "started" },
+        { id: "site--live", label: "Live", category: "completed" },
+      ],
+    });
+    const issue = add("Work", { project: id });
+    const status = () => getIssue(root, issue.id).status;
+    const handOver = () =>
+      handToUser(root, db, issue.id, {
+        kind: "review",
+        text: "Ready",
+        by: "Robot",
+      });
+    claimIssue(root, db, issue.id, "Robot");
+    expect(status()).toBe("site--doing");
+    handOver();
+    expect(status()).toBe("site--doing");
+    answerIssue(root, db, issue.id, "changes", "More");
+    expect(status()).toBe("site--doing");
+    handOver();
+    answerIssue(root, db, issue.id, "approve");
+    expect(status()).toBe("site--live");
+  });
+
   it("adds nothing when the issue is canceled", () => {
     const issue = monthly();
     const canceled = updateIssue(root, db, issue.id, { status: "canceled" });

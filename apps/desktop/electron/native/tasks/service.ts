@@ -440,9 +440,10 @@ function addNextIssue(
   if (!rule) return;
   const anchor = done.due ?? done.planned ?? null;
   const next = nextRepeat(rule, anchor && isDay(anchor) ? anchor : null);
+  // A plan after the due date was a delay of this round only.
   const plannedBefore =
     done.planned && done.due && isDay(done.due)
-      ? daysBetween(done.due, done.planned)
+      ? Math.min(0, daysBetween(done.due, done.planned))
       : 0;
   return addIssue(
     root,

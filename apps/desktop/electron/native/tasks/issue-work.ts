@@ -1,7 +1,7 @@
 import { CopperError } from "../errors";
 import { recordChanges } from "./activity";
 import { withCreationLock } from "./creation-lock";
-import { isFinished, statusCategory } from "./issue-status";
+import { isFinished, statusCategory, visibleStatus } from "./issue-status";
 import { addIssueComment, getIssue, updateIssue } from "./service";
 import type { IssueWaiting, TaskIssue } from "./types";
 
@@ -44,7 +44,7 @@ export function claimIssue(
         claimedAt: now(),
         ...(statusCategory(dbPath, issue) === "started"
           ? {}
-          : { status: "in_progress" }),
+          : { status: visibleStatus(dbPath, issue, "in_progress") }),
       },
       name,
     );
@@ -122,7 +122,11 @@ export function handToUser(
           at: now(),
         },
         ...(kind === "review"
-          ? { status: "in_review", claimedBy: null, claimedAt: null }
+          ? {
+              status: visibleStatus(dbPath, issue, "in_review"),
+              claimedBy: null,
+              claimedAt: null,
+            }
           : {}),
       },
       by,
@@ -170,9 +174,9 @@ export function answerIssue(
   return updateIssue(root, dbPath, issue.id, {
     waiting: null,
     ...(action === "approve"
-      ? { status: "done" }
+      ? { status: visibleStatus(dbPath, issue, "done") }
       : action === "changes"
-        ? { status: "in_progress" }
+        ? { status: visibleStatus(dbPath, issue, "in_progress") }
         : {}),
   });
 }

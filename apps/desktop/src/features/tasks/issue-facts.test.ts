@@ -86,6 +86,12 @@ describe("rules", () => {
     issue("A", { priority: "high", labels: ["ui"], due: "2026-12-27" }),
     issue("B", { project: "site", due: "2027-01-05", planned: "2026-12-20" }),
     issue("C", { blockedBy: ["A"], planned: "2027-02-01" }),
+    issue("D", {
+      status: "done",
+      project: "old",
+      due: "2026-12-01",
+      planned: "2026-12-01",
+    }),
   ];
   const facts = issueFacts(list, []);
   const found = (rules: IssueRules) =>
@@ -95,14 +101,14 @@ describe("rules", () => {
       .join("");
 
   it.each([
-    [{}, "ABC"],
+    [{}, "ABCD"],
     [{ ready: true }, "AB"],
     [{ priorities: ["high", "urgent"] }, "A"],
     [{ labels: ["ui", "gone"] }, "A"],
     [{ labels: ["gone"] }, ""],
     [{ projects: [""] }, "AC"],
     [{ due: "overdue" }, "A"],
-    [{ due: "fortnight" }, "AB"],
+    [{ due: "fortnight" }, "ABD"],
     [{ due: "none" }, "C"],
     [{ planned: "today" }, "B"],
     [{ planned: "none", ready: true }, "A"],
