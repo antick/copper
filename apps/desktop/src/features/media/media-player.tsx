@@ -69,6 +69,8 @@ export function MediaPlayer({
         if (covered) uncover(element);
         // Before the file is known, the place would be lost.
         const go = () => {
+          // The reading view can have opened since.
+          if (stateOf() === "unseen") return;
           element.currentTime = seconds;
           void element.play().catch(() => undefined);
           const show = () => element.scrollIntoView?.({ block: "nearest" });

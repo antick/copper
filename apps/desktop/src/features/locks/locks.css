@@ -56,6 +56,12 @@
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
 }
+/* The text and the result stand on top of each other here. */
+@media (max-width: 760px) {
+  .copper-editor-document[data-side-preview]:has(> .copper-lock-bar) {
+    grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
 .copper-editor-document[data-side-preview] > .copper-lock-bar {
   grid-column: 1 / -1;
 }

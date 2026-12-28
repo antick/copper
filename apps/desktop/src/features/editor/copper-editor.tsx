@@ -621,6 +621,14 @@ export function CopperEditor({
   const previewLinkRef = useRef(previewEditorLink);
   previewLinkRef.current = previewEditorLink;
 
+  // The editor stays under the reading view, where nobody can stop a sound.
+  useEffect(() => {
+    if (!reading) return;
+    for (const player of hostRef.current?.querySelectorAll<HTMLMediaElement>(
+      "audio, video",
+    ) ?? [])
+      player.pause();
+  }, [reading]);
   useLayoutEffect(() => {
     const host = hostRef.current;
     const payload = document.query.data;
