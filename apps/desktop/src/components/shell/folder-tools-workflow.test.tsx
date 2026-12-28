@@ -8,6 +8,7 @@ import {
   resetAppShellMocks,
 } from "@/components/shell/app-shell-test-harness";
 import { setFolderTemplates } from "@/features/templates/folder-template";
+import { requestApp } from "@/lib/app-requests";
 
 const mocks = getAppShellMocks();
 beforeEach(() => {
@@ -199,6 +200,33 @@ describe("the template of a folder", () => {
       ),
     );
   });
+
+  it.each([
+    ["## Agenda\n", "# Meeting: Anna\n\n## Agenda\n"],
+    [
+      "---\na: 1\n---\n\n## Agenda\n",
+      "---\na: 1\n---\n\n# Meeting: Anna\n\n## Agenda\n",
+    ],
+    ["Notes on {{title}}\n", "Notes on Meeting: Anna\n"],
+  ])(
+    "keeps a title that a file name can't have, with the template %j",
+    async (text, note) => {
+      mocks.readFile = () => text;
+      session({ folderTemplates: { Inbox: "Templates/Own.md" } });
+      renderShell();
+      await inTree("Inbox");
+      act(() =>
+        requestApp("new-note", { title: "Meeting: Anna", folder: "Inbox" }),
+      );
+      await waitFor(() =>
+        expect(mocks.createFile).toHaveBeenCalledWith(
+          "demo",
+          "Inbox/Meeting Anna.md",
+          note,
+        ),
+      );
+    },
+  );
 
   it("adds no note when the questions are left", async () => {
     const user = userEvent.setup();

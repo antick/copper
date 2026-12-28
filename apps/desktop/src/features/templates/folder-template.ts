@@ -48,6 +48,14 @@ export async function readTemplate(
   }
 }
 
+/** Puts a title that the file name can't have on top of a filled template. */
+export function withTitle(text: string, title: string): string {
+  if (text.includes(title)) return text;
+  const [properties = ""] =
+    /^---\r?\n(?:[\s\S]*?\r?\n)?---(?:\r?\n|$)\s*/.exec(text) ?? [];
+  return `${properties}# ${title}\n\n${text.slice(properties.length)}`;
+}
+
 /**
  * The text that a new note at a path starts with: the filled template of the
  * nearest folder that has one. Leaving its questions adds no note.

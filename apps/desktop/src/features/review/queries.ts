@@ -4,7 +4,9 @@ import { showNotice } from "@/components/shell/notice";
 import { useLocalDay } from "@/features/journal/use-local-day";
 import { useNoteRecords } from "@/features/note-views/queries";
 import { useNoteList } from "@/features/search/queries";
+import { useSettings } from "@/features/settings/settings-provider";
 import { changeVaultFile, useVaultFile } from "@/features/vault/vault-files";
+import { isHiddenPath } from "@/lib/copper/attachment-folder";
 import { messageOf } from "@/lib/message-of";
 import { fileStem } from "@/lib/paths";
 import { localDay } from "../../../shared/local-day";
@@ -23,22 +25,40 @@ export const REVIEW_NAV = "review";
 export const useReview = (vaultId: string | undefined) =>
   useVaultFile(vaultId, "review");
 
+/** Without the notes in hidden folders. They keep their schedule. */
+export function useShownReview(vaultId: string | undefined) {
+  const query = useReview(vaultId);
+  const { hiddenFolders } = useSettings();
+  const data = useMemo(
+    () =>
+      query.data && {
+        ...query.data,
+        notes: query.data.notes.filter(
+          ({ path }) => !isHiddenPath(path, hiddenFolders ?? []),
+        ),
+      },
+    [query.data, hiddenFolders],
+  );
+  return { ...query, data };
+}
+
 /** All notes with their titles. The note list only knows those of the newest. */
 export function useTitledNotes(vaultId: string) {
   const { data: notes } = useNoteList(vaultId, "all", "");
-  const { data: records } = useNoteRecords(vaultId);
-  return useMemo(() => {
+  const { data: records, isFetched } = useNoteRecords(vaultId);
+  const titled = useMemo(() => {
     const titles = new Map(records?.map(({ path, title }) => [path, title]));
     return notes.map((note) => ({
       ...note,
       title: titles.get(note.path) || note.title,
     }));
   }, [notes, records]);
+  return { notes: titled, loaded: isFetched };
 }
 
 /** How many notes are due. Undefined while no note is in review. */
 export function useDueCount(vaultId: string | undefined): number | undefined {
-  const { data } = useReview(vaultId);
+  const { data } = useShownReview(vaultId);
   const today = localDay(useLocalDay());
   return useMemo(
     () =>
@@ -54,8 +74,9 @@ export async function toggleReview(
   client: QueryClient,
   vaultId: string,
   path: string,
+  title = fileStem(path),
 ): Promise<void> {
-  const name = `“${fileStem(path)}”`;
+  const name = `“${title}”`;
   try {
     const held: { note?: ReviewedNote } = {};
     await changeVaultFile(client, vaultId, "review", (data) => {

@@ -3,7 +3,6 @@ import { useState } from "react";
 import { useAssistantReady } from "@/features/assistant/assistant-store";
 import { useSettings } from "@/features/settings/settings-provider";
 import { copper } from "@/lib/copper";
-import { fileStem } from "@/lib/paths";
 
 /** Enough of a note for one question, so that long notes cost little. */
 const MOST = 12_000;
@@ -25,6 +24,7 @@ export const questionOf = (answer: string) =>
 export function useReviewQuestion(
   vaultId: string,
   path: string,
+  title: string,
   source: string | undefined,
   /** Off once the note itself is on screen. */
   wanted: boolean,
@@ -50,7 +50,7 @@ export function useReviewQuestion(
         requestId,
         origin: [path],
         task: "question",
-        sources: [{ title: fileStem(path), path, text }],
+        sources: [{ title, path, text }],
       });
       return questionOf(answer);
     },

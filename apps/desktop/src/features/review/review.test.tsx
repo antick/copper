@@ -33,6 +33,7 @@ const settings = vi.hoisted(() => ({
   reviewQuestions: false,
   previewRequests: false,
   templatesFolder: "Templates",
+  hiddenFolders: [] as string[],
 }));
 vi.mock("@/features/settings/settings-provider", () => ({
   useSettings: () => settings,
@@ -68,7 +69,11 @@ beforeEach(() => {
   notice.mockClear();
   calls.mockClear();
   setAssistantReady(false);
-  Object.assign(settings, { reviewQuestions: false, previewRequests: false });
+  Object.assign(settings, {
+    reviewQuestions: false,
+    previewRequests: false,
+    hiddenFolders: [],
+  });
   disk = { data: null, revision: 0 };
   elsewhere = undefined;
   tree = [];
@@ -267,10 +272,28 @@ describe("the review page", () => {
       }),
     );
     await screen.findByText("No notes in review yet.");
+    // The message says what the list said.
+    expect(notice.mock.lastCall?.[0].text).toContain("How leaves make sugar");
     const field = screen.getByLabelText("Add a note to review");
     fireEvent.change(field, { target: { value: "how leaves make sugar" } });
     fireEvent.submit(field);
     await waitFor(() => expect(saved("Ideas/202601.md")).toBeDefined());
+  });
+
+  it("leaves out notes in hidden folders and keeps their schedule", async () => {
+    settings.hiddenFolders = ["Ideas"];
+    put(note("Ideas/ask.md"), note("other.md"));
+    show();
+    await screen.findByRole("heading", { name: "other" });
+    expect(screen.getByRole("status")).toHaveTextContent("1 of 1");
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "All notes in review" })[0],
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Remove other from review" }),
+    );
+    await screen.findByText("No notes in review yet.");
+    expect(saved("Ideas/ask.md")).toBeDefined();
   });
 
   it("adds and removes notes on its list", async () => {
@@ -370,7 +393,9 @@ describe("the question from AI", () => {
     expect(sent("assistant_run")[0]?.[1]).toMatchObject({
       origin: ["Ideas/ask.md"],
       task: "question",
-      sources: [{ path: "Ideas/ask.md", text: "Ask well." }],
+      sources: [
+        { title: "Ask better", path: "Ideas/ask.md", text: "Ask well." },
+      ],
     });
   });
 

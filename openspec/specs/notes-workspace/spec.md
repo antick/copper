@@ -824,6 +824,11 @@ The user SHALL be able to choose a template for a folder. New notes there and in
 - **WHEN** the user adds a note in Meetings, which uses the template Meeting
 - **THEN** the note starts with the filled template
 
+#### Scenario: Title that a file name can't have
+
+- **WHEN** the title of the new note has characters that its file name can't have
+- **THEN** the full title shows as a heading above the filled template, unless the template has it
+
 #### Scenario: Template is gone
 
 - **WHEN** the template was deleted

@@ -19,7 +19,7 @@ import { dayLabel } from "@/features/note-todos/todo-groups";
 import {
   failed,
   toggleReview,
-  useReview,
+  useShownReview,
   useTitledNotes,
 } from "@/features/review/queries";
 import { useReviewQuestion } from "@/features/review/use-review-question";
@@ -68,10 +68,10 @@ export function ReviewPane({
   vaultId: string;
   onOpen: (path: string) => void;
 }) {
-  const query = useReview(vaultId);
+  const query = useShownReview(vaultId);
   const change = useChangeVaultFile(vaultId, "review");
   const today = localDay(useLocalDay());
-  const notes = useTitledNotes(vaultId);
+  const { notes, loaded } = useTitledNotes(vaultId);
   const [listed, setListed] = useState(false);
   const [answered, setAnswered] = useState(0);
   const [shown, setShown] = useState<string>();
@@ -229,6 +229,7 @@ export function ReviewPane({
           vaultId={vaultId}
           note={current}
           title={titleOf(current.path)}
+          titled={loaded}
           revealed={revealed}
           onReveal={() => setShown(current.path)}
           onAnswer={(value) => void answer(value)}
@@ -255,6 +256,7 @@ function Card({
   vaultId,
   note,
   title,
+  titled,
   revealed,
   onReveal,
   onAnswer,
@@ -264,6 +266,8 @@ function Card({
   vaultId: string;
   note: ReviewedNote;
   title: string;
+  /** Whether the title is the real one, and not the file name for now. */
+  titled: boolean;
   revealed: boolean;
   onReveal: () => void;
   onAnswer: (answer: Answer) => void;
@@ -283,8 +287,9 @@ function Card({
   const { question, pending, ask } = useReviewQuestion(
     vaultId,
     path,
+    title,
     file.data?.[0],
-    !revealed,
+    titled && !revealed,
   );
   const showButton = useRef<HTMLButtonElement>(null);
   const answers = useRef<HTMLFieldSetElement>(null);
@@ -304,7 +309,7 @@ function Card({
           <button
             type="button"
             className="copper-review-show"
-            onClick={() => void toggleReview(client, vaultId, path)}
+            onClick={() => void toggleReview(client, vaultId, path, title)}
           >
             Remove from review
           </button>
@@ -435,7 +440,7 @@ function ReviewList({
 }) {
   const client = useQueryClient();
   const tree = useVaultTree(vaultId);
-  const notes = useTitledNotes(vaultId);
+  const { notes } = useTitledNotes(vaultId);
   const [name, setName] = useState("");
   const [problem, setProblem] = useState("");
   const known = new Set(reviewed.map(({ path }) => path));
@@ -462,7 +467,7 @@ function ReviewList({
     }
     setName("");
     setProblem("");
-    void toggleReview(client, vaultId, path);
+    void toggleReview(client, vaultId, path, titleOf(path));
   }
 
   return (
@@ -508,7 +513,9 @@ function ReviewList({
                 <Tooltip content="Remove from review">
                   <IconButton
                     label={`Remove ${titleOf(path)} from review`}
-                    onClick={() => void toggleReview(client, vaultId, path)}
+                    onClick={() =>
+                      void toggleReview(client, vaultId, path, titleOf(path))
+                    }
                   >
                     <X size={14} strokeWidth={1.75} />
                   </IconButton>

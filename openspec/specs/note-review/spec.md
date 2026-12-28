@@ -29,6 +29,11 @@ The user SHALL be able to add a note to review. When it is due, Copper SHALL sho
 - **WHEN** a note under review is renamed in Copper
 - **THEN** its schedule stays
 
+#### Scenario: Note in a hidden folder
+
+- **WHEN** the folder of a note under review is hidden
+- **THEN** the note is not shown or counted, and its schedule stays
+
 ### Requirement: Review entry
 
 Notes SHALL show To review in the sidebar when a note is under review, with the number that is due.

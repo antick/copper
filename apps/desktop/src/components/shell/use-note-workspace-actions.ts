@@ -52,7 +52,7 @@ import type {
   SessionAction,
   SessionState,
 } from "@/features/tabs/session-reducer";
-import { newNoteText } from "@/features/templates/folder-template";
+import { newNoteText, withTitle } from "@/features/templates/folder-template";
 import {
   fillAsking,
   TemplateCanceled,
@@ -454,7 +454,9 @@ export function useNoteWorkspaceActions({
         vaultId,
         path,
         template
-          ? template
+          ? fileStem(path) === title
+            ? template
+            : withTitle(template, title)
           : fileStem(path) === title || contents.startsWith("---\n")
             ? contents
             : `# ${title}\n\n${contents}`,
