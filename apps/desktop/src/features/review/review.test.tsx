@@ -44,6 +44,8 @@ const vaultId = "a".repeat(64);
 const today = localDay();
 let disk: { data: ReviewData | null; revision: number };
 let texts: Map<string, string>;
+/** Notes that only the file tree lists, because many others are newer. */
+let tree: string[];
 let assistant: (args: Record<string, unknown>) => Promise<unknown>;
 /** Runs once, after the next read of the file. */
 let elsewhere: (() => void) | undefined;
@@ -69,6 +71,7 @@ beforeEach(() => {
   Object.assign(settings, { reviewQuestions: false, previewRequests: false });
   disk = { data: null, revision: 0 };
   elsewhere = undefined;
+  tree = [];
   texts = new Map([
     ["Ideas/ask.md", "---\nx: 1\n---\nAsk well."],
     ["Ideas/walk.md", "Walk more."],
@@ -105,6 +108,8 @@ beforeEach(() => {
           throw Object.assign(new Error("gone"), { code: "not_found" });
         return [text, { path: args.path, hash: text }];
       }
+      if (command === "list_note_records")
+        return [{ path: "Ideas/202601.md", title: "How leaves make sugar" }];
       if (command === "list_notes")
         return [...texts.keys()].map((path) => ({
           path,
@@ -113,7 +118,17 @@ beforeEach(() => {
           tags: [],
         }));
       if (command === "vault_tree")
-        return { name: "Vault", path: "", kind: "directory", children: [] };
+        return {
+          name: "Vault",
+          path: "",
+          kind: "directory",
+          children: tree.map((path) => ({
+            name: path.split("/").at(-1),
+            path,
+            kind: "file",
+            fileKind: "markdown",
+          })),
+        };
       if (command === "assistant_run") return assistant(args);
       return null;
     },
@@ -236,6 +251,26 @@ describe("the review page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Not now" }));
     await screen.findByRole("heading", { name: "other" });
     expect(saved("lost.md")).toBeDefined();
+  });
+
+  it("knows the titles of old notes in a large Vault", async () => {
+    tree = ["Ideas/202601.md"];
+    put(note("Ideas/202601.md"));
+    show();
+    await screen.findByRole("heading", { name: "How leaves make sugar" });
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "All notes in review" })[0],
+    );
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Remove How leaves make sugar from review",
+      }),
+    );
+    await screen.findByText("No notes in review yet.");
+    const field = screen.getByLabelText("Add a note to review");
+    fireEvent.change(field, { target: { value: "how leaves make sugar" } });
+    fireEvent.submit(field);
+    await waitFor(() => expect(saved("Ideas/202601.md")).toBeDefined());
   });
 
   it("adds and removes notes on its list", async () => {

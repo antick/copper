@@ -16,9 +16,13 @@ import { noteFinder } from "@/features/editor/note-finder";
 import { useVaultTree } from "@/features/file-tree/queries";
 import { useLocalDay } from "@/features/journal/use-local-day";
 import { dayLabel } from "@/features/note-todos/todo-groups";
-import { failed, toggleReview, useReview } from "@/features/review/queries";
+import {
+  failed,
+  toggleReview,
+  useReview,
+  useTitledNotes,
+} from "@/features/review/queries";
 import { useReviewQuestion } from "@/features/review/use-review-question";
-import { useNoteList } from "@/features/search/queries";
 import { vaultKeys } from "@/features/vault/queries";
 import { useChangeVaultFile } from "@/features/vault/vault-files";
 import { copper } from "@/lib/copper";
@@ -67,7 +71,7 @@ export function ReviewPane({
   const query = useReview(vaultId);
   const change = useChangeVaultFile(vaultId, "review");
   const today = localDay(useLocalDay());
-  const notes = useNoteList(vaultId, "all", "");
+  const notes = useTitledNotes(vaultId);
   const [listed, setListed] = useState(false);
   const [answered, setAnswered] = useState(0);
   const [shown, setShown] = useState<string>();
@@ -81,8 +85,8 @@ export function ReviewPane({
 
   const data = query.data ?? NO_REVIEW;
   const titles = useMemo(
-    () => new Map(notes.data.map(({ path, title }) => [path, title])),
-    [notes.data],
+    () => new Map(notes.map(({ path, title }) => [path, title])),
+    [notes],
   );
   const titleOf = (path: string) => titles.get(path) || fileStem(path);
   const due = dueNotes(data, today).filter(({ path }) => !later.includes(path));
@@ -431,11 +435,11 @@ function ReviewList({
 }) {
   const client = useQueryClient();
   const tree = useVaultTree(vaultId);
-  const notes = useNoteList(vaultId, "all", "");
+  const notes = useTitledNotes(vaultId);
   const [name, setName] = useState("");
   const [problem, setProblem] = useState("");
   const known = new Set(reviewed.map(({ path }) => path));
-  const others = notes.data.filter(
+  const others = notes.filter(
     ({ path }) => !known.has(path) && !isTaskSourcePath(path),
   );
 
@@ -447,7 +451,7 @@ function ReviewList({
       others.find((note) => note.path === text)?.path ??
       others.find(({ title }) => title.toLowerCase() === text.toLowerCase())
         ?.path ??
-      noteFinder(tree.data, notes.data)(text);
+      noteFinder(tree.data, notes)(text);
     if (!path || known.has(path)) {
       setProblem(
         path

@@ -9,6 +9,11 @@ Define how notes come back for review at growing intervals, how the answers set 
 
 The user SHALL be able to add a note to review. When it is due, Copper SHALL show its title first and its text on request, and the answers Forgot, Hard, Good and Easy SHALL set the next day. It SHALL work without AI and offline.
 
+#### Scenario: Old note in a large Vault
+
+- **WHEN** a note is due that is older than most of thousands of notes
+- **THEN** Copper shows its title and not the name of its file
+
 #### Scenario: Remembered
 
 - **WHEN** the user answers Good

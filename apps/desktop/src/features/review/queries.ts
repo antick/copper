@@ -2,6 +2,8 @@ import type { QueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { showNotice } from "@/components/shell/notice";
 import { useLocalDay } from "@/features/journal/use-local-day";
+import { useNoteRecords } from "@/features/note-views/queries";
+import { useNoteList } from "@/features/search/queries";
 import { changeVaultFile, useVaultFile } from "@/features/vault/vault-files";
 import { messageOf } from "@/lib/message-of";
 import { fileStem } from "@/lib/paths";
@@ -20,6 +22,19 @@ export const REVIEW_NAV = "review";
 
 export const useReview = (vaultId: string | undefined) =>
   useVaultFile(vaultId, "review");
+
+/** All notes with their titles. The note list only knows those of the newest. */
+export function useTitledNotes(vaultId: string) {
+  const { data: notes } = useNoteList(vaultId, "all", "");
+  const { data: records } = useNoteRecords(vaultId);
+  return useMemo(() => {
+    const titles = new Map(records?.map(({ path, title }) => [path, title]));
+    return notes.map((note) => ({
+      ...note,
+      title: titles.get(note.path) || note.title,
+    }));
+  }, [notes, records]);
+}
 
 /** How many notes are due. Undefined while no note is in review. */
 export function useDueCount(vaultId: string | undefined): number | undefined {
