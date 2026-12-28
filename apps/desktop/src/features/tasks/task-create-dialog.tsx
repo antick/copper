@@ -65,6 +65,8 @@ export function TaskCreateDialog({
   const [projectStatus, setProjectStatus] = useState<ProjectStatus>("planned");
   const [priority, setPriority] = useState<IssuePriority>("none");
   const [project, setProject] = useState(defaultProject ?? "");
+  /** Whether the user chose the project here. It wins over the title then. */
+  const [picked, setPicked] = useState(false);
   const [labels, setLabels] = useState("");
   const [due, setDue] = useState("");
   const [start, setStart] = useState("");
@@ -82,6 +84,7 @@ export function TaskCreateDialog({
     setProjectStatus("planned");
     setPriority("none");
     setProject(defaultProject ?? "");
+    setPicked(false);
     setLabels("");
     setDue("");
     setStart("");
@@ -101,7 +104,12 @@ export function TaskCreateDialog({
 
   const quick =
     kind === "issue"
-      ? parseQuickIssue(title, new Date(), kept, activeProjects(projects))
+      ? parseQuickIssue(
+          title,
+          new Date(),
+          kept,
+          picked ? [] : activeProjects(projects),
+        )
       : null;
 
   async function submit() {
@@ -130,7 +138,7 @@ export function TaskCreateDialog({
           priority:
             priority === "none" ? (quick?.priority ?? priority) : priority,
           // The status of the form belongs to the project of the form.
-          ...(quick?.project && !project
+          ...(quick?.project
             ? {
                 project: quick.project,
                 status: validStatusForProject(
@@ -229,7 +237,7 @@ export function TaskCreateDialog({
                   />
                   <TaskSelectMenu
                     label="Issue project"
-                    value={project}
+                    value={quick?.project ?? project}
                     options={[
                       {
                         value: "",
@@ -244,6 +252,7 @@ export function TaskCreateDialog({
                     ]}
                     onChange={(nextProject) => {
                       setProject(nextProject);
+                      setPicked(true);
                       const owner = projects.find(
                         (item) => item.id === nextProject,
                       );

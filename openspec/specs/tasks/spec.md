@@ -129,6 +129,15 @@ An issue SHALL be able to repeat by day, week, month or year, counted from its d
 - **WHEN** a file holds a rule that Copper cannot read
 - **THEN** the text stays in the file, and the issue says that it does not repeat
 
+### Requirement: Finishing with a column
+
+When a column is archived into a finished one, or its kind changes to a finished one, its open issues SHALL finish like any other: a repeat goes on in a new issue, and claims and questions end.
+
+#### Scenario: Archive a column into Done
+
+- **WHEN** the user archives a column with a weekly issue and moves its issues to Done
+- **THEN** the issue is done and the next one is there once
+
 ### Requirement: Repeating to-dos
 
 A to-do with `[repeat:: …]` SHALL get its next line when it is checked in Copper. The rule SHALL use the same words as issues.
@@ -258,3 +267,8 @@ The end of a new issue's title SHALL also accept a project as `::Name`, a planne
 
 - **WHEN** the user types `Order paper ::Garden plan due friday ~45m every 2 weeks !!`
 - **THEN** the issue Order paper has the project, due date, estimate, repeat and medium priority
+
+#### Scenario: Project in the title of a form that has a project
+
+- **WHEN** the form opens inside a project and the title names another one
+- **THEN** the issue goes to the project in the title, unless the user picked one in the form

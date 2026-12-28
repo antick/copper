@@ -11,7 +11,12 @@ import {
   handToUser,
   releaseIssue,
 } from "./issue-work";
-import { createProject, listProjects, updateProject } from "./project-service";
+import {
+  createProject,
+  listProjects,
+  updateProject,
+  updateProjectWorkflow,
+} from "./project-service";
 import {
   createIssue,
   getIssue,
@@ -183,6 +188,93 @@ describe("repeating issues", () => {
     expect(
       updateIssue(root, db, issue.id, { status: "site--live" }).next,
     ).toBeDefined();
+  });
+
+  describe("changes of a column", () => {
+    const setUp = () => {
+      const { id, workflow } = createProject(root, db, { name: "Site" });
+      const proof = { id: "site--proof", label: "Proof", category: "started" };
+      const own = [...workflow, proof] as typeof workflow;
+      updateProject(root, db, id, { workflow: own });
+      const place = { project: id, status: proof.id };
+      const weekly = add("Publish", { ...place, repeat: "every week" });
+      const asked = add("Check", place);
+      claimIssue(root, db, asked.id, "Robot");
+      // Taking an issue moves it on, so it goes back to its column.
+      updateIssue(root, db, asked.id, { status: proof.id });
+      handToUser(root, db, asked.id, {
+        kind: "question",
+        text: "Which?",
+        by: "Robot",
+      });
+      return { id, workflow, own, weekly, asked };
+    };
+    const isOver = ({ weekly, asked }: ReturnType<typeof setUp>) => {
+      expect(getIssue(root, weekly.id).repeat).toBeUndefined();
+      expect(getIssue(root, asked.id)).not.toHaveProperty("claimedBy");
+      expect(getIssue(root, asked.id)).not.toHaveProperty("waiting");
+      const next = listIssues(db).filter(({ title }) => title === "Publish");
+      expect(next).toHaveLength(2);
+      expect(next.find(({ id }) => id !== weekly.id)).toMatchObject({
+        status: "todo",
+        repeat: "every week",
+      });
+    };
+
+    it("finishes the issues of an archived column", () => {
+      const all = setUp();
+      const project = updateProjectWorkflow(root, db, all.id, {
+        workflow: all.workflow,
+        archivedStatusId: "site--proof",
+        fallbackStatusId: "done",
+      });
+      expect(getIssue(root, all.weekly.id).status).toBe("done");
+      isOver(all);
+      expect(project.counts.done).toBe(2);
+    });
+
+    it("finishes the issues of a column that now means done", () => {
+      const all = setUp();
+      updateProjectWorkflow(root, db, all.id, {
+        workflow: all.own.map((column) =>
+          column.id === "site--proof"
+            ? { ...column, category: "completed" }
+            : column,
+        ),
+      });
+      expect(getIssue(root, all.weekly.id).status).toBe("site--proof");
+      isOver(all);
+    });
+
+    it("takes everything back after an error", () => {
+      const all = setUp();
+      const before = listIssues(db);
+      const file = path.basename(getIssue(root, all.asked.id).path);
+      const { linkSync, renameSync } = fs;
+      for (const [name, original] of [
+        ["renameSync", renameSync],
+        ["linkSync", linkSync],
+      ] as const)
+        vi.spyOn(fs, name).mockImplementation(((from: string, to: string) => {
+          if (to.endsWith(file)) throw new Error("Disk full");
+          return original(from, to);
+        }) as never);
+      expect(() =>
+        updateProjectWorkflow(root, db, all.id, {
+          workflow: all.workflow,
+          archivedStatusId: "site--proof",
+          fallbackStatusId: "done",
+        }),
+      ).toThrow("Disk full");
+      vi.restoreAllMocks();
+      expect(listIssues(db).map(({ id, status }) => [id, status])).toEqual(
+        before.map(({ id, status }) => [id, status]),
+      );
+      expect(getIssue(root, all.weekly.id).repeat).toBe("every week");
+      expect(
+        listProjects(db)[0].workflow.some(({ id }) => id === "site--proof"),
+      ).toBe(true);
+    });
   });
 
   it("adds nothing when the issue is canceled", () => {

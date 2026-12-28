@@ -494,3 +494,98 @@ it("reads more values from the title of a new issue", async () => {
     repeat: "every 2 weeks",
   });
 });
+
+it("uses the project of the title, until the user picks one in the form", async () => {
+  store.projects.push({
+    ...store.projects[0],
+    path: "garden.md",
+    id: "garden",
+    title: "Garden plan",
+  });
+  const user = open({ kind: "project", project: "site", view: "issues" });
+  const type = async (title: string) => {
+    await user.click(
+      (await screen.findAllByRole("button", { name: "New issue" }))[0],
+    );
+    await user.type(
+      screen.getByRole("textbox", { name: "New issue title" }),
+      title,
+    );
+  };
+  const create = () =>
+    user.click(screen.getByRole("button", { name: "Create issue" }));
+  await type("Order paper ::Garden plan");
+  expect(
+    screen.getByRole("button", { name: /Issue project/ }),
+  ).toHaveTextContent("Garden plan");
+  await create();
+  await waitFor(() => expect(store.issues).toHaveLength(5));
+  expect(store.issues[4]).toMatchObject({
+    title: "Order paper",
+    project: "garden",
+  });
+  await user.click(screen.getByRole("button", { name: "Close issue" }));
+  await type("Buy seeds ::Garden plan");
+  await user.click(screen.getByRole("button", { name: /Issue project/ }));
+  await user.click(await screen.findByRole("menuitemradio", { name: "Site" }));
+  await create();
+  await waitFor(() => expect(store.issues).toHaveLength(6));
+  expect(store.issues[5]).toMatchObject({
+    title: "Buy seeds ::Garden plan",
+    project: "site",
+  });
+});
+
+it("renames, moves and removes saved views", async () => {
+  const user = open();
+  await screen.findByText("Title T-1");
+  for (const [filter, name] of [
+    ["Ready now", "First"],
+    ["Ready now", "Second"],
+  ]) {
+    await user.click(screen.getByRole("button", { name: "All issues" }));
+    await user.click(screen.getByRole("button", { name: /^Filter/ }));
+    await user.click(
+      await screen.findByRole("menuitemcheckbox", { name: filter }),
+    );
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Save view" }));
+    await user.type(
+      screen.getByRole("textbox", { name: "Name of the view" }),
+      `${name}{Enter}`,
+    );
+  }
+  const list = () => screen.queryByRole("list", { name: "Issue views" });
+  const names = () =>
+    within(list() as HTMLElement)
+      .getAllByRole("button")
+      .map((view) => view.textContent);
+  const choose = async (view: string, action: string) => {
+    fireEvent.contextMenu(
+      within(list() as HTMLElement).getByRole("button", { name: view }),
+    );
+    await user.click(await screen.findByRole("menuitem", { name: action }));
+  };
+  expect(names()).toEqual(["First", "Second"]);
+  await choose("Second", "Move up");
+  expect(names()).toEqual(["Second", "First"]);
+  await choose("First", "Rename…");
+  const field = await screen.findByRole("textbox", {
+    name: "New name of First",
+  });
+  await user.clear(field);
+  await user.type(field, "Startable{Enter}");
+  expect(names()).toEqual(["Second", "Startable"]);
+  // The view that is open goes away, and all issues show again.
+  expect(
+    within(list() as HTMLElement).getByRole("button", { name: "Second" }),
+  ).toHaveAttribute("data-selected", "true");
+  await choose("Second", "Remove view");
+  expect(names()).toEqual(["Startable"]);
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "All issues" })).toHaveAttribute(
+      "data-selected",
+      "true",
+    ),
+  );
+});

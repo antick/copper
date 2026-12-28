@@ -69,6 +69,7 @@ import type {
   MoveIssueInput,
   TaskComment,
   TaskIssue,
+  TaskWorkflowColumn,
   UpdateIssueInput,
 } from "./types";
 import type { TaskCreationSnapshot, TaskWriteSnapshot } from "./write-rollback";
@@ -516,13 +517,22 @@ function finishing(
     project: input.project === undefined ? before.project : input.project,
   };
   if (isFinished(dbPath, before) || !isFinished(dbPath, after)) return;
-  const repeats =
+  const completed =
     after.status !== "canceled" && isFinished(dbPath, after, "completed");
+  return endOf(before, completed, input);
+}
+
+/** Only completed work repeats, not canceled work. */
+function endOf(
+  before: TaskIssue,
+  completed: boolean,
+  input: UpdateIssueInput = {},
+): UpdateIssueInput & ExtrasChange {
   return {
     claimedBy: null,
     claimedAt: null,
     waiting: null,
-    ...(repeats && parseRepeat(repeatAfter(before, input))
+    ...(completed && parseRepeat(repeatAfter(before, input))
       ? { repeat: null }
       : {}),
   };
@@ -605,6 +615,28 @@ export function updateIssueForTransaction(
   onWrite: (snapshot: TaskWriteSnapshot) => void,
 ): TaskIssue {
   return updateIssueInternal(root, dbPath, id, input, onWrite);
+}
+
+/**
+ * Finishes an issue as part of a larger change, for example because its column
+ * went away or now means done. A repeat goes on in a new issue.
+ */
+export function finishIssueForTransaction(
+  root: string,
+  dbPath: string,
+  id: string,
+  { id: status, category }: Pick<TaskWorkflowColumn, "id" | "category">,
+  onWrite: (snapshot: TaskWriteSnapshot) => void,
+  onCreate: (snapshot: TaskCreationSnapshot) => void,
+): void {
+  const before = getIssue(root, id);
+  const end = endOf(before, category === "completed");
+  const input = { status, ...end };
+  const done = updateIssueInternal(root, dbPath, id, input, onWrite);
+  if (end.repeat !== null) return;
+  const next = addNextIssue(root, dbPath, { ...done, repeat: before.repeat });
+  if (next)
+    onCreate(snapshotTaskCreation(next.path, readFile(root, next.path)[0]));
 }
 
 function commentBody(value: string): string {
