@@ -115,6 +115,12 @@ function followRenames(
         : [];
     }),
   );
+  // The other side can have added a note before it knew the new name.
+  for (const { path } of without(other, base)) {
+    const now = known.get(path);
+    if (now && ![...moved, ...other].some((note) => note.path === now))
+      names.set(path, now);
+  }
   const taken = new Set(names.values());
   const lost = gone.filter(({ path }) => !names.has(path));
   const free = added.filter(({ path }) => !taken.has(path));

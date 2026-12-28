@@ -1,3 +1,5 @@
+import { READING_PROPERTY } from "./reading-list";
+
 /** Names that Copper reads itself. Renaming them would break its features. */
 const RESERVED = new Set([
   "title",
@@ -7,6 +9,7 @@ const RESERVED = new Set([
   "source",
   "added",
   "clipped",
+  READING_PROPERTY,
   "dropCap",
   "__proto__",
   "constructor",

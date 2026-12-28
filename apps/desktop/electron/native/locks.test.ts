@@ -4,6 +4,12 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { parseHabits } from "../../shared/habits";
 import { LOCKS_FILE } from "../../shared/locks";
+import {
+  addToReview,
+  answerReview,
+  NO_REVIEW,
+  type ReviewData,
+} from "../../shared/note-review";
 import { vaultFileText } from "../../shared/vault-file";
 import { atomicWrite } from "./atomic-write";
 import { importAttachment, savePastedImage } from "./files/attachments";
@@ -40,6 +46,7 @@ import { changeNoteTodo, todoToIssue } from "./note-todos";
 import { startRecording } from "./recordings";
 import { previewRename, renameWithLinks, undoRename } from "./rename";
 import { renameProperty } from "./rename-property";
+import { followReview, reviewFile } from "./review";
 import { readDocument, saveDocument } from "./standalone";
 import { readActivity } from "./tasks/activity";
 import { listIssues } from "./tasks/service";
@@ -844,6 +851,68 @@ describe("Git", () => {
       }
     },
   );
+
+  describe.each([
+    ["note", "Work/a.md", "Work/new.md", "Work/new.md"],
+    ["folder", "Work", "Job", "Job/a.md"],
+  ])("a %s that one computer renamed", (_what, from, to, expected) => {
+    it.each([
+      ["renamed first", true, false],
+      ["renamed last", false, false],
+      ["renamed first, with other answers", true, true],
+      ["renamed last, with other answers", false, true],
+    ])(
+      "keeps the schedule that the other one added: %s",
+      async (_when, first, answers) => {
+        const { local, remote } = makeLinkedClones();
+        const change = (at: string, next: (data: ReviewData) => ReviewData) => {
+          const { data, revision } = reviewFile.read(at);
+          reviewFile.write(
+            at,
+            vaultFileText(next(data ?? NO_REVIEW)),
+            revision,
+          );
+        };
+        const rename = (at: string) => {
+          followReview(at, from, renamePath(at, from, to));
+          if (answers)
+            change(at, (data) =>
+              answerReview(data, "c.md", "good", "2026-12-26"),
+            );
+        };
+        const add = (at: string) =>
+          change(at, (data) => addToReview(data, "Work/a.md", "2026-12-26"));
+        try {
+          push(remote, () => {
+            fs.mkdirSync(path.join(remote, "Work"));
+            for (const name of ["Work/a.md", "Work/b.md", "c.md"])
+              fs.writeFileSync(
+                path.join(remote, name),
+                `${name} text\n`.repeat(9),
+              );
+            if (answers)
+              change(remote, (data) => addToReview(data, "c.md", "2026-12-01"));
+          });
+          gitSetup(local, ["pull"]);
+          push(remote, () => (first ? rename : add)(remote));
+          (first ? add : rename)(local);
+          expect(await publishGitVault(local)).toMatchObject({
+            kind: "pushed",
+          });
+          gitSetup(remote, ["pull"]);
+          for (const at of [local, remote])
+            expect(
+              reviewFile
+                .read(at)
+                .data?.notes.map((note) => note.path)
+                .sort(),
+            ).toEqual(answers ? [expected, "c.md"].sort() : [expected]);
+        } finally {
+          fs.rmSync(path.dirname(local), { recursive: true, force: true });
+        }
+      },
+    );
+  });
 
   it("keeps the first lock of a Vault inside, whose folder was renamed", async () => {
     const { local, remote } = makeLinkedClones();

@@ -85,12 +85,13 @@ export async function joinChangedData(
   const theirs = new Set(await changed("MERGE_HEAD"));
   for (const file of new Set([...ours, ...theirs])) {
     const twice = ours.has(file) && theirs.has(file);
-    // A lock from one side also has to follow a rename on the other one.
-    if (!twice && !file.endsWith(LOCKS_FILE)) continue;
+    // A lock or a schedule from one side also has to follow a rename on the
+    // other one.
+    const kind = [LOCKS_FILE, REVIEW_FILE].find((name) => file.endsWith(name));
+    if (!twice && !kind) continue;
     // Git moved the list with its folder, and joined it there.
     const listed = await runner(root, ["ls-files", "-z", "--", file]);
     if (!listed.stdout) continue;
-    const kind = [LOCKS_FILE, REVIEW_FILE].find((name) => file.endsWith(name));
     const vault = kind && file.slice(0, -kind.length);
     const renames =
       vault === undefined
