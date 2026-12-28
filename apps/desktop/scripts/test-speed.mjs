@@ -73,7 +73,7 @@ try {
         const value = await window.copperDesktop.invoke(name, values);
         return {
           ms: performance.now() - from,
-          count: Array.isArray(value) ? value.length : 0,
+          count: value?.hits?.length ?? 0,
         };
       },
       [command, payload],
