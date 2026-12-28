@@ -133,9 +133,15 @@ it("gives the capture window only what it needs, in its own Vault", async () => 
   });
   await captureInvoke(event, "create_journal_entry", entry);
   expect(mocks.handle).toHaveBeenCalledWith("create_journal_entry", entry);
+  // A project in the title of an issue needs the names of the projects.
+  await captureInvoke(event, "list_projects", { vaultId: "v1" });
+  expect(mocks.handle).toHaveBeenLastCalledWith("list_projects", {
+    vaultId: "v1",
+  });
   mocks.handle.mockClear();
   for (const [command, vaultId] of [
     ["create_journal_entry", "v2"],
+    ["list_projects", "v2"],
     ["save_file", "v1"],
     ["trash_path", "v1"],
     ["save_settings", "v1"],

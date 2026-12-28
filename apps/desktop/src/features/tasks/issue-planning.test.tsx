@@ -307,6 +307,24 @@ it("links issues, adds sub-issues and shows the history", async () => {
   expect(history).toHaveTextContent("You created the issue");
 });
 
+it("keeps the chosen issue of the list in view", async () => {
+  const shown: (string | null)[] = [];
+  const { scrollIntoView } = HTMLElement.prototype;
+  HTMLElement.prototype.scrollIntoView = function () {
+    if (this.getAttribute("role") === "option") shown.push(this.id);
+  };
+  const user = open({ kind: "issue", issue: "T-1" });
+  await user.click(
+    await screen.findByRole("button", { name: "Add a blocker" }),
+  );
+  const field = screen.getByRole("combobox", { name: "Find an issue" });
+  await user.type(field, "{ArrowDown}");
+  const chosen = field.getAttribute("aria-activedescendant");
+  expect(chosen).toBeTruthy();
+  expect(shown.at(-1)).toBe(chosen);
+  HTMLElement.prototype.scrollIntoView = scrollIntoView;
+});
+
 it("adds a sub-issue once and keeps the title that is typed next", async () => {
   let saved: () => void = () => undefined;
   store.saving = new Promise((resolve) => {

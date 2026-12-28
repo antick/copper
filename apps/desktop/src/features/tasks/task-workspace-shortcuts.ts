@@ -23,6 +23,7 @@ const TASK_COMMANDS = [
   "copper:set-issue-status",
   "copper:set-issue-priority",
   "copper:set-issue-labels",
+  "copper:close-issue",
   "copper:next-issue",
   "copper:previous-issue",
 ] as const;
@@ -105,6 +106,7 @@ export function useTaskWorkspaceShortcuts({
   useEffect(() => {
     const onCommand = (event: Event) => {
       if (event.type === "copper:new-issue") onOpenComposer("issue");
+      if (event.type === "copper:close-issue") onCloseIssue();
       if (event.type === "copper:new-project") onOpenComposer("project");
       if (event.type === "copper:toggle-tasks-view")
         onNavigateView(view === "board" ? "list" : "board");
@@ -146,6 +148,7 @@ export function useTaskWorkspaceShortcuts({
   }, [
     issues,
     navigableIssues,
+    onCloseIssue,
     onNavigateView,
     onOpenComposer,
     onOpenIssue,

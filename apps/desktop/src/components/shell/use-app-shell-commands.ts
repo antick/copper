@@ -132,6 +132,8 @@ export function useAppShellCommands({
         type: "navigate",
         target: { kind: "destination", destination, view: "list" },
       });
+      // An issue that is open over the board would cover the page.
+      dispatchTaskEvent("copper:close-issue");
     };
     const unsubscribers = [
       registerCommand("toggle-left-sidebar", () =>

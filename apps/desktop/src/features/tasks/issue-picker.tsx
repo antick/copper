@@ -1,6 +1,6 @@
 import * as Popover from "@radix-ui/react-popover";
 import { Plus } from "lucide-react";
-import { type KeyboardEvent, useId, useState } from "react";
+import { type KeyboardEvent, useEffect, useId, useState } from "react";
 import { matchesIssueSearch } from "@/features/tasks/filter-issues";
 import type { TaskIssue } from "@/lib/copper/tasks";
 
@@ -24,6 +24,13 @@ export function IssuePicker({
     .filter((issue) => matchesIssueSearch(issue, query))
     .slice(0, MOST);
   const current = Math.min(at, found.length - 1);
+  const currentId = found[current]?.id;
+  useEffect(() => {
+    if (open && currentId)
+      document
+        .getElementById(`${id}-${currentId}`)
+        ?.scrollIntoView?.({ block: "nearest" });
+  }, [open, currentId, id]);
   function pick(issue: TaskIssue | undefined) {
     if (!issue) return;
     setOpen(false);
@@ -41,6 +48,8 @@ export function IssuePicker({
   }
   return (
     <Popover.Root
+      // An issue over the board takes the wheel from everything outside it.
+      modal
       open={open}
       onOpenChange={(shown) => {
         setOpen(shown);
