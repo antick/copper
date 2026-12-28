@@ -121,12 +121,13 @@ const mergeActivity: Merge = (...sides) => {
     .join("");
 };
 
-const mergeOf = (path: string): Merge | undefined =>
-  path.startsWith(`${ACTIVITY_DIR}/`) && path.endsWith(".jsonl")
-    ? mergeActivity
-    : Object.hasOwn(MERGES, path)
-      ? MERGES[path]
-      : undefined;
+function mergeOf(path: string): Merge | undefined {
+  // One repository can hold several Vaults, also one inside another.
+  const file = path.slice(path.lastIndexOf(`/${COPPER_DIR}/`) + 1);
+  if (file.startsWith(`${ACTIVITY_DIR}/`) && file.endsWith(".jsonl"))
+    return mergeActivity;
+  return Object.hasOwn(MERGES, file) ? MERGES[file] : undefined;
+}
 
 /** Whether `mergeData` knows how to join this file. */
 export const isJoined = (path: string) => mergeOf(path) !== undefined;

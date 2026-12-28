@@ -211,6 +211,11 @@ The user SHALL be able to lock a file or a folder. Copper SHALL refuse to change
 - **WHEN** the user moves a folder that holds a locked note
 - **THEN** Copper refuses and names the note
 
+#### Scenario: Folder that is a Vault itself
+
+- **WHEN** the user deletes a folder with its own list of locks that holds a locked note
+- **THEN** Copper refuses and names the note
+
 #### Scenario: Rename elsewhere
 
 - **WHEN** a note that a locked note links to is renamed

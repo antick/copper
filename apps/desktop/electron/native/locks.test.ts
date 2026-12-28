@@ -405,6 +405,19 @@ describe("a folder with a locked note inside", () => {
     expect(() => assertUnlocked(path.join(root, "Work/Deep"))).not.toThrow();
   });
 
+  it("holds a Vault inside it that has a locked note", () => {
+    const inner = path.join(root, "Outer/Inner");
+    fs.mkdirSync(inner, { recursive: true });
+    fs.writeFileSync(path.join(inner, "a.md"), "x");
+    setLock(inner, "a.md", true);
+    for (const folder of ["Outer", "Outer/Inner"])
+      expect(() => assertMovable(path.join(root, folder)), folder).toThrow(
+        "a.md”, which is locked",
+      );
+    setLock(inner, "a.md", false);
+    expect(() => assertMovable(path.join(root, "Outer"))).not.toThrow();
+  });
+
   it("is free again when the locked note is gone", () => {
     put("Work/a.md");
     setLock(root, "Work/a.md", true);
@@ -547,6 +560,26 @@ describe("Git", () => {
       fs.rmSync(path.dirname(local), { recursive: true, force: true });
     }
   });
+
+  it("joins the locks of a Vault inside the Vault", () =>
+    both(
+      "../Inner/.copper/locks.json",
+      '{"locked":["a.md"]}\n',
+      (at) => {
+        fs.writeFileSync(path.join(at, "Inner/x.md"), "x\n");
+        setLock(path.join(at, "Inner"), "x.md", true);
+      },
+      (at) => {
+        fs.writeFileSync(path.join(at, "Inner/y.md"), "y\n");
+        setLock(path.join(at, "Inner"), "y.md", true);
+      },
+      (at) =>
+        expect(readLocks(path.join(at, "Inner"))).toEqual([
+          "a.md",
+          "x.md",
+          "y.md",
+        ]),
+    ));
 
   it("keeps a habit once when two computers move it", () => {
     const habit = (id: string) => ({

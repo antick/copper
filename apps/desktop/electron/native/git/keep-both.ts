@@ -1,6 +1,5 @@
 import fs from "node:fs";
 import path from "node:path";
-import { COPPER_DIR } from "../../../shared/task-paths";
 import { assertUnlocked } from "../locks";
 import { toPosix } from "../path";
 import { isJoined, mergeData } from "./merge-data";
@@ -40,8 +39,6 @@ export async function joinChangedData(
       "--no-renames",
       base,
       side,
-      "--",
-      COPPER_DIR,
     ]);
     return stdout.split("\0").filter(isJoined);
   };

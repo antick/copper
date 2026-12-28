@@ -187,11 +187,36 @@ export function assertUnlocked(absolute: string): void {
     throw new CopperError(LOCKED, lockedMessage(found.place, found.lock));
 }
 
+/** Every Vault with locks in a folder, or the folder itself. */
+function* vaultsIn(folder: string): Generator<string> {
+  if (fs.existsSync(path.join(folder, LOCKS_FILE))) yield folder;
+  let items: fs.Dirent[] = [];
+  try {
+    items = fs.readdirSync(folder, { withFileTypes: true });
+  } catch {
+    // Nobody can lock what can't be read.
+  }
+  for (const item of items)
+    if (item.isDirectory() && !item.name.startsWith("."))
+      yield* vaultsIn(path.join(folder, item.name));
+}
+
 /** Stops moving or deleting an item that is locked or holds a locked one. */
 export function assertMovable(absolute: string): void {
   assertUnlocked(absolute);
   const real = realPlace(absolute);
   if (!fs.statSync(real, { throwIfNoEntry: false })?.isDirectory()) return;
+  for (const root of vaultsIn(real)) {
+    const inside = resolved(root).locks.find(({ id }) => id);
+    if (inside)
+      throw new CopperError(
+        LOCKED,
+        holdsLockedMessage(
+          path.basename(real),
+          path.posix.join(placeIn(real, root), inside.lock),
+        ),
+      );
+  }
   const own = identity(real);
   for (const root of vaultsAround(real)) {
     const place = placeIn(root, real);
