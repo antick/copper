@@ -385,6 +385,10 @@ export function runCommand(args: readonly string[], io: CommandLine): number {
       const issues = agent();
       if (rest.length > 1)
         throw usage("Put the text in quotes, so that it is one argument");
+      if (rest.length && ["show", "claim", "release", "update"].includes(verb))
+        throw usage(
+          `“issue ${verb}” takes one issue, and not “${rest[0]}”${verb === "update" ? ". Use --title for a new title" : ""}`,
+        );
       if (verb === "show") {
         const issue = issues.read(id);
         return answer(

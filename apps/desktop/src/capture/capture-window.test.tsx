@@ -21,7 +21,13 @@ const mock = vi.hoisted(() => ({
 vi.mock("@/lib/copper", () => ({
   copper: {
     capture: mock,
-    tasks: { createIssue: mock.createIssue },
+    tasks: {
+      createIssue: mock.createIssue,
+      listProjects: async () => [
+        { id: "P-1", title: "Garden", archived: false },
+        { id: "P-2", title: "Old", archived: true },
+      ],
+    },
     journal: { createEntry: mock.createEntry },
     system: { appInfo: async () => ({ platform: "linux" }) },
   },
@@ -131,6 +137,29 @@ it("saves an issue with what the first line says", async () => {
     labels: [],
     body: "About the lease",
   });
+});
+
+it("saves an issue with a project, a plan, an estimate and a repeat", async () => {
+  open();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Issue" }));
+  await user.type(
+    await screen.findByRole("textbox", { name: "Issue" }),
+    "Water ::Garden plan 2027-01-05 ~45m every 2 weeks",
+  );
+  await screen.findByRole("button", { name: "Keep “::Garden” in the title" });
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() =>
+    expect(mock.createIssue).toHaveBeenCalledWith("v1", {
+      title: "Water",
+      due: null,
+      labels: [],
+      project: "P-1",
+      planned: "2027-01-05",
+      estimate: 45,
+      repeat: "every 2 weeks",
+    }),
+  );
 });
 
 it("starts with copied text and forgets it when it was not changed", async () => {

@@ -333,6 +333,17 @@ it("refuses options that a use of issue does not have", () => {
       code: 2,
       error: { message: expect.stringContaining(`has no --${name}`) },
     });
+  // These take one issue, so nothing after it gets lost.
+  for (const args of [
+    ["show", id, "ISSUE-2"],
+    ["claim", id, "ISSUE-2"],
+    ["release", id, "ISSUE-2"],
+    ["update", id, "Call the bank", "--priority=high"],
+  ])
+    expect(json(["issue", ...args])).toMatchObject({
+      code: 2,
+      error: { message: expect.stringContaining("takes one issue") },
+    });
   expect(files()).toEqual(before);
   expect(json(["issue", "show", id]).issue).not.toHaveProperty("claimed_by");
 });
