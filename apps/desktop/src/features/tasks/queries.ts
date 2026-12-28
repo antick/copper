@@ -48,16 +48,16 @@ export function onTaskText(hear: (text: TaskText) => void) {
 }
 
 /**
- * Shows a changed file in Tasks. The editor of an issue or a project keeps
+ * Shows changed files in Tasks. The editor of an issue or a project keeps
  * the text that it began with, so it hears of the new one.
  */
-export async function refreshTaskFile(
+export async function refreshTaskFiles(
   queryClient: QueryClient,
   vaultId: string,
-  path: string,
+  paths: readonly string[],
 ) {
   const isFile = ({ state }: Query) =>
-    (state.data as TaskIssue | undefined)?.path === path;
+    paths.includes((state.data as TaskIssue | undefined)?.path ?? "");
   const all = { queryKey: ["vault", vaultId, "tasks"], predicate: isFile };
   queryClient.removeQueries({ ...all, type: "inactive" });
   await queryClient.invalidateQueries({ queryKey: all.queryKey });

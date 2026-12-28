@@ -343,6 +343,14 @@ export function runCommand(args: readonly string[], io: CommandLine): number {
     const many = (name: string) =>
       (values as Record<string, unknown>)[name] as string[] | undefined;
 
+    /** The text of an issue. A dash stands for text from another program. */
+    const issueBody = () => {
+      if (option("body") !== "-") return option("body");
+      const text = io.input();
+      if (text === null) throw usage("There is no input for --body -");
+      return text;
+    };
+
     function issueFields(): AgentIssueInput {
       const estimate = option("estimate");
       if (estimate && !/^\d+$/.test(estimate))
@@ -420,16 +428,13 @@ export function runCommand(args: readonly string[], io: CommandLine): number {
             ];
           }
           case "update": {
-            const [body, title, status] = ["body", "title", "status"].map(
-              option,
-            );
+            const [title, status] = ["title", "status"].map(option);
+            const body = issueBody();
             const input = {
               ...issueFields(),
               ...(title === undefined ? {} : { title }),
               ...(status === undefined ? {} : { status }),
-              ...(body === undefined
-                ? {}
-                : { body: body === "-" ? (io.input() ?? "") : body }),
+              ...(body === undefined ? {} : { body }),
             };
             return ["Changed", () => issues.update(id, input), input];
           }
@@ -500,8 +505,7 @@ export function runCommand(args: readonly string[], io: CommandLine): number {
         const [title] = positionals;
         const fields = issueFields();
         const { priority, due } = fields;
-        const body =
-          option("body") === "-" ? (io.input() ?? "") : option("body");
+        const body = issueBody();
         if (
           priority &&
           !(ISSUE_PRIORITIES as readonly string[]).includes(priority)

@@ -38,29 +38,40 @@ export function idsWithActivity(root: string): string[] {
   }
 }
 
-/** Adds lines to the history. A failure never stops the change itself. */
+/**
+ * Adds lines to the history. A failure never stops the change itself. Returns
+ * what takes these lines out again.
+ */
 export function recordChanges(
   root: string,
   id: string,
   changes: readonly Omit<IssueChange, "at" | "by">[],
   by?: string,
   at = new Date().toISOString(),
-): void {
-  if (!changes.length) return;
+): () => void {
+  if (!changes.length) return () => undefined;
   try {
     const file = activityPath(root, id);
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.appendFileSync(
-      file,
-      changes
-        .map(
-          (change) =>
-            `${JSON.stringify({ at, ...(by ? { by } : {}), ...change })}\n`,
-        )
-        .join(""),
-    );
+    const lines = changes
+      .map(
+        (change) =>
+          `${JSON.stringify({ at, ...(by ? { by } : {}), ...change })}\n`,
+      )
+      .join("");
+    fs.appendFileSync(file, lines);
+    return () => {
+      const all = fs.readFileSync(file, "utf8");
+      const from = all.lastIndexOf(lines);
+      if (from >= 0)
+        fs.writeFileSync(
+          file,
+          all.slice(0, from) + all.slice(from + lines.length),
+        );
+    };
   } catch (error) {
     console.warn("The history of an issue could not be written", error);
+    return () => undefined;
   }
 }
 

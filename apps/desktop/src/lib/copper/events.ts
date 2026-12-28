@@ -5,6 +5,7 @@ import {
 } from "@/features/editor/document-drafts";
 import { flushDocumentSaves } from "@/features/editor/document-save-queue";
 import { fileKeys } from "@/features/editor/file-keys";
+import { refreshTaskFiles } from "@/features/tasks/queries";
 import { invalidateBacklinks, vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
 import {
@@ -175,7 +176,11 @@ async function refreshLists(vaultId: string, events: FileSystemEvent[]) {
     return false;
   };
   await Promise.all([
-    queryClient.invalidateQueries({ queryKey: ["vault", vaultId, "tasks"] }),
+    refreshTaskFiles(
+      queryClient,
+      vaultId,
+      events.map((event) => (event.type === "renamed" ? event.to : event.path)),
+    ),
     (await journal())
       ? queryClient.invalidateQueries({
           queryKey: ["vault", vaultId, "journal"],

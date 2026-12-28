@@ -210,6 +210,9 @@ describe("repeating issues", () => {
       status: "todo",
       repeat: "every month on the last day",
     });
+    expect(readActivity(root, issue.id).map(({ field }) => field)).toEqual([
+      "created",
+    ]);
     expect(listIssues(db)).toHaveLength(1);
   });
 });

@@ -17,7 +17,7 @@ import { listVersions, versionsPathFor } from "../note-versions";
 import { defaultSettings, saveSettings } from "../settings";
 import { readActivity } from "../tasks/activity";
 import { answerIssue } from "../tasks/issue-work";
-import { createProject } from "../tasks/project-service";
+import { createProject, updateProject } from "../tasks/project-service";
 import { createIssue, getIssue } from "../tasks/service";
 import { VaultManager } from "../vaults";
 import { createMcpServer } from "./mcp";
@@ -437,6 +437,30 @@ describe("issues", () => {
         text: expect.stringContaining("not change it"),
       });
     expect(read("Done/a.md")).toBe(text("DONE-1"));
+  });
+
+  it("starts an issue again in a project without its status", () => {
+    allow("write");
+    const [from, to] = ["From", "To"].map((name) =>
+      createProject(root, db(), { name }),
+    );
+    const status = "from--shipped";
+    updateProject(root, db(), from.id, {
+      workflow: [
+        ...from.workflow,
+        { id: status, label: "Shipped", category: "completed" },
+      ],
+    });
+    const issue = add("Task", { project: from.id, status });
+    const app = connect();
+    app.use("update_issue", { id: issue.id, project: to.id });
+    expect(getIssue(root, issue.id)).toMatchObject({
+      project: to.id,
+      status: "todo",
+    });
+    app.use("update_issue", { id: issue.id, status: "done" });
+    app.use("update_issue", { id: issue.id, project: from.id });
+    expect(getIssue(root, issue.id).status).toBe("done");
   });
 
   it("keeps the description from before a change", () => {

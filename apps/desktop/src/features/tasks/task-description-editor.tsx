@@ -134,10 +134,14 @@ export const TaskDescriptionEditor = forwardRef<
       onTaskText((text) => {
         if (!persisted || text.vaultId !== vaultId || text.id !== documentId)
           return;
-        initialBody.current = taskDescription(text.body);
+        const next = taskDescription(text.body).replace(/\r\n?/g, "\n");
+        const now = viewRef.current?.state.doc.toString() ?? "";
+        // Copper's own saves are heard too. Text of the user is never replaced.
+        if (next.trim() === now.trim() || scheduleSave.hasPending()) return;
+        initialBody.current = next;
         setVersion((count) => count + 1);
       }),
-    [documentId, persisted, vaultId],
+    [documentId, persisted, scheduleSave, vaultId],
   );
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new version has another first text.

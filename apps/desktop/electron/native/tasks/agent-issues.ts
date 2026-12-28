@@ -149,6 +149,12 @@ export function agentIssues(place: AgentPlace) {
       })
     )
       throw CopperError.invalid(`There is no status ${status}`);
+    // As in Copper, a status that the new project does not have starts again.
+    const lost =
+      now &&
+      status === undefined &&
+      project !== undefined &&
+      !statusCategory(db, { status: now.status, project });
     const orNull = (value: string | undefined) =>
       value === undefined ? undefined : value || null;
     const { title, body, labels, blockedBy, estimate } = input;
@@ -157,7 +163,7 @@ export function agentIssues(place: AgentPlace) {
     return Object.fromEntries(
       Object.entries({
         title,
-        status,
+        status: lost ? "todo" : status,
         priority: priority as IssuePriority | undefined,
         project,
         labels: labels?.map((label) => label.trim()).filter(Boolean),

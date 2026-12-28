@@ -337,6 +337,19 @@ it("refuses options that a use of issue does not have", () => {
   expect(json(["issue", "show", id]).issue).not.toHaveProperty("claimed_by");
 });
 
+it("keeps the text of an issue when there is no input for it", () => {
+  const { id, path: file } = json(["issue", "Paint", "--body=The door"]);
+  const change = (body: string, input?: string) =>
+    run(["issue", "update", id, `--body=${body}`], input).code;
+  const text = () => fs.readFileSync(path.join(root, file), "utf8");
+  expect(change("-")).toBe(2);
+  expect(text()).toContain("The door");
+  expect(change("-", "The wall")).toBe(0);
+  expect(text()).toContain("The wall");
+  expect(change("")).toBe(0);
+  expect(text()).not.toContain("The wall");
+});
+
 it("still adds an issue with a title that starts like a command", () => {
   expect(json(["issue", "claim"]).title).toBe("claim");
   expect(json(["issue", "update the site"]).title).toBe("update the site");

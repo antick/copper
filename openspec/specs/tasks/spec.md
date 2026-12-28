@@ -217,6 +217,15 @@ A project SHALL be able to have a review interval. Copper SHALL list projects wh
 - **WHEN** a project has open issues and none is ready
 - **THEN** the review says so
 
+### Requirement: Descriptions changed by other programs
+
+When another program changes the description of an issue or a project, Tasks SHALL show the new text, also when the item is open. Text of the user that is not saved yet SHALL stay.
+
+#### Scenario: AI tool writes a description
+
+- **WHEN** an AI tool changes the description of an open issue
+- **THEN** the editor shows the new text, and typing goes on from there
+
 ### Requirement: Issue activity
 
 Copper SHALL record who changed the status, priority, dates, labels, project, parent, blockers and repeat of an issue, and when. The issue SHALL show this history. A history that cannot be written SHALL NOT stop the change.

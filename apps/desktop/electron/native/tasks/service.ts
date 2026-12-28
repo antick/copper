@@ -395,14 +395,18 @@ function updateIssueInternal(
     { ...parsed, values: nextValues, body },
     source,
   );
+  let snapshot: TaskWriteSnapshot | undefined;
   if (next !== source) {
-    const written = saveFile(root, relative, next, revision.hash);
-    onWrite?.({ path: relative, source, writtenHash: written.hash });
+    const { hash } = saveFile(root, relative, next, revision.hash);
+    snapshot = { path: relative, source, writtenHash: hash };
+    onWrite?.(snapshot);
   }
   // A caller that follows the writes takes them back after an error.
   (onWrite ? indexFilePath : indexSavedFile)(dbPath, root, relative);
   const changed = getIssue(root, id);
-  recordChanges(root, current.id, changedFields(current, changed), by);
+  const changes = changedFields(current, changed);
+  const forget = recordChanges(root, current.id, changes, by);
+  if (snapshot) snapshot.forget = forget;
   return changed;
 }
 

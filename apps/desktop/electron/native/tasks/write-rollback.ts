@@ -8,6 +8,8 @@ export interface TaskWriteSnapshot {
   path: string;
   source: string;
   writtenHash: string;
+  /** Takes the change out of the history. */
+  forget?: () => void;
 }
 
 export interface TaskCreationSnapshot {
@@ -31,6 +33,12 @@ export function rollbackTaskWrites(
   writes: TaskWriteSnapshot[],
 ): void {
   for (const write of [...writes].reverse()) {
+    try {
+      write.forget?.();
+    } catch {
+      // The history matters less than the file.
+    }
+
     try {
       const absolute = resolveInVault(root, write.path);
       if (fs.existsSync(absolute)) {

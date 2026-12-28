@@ -1,3 +1,4 @@
+import { EditorView } from "@codemirror/view";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
@@ -10,6 +11,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { useReducer, useState } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
+import { queryClient as appClient } from "@/app/query-client";
 import { NoticeBar } from "@/components/shell/notice";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { changeNote } from "@/features/note-views/queries";
@@ -18,6 +20,7 @@ import {
   taskTabsReducer,
 } from "@/features/tasks/task-tabs";
 import { TasksWorkspace } from "@/features/tasks/tasks-workspace";
+import { handleVaultFileSystemEvent } from "@/lib/copper/events";
 import type { TasksTabTarget } from "@/lib/copper/settings";
 import type { IssueViewDefinition } from "@/lib/copper/task-settings";
 import type {
@@ -148,6 +151,7 @@ const rows = () =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  appClient.clear();
   store.createError = "";
   store.projects = [
     {
@@ -411,6 +415,34 @@ it("shows the restored text of an issue that was open before", async () => {
   await restore("Older words");
   await user.click(await screen.findByText("Title T-1"));
   expect(await description()).toHaveTextContent("Older words");
+});
+
+it("shows a description that another program wrote, but keeps typed text", async () => {
+  store.issues = [make("T-1", { body: "# Title T-1\n\nMine\n" })];
+  const user = open(undefined, appClient);
+  const outside = (text: string) => {
+    store.issues = [make("T-1", { body: `# Title T-1\n\n${text}\n` })];
+    return act(() =>
+      handleVaultFileSystemEvent("v", { type: "modified", path: "T-1.md" }),
+    );
+  };
+  const description = () =>
+    screen.findByRole("textbox", { name: "Issue description" });
+  await user.click(await screen.findByText("Title T-1"));
+  const editor = await description();
+  // The event of a save by Copper changes nothing.
+  await outside("Mine");
+  expect(editor).toBeInTheDocument();
+  await outside("From a tool");
+  expect(await description()).toHaveTextContent("From a tool");
+  await user.click(screen.getByRole("button", { name: "Close issue" }));
+  await outside("Later");
+  await user.click(await screen.findByText("Title T-1"));
+  expect(await description()).toHaveTextContent("Later");
+  const view = EditorView.findFromDOM(await description());
+  act(() => view?.dispatch({ changes: { from: 0, insert: "Typed " } }));
+  await outside("Again");
+  expect(await description()).toHaveTextContent("Typed Later");
 });
 
 it("reads more values from the title of a new issue", async () => {
