@@ -50,7 +50,7 @@ Native module `better-sqlite3` is rebuilt for Electron during `mise run install`
 
 ## Mise tasks
 
-Pinned tools: Node.js 24.22.0 and pnpm 12.14.0 (same as CI and `package.json`).
+Pinned tools: Node.js 24.22.0 and pnpm 12.14.0 (same as the release workflow and `package.json`).
 
 | Task | Purpose |
 | --- | --- |
@@ -80,8 +80,8 @@ mise run dev
 
 `mise.toml` pins the tool versions and exposes the existing package scripts as
 tasks. `mise run` selects those tools without requiring shell activation or a
-manual Node/pnpm switch. Run `mise tasks` to see the available commands. CI uses
-the same pinned versions. Both tool releases are more than two days old.
+manual Node/pnpm switch. Run `mise tasks` to see the available commands. The release
+workflow uses the same pinned versions. Both tool releases are more than two days old.
 
 `mise run dev` opens the native Copper Dev window (Electron + Chromium). Vite serves the
 renderer on `http://localhost:1420`. On macOS, `mise run dev` copies Electron into

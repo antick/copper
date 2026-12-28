@@ -16,14 +16,8 @@ env:
   CSC_IDENTITY_AUTO_DISCOVERY: "false"
 
 jobs:
-  verify:
-    uses: ./.github/workflows/ci.yml
-    with:
-      runner: macos-latest
-
   preflight:
     name: Preflight
-    needs: verify
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -62,7 +56,7 @@ jobs:
 
   build-macos:
     name: Build macOS (${{ matrix.arch }})
-    needs: [verify, preflight]
+    needs: preflight
     environment: release
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
@@ -110,7 +104,7 @@ jobs:
 
   build-other:
     name: Build ${{ matrix.target }} (${{ matrix.arch }})
-    needs: [verify, preflight]
+    needs: preflight
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     strategy:

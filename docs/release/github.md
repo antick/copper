@@ -9,7 +9,7 @@ notarized; Windows and Linux use manual installer updates.
 Configure GitHub's `release` environment with a required maintainer reviewer and a deployment
 policy allowing only `v*.*.*` tags. A sole maintainer may review their own deployment. Restrict
 release-tag creation, updates, and deletion to maintainers through an active tag ruleset. Protect
-main with CI and reviewed changes. Signing secrets must never be available to pull-request jobs.
+main with reviewed changes. Signing secrets must never be available to pull-request jobs.
 
 | Setting | Kind | Purpose |
 | --- | --- | --- |
@@ -29,8 +29,11 @@ No signing or GitHub credentials are included in the app.
 1. Update versions, `CHANGELOG.md`, and `docs/release/<version>.md`. Synchronize
    [GitHub issues](https://github.com/antick/copper/issues) with actual verification. Do not
    claim platform acceptance based only on a passing build.
-2. Run `pnpm check`, `pnpm build:web`, `pnpm build`, `pnpm audit --audit-level=moderate`,
-   `pnpm security:scan`, and `git diff --check`. Review any configured audit exceptions.
+2. GitHub runs no tests, also not for a release, so run all checks on your computer before the
+   tag: `pnpm check`, `pnpm build:web`, `pnpm build`, `pnpm audit --audit-level=moderate`,
+   `pnpm security:scan`, and `git diff --check`. Then check the built app with `test:startup`,
+   `test:export`, `test:windows` and `test:speed`, each as
+   `pnpm --filter @copper/desktop <name>`. Review any configured audit exceptions.
 3. Commit and push the verified change to main. Create and push the matching `v<version>` tag.
    Never move an existing release tag; fix a failed release with a new version.
 4. Approve the protected release environment. All four native builds must finish. macOS jobs sign,
