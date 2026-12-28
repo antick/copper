@@ -102,7 +102,8 @@ export function nextToken(
 export function repeated(tokens: readonly number[]): number {
   const words = tokens.filter((token) => token < END);
   for (let size = 1; size <= 24; size++) {
-    const times = size === 1 ? 8 : 4;
+    // People also say a word a few times. Noise goes on for much longer.
+    const times = Math.max(4, Math.ceil(24 / size));
     if (words.length < size * times) continue;
     const tail = words.slice(-size * times);
     if (tail.every((token, at) => token === tail[at % size]))

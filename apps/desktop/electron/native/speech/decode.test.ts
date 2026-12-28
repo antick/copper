@@ -90,14 +90,17 @@ it("splits text at its times and says where to go on", () => {
 
 it("notices text that goes round in circles", () => {
   expect(repeated([1, 2, 3, 4, 5, 6])).toBe(0);
-  expect(repeated([9, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3])).toBe(9);
+  expect(repeated([9, ...Array(8).fill([1, 2, 3]).flat()])).toBe(21);
+  expect(repeated(Array(4).fill([1, 2, 3, 4, 5, 6, 7]).flat())).toBe(21);
+  // People say a word a few times too.
+  expect(repeated(Array(6).fill([11, 572]).flat())).toBe(0);
   expect(repeated([5, 5, 5, 5])).toBe(0);
-  expect(repeated(Array(8).fill(5))).toBe(7);
+  expect(repeated(Array(24).fill(5))).toBe(23);
 });
 
 it("leaves a phrase once when it goes round with times", () => {
   const phrase = (from: number) => [at(from), 1, 2, 3, at(from + 1)];
-  const tokens = [0, 1, 2, 3].flatMap(phrase);
+  const tokens = [0, 1, 2, 3, 4, 5, 6, 7].flatMap(phrase);
   expect(cutLoop(tokens)).toBe(true);
   expect(tokens.filter((token) => token < END)).toEqual([1, 2, 3]);
   expect(cutLoop(tokens)).toBe(false);
