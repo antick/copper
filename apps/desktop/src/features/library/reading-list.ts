@@ -5,6 +5,7 @@ import { showNotice } from "@/components/shell/notice";
 import { companionNote } from "@/features/library/companion-note";
 import { savedPage } from "@/features/library/pdf-last-page";
 import {
+  forgetReadingPlace,
   keepReadingPlace,
   readingPlace,
   saveReadingPlace,
@@ -113,8 +114,10 @@ export async function changeReadingState(
   try {
     await setReadingState(client, vaultId, item, state);
     // A page that starts again would else open in the middle.
-    if (state === "unread" && before)
+    if (state === "unread" && before) {
+      forgetReadingPlace(vaultId, item.path);
       saveReadingPlace(vaultId, item.path, { part: 0, line: 1 });
+    }
     showNotice({
       text: !state
         ? "Removed from the reading list."

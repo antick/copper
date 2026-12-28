@@ -300,6 +300,11 @@ Copper SHALL list Library items as unread, reading or done with how far the user
 - **WHEN** the user opens a PDF from Continue reading
 - **THEN** it opens at the page where the user stopped
 
+#### Scenario: Read a page again
+
+- **WHEN** the user marks a clipped page as unread
+- **THEN** it opens at its start the next time
+
 #### Scenario: Old item
 
 - **WHEN** a Library item from before has no state

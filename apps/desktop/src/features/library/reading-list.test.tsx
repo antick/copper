@@ -147,6 +147,22 @@ it("shows what to go on with, opens it and changes its state", async () => {
   expect(await screen.findByRole("button", { name: "Unread 0" })).toBeVisible();
 });
 
+it("starts a page again in the reading view when it is unread again", async () => {
+  saveReadingPlace("v", page.path, { part: 0.6, line: 40 });
+  localStorage.setItem(`read:v:${page.path}`, "400");
+  show(<ReadingPage vaultId="v" onOpen={vi.fn()} />);
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Actions for Shade" }),
+  );
+  await userEvent.click(
+    await screen.findByRole("menuitem", { name: "Mark as unread" }),
+  );
+  await waitFor(() =>
+    expect(readingPlace("v", page.path)).toMatchObject({ part: 0, line: 1 }),
+  );
+  expect(localStorage.getItem(`read:v:${page.path}`)).toBeNull();
+});
+
 it("says when a state can’t be saved", async () => {
   mocks.update.mockRejectedValue(new Error("The file is read-only"));
   show(<ReadingPage vaultId="v" onOpen={vi.fn()} />);

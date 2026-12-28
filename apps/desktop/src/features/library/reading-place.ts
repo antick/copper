@@ -60,6 +60,16 @@ export function saveReadingPlace(
   }
 }
 
+/** Lets a file start again, also in the reading view. */
+export function forgetReadingPlace(vaultId: string, path: string) {
+  try {
+    localStorage.removeItem(prefix(vaultId) + path);
+    localStorage.removeItem(`read:${vaultId}:${path}`);
+  } catch {
+    // Without storage there is no place.
+  }
+}
+
 /** Follows a file, or a folder of them, that was renamed or moved. */
 export function renameReadingPlaces(vaultId: string, from: string, to: string) {
   try {
