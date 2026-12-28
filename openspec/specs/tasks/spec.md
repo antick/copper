@@ -161,6 +161,11 @@ A to-do with `[repeat:: …]` SHALL get its next line when it is checked in Copp
 
 An issue SHALL be able to have a parent. The list SHALL show sub-issues below their parent with a count of finished ones, and the user SHALL be able to fold them. A loop SHALL be refused.
 
+#### Scenario: Open a related issue with unsent text
+
+- **WHEN** the user opens another issue while a comment or the title of a sub-issue is not sent
+- **THEN** the text stays with its own issue and is there when the user comes back
+
 #### Scenario: Fold sub-issues
 
 - **WHEN** the user folds a parent in the list

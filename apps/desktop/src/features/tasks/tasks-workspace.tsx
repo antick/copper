@@ -155,7 +155,9 @@ export function TasksWorkspace({
   );
   const issuesQuery = useTaskIssues(vaultId);
   const projectsQuery = useTaskProjects(vaultId);
-  const issueQuery = useTaskIssue(vaultId, selectedIssueId);
+  // A tab keeps its issue while another one is open over it.
+  const tabQuery = useTaskIssue(vaultId, issueTabId);
+  const peekQuery = useTaskIssue(vaultId, peekIssueId);
   const projectQuery = useTaskProject(
     vaultId,
     destination === "project" ? project : null,
@@ -558,10 +560,11 @@ export function TasksWorkspace({
         reviewCount={projectsToReview(visibleProjects, today).length}
       >
         {issueTabId ? (
-          issueQuery.data ? (
+          tabQuery.data ? (
             <IssueView
+              key={tabQuery.data.id}
               vaultId={vaultId}
-              issue={issueQuery.data}
+              issue={tabQuery.data}
               projects={projects}
               variant="tab"
               onClose={() =>
@@ -570,12 +573,12 @@ export function TasksWorkspace({
               onUpdate={(input) => changeIssue(issueTabId, input)}
               commentActions={commentActions(issueTabId)}
             />
-          ) : issueQuery.isError ? (
+          ) : tabQuery.isError ? (
             <TaskState
               kind="error"
               title="Issue could not be loaded"
               action={
-                <button type="button" onClick={() => void issueQuery.refetch()}>
+                <button type="button" onClick={() => void tabQuery.refetch()}>
                   Retry
                 </button>
               }
@@ -655,7 +658,7 @@ export function TasksWorkspace({
         )}
         <TaskOverlays
           vaultId={vaultId}
-          issue={peekIssueId ? issueQuery.data : undefined}
+          issue={peekIssueId ? peekQuery.data : undefined}
           projects={projects}
           composer={composer?.kind ?? null}
           defaultProject={composer?.project ?? null}

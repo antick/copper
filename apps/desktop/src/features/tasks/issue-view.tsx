@@ -178,6 +178,7 @@ export function IssueView({
             />
           </div>
           <IssueComments
+            draftKey={`${vaultId}:${issue.id}`}
             comments={issue.comments ?? []}
             actions={commentActions}
           />
@@ -268,6 +269,7 @@ export function IssueView({
             onChange={(repeat) => void commit({ repeat })}
           />
           <IssueRelations
+            draftKey={`${vaultId}:${issue.id}`}
             issue={issue}
             onUpdate={(input) => void commit(input)}
           />

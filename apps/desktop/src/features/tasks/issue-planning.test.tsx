@@ -10,7 +10,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useReducer, useState } from "react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { queryClient as appClient } from "@/app/query-client";
 import { NoticeBar } from "@/components/shell/notice";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -20,6 +20,7 @@ import {
   taskTabsReducer,
 } from "@/features/tasks/task-tabs";
 import { TasksWorkspace } from "@/features/tasks/tasks-workspace";
+import { forgetDrafts } from "@/features/tasks/use-draft";
 import { handleVaultFileSystemEvent } from "@/lib/copper/events";
 import type { TasksTabTarget } from "@/lib/copper/settings";
 import type { IssueViewDefinition } from "@/lib/copper/task-settings";
@@ -154,6 +155,7 @@ const rows = () =>
     .map((row) => within(row).getAllByRole("cell")[0].textContent);
 
 beforeEach(() => {
+  forgetDrafts();
   store.saving = undefined;
   store.create.mockClear();
   vi.clearAllMocks();
@@ -326,6 +328,74 @@ it("adds a sub-issue once and keeps the title that is typed next", async () => {
   await user.type(field, "{Enter}");
   await waitFor(() => expect(field).toHaveValue(""));
   expect(store.create).toHaveBeenCalledTimes(2);
+});
+
+describe("unsent text of an issue", () => {
+  const children = () =>
+    within(screen.getByRole("region", { name: "Sub-issues" }));
+  const title = () => screen.getByRole("textbox", { name: "Issue title" });
+  const comment = () => screen.getByRole("textbox", { name: "New comment" });
+  const child = () =>
+    screen.queryByRole("textbox", { name: "Title of the sub-issue" });
+
+  it("stays with its issue when a related one opens", async () => {
+    const user = open();
+    // An issue that was open before shows at once.
+    await user.click(await screen.findByText("Title T-3"));
+    await screen.findByRole("dialog");
+    await user.click(screen.getByRole("button", { name: "Close issue" }));
+    await user.click(await screen.findByText("Title T-1"));
+    await screen.findByRole("dialog");
+    await user.type(comment(), "For one");
+    await user.click(screen.getByRole("button", { name: "Add a sub-issue" }));
+    await user.type(child() as HTMLElement, "Buy paint");
+    await user.click(children().getByRole("button", { name: /T-3/ }));
+    await waitFor(() => expect(title()).toHaveValue("Title T-3"));
+    expect(comment()).toHaveValue("");
+    expect(child()).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Close issue" }));
+    await user.click(await screen.findByText("Title T-1"));
+    await waitFor(() => expect(title()).toHaveValue("Title T-1"));
+    expect(comment()).toHaveValue("For one");
+    expect(child()).toHaveValue("Buy paint");
+    await user.type(child() as HTMLElement, "{Enter}");
+    expect(store.create).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Buy paint", parent: "T-1" }),
+    );
+  });
+
+  it("stays in a tab under another issue", async () => {
+    const user = open({ kind: "issue", issue: "T-1" });
+    await user.type(
+      await screen.findByRole("textbox", { name: "New comment" }),
+      "For one",
+    );
+    const tab = title();
+    await user.click(children().getByRole("button", { name: /T-3/ }));
+    const peek = within(await screen.findByRole("dialog"));
+    await waitFor(() =>
+      expect(peek.getByRole("textbox", { name: "Issue title" })).toHaveValue(
+        "Title T-3",
+      ),
+    );
+    expect(tab).toBeInTheDocument();
+    expect(tab).toHaveValue("Title T-1");
+    await user.click(peek.getByRole("button", { name: "Close issue" }));
+    expect(comment()).toHaveValue("For one");
+  });
+
+  it("goes with Escape, and the issue stays open", async () => {
+    const user = open();
+    await user.click(await screen.findByText("Title T-1"));
+    await user.click(
+      await screen.findByRole("button", { name: "Add a sub-issue" }),
+    );
+    await user.type(child() as HTMLElement, "Buy{Escape}");
+    expect(child()).toBeNull();
+    expect(screen.getByRole("dialog")).toBeVisible();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
 });
 
 it("sets a repeat by its parts and names an unknown one", async () => {

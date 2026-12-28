@@ -3,20 +3,30 @@ import { type ReactNode, useRef, useState } from "react";
 import { useTaskContext } from "@/features/tasks/issue-facts";
 import { IssuePicker } from "@/features/tasks/issue-picker";
 import { StatusMark } from "@/features/tasks/task-marks";
+import { useDraft } from "@/features/tasks/use-draft";
 import { workflowColumn } from "@/features/tasks/workflow";
 import type { TaskIssue, UpdateIssueInput } from "@/lib/copper/tasks";
 import { messageOf } from "@/lib/message-of";
 
 /** The parent, sub-issues and blockers of an issue. */
+/** Marks a field that Escape closes without the issue around it. */
+const OWN_ESCAPE = { "data-own-escape": "" };
+export const hasOwnEscape = (target: EventTarget | null) =>
+  target instanceof Element && target.closest("[data-own-escape]") !== null;
+
 export function IssueRelations({
+  draftKey,
   issue,
   onUpdate,
 }: {
+  draftKey: string;
   issue: TaskIssue;
   onUpdate: (input: UpdateIssueInput) => void;
 }) {
   const context = useTaskContext();
-  const [title, setTitle] = useState<string>();
+  const [title, setTitle] = useDraft(`${draftKey}:child`);
+  /** A title that was left here does not take the focus. */
+  const opened = useRef(false);
   const [error, setError] = useState("");
   /** A second Enter must not add the same issue again. */
   const saving = useRef(false);
@@ -116,13 +126,17 @@ export function IssueRelations({
           <button
             type="button"
             className="copper-text-button copper-issue-add"
-            onClick={() => setTitle("")}
+            onClick={() => {
+              opened.current = true;
+              setTitle("");
+            }}
           >
             <Plus size={13} aria-hidden /> Add a sub-issue
           </button>
         ) : (
           <input
-            autoFocus
+            autoFocus={opened.current}
+            {...OWN_ESCAPE}
             aria-label="Title of the sub-issue"
             placeholder="Title, then Enter"
             value={title}
