@@ -33,6 +33,7 @@ const mocks = vi.hoisted(() => ({
   annotations: [] as unknown[],
   cancel: vi.fn(),
   drawing: undefined as Promise<void> | undefined,
+  changed: (_event: { type: string; path: string }) => {},
 }));
 const viewer = (index = 0) => mocks.viewers[index] as FakeViewer;
 
@@ -172,7 +173,12 @@ vi.mock("pdfjs-dist/web/pdf_viewer.mjs", () => {
       setDocument(pdf: { numPages: number } | null) {
         this.viewer.innerHTML = "";
         this.pagesCount = pdf?.numPages ?? 0;
-        if (!pdf) return;
+        if (!pdf) {
+          // As the real viewer, it starts again at the first page.
+          this.page = 1;
+          this.container.scrollTop = 0;
+          return;
+        }
         for (let page = 1; page <= pdf.numPages; page += 1) {
           const element = document.createElement("div");
           element.className = "page";
@@ -193,6 +199,13 @@ vi.mock("pdfjs-dist/web/pdf_viewer.mjs", () => {
     },
   };
 });
+vi.mock("@/lib/copper/events", async (original) => ({
+  ...(await original<object>()),
+  subscribeToVaultFs: (handler: typeof mocks.changed) => {
+    mocks.changed = handler;
+    return () => undefined;
+  },
+}));
 vi.mock("@/lib/copper", () => ({
   copper: {
     library: {
@@ -344,6 +357,25 @@ describe("reading ruler", () => {
     await waitFor(() =>
       expect(note()).toBe("Page 3 has no text for the ruler."),
     );
+  });
+
+  it("goes on at the same page after the PDF changed on disk", async () => {
+    const { user } = await setup();
+    act(() => {
+      viewer().currentPageNumber = 2;
+    });
+    await user.click(button("Reading ruler"));
+    await waitFor(() => expect(note()).toBe("Line 1 of 6, page 2"));
+    act(() => mocks.changed({ type: "modified", path: "Library/paper.pdf" }));
+    await waitFor(() => expect(pageField()).toBeDisabled());
+    await waitFor(() => expect(pageField()).toBeEnabled());
+    await waitFor(() => expect(note()).toBe("Line 1 of 6, page 2"));
+    expect(mark()?.closest(".page")).toHaveAttribute("data-page-number", "2");
+    expect(
+      [...document.querySelectorAll<HTMLElement>(".copper-pdf-later")].map(
+        (page) => page.dataset.pageNumber,
+      ),
+    ).toEqual(["3", "4"]);
   });
 
   it("stays on its line after a new zoom drew the page again", async () => {

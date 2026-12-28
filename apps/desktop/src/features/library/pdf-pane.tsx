@@ -273,6 +273,7 @@ export function PdfPane({
       const last = main ? savedPage(vaultId, path) : null;
       if (last && last <= viewer.pagesCount) viewer.currentPageNumber = last;
     }
+    ruler.pagesReady();
   });
   /** Marks the words of a search, from the page on screen. */
   const markWords = useEffectEvent(() => {

@@ -86,6 +86,8 @@ export function usePdfRuler({
   const [note, setNote] = useState("");
   const [noText, setNoText] = useState(false);
   const place = useRef<RulerPlace | null>(null);
+  /** Counts the starts, so that only the last one shows. */
+  const begun = useRef(0);
   /** Quick presses wait for each other, so none is lost on a new page. */
   const queue = useRef<Promise<void>>(Promise.resolve());
   const pages = useMemo(() => {
@@ -165,17 +167,20 @@ export function usePdfRuler({
     show(next);
   }
 
-  const begin = useEffectEvent(async (live: () => boolean) => {
+  /** Goes to the page on screen, once the viewer has pages. */
+  async function begin() {
+    if (!on || !viewer.current?.pagesCount) return;
+    const now = ++begun.current;
     const first = await start();
-    if (first && live()) show(first);
-  });
+    if (first && now === begun.current) show(first);
+  }
+  const turnedOn = useEffectEvent(() => void begin());
   useEffect(() => {
     if (!on || !pdf) return;
-    let live = true;
     const box = container.current;
-    void begin(() => live);
+    turnedOn();
     return () => {
-      live = false;
+      begun.current += 1;
       place.current = null;
       drawRuler(box, null);
       setNote("");
@@ -191,6 +196,8 @@ export function usePdfRuler({
     move: (by: 1 | -1) => {
       queue.current = queue.current.then(() => step(by));
     },
+    /** A PDF that changed on disk gets its pages later, at the same place. */
+    pagesReady: () => void begin(),
     /** Pages lose the marks when they are drawn again. */
     redraw: () => {
       if (place.current) drawRuler(container.current, place.current);

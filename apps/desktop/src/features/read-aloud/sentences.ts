@@ -8,13 +8,20 @@ export interface Sentence {
   line: number;
   /** What is said, without marks, formulas and addresses. */
   text: string;
-  /** How many letters and digits of its paragraph stand before it. */
-  before: number;
+  /** All words of its paragraph, and which of them are its own. */
+  words: readonly string[];
+  first: number;
+  count: number;
 }
 
-export const LETTER = /[\p{L}\p{N}]/u;
-export const lettersOf = (text: string) =>
-  [...text].filter((sign) => LETTER.test(sign)).join("");
+const LETTER = /[\p{L}\p{N}]/u;
+/** Scripts without spaces count each letter as a word. */
+const ALONE =
+  "\\p{sc=Han}\\p{sc=Hiragana}\\p{sc=Katakana}\\p{sc=Thai}\\p{sc=Lao}\\p{sc=Khmer}\\p{sc=Myanmar}";
+export const WORD = new RegExp(
+  `[${ALONE}]|(?:(?![${ALONE}])[\\p{L}\\p{N}])+`,
+  "gu",
+);
 
 /** Voices stop or lose their place in very long texts. */
 const LONGEST = 220;
@@ -173,7 +180,7 @@ export function spokenSentences(source: string): Sentence[] {
       block,
     );
     let place = 0;
-    let before = 0;
+    const words: string[] = [];
     const parts = [...segmenter.segment(text)].flatMap(({ segment }) =>
       pieces(segment),
     );
@@ -182,6 +189,7 @@ export function spokenSentences(source: string): Sentence[] {
       const end = place + part.trimEnd().length;
       place += part.length;
       if (!LETTER.test(part)) continue;
+      const own = part.match(WORD) ?? [];
       const from = at[start];
       for (; counted < from; counted++) if (source[counted] === "\n") line++;
       sentences.push({
@@ -189,9 +197,11 @@ export function spokenSentences(source: string): Sentence[] {
         to: at[end - 1] + 1,
         line,
         text: text.slice(start, end).replace(/\s+/g, " ").replaceAll(" ,", ","),
-        before,
+        words,
+        first: words.length,
+        count: own.length,
       });
-      before += lettersOf(part).length;
+      words.push(...own);
     }
   }
   return sentences;

@@ -236,6 +236,11 @@ The PDF reader SHALL offer a ruler that marks the current line and dims what fol
 - **WHEN** a page has no text
 - **THEN** the ruler says so and the page stays readable
 
+#### Scenario: PDF changed on disk
+
+- **WHEN** another program writes the PDF again while the ruler is on
+- **THEN** the ruler goes on at the page on screen
+
 ### Requirement: Dark PDF pages
 
 The reader SHALL be able to show pages in dark colors. The PDF, saved pictures and exports SHALL stay as they are. The choice SHALL be remembered.
@@ -303,6 +308,11 @@ Copper SHALL read notes and clipped pages aloud with the voices of the computer,
 
 - **WHEN** the computer has no voice
 - **THEN** Copper says so and how to add one
+
+#### Scenario: Address in a sentence
+
+- **WHEN** a sentence in the reading view has an address, which is not read
+- **THEN** Copper marks that sentence, and the right one of short sentences after it
 
 #### Scenario: Online voice
 

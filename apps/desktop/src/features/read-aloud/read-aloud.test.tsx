@@ -14,6 +14,7 @@ import { ReadAloudBar } from "@/features/read-aloud/read-aloud-bar";
 import { ReadAloudTarget } from "@/features/read-aloud/read-aloud-target";
 import { sentenceRange } from "@/features/read-aloud/sentence-mark";
 import { spokenSentences } from "@/features/read-aloud/sentences";
+import { renderDocument } from "@/reader/render";
 
 class Utterance {
   voice?: { voiceURI: string };
@@ -284,25 +285,62 @@ it("finds a sentence in the reading view between other elements", () => {
   const root = document.createElement("div");
   root.innerHTML =
     '<ul data-source-start="1" data-source-end="3"><li data-source-start="3" data-source-end="3"><p data-source-start="3" data-source-end="3">Leaves <b>cool</b> the <button>Copy</button><span class="katex">x2</span> air 🌳. Roofs do not.</p></li></ul>';
-  const range = (text: string, line = 3, before = 0) =>
-    sentenceRange(root, { text, line, before })?.cloneContents().textContent;
+  const range = (text: string, line = 3) => {
+    const [sentence] = spokenSentences(text);
+    return sentenceRange(root, { ...sentence, line })?.toString();
+  };
   expect(range("Roofs do not.")).toBe("Roofs do not");
   expect(range("Leaves cool the air 🌳.")).toContain("Leaves cool the");
   expect(range("Something else.")).toBeUndefined();
   expect(range("Roofs do not.", 9)).toBeUndefined();
 });
 
-it("marks the right one of short sentences that look alike", () => {
-  const source = "Nobody came home. No. Did **she** call? No.\n";
+/** Where the page marks each sentence of a note, and what it marks. */
+const drawnMarks = (source: string) => {
   const root = document.createElement("div");
-  root.innerHTML =
-    '<p data-source-start="1" data-source-end="1">Nobody came home. No. Did <strong>she</strong> call? No.</p>';
-  const starts = spokenSentences(source).map((sentence) => {
+  root.append(renderDocument(source, { sourceLines: true }).fragment);
+  return spokenSentences(source).map((sentence) => {
     const range = sentenceRange(root, sentence);
+    if (!range) return null;
     const before = document.createRange();
     before.selectNodeContents(root);
-    if (range) before.setEnd(range.startContainer, range.startOffset);
-    return before.toString().length;
+    before.setEnd(range.startContainer, range.startOffset);
+    return [before.toString().length, range.toString()];
   });
-  expect(starts).toEqual([0, 18, 22, 36]);
+};
+
+it("marks the right one of short sentences that look alike", () => {
+  expect(drawnMarks("Nobody came home. No. Did **she** call? No.\n")).toEqual([
+    [0, "Nobody came home"],
+    [18, "No"],
+    [22, "Did she call"],
+    [36, "No"],
+  ]);
+  expect(drawnMarks("字。字。").map((mark) => mark?.[0])).toEqual([0, 2]);
+});
+
+it("marks sentences where the page shows more than what is read", () => {
+  expect(
+    drawnMarks("See https://example.com/wiki/Shade first. No. Yes. No.\n"),
+  ).toEqual([
+    [0, "See https://example.com/wiki/Shade first"],
+    [42, "No"],
+    [46, "Yes"],
+    [51, "No"],
+  ]);
+  expect(drawnMarks("It cools [[Library/Shade]] well. No. Yes. No.\n")).toEqual(
+    [
+      [0, "It cools Shade well"],
+      [21, "No"],
+      [25, "Yes"],
+      [30, "No"],
+    ],
+  );
+  expect(
+    drawnMarks("- [ ] Call Mina [due:: 2026-01-01] today\n")[0]?.[1],
+  ).toMatch(/^Call Mina .*today$/);
+  expect(drawnMarks("AT&amp;T has a shop. Yes.\n")).toEqual([
+    [0, "AT&T has a shop"],
+    [17, "Yes"],
+  ]);
 });
