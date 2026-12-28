@@ -272,3 +272,4 @@ The end of a new issue's title SHALL also accept a project as `::Name`, a planne
 
 - **WHEN** the form opens inside a project and the title names another one
 - **THEN** the issue goes to the project in the title, unless the user picked one in the form
+- **AND** the form shows the project and the status that are saved, and keeps the other values of the title

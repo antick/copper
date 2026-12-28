@@ -514,7 +514,21 @@ it("uses the project of the title, until the user picks one in the form", async 
   };
   const create = () =>
     user.click(screen.getByRole("button", { name: "Create issue" }));
-  await type("Order paper ::Garden plan");
+  store.projects[0].workflow = [
+    { id: "todo", label: "Todo", category: "unstarted" },
+    { id: "site--qa", label: "QA", category: "started" },
+    { id: "done", label: "Done", category: "completed" },
+  ];
+  await type("Order paper");
+  const status = () => screen.getByRole("button", { name: /Issue status/ });
+  await user.click(status());
+  await user.click(await screen.findByRole("menuitemradio", { name: "QA" }));
+  await user.type(
+    screen.getByRole("textbox", { name: "New issue title" }),
+    " ::Garden plan",
+  );
+  // The other project has no such column.
+  expect(status()).toHaveTextContent("Todo");
   expect(
     screen.getByRole("button", { name: /Issue project/ }),
   ).toHaveTextContent("Garden plan");
@@ -523,16 +537,19 @@ it("uses the project of the title, until the user picks one in the form", async 
   expect(store.issues[4]).toMatchObject({
     title: "Order paper",
     project: "garden",
+    status: "todo",
   });
   await user.click(screen.getByRole("button", { name: "Close issue" }));
-  await type("Buy seeds ::Garden plan");
+  await type("Buy seeds 2030-01-04 !! ::Garden plan");
   await user.click(screen.getByRole("button", { name: /Issue project/ }));
   await user.click(await screen.findByRole("menuitemradio", { name: "Site" }));
   await create();
   await waitFor(() => expect(store.issues).toHaveLength(6));
   expect(store.issues[5]).toMatchObject({
-    title: "Buy seeds ::Garden plan",
+    title: "Buy seeds",
     project: "site",
+    due: "2030-01-04",
+    priority: "medium",
   });
 });
 

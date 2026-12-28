@@ -93,24 +93,22 @@ export function TaskCreateDialog({
     setError(null);
   }, [open, defaultProject, defaultStatus]);
 
-  const selectedProject = projects.find((item) => item.id === project);
+  const quick =
+    kind === "issue"
+      ? parseQuickIssue(title, new Date(), kept, activeProjects(projects))
+      : null;
+  /** The project of the issue. One picked here wins over one in the title. */
+  const chosen = picked ? project : (quick?.project ?? project);
+  const owner = projects.find((item) => item.id === chosen);
   const statusOptions = [
     { value: "backlog", label: "Backlog" },
-    ...visibleProjectWorkflow(selectedProject).map(({ id, label }) => ({
+    ...visibleProjectWorkflow(owner).map(({ id, label }) => ({
       value: id,
       label,
     })),
   ];
-
-  const quick =
-    kind === "issue"
-      ? parseQuickIssue(
-          title,
-          new Date(),
-          kept,
-          picked ? [] : activeProjects(projects),
-        )
-      : null;
+  // Another project can have no such column.
+  const placed = validStatusForProject(status, owner) ? status : "todo";
 
   async function submit() {
     const name = quick?.title ?? title.trim();
@@ -137,18 +135,8 @@ export function TaskCreateDialog({
           // A value picked in the form wins over one in the title.
           priority:
             priority === "none" ? (quick?.priority ?? priority) : priority,
-          // The status of the form belongs to the project of the form.
-          ...(quick?.project
-            ? {
-                project: quick.project,
-                status: validStatusForProject(
-                  status,
-                  projects.find(({ id }) => id === quick.project),
-                )
-                  ? status
-                  : "todo",
-              }
-            : { project: project || null, status }),
+          project: chosen || null,
+          status: placed,
           labels: [...new Set([...parsedLabels, ...(quick?.labels ?? [])])],
           due: due || quick?.due || null,
           ...(quick?.planned ? { planned: quick.planned } : {}),
@@ -206,7 +194,9 @@ export function TaskCreateDialog({
               onChange={(event) => setTitle(event.target.value)}
             />
             <QuickValues
-              found={quick?.found ?? []}
+              found={(quick?.found ?? []).filter(
+                (item) => !picked || item.kind !== "project",
+              )}
               onKeep={(text) => setKept((current) => [...current, text])}
             />
             {kind === "issue" ? (
@@ -224,7 +214,7 @@ export function TaskCreateDialog({
                 <>
                   <TaskSelectMenu
                     label="Issue status"
-                    value={status}
+                    value={placed}
                     options={statusOptions}
                     icon={<Gauge size={13} />}
                     onChange={setStatus}
@@ -237,7 +227,7 @@ export function TaskCreateDialog({
                   />
                   <TaskSelectMenu
                     label="Issue project"
-                    value={quick?.project ?? project}
+                    value={chosen}
                     options={[
                       {
                         value: "",
@@ -253,11 +243,6 @@ export function TaskCreateDialog({
                     onChange={(nextProject) => {
                       setProject(nextProject);
                       setPicked(true);
-                      const owner = projects.find(
-                        (item) => item.id === nextProject,
-                      );
-                      if (!validStatusForProject(status, owner))
-                        setStatus("todo");
                     }}
                   />
                   <TaskTextPopover
