@@ -376,3 +376,52 @@ it("can be read and summed up, but not changed, while it is locked", async () =>
   unmount();
   expect(disk.saved).toEqual([]);
 });
+
+it("closes the summary of a name that is edited", async () => {
+  const user = userEvent.setup();
+  show();
+  const name = await screen.findByRole("button", { name: "Name" });
+  const summary = () => screen.queryByRole("region", { name: /Summary/ });
+  const header = name.closest("th") as HTMLElement;
+  await user.hover(header);
+  await waitFor(() => expect(summary()).not.toBeNull(), { timeout: 2000 });
+  await user.dblClick(name);
+  await user.type(screen.getByRole("textbox", { name: "Cell" }), "s");
+  await user.unhover(header);
+  expect(summary()).toBeNull();
+  await user.keyboard("{Enter}");
+  expect(summary()).toBeNull();
+});
+
+it("keeps the order of the rows in the preview of a split", async () => {
+  const user = userEvent.setup();
+  disk.text = 'Who,Age\n"Z, A",1\n"B, C",2\n"M, B",3\n';
+  show();
+  const sorted = (name: string) =>
+    screen
+      .getByRole("button", { name })
+      .closest("th")
+      ?.getAttribute("aria-sort");
+  await user.click(await screen.findByRole("button", { name: "Column Age" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Sort down" }));
+  expect(column()).toEqual(["M, B", "B, C", "Z, A"]);
+  await user.click(screen.getByRole("button", { name: "Who" }));
+  await user.click(screen.getByRole("button", { name: "Clean up" }));
+  await user.click(
+    await screen.findByRole("menuitem", { name: "Split a column…" }),
+  );
+  await screen.findByRole("region", { name: "Split a column" });
+  expect(column()).toEqual(["M, B", "B, C", "Z, A"]);
+  expect(sorted("Age")).toBe("descending");
+  expect(sorted("Who 1")).toBeNull();
+  // A choice in the preview is for the same column after it.
+  await user.click(screen.getByRole("button", { name: "Column Who 1" }));
+  expect(await screen.findByRole("menu")).not.toHaveTextContent("Sort up");
+  await user.keyboard("{Escape}");
+  await user.click(screen.getByRole("button", { name: "Column Age" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Sort up" }));
+  expect(column()).toEqual(["Z, A", "B, C", "M, B"]);
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(column()).toEqual(["Z, A", "B, C", "M, B"]);
+  expect(sorted("Age")).toBe("ascending");
+});

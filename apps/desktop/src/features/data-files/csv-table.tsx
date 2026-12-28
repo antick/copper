@@ -146,6 +146,13 @@ function Sheet({
     });
   }, [table.rows, width]);
 
+  /** The preview of a split has new columns, which move the ones after them. */
+  const added = result?.added;
+  const sorted =
+    sort && added && sort.column >= added.from
+      ? { ...sort, column: sort.column + added.count }
+      : sort;
+  const sortColumn = sorted?.column;
   /** File rows in the order on screen. The first row holds the names. */
   const shown = useMemo(() => {
     const wanted = filter.trim().toLocaleLowerCase();
@@ -160,16 +167,16 @@ function Sheet({
           cells.some(({ value }) => value.toLocaleLowerCase().includes(wanted)),
       )
       .filter(({ row }) => !marked || marked.has(row));
-    if (sort)
+    if (sort && sortColumn !== undefined)
       rows.sort((a, b) => {
-        const left = a.cells[sort.column]?.value ?? "";
-        const right = b.cells[sort.column]?.value ?? "";
+        const left = a.cells[sortColumn]?.value ?? "";
+        const right = b.cells[sortColumn]?.value ?? "";
         const order = compareCells(left, right);
         // Empty cells stay last in both directions.
         return sort.down && left.trim() && right.trim() ? -order : order;
       });
     return rows.map(({ row }) => row);
-  }, [table.rows, filter, sort, onlyMarked, result]);
+  }, [table.rows, filter, sort, sortColumn, onlyMarked, result]);
 
   const virtualizer = useVirtualizer({
     count: shown.length,
@@ -249,6 +256,21 @@ function Sheet({
       column === undefined ? LEAVE_MS : REST_MS,
     );
   }
+  function edit(value: string) {
+    window.clearTimeout(rest.current);
+    // Nothing else would close it, as the pointer is ignored during an edit.
+    if (!summary?.stays) setSummary(undefined);
+    setEditing(value);
+  }
+  /** The place of a column in the file, also during the preview of a split. */
+  function savedColumn(column: number) {
+    if (!added || column < added.from) return column;
+    return column < added.from + added.count ? undefined : column - added.count;
+  }
+  function sortBy(column: number, down: boolean) {
+    const place = savedColumn(column);
+    if (place !== undefined) setSort({ column: place, down });
+  }
   /** Reads the same text in another way. The file stays as it is. */
   function splitAt(sign: string) {
     chooseDelimiter(vaultId, path, sign);
@@ -323,14 +345,14 @@ function Sheet({
     } else if (still) return;
     else if (event.key === "Enter" || event.key === "F2") {
       event.preventDefault();
-      setEditing(table.rows[at.row]?.[at.column]?.value ?? "");
+      edit(table.rows[at.row]?.[at.column]?.value ?? "");
     } else if (event.key === "Delete" || event.key === "Backspace") {
       event.preventDefault();
       if (table.rows[at.row]?.[at.column]?.value)
         change(withCell(table, at.row, at.column, ""));
     } else if (event.key.length === 1) {
       event.preventDefault();
-      setEditing(event.key);
+      edit(event.key);
     }
   }
 
@@ -343,7 +365,6 @@ function Sheet({
   /** The current column, or the last one after it was deleted. */
   const reachedColumn = Math.min(at.column, Math.max(0, width - 1));
 
-  const added = result?.added;
   function cell(row: number, column: number) {
     const value = table.rows[row]?.[column]?.value ?? "";
     const here = at.row === row && at.column === column;
@@ -407,7 +428,7 @@ function Sheet({
         title={value.length > 40 ? value : undefined}
         onFocus={() => setAt({ row, column })}
         onDoubleClick={() => {
-          if (!still) setEditing(value);
+          if (!still) edit(value);
         }}
         onKeyDown={onCellKey}
       >
@@ -538,8 +559,8 @@ function Sheet({
                   }}
                   onPointerLeave={() => restOn()}
                   aria-sort={
-                    sort?.column === column
-                      ? sort.down
+                    sorted?.column === column
+                      ? sorted.down
                         ? "descending"
                         : "ascending"
                       : undefined
@@ -549,8 +570,8 @@ function Sheet({
                   <Menu
                     label={`Column ${head[column]?.value || column + 1}`}
                     trigger={
-                      sort?.column === column ? (
-                        sort.down ? (
+                      sorted?.column === column ? (
+                        sorted.down ? (
                           <ArrowDown size={12} />
                         ) : (
                           <ArrowUp size={12} />
@@ -569,8 +590,13 @@ function Sheet({
                               () => focusOn(".copper-column-summary"),
                             ],
                           ] as MenuItem[])),
-                      ["Sort up", () => setSort({ column, down: false })],
-                      ["Sort down", () => setSort({ column, down: true })],
+                      // The new columns are not in the file yet.
+                      ...(savedColumn(column) === undefined
+                        ? []
+                        : ([
+                            ["Sort up", () => sortBy(column, false)],
+                            ["Sort down", () => sortBy(column, true)],
+                          ] as MenuItem[])),
                       ...(sort
                         ? ([
                             ["Order of the file", () => setSort(undefined)],
