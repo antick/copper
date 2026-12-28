@@ -42,10 +42,12 @@ export function renameFolderTemplates(
     path === from || path.startsWith(`${from}/`)
       ? to + path.slice(from.length)
       : path;
+  // A deleted folder can have had the new name, and its choice is still here.
+  const isOld = (folder: string) =>
+    moved(folder) === folder && (folder === to || folder.startsWith(`${to}/`));
   return Object.fromEntries(
-    Object.entries(templates).map(([folder, template]) => [
-      moved(folder),
-      moved(template),
-    ]),
+    Object.entries(templates)
+      .filter(([folder]) => !isOld(folder))
+      .map(([folder, template]) => [moved(folder), moved(template)]),
   );
 }

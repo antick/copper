@@ -364,6 +364,33 @@ it("saves text once also when the page opens again during a slow save", async ()
   expect(files.get(PATH)).toBe("Important words");
 });
 
+it("keeps other text when more text of the day comes during a save", async () => {
+  later("B");
+  files.set(PATH, "From my phone");
+  show();
+  const desktop = window.copperDesktop as { invoke: Invoke };
+  const { invoke } = desktop;
+  let go: (() => void) | undefined;
+  desktop.invoke = async (command, args) => {
+    if (command === "save_file")
+      await new Promise<void>((resolve) => {
+        go = resolve;
+      });
+    return invoke(command, args);
+  };
+  await saveIt();
+  await waitFor(() => expect(go).toBeDefined());
+  later("C");
+  desktop.invoke = invoke;
+  act(() => go?.());
+  await waitFor(() => expect(files.get(PATH)).toBe("From my phone\nB"));
+  // Only what is not in the note yet is left.
+  await waitFor(async () => expect(await listField()).toHaveValue("C"));
+  await saveIt();
+  await nothingLeft();
+  expect(files.get(PATH)).toBe("From my phone\nB\nC");
+});
+
 it("lets the user write again when the note of a day goes away", async () => {
   show();
   const field = await fieldOf("Thursday, December 31");

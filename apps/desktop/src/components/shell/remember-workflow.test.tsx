@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { act } from "react";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { runCommand } from "@/app/commands/registry";
 import {
   getAppShellMocks,
@@ -35,6 +35,42 @@ it("shows To review once a note is in review, and counts what is due", async () 
   await act(async () => runCommand("toggle-review"));
   await waitFor(() => expect(entry()).toBeNull());
   expect(mocks.review.notes).toEqual([]);
+});
+
+it("takes notes out of To review when the tree moves them to Trash", async () => {
+  const user = userEvent.setup();
+  mocks.navigationLayout = "tree";
+  mocks.review = {
+    version: 1,
+    notes: ["root-note.md", "Projects/a.md"].map((path) => ({
+      path,
+      due: "2020-01-01",
+      days: 3,
+    })),
+  };
+  renderShell();
+  const sidebar = await screen.findByLabelText("Vault navigation");
+  const entry = () =>
+    within(sidebar).queryByRole("button", { name: /To review/ });
+  await waitFor(() => expect(entry()).toHaveTextContent("To review2"));
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+  const trash = async (name: RegExp, left: typeof mocks.review.notes) => {
+    mocks.trashFile.mockImplementationOnce(async () => {
+      mocks.review = { version: 1, notes: left };
+      return undefined;
+    });
+    await user.pointer({
+      keys: "[MouseRight]",
+      target: await screen.findByRole("treeitem", { name }),
+    });
+    await user.click(await screen.findByRole("menuitem", { name: /Trash/ }));
+  };
+  // A folder and a file.
+  await trash(/^Projects/, mocks.review.notes.slice(0, 1));
+  await waitFor(() => expect(entry()).toHaveTextContent("To review1"));
+  await trash(/^root-note/, []);
+  await waitFor(() => expect(entry()).toBeNull());
+  confirm.mockRestore();
 });
 
 it("opens the review and the week of daily notes with commands", async () => {

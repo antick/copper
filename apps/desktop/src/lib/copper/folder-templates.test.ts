@@ -28,6 +28,18 @@ it("follows renamed folders and templates, and nothing with a similar name", () 
   });
 });
 
+it("gives a renamed folder its own template, not that of a deleted one", () => {
+  const old = { New: "T/old.md", "New/Sub": "T/old.md" };
+  const own = { Old: "T/own.md" };
+  for (const templates of [
+    { ...old, ...own },
+    { ...own, ...old },
+  ])
+    expect(renameFolderTemplates(templates, "Old", "New")).toEqual({
+      New: "T/own.md",
+    });
+});
+
 it("keeps only well-formed choices of a stored session", () => {
   const stored = JSON.parse(
     '{"A":"T/a.md","B":3,"":"T/a.md","C":"","__proto__":"T/a.md"}',

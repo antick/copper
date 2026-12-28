@@ -184,9 +184,9 @@ function UnsavedText({ vaultId, path }: { vaultId: string; path: string }) {
         await indexSavedFile(vaultId, path);
       });
       // More text of the day can have failed in the meantime.
-      const now = unsavedDay(vaultId, path);
-      const more = now && now.text !== day.text;
-      keepDay(vaultId, path, more ? { ...now, file: saved } : undefined);
+      const now = unsavedDay(vaultId, path)?.text ?? "";
+      const text = now.slice(joinDay(day.text, "").length);
+      keepDay(vaultId, path, { text, start: saved, file: saved });
       await client.invalidateQueries({ queryKey: ["vault", vaultId] });
     } catch (cause) {
       problems.set(key, `Couldn’t save the note: ${messageOf(cause)}`);

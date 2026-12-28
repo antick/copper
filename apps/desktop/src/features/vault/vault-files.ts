@@ -12,7 +12,7 @@ import { VAULT_FILE_CHANGED } from "../../../shared/vault-file";
 
 const EMPTY: VaultFiles = { review: NO_REVIEW, habits: NO_HABITS };
 const TRIES = 4;
-const keyOf = (vaultId: string, name: VaultFileName) =>
+export const vaultFileKey = (vaultId: string, name: VaultFileName) =>
   ["vault", vaultId, name] as const;
 
 /** The data of a file, read again when the window gets the focus. */
@@ -21,7 +21,7 @@ export function useVaultFile<Name extends VaultFileName>(
   name: Name,
 ) {
   const query = useQuery({
-    queryKey: keyOf(vaultId ?? "", name),
+    queryKey: vaultFileKey(vaultId ?? "", name),
     queryFn: async () =>
       (await copper.vaultFiles.read(vaultId ?? "", name)).data ?? EMPTY[name],
     enabled: Boolean(vaultId),
@@ -51,7 +51,7 @@ export function changeVaultFile<Name extends VaultFileName>(
   name: Name,
   change: (data: VaultFiles[Name]) => VaultFiles[Name],
 ): Promise<VaultFiles[Name]> {
-  const queryKey = keyOf(vaultId, name);
+  const queryKey = vaultFileKey(vaultId, name);
   async function run() {
     for (let left = TRIES; ; left -= 1) {
       const { data, revision } = await copper.vaultFiles.read(vaultId, name);
