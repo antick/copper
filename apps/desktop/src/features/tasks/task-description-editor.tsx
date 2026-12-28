@@ -28,6 +28,8 @@ import {
 } from "@/features/editor/markdown-format";
 import { useDocumentSave } from "@/features/editor/use-document-save";
 import { useSettings } from "@/features/settings/settings-provider";
+import { onTaskText } from "@/features/tasks/queries";
+import { taskDescription } from "@/features/tasks/task-selectors";
 import type { FlushDocumentsDetail } from "@/lib/copper/events";
 
 const FORMAT_ACTIONS: Array<{
@@ -125,6 +127,20 @@ export const TaskDescriptionEditor = forwardRef<
     return () => window.removeEventListener("copper:flush-documents", flush);
   }, [persisted, scheduleSave, vaultId]);
 
+  /** Counts the texts that came from outside. Each gets a new editor. */
+  const [version, setVersion] = useState(0);
+  useEffect(
+    () =>
+      onTaskText((text) => {
+        if (!persisted || text.vaultId !== vaultId || text.id !== documentId)
+          return;
+        initialBody.current = taskDescription(text.body);
+        setVersion((count) => count + 1);
+      }),
+    [documentId, persisted, vaultId],
+  );
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new version has another first text.
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
@@ -147,7 +163,7 @@ export const TaskDescriptionEditor = forwardRef<
       view.destroy();
       viewRef.current = null;
     };
-  }, [ariaLabel, documentId, persisted, scheduleSave]);
+  }, [ariaLabel, documentId, persisted, scheduleSave, version]);
 
   useEffect(() => {
     if (viewRef.current)

@@ -310,6 +310,33 @@ it("works on issues for the user", () => {
   );
 });
 
+it("changes an issue once for a key", () => {
+  const { id } = json(["issue", "Paint"]);
+  const say = (text: string) =>
+    json(["issue", "comment", id, text, "--key=one"]);
+  expect(say("Done")).toMatchObject({ repeated: false, issue: { id } });
+  expect(say("Done")).toMatchObject({ repeated: true, issue: { id } });
+  expect(say("Other").error.code).toBe("key_reused");
+  expect(json(["issue", "show", id]).issue.comments).toHaveLength(1);
+});
+
+it("refuses options that a use of issue does not have", () => {
+  const { id } = json(["issue", "Paint"]);
+  const before = files();
+  for (const [args, name] of [
+    [["Other", "--status=done"], "status"],
+    [["comment", id, "x", "--priority=low"], "priority"],
+    [["claim", id, "--option=x"], "option"],
+    [["show", id, "--key=x"], "key"],
+  ] as const)
+    expect(json(["issue", ...args])).toMatchObject({
+      code: 2,
+      error: { message: expect.stringContaining(`has no --${name}`) },
+    });
+  expect(files()).toEqual(before);
+  expect(json(["issue", "show", id]).issue).not.toHaveProperty("claimed_by");
+});
+
 it("still adds an issue with a title that starts like a command", () => {
   expect(json(["issue", "claim"]).title).toBe("claim");
   expect(json(["issue", "update the site"]).title).toBe("update the site");

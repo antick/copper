@@ -429,4 +429,16 @@ describe("what other programs and people can do meanwhile", () => {
       waiting: { text: "Which?" },
     });
   });
+
+  it("leaves canceled work free when only the change to done is undone", () => {
+    const { id } = add("Ask");
+    claimIssue(root, db, id, "Robot");
+    updateIssue(root, db, id, { status: "canceled" });
+    updateIssue(root, db, id, { status: "done" });
+    updateIssue(root, db, id, { status: "canceled", undo: true });
+    expect(getIssue(root, id)).not.toHaveProperty("claimedBy");
+    // The change to canceled can still be taken back.
+    updateIssue(root, db, id, { status: "todo", undo: true });
+    expect(getIssue(root, id).claimedBy).toBe("Robot");
+  });
 });

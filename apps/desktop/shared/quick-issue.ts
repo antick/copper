@@ -68,11 +68,15 @@ const FULL_MONTHS =
   /^(january|february|march|april|may|june|july|august|september|october|november|december)$/;
 const PRIORITIES: readonly TodoPriority[] = ["low", "medium", "high", "urgent"];
 
+/** Minutes of work, up to one day. */
+export const isEstimate = (minutes: unknown) =>
+  Number.isInteger(minutes) && Number(minutes) > 0 && Number(minutes) <= 1440;
+
 /** Minutes in `~45m`, `~2h` or `~1h30m`, up to one day. */
 function minutesOf(word: string): number | null {
   const [, hours, minutes] = /^~(?:(\d+)h)?(?:(\d+)m?)?$/i.exec(word) ?? [];
   const total = Number(hours ?? 0) * 60 + Number(minutes ?? 0);
-  return total > 0 && total <= 1440 ? total : null;
+  return isEstimate(total) ? total : null;
 }
 
 /** The longest end of the title that is a repeat, as a number of words. */

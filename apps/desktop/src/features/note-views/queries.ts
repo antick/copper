@@ -8,6 +8,7 @@ import { withDocumentWriteLock } from "@/features/editor/document-write-lock";
 import { fileKeys } from "@/features/editor/file-keys";
 import { useNoteList } from "@/features/search/queries";
 import { useSettings } from "@/features/settings/settings-provider";
+import { refreshTaskFile } from "@/features/tasks/queries";
 import { withoutTemplates } from "@/features/templates/template";
 import { vaultKeys } from "@/features/vault/queries";
 import { copper } from "@/lib/copper";
@@ -102,6 +103,7 @@ export async function changeNote(
   });
   await indexSavedFile(vaultId, path);
   await Promise.all([
+    refreshTaskFile(queryClient, vaultId, path),
     queryClient.invalidateQueries({
       queryKey: fileKeys.properties(vaultId, path),
     }),

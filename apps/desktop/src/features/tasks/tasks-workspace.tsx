@@ -83,8 +83,9 @@ import type {
   TaskProject,
   UpdateIssueInput,
 } from "@/lib/copper/tasks";
-import { messageOf } from "@/lib/message-of";
 import { localDay } from "../../../shared/local-day";
+import { isEstimate } from "../../../shared/quick-issue";
+import { parseRepeat } from "../../../shared/repeat";
 
 const NO_VIEWS: IssueViewDefinition[] = [];
 const NO_ISSUES: TaskIssue[] = [];
@@ -184,6 +185,7 @@ export function TasksWorkspace({
   const updateProject = useUpdateProject(vaultId);
   const moveIssue = useMoveIssue(vaultId);
   const createIssue = useCreateIssue(vaultId);
+  const duplicateIssue = useCreateIssue(vaultId);
   const createProject = useCreateProject(vaultId);
   const { composer, openComposer, closeComposer, takeFocus } =
     useTaskComposer();
@@ -406,6 +408,7 @@ export function TasksWorkspace({
               `${bulkFailure.ids.length} issue${bulkFailure.ids.length === 1 ? "" : "s"} could not be updated.`,
             )
           : (moveIssue.error ??
+            duplicateIssue.error ??
             (workspaceError ? new Error(workspaceError) : null) ??
             (!management.projectAction &&
             !management.workflowAction &&
@@ -413,10 +416,15 @@ export function TasksWorkspace({
               ? new Error(management.error)
               : null))
       }
-      onRetryMutation={() => {
-        if (bulkFailure) void updateIssues(bulkFailure.ids, bulkFailure.input);
-        else if (moveIssue.variables) moveIssue.mutate(moveIssue.variables);
-      }}
+      onRetryMutation={
+        bulkFailure
+          ? () => void updateIssues(bulkFailure.ids, bulkFailure.input)
+          : moveIssue.isError
+            ? () => moveIssue.mutate(moveIssue.variables)
+            : duplicateIssue.isError
+              ? () => duplicateIssue.mutate(duplicateIssue.variables)
+              : undefined
+      }
       toolbar={destination === "project" ? undefined : issueToolbar}
       filter={filter}
       groupBy={groupBy}
@@ -443,9 +451,10 @@ export function TasksWorkspace({
         const input = duplicateIssueInput(issue);
         // Someone can have deleted the parent.
         if (!facts.has(input.parent ?? "")) delete input.parent;
-        createIssue.mutate(input, {
-          onError: (cause) => setWorkspaceError(messageOf(cause)),
-        });
+        // Values that Copper can't read stay in the first file.
+        if (!parseRepeat(input.repeat)) delete input.repeat;
+        if (!isEstimate(input.estimate)) delete input.estimate;
+        duplicateIssue.mutate(input);
       }}
       columnWidths={listColumnWidths}
       onColumnWidthsChange={onListColumnWidthsChange}

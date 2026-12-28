@@ -4,6 +4,7 @@ import path from "node:path";
 import { isJournalSourcePath } from "../../../shared/journal";
 import { fenceTracker } from "../../../shared/markdown-code";
 import { isDay } from "../../../shared/note-todos";
+import { isEstimate } from "../../../shared/quick-issue";
 import {
   addDays,
   daysBetween,
@@ -235,9 +236,6 @@ export function createIssue(
     addIssue(root, dbPath, input, issueIdPrefix, by),
   );
 }
-
-const isEstimate = (minutes: number) =>
-  Number.isInteger(minutes) && minutes > 0 && minutes <= 1440;
 
 /** Values from a form or another program, before they reach a file. */
 function checkExtras(
@@ -480,7 +478,14 @@ function rememberEnd(root: string, before: TaskIssue) {
 }
 
 /** What an undo of the end brings back, unless someone took the issue since. */
-function endUndone(root: string, dbPath: string, before: TaskIssue): End {
+function endUndone(
+  root: string,
+  dbPath: string,
+  before: TaskIssue,
+  { status = before.status, project = before.project }: UpdateIssueInput,
+): End {
+  // From done back to canceled, the work is still over.
+  if (isFinished(dbPath, { status, project })) return {};
   const key = endedKey(root, before.id);
   const back = ended.get(key);
   ended.delete(key);
@@ -533,7 +538,7 @@ export function updateIssue(
   };
   const { before: first, end: planned } = plan();
   if (planned?.repeat !== null) {
-    const back = input.undo ? endUndone(root, dbPath, first) : {};
+    const back = input.undo ? endUndone(root, dbPath, first, input) : {};
     const changed = updateIssueInternal(
       root,
       dbPath,

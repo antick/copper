@@ -17,6 +17,7 @@ import { listVersions, versionsPathFor } from "../note-versions";
 import { defaultSettings, saveSettings } from "../settings";
 import { readActivity } from "../tasks/activity";
 import { answerIssue } from "../tasks/issue-work";
+import { createProject } from "../tasks/project-service";
 import { createIssue, getIssue } from "../tasks/service";
 import { VaultManager } from "../vaults";
 import { createMcpServer } from "./mcp";
@@ -372,6 +373,38 @@ describe("issues", () => {
         error: true,
         text: expect.stringContaining("was not found"),
       });
+  });
+
+  it("never says whether a hidden issue or project is there", () => {
+    allow("write");
+    writeVaultAssistant(root, rules);
+    const hidden = add("Dentist", { labels: ["Health"] });
+    createProject(root, db(), { name: "Body", labels: ["health"] });
+    const waits = add("Waits", { blockedBy: [hidden.id] });
+    const app = connect();
+    const tell = (name: string, input: object) =>
+      app.use(name, { title: "New", ...input });
+    for (const [input, missing] of [
+      [{ parent: hidden.id }, { parent: "NONE-1" }],
+      [{ blocked_by: [hidden.id] }, { blocked_by: ["NONE-1"] }],
+      [{ project: "Body" }, { project: "None" }],
+    ])
+      for (const [name, more] of [
+        ["create_issue", {}],
+        ["update_issue", { id: add("Task").id }],
+      ] as const) {
+        const [one, two] = [input, missing].map((item) =>
+          tell(name, { ...item, ...more }),
+        );
+        expect(one.error).toBe(true);
+        const plain = ({ text }: { text: string }) =>
+          text.replaceAll(/NONE-1|None|Body/g, "_").replaceAll(hidden.id, "_");
+        expect(plain(one)).toBe(plain(two));
+      }
+    // A link that the user made can stay.
+    expect(
+      tell("update_issue", { id: waits.id, blocked_by: [hidden.id] }).error,
+    ).toBeFalsy();
   });
 
   it("keeps the limits of folders for issues in them", () => {

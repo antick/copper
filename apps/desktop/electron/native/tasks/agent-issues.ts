@@ -20,8 +20,8 @@ export interface AgentPlace {
   /** Name of the program, shown to the user. */
   by: string;
   issueIdPrefix?: string;
-  /** Issues that this program must not see. */
-  hides?: (issue: TaskIssue) => boolean;
+  /** Issues and projects that this program must not see. */
+  hides?: (item: Pick<TaskIssue, "path" | "labels">) => boolean;
   /** Runs a change of an issue, or refuses it. */
   changes?: <T>(issue: TaskIssue, run: () => T) => T;
 }
@@ -105,9 +105,11 @@ export function agentIssues(place: AgentPlace) {
     brief(issue, readyTest(listIssues(db))(issue));
   const projectOf = (name: string): TaskProject => {
     const match = listProjects(db).find(
-      ({ id, title, archived }) =>
-        !archived &&
-        (id === name || title.toLowerCase() === name.toLowerCase()),
+      (project) =>
+        !project.archived &&
+        !hides?.(project) &&
+        (project.id === name ||
+          project.title.toLowerCase() === name.toLowerCase()),
     );
     if (!match) throw CopperError.notFound(`There is no project ${name}`);
     return match;
@@ -116,6 +118,9 @@ export function agentIssues(place: AgentPlace) {
   /** Checks values from outside. An empty text takes a value out. */
   function inputOf(input: AgentIssueInput, now?: TaskIssue): UpdateIssueInput {
     const { due, planned, status } = input;
+    // Links that are there can stay, also those to hidden or deleted issues.
+    for (const id of [input.parent, ...(input.blockedBy ?? [])])
+      if (id && id !== now?.parent && !now?.blockedBy?.includes(id)) find(id);
     const priority = input.priority === "" ? "none" : input.priority;
     if (
       priority !== undefined &&

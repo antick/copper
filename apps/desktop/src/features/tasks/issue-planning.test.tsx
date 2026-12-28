@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -11,6 +12,7 @@ import { useReducer, useState } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { NoticeBar } from "@/components/shell/notice";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { changeNote } from "@/features/note-views/queries";
 import {
   initialTaskTabsState,
   taskTabsReducer,
@@ -33,6 +35,7 @@ const store = vi.hoisted(() => ({
   answer: vi.fn(),
   release: vi.fn(),
   update: vi.fn(),
+  createError: "",
 }));
 vi.mock("@/lib/copper", () => ({
   copper: {
@@ -64,6 +67,7 @@ vi.mock("@/lib/copper", () => ({
         return store.issues[at];
       },
       createIssue: async (_vault: string, input: CreateIssueInput) => {
+        if (store.createError) throw new Error(store.createError);
         const issue = make(`T-${store.issues.length + 1}`, input as never);
         store.issues.push(issue);
         return issue;
@@ -80,6 +84,7 @@ vi.mock("@/lib/copper", () => ({
       answerIssue: store.answer,
       releaseIssue: store.release,
     },
+    search: { indexFile: async () => undefined },
   },
 }));
 
@@ -123,13 +128,10 @@ const open = (
     destination: "all",
     view: "list",
   },
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
 ) => {
   render(
-    <QueryClientProvider
-      client={
-        new QueryClient({ defaultOptions: { queries: { retry: false } } })
-      }
-    >
+    <QueryClientProvider client={client}>
       <TooltipProvider>
         <Host target={target} />
         <NoticeBar />
@@ -146,6 +148,7 @@ const rows = () =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  store.createError = "";
   store.projects = [
     {
       path: "site.md",
@@ -340,6 +343,74 @@ it("reviews a project and names a missing next step", async () => {
   await user.click(within(card).getByRole("button", { name: "Reviewed" }));
   await screen.findByText("Nothing is due");
   expect(store.projects[0].reviewed).toBe(today);
+});
+
+it("presses a button with Enter where no list is shown", async () => {
+  const user = open({
+    kind: "destination",
+    destination: "review",
+    view: "list",
+  });
+  const card = await screen.findByRole("article", { name: "Site" });
+  within(card).getByRole("button", { name: "Reviewed" }).focus();
+  await user.keyboard("{Enter}");
+  await screen.findByText("Nothing is due");
+  await user.keyboard("j");
+  expect(screen.queryByLabelText("Issue title")).toBeNull();
+});
+
+it("goes only through the issues that the board shows", async () => {
+  const user = open({ kind: "destination", destination: "all", view: "board" });
+  await screen.findByText("Title T-1");
+  await user.click(screen.getByRole("button", { name: /Filter/ }));
+  await user.click(
+    await screen.findByRole("menuitemradio", { name: "Completed" }),
+  );
+  await waitFor(() => expect(screen.queryByText("Title T-1")).toBeNull());
+  await user.keyboard("j");
+  expect(await screen.findByLabelText("Issue title")).toHaveValue("Title T-2");
+});
+
+it("takes the error of a duplicate away, and tries the duplicate again", async () => {
+  store.issues = [make("T-1", { repeat: "now and then", estimate: 9999 })];
+  store.createError = "The disk is full";
+  const user = open();
+  fireEvent.contextMenu(await screen.findByText("Title T-1"));
+  await user.click(await screen.findByRole("menuitem", { name: "Duplicate" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "The disk is full",
+  );
+  store.createError = "";
+  await user.click(screen.getByRole("button", { name: "Retry" }));
+  await waitFor(() => expect(store.issues).toHaveLength(2));
+  expect(store.issues[1]).toMatchObject({ title: "Title T-1" });
+  expect(store.issues[1]).not.toHaveProperty("repeat");
+  expect(store.issues[1]).not.toHaveProperty("estimate");
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+});
+
+it("shows the restored text of an issue that was open before", async () => {
+  store.issues = [make("T-1", { body: "# Title T-1\n\nNew words\n" })];
+  const client = new QueryClient();
+  const user = open(undefined, client);
+  const description = () =>
+    screen.findByRole("textbox", { name: "Issue description" });
+  await user.click(await screen.findByText("Title T-1"));
+  expect(await description()).toHaveTextContent("New words");
+  const restore = (text: string) =>
+    act(() =>
+      changeNote(client, "v", "T-1.md", async () => {
+        store.issues = [make("T-1", { body: `# Title T-1\n\n${text}\n` })];
+        return [text, { path: "T-1.md", hash: "h", size: 1, mtimeNs: 1 }];
+      }),
+    );
+  // While it is open, and after it was closed.
+  await restore("Old words");
+  expect(await description()).toHaveTextContent("Old words");
+  await user.click(screen.getByRole("button", { name: "Close issue" }));
+  await restore("Older words");
+  await user.click(await screen.findByText("Title T-1"));
+  expect(await description()).toHaveTextContent("Older words");
 });
 
 it("reads more values from the title of a new issue", async () => {

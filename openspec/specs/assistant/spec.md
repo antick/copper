@@ -489,6 +489,11 @@ Hidden folders, folders that are only for reading and notes kept from AI SHALL h
 - **WHEN** a program replaces the description of an issue
 - **THEN** the version history of the issue has the earlier text
 
+#### Scenario: Link to a hidden issue
+
+- **WHEN** a program names a hidden issue as a parent or blocker, or a hidden project
+- **THEN** the answer is the same as for one that does not exist
+
 ### Requirement: Waiting on you
 
 Copper SHALL list questions and finished work that programs hand to the user. The user SHALL be able to answer, approve or ask for changes there. An answer SHALL become a comment and give the issue back.

@@ -52,8 +52,8 @@ Text can also come from another program: git log -5 | copper note --title Log
 For every command
   --vault <name, path or id>        Default: the Vault you used last
   --json                            Print one JSON object
-For commands that add something
-  --key <key>                       Run it again safely: the same key adds nothing new
+For commands that add or change something
+  --key <key>                       Run it again safely: the same key does nothing new
 
 search   --limit <1-50>
 note     --title <title>  --folder <folder>
@@ -128,6 +128,29 @@ const ISSUE_VERBS = [
   "hand-over",
 ] as const;
 type IssueVerb = (typeof ISSUE_VERBS)[number];
+const ISSUE_FIELDS = [
+  "body",
+  "priority",
+  "due",
+  "project",
+  "label",
+  "plan",
+  "repeat",
+  "estimate",
+  "parent",
+  "blocked-by",
+];
+/** What each use of `copper issue` takes, so that nothing is dropped. */
+const ISSUE_OPTIONS: Record<IssueVerb | "add", readonly string[]> = {
+  add: ["key", ...ISSUE_FIELDS],
+  show: [],
+  update: ["key", "title", "status", ...ISSUE_FIELDS],
+  claim: ["key"],
+  release: ["key"],
+  comment: ["key"],
+  ask: ["key", "option"],
+  "hand-over": ["key"],
+};
 const isIssueVerb = (word: string): word is IssueVerb =>
   (ISSUE_VERBS as readonly string[]).includes(word);
 
@@ -306,14 +329,15 @@ export function runCommand(args: readonly string[], io: CommandLine): number {
       return answer({ vault, ...result, repeated }, `${plain(result)}\n`);
     };
 
+    const by =
+      option("as")?.trim() ||
+      process.env.COPPER_AGENT?.trim() ||
+      "Command line";
     const agent = () =>
       agentIssues({
         root,
         db,
-        by:
-          option("as")?.trim() ||
-          process.env.COPPER_AGENT?.trim() ||
-          "Command line",
+        by,
         issueIdPrefix: settings.issueIdPrefix,
       });
     const many = (name: string) =>
@@ -338,7 +362,17 @@ export function runCommand(args: readonly string[], io: CommandLine): number {
       );
     }
 
+    function checkIssueOptions(use: IssueVerb | "add") {
+      const known = [...Object.keys(COMMON), "as", ...ISSUE_OPTIONS[use]];
+      const other = Object.keys(values).find((name) => !known.includes(name));
+      if (other)
+        throw usage(
+          `copper issue ${use === "add" ? "<title>" : use} has no --${other}`,
+        );
+    }
+
     function workOnIssue(verb: IssueVerb, [id, ...rest]: string[]): number {
+      checkIssueOptions(verb);
       refresh(db, root);
       const issues = agent();
       if (rest.length > 1)
@@ -357,46 +391,71 @@ export function runCommand(args: readonly string[], io: CommandLine): number {
         if (!words?.trim()) throw usage("There is no text");
         return words;
       };
-      const run = (): string => {
+      // The text is read first, so that a key knows it.
+      const plan = (): [done: string, work: () => unknown, said?: unknown] => {
         switch (verb) {
           case "claim":
-            issues.claim(id);
-            return "Claimed";
+            return ["Claimed", () => issues.claim(id)];
           case "release":
-            issues.release(id);
-            return "Released";
-          case "comment":
-            issues.comment(id, said());
-            return "Comment added";
-          case "ask":
-            issues.ask(id, said(), many("option"));
-            return "Waiting for the user";
-          case "hand-over":
-            issues.handOver(id, said());
-            return "Waiting for the user to check it";
+            return ["Released", () => issues.release(id)];
+          case "comment": {
+            const text = said();
+            return ["Comment added", () => issues.comment(id, text), text];
+          }
+          case "ask": {
+            const text = said();
+            const options = many("option");
+            return [
+              "Waiting for the user",
+              () => issues.ask(id, text, options),
+              { text, options },
+            ];
+          }
+          case "hand-over": {
+            const text = said();
+            return [
+              "Waiting for the user to check it",
+              () => issues.handOver(id, text),
+              text,
+            ];
+          }
           case "update": {
-            const body = option("body");
-            issues.update(id, {
+            const [body, title, status] = ["body", "title", "status"].map(
+              option,
+            );
+            const input = {
               ...issueFields(),
-              ...(option("title") === undefined
-                ? {}
-                : { title: option("title") }),
-              ...(option("status") === undefined
-                ? {}
-                : { status: option("status") }),
+              ...(title === undefined ? {} : { title }),
+              ...(status === undefined ? {} : { status }),
               ...(body === undefined
                 ? {}
                 : { body: body === "-" ? (io.input() ?? "") : body }),
-            });
-            return "Changed";
+            };
+            return ["Changed", () => issues.update(id, input), input];
           }
           default:
             throw usage(`Copper does not know ${verb}`);
         }
       };
-      const done = run();
-      const { body: _body, comments: _comments, ...issue } = issues.read(id);
-      return answer({ vault, issue }, `${done}\t${issue.id}\n`);
+      const [done, work, request] = plan();
+      const { result, repeated } = runOnce(
+        io.dataDir,
+        option("key"),
+        { command, vault: vault.id, verb, id, by, request },
+        () => {
+          work();
+          const {
+            body: _body,
+            comments: _comments,
+            ...issue
+          } = issues.read(id);
+          return { issue };
+        },
+      );
+      return answer(
+        { vault, ...result, repeated },
+        `${done}\t${result.issue.id}\n`,
+      );
     }
 
     switch (command) {
@@ -437,6 +496,7 @@ export function runCommand(args: readonly string[], io: CommandLine): number {
           return workOnIssue(positionals[0], positionals.slice(1));
         if (positionals.length !== 1 || !positionals[0].trim())
           throw usage("Give the issue one title, in quotes");
+        checkIssueOptions("add");
         const [title] = positionals;
         const fields = issueFields();
         const { priority, due } = fields;

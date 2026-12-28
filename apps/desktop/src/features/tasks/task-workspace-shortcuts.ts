@@ -27,6 +27,13 @@ const TASK_COMMANDS = [
   "copper:previous-issue",
 ] as const;
 
+/** Enter presses the control that has the focus. */
+const pressesControl = (target: EventTarget | null) =>
+  target instanceof Element &&
+  target.closest(
+    "button, a[href], summary, [role=button], [role=option], [role^=menuitem]",
+  ) !== null;
+
 export function useTaskTargetValidation({
   target,
   issues,
@@ -180,6 +187,8 @@ export function useTaskWorkspaceShortcuts({
               ? -1
               : 0;
         if (delta) {
+          // A page without a list scrolls instead.
+          if (!navigableIssues.length) return;
           event.preventDefault();
           const index = navigableIssues.findIndex(
             (issue) => issue.id === selectedIssueId,
@@ -193,7 +202,11 @@ export function useTaskWorkspaceShortcuts({
           );
           const next = navigableIssues[bounded];
           if (next) onOpenIssue(next.id);
-        } else if (event.key === "Enter" && !selectedIssueId) {
+        } else if (
+          event.key === "Enter" &&
+          !selectedIssueId &&
+          !pressesControl(event.target)
+        ) {
           const first = navigableIssues[0];
           if (first) {
             event.preventDefault();

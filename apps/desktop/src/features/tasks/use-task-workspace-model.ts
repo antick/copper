@@ -5,7 +5,6 @@ import {
   type IssueFilter,
   type IssueGroupBy,
   type IssueSort,
-  matchesIssueSearch,
   sortIssues,
 } from "@/features/tasks/filter-issues";
 import { type IssueFactsMap, nestIssues } from "@/features/tasks/issue-facts";
@@ -118,21 +117,23 @@ export function useTaskWorkspaceModel({
   const effectiveView = effectiveTaskView(destination, projectView, view);
   /** The order in which the keyboard goes through the issues. */
   const navigableIssues = useMemo(() => {
-    if (effectiveView !== "list")
-      return sortIssues(
-        scopedIssues.filter((issue) => matchesIssueSearch(issue, query)),
-        sort,
-      );
+    // These pages show other things than the issues of the list.
+    if (destination === "waiting" || destination === "review") return [];
+    const found = sortIssues(
+      filterIssues(scopedIssues, filter, null, query, projects),
+      sort,
+    );
+    if (effectiveView !== "list") return found;
     // As the list shows them. An issue with two labels is in it twice.
-    const found = filterIssues(scopedIssues, filter, null, query, projects);
     return [
       ...new Set(
-        groupIssues(sortIssues(found, sort), groupBy).flatMap((group) =>
+        groupIssues(found, groupBy).flatMap((group) =>
           nestIssues(group.issues, folded).map(({ issue }) => issue),
         ),
       ),
     ];
   }, [
+    destination,
     effectiveView,
     filter,
     folded,

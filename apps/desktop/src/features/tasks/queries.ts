@@ -1,4 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  type Query,
+  type QueryClient,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { copper } from "@/lib/copper";
 import type {
   CreateIssueInput,
@@ -25,6 +31,43 @@ export const taskKeys = {
   project: (vaultId: string, id: string) =>
     ["vault", vaultId, "tasks", "project", id] as const,
 };
+
+const TEXT_EVENT = "copper:task-text";
+interface TaskText {
+  vaultId: string;
+  id: string;
+  body: string;
+}
+
+/** Hears when the file of an issue or a project got another text. */
+export function onTaskText(hear: (text: TaskText) => void) {
+  const listen = (event: Event) =>
+    hear((event as CustomEvent<TaskText>).detail);
+  window.addEventListener(TEXT_EVENT, listen);
+  return () => window.removeEventListener(TEXT_EVENT, listen);
+}
+
+/**
+ * Shows a changed file in Tasks. The editor of an issue or a project keeps
+ * the text that it began with, so it hears of the new one.
+ */
+export async function refreshTaskFile(
+  queryClient: QueryClient,
+  vaultId: string,
+  path: string,
+) {
+  const isFile = ({ state }: Query) =>
+    (state.data as TaskIssue | undefined)?.path === path;
+  const all = { queryKey: ["vault", vaultId, "tasks"], predicate: isFile };
+  queryClient.removeQueries({ ...all, type: "inactive" });
+  await queryClient.invalidateQueries({ queryKey: all.queryKey });
+  for (const { state } of queryClient.getQueryCache().findAll(all)) {
+    const { id, body = "" } = state.data as TaskIssue;
+    window.dispatchEvent(
+      new CustomEvent<TaskText>(TEXT_EVENT, { detail: { vaultId, id, body } }),
+    );
+  }
+}
 
 /** Shows a change before it is saved. Null takes a field out. */
 function withInput(issue: TaskIssue, input: UpdateIssueInput): TaskIssue {

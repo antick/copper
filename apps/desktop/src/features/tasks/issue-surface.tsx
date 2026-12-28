@@ -75,7 +75,8 @@ export function IssueSurface({
   pending: boolean;
   error: boolean;
   mutationError: Error | null;
-  onRetryMutation: () => void;
+  /** Only for a change that can be tried again. */
+  onRetryMutation?: () => void;
   toolbar?: ReactNode;
   filterBar?: ReactNode;
   filtered?: boolean;
@@ -138,7 +139,7 @@ export function IssueSurface({
       {filterBar}
       <TaskMutationError
         message={mutationError?.message}
-        onRetry={mutationError ? onRetryMutation : undefined}
+        onRetry={onRetryMutation}
       />
       {pending ? (
         <TaskState kind="loading" title="Loading issues" />
