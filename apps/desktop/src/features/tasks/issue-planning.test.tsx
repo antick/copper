@@ -384,6 +384,32 @@ describe("unsent text of an issue", () => {
     expect(comment()).toHaveValue("For one");
   });
 
+  it("is the same in a tab and over it", async () => {
+    const user = open({ kind: "issue", issue: "T-1" });
+    await user.type(
+      await screen.findByRole("textbox", { name: "New comment" }),
+      "For one",
+    );
+    const tab = comment();
+    await user.click(children().getByRole("button", { name: /T-3/ }));
+    const peek = () => within(screen.getByRole("dialog"));
+    const shown = () => peek().getByRole("textbox", { name: "Issue title" });
+    await waitFor(() => expect(shown()).toHaveValue("Title T-3"));
+    await user.click(
+      within(peek().getByRole("region", { name: "Parent issue" })).getByRole(
+        "button",
+        { name: /T-1/ },
+      ),
+    );
+    await waitFor(() => expect(shown()).toHaveValue("Title T-1"));
+    const over = peek().getByRole("textbox", { name: "New comment" });
+    expect(over).toHaveValue("For one");
+    await user.type(over, " more");
+    expect(tab).toHaveValue("For one more");
+    await user.clear(over);
+    expect(tab).toHaveValue("");
+  });
+
   it("goes with Escape, and the issue stays open", async () => {
     const user = open();
     await user.click(await screen.findByText("Title T-1"));

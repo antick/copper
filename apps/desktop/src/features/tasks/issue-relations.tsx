@@ -8,12 +8,12 @@ import { workflowColumn } from "@/features/tasks/workflow";
 import type { TaskIssue, UpdateIssueInput } from "@/lib/copper/tasks";
 import { messageOf } from "@/lib/message-of";
 
-/** The parent, sub-issues and blockers of an issue. */
 /** Marks a field that Escape closes without the issue around it. */
 const OWN_ESCAPE = { "data-own-escape": "" };
 export const hasOwnEscape = (target: EventTarget | null) =>
   target instanceof Element && target.closest("[data-own-escape]") !== null;
 
+/** The parent, sub-issues and blockers of an issue. */
 export function IssueRelations({
   draftKey,
   issue,
