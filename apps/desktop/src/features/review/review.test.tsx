@@ -15,6 +15,7 @@ import { toggleReview } from "@/features/review/queries";
 import { ReviewPane } from "@/features/review/review-pane";
 import { questionOf } from "@/features/review/use-review-question";
 import { changeVaultFile } from "@/features/vault/vault-files";
+import { isHiddenPath } from "@/lib/copper/attachment-folder";
 import { moveDay } from "../../../shared/calendar";
 import { localDay } from "../../../shared/local-day";
 import {
@@ -116,12 +117,14 @@ beforeEach(() => {
       if (command === "list_note_records")
         return [{ path: "Ideas/202601.md", title: "How leaves make sugar" }];
       if (command === "list_notes")
-        return [...texts.keys()].map((path) => ({
-          path,
-          title: path === "Ideas/ask.md" ? "Ask better" : path.slice(0, -3),
-          snippet: "",
-          tags: [],
-        }));
+        return [...texts.keys()]
+          .filter((path) => !isHiddenPath(path, settings.hiddenFolders))
+          .map((path) => ({
+            path,
+            title: path === "Ideas/ask.md" ? "Ask better" : path.slice(0, -3),
+            snippet: "",
+            tags: [],
+          }));
       if (command === "vault_tree")
         return {
           name: "Vault",
@@ -282,6 +285,7 @@ describe("the review page", () => {
 
   it("leaves out notes in hidden folders and keeps their schedule", async () => {
     settings.hiddenFolders = ["Ideas"];
+    tree = ["Ideas/ask.md", "other.md"];
     put(note("Ideas/ask.md"), note("other.md"));
     show();
     await screen.findByRole("heading", { name: "other" });
@@ -293,6 +297,13 @@ describe("the review page", () => {
       await screen.findByRole("button", { name: "Remove other from review" }),
     );
     await screen.findByText("No notes in review yet.");
+    // Its name finds nothing, so adding it can't take it out.
+    const field = screen.getByLabelText("Add a note to review");
+    for (const name of ["ask", "Ideas/ask.md"]) {
+      fireEvent.change(field, { target: { value: name } });
+      fireEvent.submit(field);
+      expect(screen.getByRole("alert")).toHaveTextContent("no note called");
+    }
     expect(saved("Ideas/ask.md")).toBeDefined();
   });
 

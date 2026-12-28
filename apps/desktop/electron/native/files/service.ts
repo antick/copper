@@ -122,7 +122,8 @@ export function createFolder(root: string, relativeInput: string): string {
   const relative = normalizeRelative(relativeInput);
   rejectReservedArchiveCreation(relative);
   const absolute = resolveInVault(root, relative);
-  if (fs.existsSync(absolute)) return toPosix(relative);
+  if (fs.statSync(absolute, { throwIfNoEntry: false })?.isDirectory())
+    return toPosix(relative);
   assertUnlocked(absolute);
   fs.mkdirSync(absolute, { recursive: true });
   return toPosix(relative);

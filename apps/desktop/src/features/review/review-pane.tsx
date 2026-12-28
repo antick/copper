@@ -14,6 +14,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { CopperEditor } from "@/features/editor/copper-editor";
 import { noteFinder } from "@/features/editor/note-finder";
 import { useVaultTree } from "@/features/file-tree/queries";
+import { withoutHiddenFolders } from "@/features/file-tree/types";
 import { useLocalDay } from "@/features/journal/use-local-day";
 import { dayLabel } from "@/features/note-todos/todo-groups";
 import {
@@ -23,6 +24,7 @@ import {
   useTitledNotes,
 } from "@/features/review/queries";
 import { useReviewQuestion } from "@/features/review/use-review-question";
+import { useSettings } from "@/features/settings/settings-provider";
 import { vaultKeys } from "@/features/vault/queries";
 import { useChangeVaultFile } from "@/features/vault/vault-files";
 import { copper } from "@/lib/copper";
@@ -440,6 +442,7 @@ function ReviewList({
 }) {
   const client = useQueryClient();
   const tree = useVaultTree(vaultId);
+  const { hiddenFolders } = useSettings();
   const { notes } = useTitledNotes(vaultId);
   const [name, setName] = useState("");
   const [problem, setProblem] = useState("");
@@ -456,7 +459,11 @@ function ReviewList({
       others.find((note) => note.path === text)?.path ??
       others.find(({ title }) => title.toLowerCase() === text.toLowerCase())
         ?.path ??
-      noteFinder(tree.data, notes)(text);
+      noteFinder(
+        // A hidden note can be in review, and adding it would take it out.
+        tree.data && withoutHiddenFolders(tree.data, hiddenFolders ?? []),
+        notes,
+      )(text);
     if (!path || known.has(path)) {
       setProblem(
         path

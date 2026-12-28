@@ -47,6 +47,15 @@ describe("FileService", () => {
     }
   });
 
+  it("adds a folder once, and never where a file is", () => {
+    const root = tmpDir();
+    expect(createFolder(root, "Plans")).toBe("Plans");
+    expect(createFolder(root, "Plans")).toBe("Plans");
+    createFile(root, "Trip.md", "x");
+    expect(() => createFolder(root, "Trip.md")).toThrow();
+    expect(readFile(root, "Trip.md")[0]).toBe("x");
+  });
+
   it("validates bounded image reads", () => {
     const root = tmpDir();
     fs.writeFileSync(
