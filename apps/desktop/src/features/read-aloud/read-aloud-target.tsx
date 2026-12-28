@@ -53,7 +53,9 @@ export function ReadAloudTarget({
   useEffect(
     () =>
       listenForReadAloud(() => {
-        if (!latest.current.focused) return false;
+        // A page can cover the open tabs, which stay in the document.
+        if (!latest.current.focused || view.dom.closest("[hidden]"))
+          return false;
         const { doc, selection } = view.state;
         const { from, empty } = selection.main;
         const scroll = readerRef.current() ?? view.scrollDOM;

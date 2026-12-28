@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { act } from "react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { runCommand } from "@/app/commands/registry";
 import {
   getAppShellMocks,
@@ -15,6 +15,10 @@ import { localDay } from "../../../shared/local-day";
 
 const mocks = getAppShellMocks();
 beforeEach(resetAppShellMocks);
+const { scrollIntoView } = HTMLElement.prototype;
+afterEach(() => {
+  HTMLElement.prototype.scrollIntoView = scrollIntoView;
+});
 
 it("shows To review once a note is in review, and counts what is due", async () => {
   const user = userEvent.setup();
@@ -152,6 +156,11 @@ it("shows the tabs again when a recording under a page starts to play", async ()
     .spyOn(HTMLMediaElement.prototype, "play")
     .mockResolvedValue(undefined);
   vi.spyOn(HTMLMediaElement.prototype, "readyState", "get").mockReturnValue(4);
+  const scrolled: boolean[] = [];
+  HTMLElement.prototype.scrollIntoView = function () {
+    if (this instanceof HTMLMediaElement)
+      scrolled.push(!this.closest("[hidden]"));
+  };
   renderShell();
   await screen.findByText("Copper MVP");
   act(() => runCommand("daily-week"));
@@ -172,6 +181,8 @@ it("shows the tabs again when a recording under a page starts to play", async ()
   act(() => void playFrom("demo", "Talk.webm", 9));
   expect(play).toHaveBeenCalledTimes(2);
   await waitFor(() => expect(tabs).toBeVisible());
+  // It can only scroll to a player that is drawn.
+  await waitFor(() => expect(scrolled).toEqual([true, true]));
   expect(screen.queryByRole("button", { name: "Next week" })).toBeNull();
   unmount();
   vi.restoreAllMocks();

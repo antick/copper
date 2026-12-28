@@ -1,3 +1,6 @@
+/** Something in a document asks to open the folded sections around it. */
+export const REVEAL_EVENT = "copper:reveal";
+
 /** A section ends at its next peer or ancestor. Only top-level headings
  * divide the document, so boards, lists and quotes always move as a unit. */
 export function sectionFolds(root: HTMLElement) {

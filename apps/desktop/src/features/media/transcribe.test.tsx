@@ -337,6 +337,10 @@ it("finds the recording in either kind of link, or adds the text at the end", ()
     "![x](a/My%20talk.webm)\n\nT\n\nMine\n",
   );
   expect(place("![[My talk.webm]]")).toBe("![[My talk.webm]]\n\nT\n");
+  // A callout stays in one piece.
+  expect(
+    place("> [!note]- Talk\n> ![[My talk.webm]]\n> By Ann\n\nMine\n"),
+  ).toBe("> [!note]- Talk\n> ![[My talk.webm]]\n> By Ann\n\nT\n\nMine\n");
   expect(place("Mine\n")).toBe("Mine\n\nT\n");
   expect(place("")).toBe("T\n");
   // Another folder has a recording with the same name.

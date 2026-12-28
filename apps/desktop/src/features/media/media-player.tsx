@@ -5,6 +5,7 @@ import { TranscribeControl } from "@/features/media/transcribe-control";
 import { requestApp } from "@/lib/app-requests";
 import { copper } from "@/lib/copper";
 import { fileName } from "@/lib/paths";
+import { REVEAL_EVENT } from "@/reader/sections";
 import { kindOfName } from "../../../shared/file-kinds";
 import "./media.css";
 
@@ -14,6 +15,20 @@ const places = new Map<string, number>();
 const LONG_SECONDS = 60;
 
 /** Plays a sound or video file of the Vault. */
+/** A page over the tabs, a folded section or a closed callout. */
+const COVERED = "[hidden], details:not([open])";
+
+function uncover(element: Element) {
+  for (
+    let around = element.closest("details");
+    around;
+    around = around.parentElement?.closest("details") ?? null
+  )
+    around.open = true;
+  element.dispatchEvent(new CustomEvent(REVEAL_EVENT, { bubbles: true }));
+  if (element.closest("[hidden]")) requestApp("show-tabs", {});
+}
+
 export function MediaPlayer({
   vaultId,
   path,
@@ -35,7 +50,7 @@ export function MediaPlayer({
     if (player.current) player.current.playbackRate = speed;
   }, [speed]);
   useEffect(() => {
-    const isShown = () => !player.current?.closest("[hidden]");
+    const isShown = () => !player.current?.closest(COVERED);
     return listenForMediaTime(
       vaultId,
       path,
@@ -43,12 +58,16 @@ export function MediaPlayer({
         const element = player.current;
         if (!element) return;
         // Sound without a player on screen could not be stopped.
-        if (!isShown()) requestApp("show-tabs", {});
+        const covered = !isShown();
+        if (covered) uncover(element);
         // Before the file is known, the place would be lost.
         const go = () => {
           element.currentTime = seconds;
           void element.play().catch(() => undefined);
-          element.scrollIntoView?.({ block: "nearest" });
+          const show = () => element.scrollIntoView?.({ block: "nearest" });
+          // It has no place on screen until it is drawn again.
+          if (covered) requestAnimationFrame(show);
+          else show();
         };
         if (element.readyState) go();
         else

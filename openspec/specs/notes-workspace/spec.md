@@ -862,6 +862,11 @@ Copper SHALL turn a recording in a note into text on this computer after a one-t
 - **WHEN** a time starts a recording in a tab that a page such as the week covers
 - **THEN** Copper leaves the page, so that the player shows
 
+#### Scenario: Recording in a closed part of the note
+
+- **WHEN** a time starts a recording in a closed callout or a folded section of the reading view
+- **THEN** Copper opens them, so that the player shows
+
 #### Scenario: Offline
 
 - **WHEN** the model is there and the computer has no network

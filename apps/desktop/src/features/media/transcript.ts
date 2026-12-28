@@ -105,9 +105,12 @@ export function withTranscript(
       file === recording ||
       resolveVaultPath(folderOf(note), file) === recording,
   );
-  const at = exact < 0 ? lineWith((file) => nameOf(file) === name) : exact;
+  let at = exact < 0 ? lineWith((file) => nameOf(file) === name) : exact;
   if (at < 0)
     return `${contents.trimEnd()}${contents.trim() ? "\n\n" : ""}${transcript}\n`;
+  // A quote or a callout stays in one piece.
+  const isQuote = (line = "") => /^\s*>/.test(line);
+  if (isQuote(lines[at])) while (isQuote(lines[at + 1])) at++;
   const after = lines.slice(at + 1);
   return [
     ...lines.slice(0, at + 1),

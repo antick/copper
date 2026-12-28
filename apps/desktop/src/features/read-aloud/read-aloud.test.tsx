@@ -393,3 +393,18 @@ it("keeps the mark of one note when another one is open", async () => {
   rerender(ui("Alpha", []));
   expect(mark()).toBeUndefined();
 });
+
+it("does not read a note that a page covers", async () => {
+  const { view } = setup();
+  const group = view.dom.parentElement as HTMLElement;
+  group.hidden = true;
+  let taken = true;
+  act(() => {
+    taken = requestReadAloud();
+  });
+  expect(taken).toBe(false);
+  expect(spoken).toEqual([]);
+  group.hidden = false;
+  await start();
+  expect(last().text).toBe("Shade");
+});
