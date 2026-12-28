@@ -21,7 +21,7 @@ The user SHALL be able to add habits for each day, chosen weekdays, a number of 
 
 #### Scenario: Newer file
 
-- **WHEN** another computer changed the file
+- **WHEN** another computer changed the file, also through a sync in this window
 - **THEN** Copper keeps the newer file and shows it
 
 ### Requirement: Manage habits

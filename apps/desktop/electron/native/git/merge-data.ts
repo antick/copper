@@ -82,7 +82,8 @@ const joinReview = (
 /**
  * Gives a note its new name in the lists of the other side, so that a rename
  * on one computer and an answer on the other one meet. A renamed note has the
- * same schedule, and several of them also the same file name.
+ * same schedule. Without an answer yet, or with several of them, it also needs
+ * the same file name, as after a move of its folder.
  */
 function followRenames(
   base: readonly ReviewedNote[],
@@ -97,7 +98,8 @@ function followRenames(
   const match = (note: ReviewedNote, list: readonly ReviewedNote[]) => {
     const alike = list.filter((one) => same({ ...one, path: note.path }, note));
     const named = alike.filter((one) => nameOf(one) === nameOf(note));
-    const found = named.length ? named : alike;
+    // All notes added on one day have the same schedule before an answer.
+    const found = named.length || !note.last ? named : alike;
     return found.length === 1 ? found[0] : undefined;
   };
   const names = new Map(

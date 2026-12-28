@@ -681,6 +681,7 @@ describe("Git", () => {
       path: at,
       due: "2026-12-28",
       days: 4,
+      last: "2026-12-24",
       ...more,
     });
     const answered = { due: "2027-01-07", days: 10, last: "2026-12-28" };
@@ -709,6 +710,20 @@ describe("Git", () => {
         [note("A/1.md"), note("A/2.md", answered)],
       ),
     ).toEqual([note("B/1.md"), note("B/2.md", answered)]);
+    // Notes without an answer look alike, so only their file name counts.
+    const fresh = (at: string) =>
+      note(at, { due: "2026-12-29", days: 0, last: undefined });
+    const reviewed = note("a.md", answered);
+    expect(joined([fresh("a.md")], [fresh("b.md")], [])).toEqual([
+      fresh("b.md"),
+    ]);
+    expect(joined([fresh("a.md")], [fresh("b.md")], [reviewed])).toEqual([
+      reviewed,
+      fresh("b.md"),
+    ]);
+    expect(joined([fresh("a.md")], [fresh("X/a.md")], [reviewed])).toEqual([
+      note("X/a.md", answered),
+    ]);
     // Without a sure match nothing is guessed.
     expect(
       joined(

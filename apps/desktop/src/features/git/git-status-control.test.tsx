@@ -4,11 +4,14 @@ import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { runCommand } from "@/app/commands/registry";
+import { queryClient } from "@/app/query-client";
 import { GitStatusControl } from "@/features/git/git-status-control";
+import { useVaultFile } from "@/features/vault/vault-files";
 import type { GitPublishResult, GitStatus } from "@/lib/copper/git";
 
 const mocks = vi.hoisted(() => ({
   status: { kind: "not_git" } as GitStatus,
+  files: {} as Record<string, unknown>,
   enable: vi.fn(async () => false),
   publish: vi.fn(
     async (
@@ -33,6 +36,12 @@ vi.mock("@/lib/copper", () => ({
     },
     search: {
       indexFile: async () => undefined,
+    },
+    vaultFiles: {
+      read: async (_vaultId: string, name: string) => ({
+        data: mocks.files[name] ?? null,
+        revision: "",
+      }),
     },
   },
 }));
@@ -90,6 +99,37 @@ describe("Git status bar control", () => {
       expect(mocks.publish).toHaveBeenCalledTimes(1);
     });
     expect(mocks.publish).toHaveBeenCalledWith("demo", "");
+  });
+
+  it("shows the habits and the review of another computer after a sync", async () => {
+    mocks.status = dirtyStatus();
+    const Counts = () => {
+      const habits = useVaultFile("demo", "habits").data?.habits.length;
+      const review = useVaultFile("demo", "review").data?.notes.length;
+      return (
+        <output>
+          {habits} {review}
+        </output>
+      );
+    };
+    // The app has one client, which the sync refreshes.
+    render(
+      <QueryClientProvider client={queryClient}>
+        <GitStatusControl vaultId="demo" />
+        <Counts />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(screen.getByText("0 0")).toBeInTheDocument());
+    mocks.files = { habits: { habits: [{}] }, review: { notes: [{}, {}] } };
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole("button", { name: "Review 1 Git change" }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Push vault to GitHub" }),
+    );
+    expect(await screen.findByText("1 2")).toBeInTheDocument();
+    queryClient.clear();
   });
 
   it("sends a custom message and clears it after a successful push", async () => {
