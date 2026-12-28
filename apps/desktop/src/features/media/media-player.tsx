@@ -14,9 +14,9 @@ const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2];
 const places = new Map<string, number>();
 const LONG_SECONDS = 60;
 
-/** Plays a sound or video file of the Vault. */
 /** A page over the tabs, a folded section or a closed callout. */
 const COVERED = "[hidden], details:not([open])";
+const EDITOR = ".copper-editor-host";
 
 function uncover(element: Element) {
   for (
@@ -29,6 +29,7 @@ function uncover(element: Element) {
   if (element.closest("[hidden]")) requestApp("show-tabs", {});
 }
 
+/** Plays a sound or video file of the Vault. */
 export function MediaPlayer({
   vaultId,
   path,
@@ -50,7 +51,13 @@ export function MediaPlayer({
     if (player.current) player.current.playbackRate = speed;
   }, [speed]);
   useEffect(() => {
-    const isShown = () => !player.current?.closest(COVERED);
+    const stateOf = () => {
+      const element = player.current;
+      // The reading view keeps the editor, with a second player in it.
+      if (element?.closest<HTMLElement>(EDITOR)?.style.display === "none")
+        return "unseen";
+      return element?.closest(COVERED) ? "covered" : "shown";
+    };
     return listenForMediaTime(
       vaultId,
       path,
@@ -58,7 +65,7 @@ export function MediaPlayer({
         const element = player.current;
         if (!element) return;
         // Sound without a player on screen could not be stopped.
-        const covered = !isShown();
+        const covered = stateOf() === "covered";
         if (covered) uncover(element);
         // Before the file is known, the place would be lost.
         const go = () => {
@@ -75,7 +82,7 @@ export function MediaPlayer({
             once: true,
           });
       },
-      isShown,
+      stateOf,
     );
   }, [vaultId, path]);
   const name = fileName(path);

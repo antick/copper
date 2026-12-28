@@ -158,6 +158,17 @@ const FOLDER_VIEW_NAV = "folder-view";
 
 export { uniqueNotePath } from "@/components/shell/use-note-workspace-actions";
 
+/** The cards of a folder are called after it. */
+function renameFolderView(view: SavedSearch, from: string, to: string) {
+  const [next] = renameSearchFolders([view], from, to);
+  const folderOf = ({ filters }: SavedSearch) =>
+    filters?.find(({ property }) => property === "folder")?.value;
+  const folder = folderOf(next);
+  return folder && folder !== folderOf(view)
+    ? { ...next, name: folder.split("/").at(-1) ?? next.name }
+    : next;
+}
+
 export function AppShell({
   children,
   vaultName = "Vault",
@@ -422,7 +433,7 @@ export function AppShell({
       setFolderStyles((current) => renameFolderStyles(current, from, to));
       setFolderTemplates((current) => renameFolderTemplates(current, from, to));
       setFolderView(
-        (current) => current && renameSearchFolders([current], from, to)[0],
+        (current) => current && renameFolderView(current, from, to),
       );
       savedSearches.renameFolder(from, to);
       const next = renameSettingFolders(settings, from, to);
@@ -680,16 +691,19 @@ export function AppShell({
     restoredVaultId,
   ]);
 
-  const lock = useLock(vaultId, selectedPath);
   const canRenameFile =
     workspaceMode === "notes" &&
     !settingsOpen &&
     Boolean(vaultId && selectedPath && !isTaskSourcePath(selectedPath));
-  // As in the menu of the note. A page or a view hides the note of the tab.
+  // A page or a view hides the note of the tab, so commands leave it alone.
+  const showsTab = !shownView && !page;
+  const lockable =
+    canRenameFile && showsTab ? (selectedPath ?? undefined) : undefined;
+  const lock = useLock(vaultId, lockable);
   const reviewPath =
     workspaceMode === "notes" &&
     !settingsOpen &&
-    !viewOpen &&
+    showsTab &&
     activeIsMarkdown &&
     session.activePath &&
     !isTaskSourcePath(session.activePath) &&
@@ -738,6 +752,7 @@ export function AppShell({
     onOpenVault: () => void navigate({ to: "/welcome" }),
     onOpenAssistantSettings: openAssistantSettings,
     vaultId,
+    lockable,
     lock,
     onDailyNote: (step) => void noteActions.openDailyNote(step),
   });
@@ -1127,8 +1142,8 @@ export function AppShell({
         canRenameFile={canRenameFile}
         unavailableCommands={[
           ...(reviewPath ? [] : (["toggle-review"] as const)),
-          ...(canRenameFile && !lock ? [] : (["lock-file"] as const)),
-          ...(canRenameFile && lock ? [] : (["unlock-file"] as const)),
+          ...(lockable && !lock ? [] : (["lock-file"] as const)),
+          ...(lock ? [] : (["unlock-file"] as const)),
           ...(workspaceMode === "notes" && activeIsMarkdown
             ? []
             : ([

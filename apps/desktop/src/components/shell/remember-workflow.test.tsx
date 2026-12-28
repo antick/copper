@@ -187,3 +187,37 @@ it("shows the tabs again when a recording under a page starts to play", async ()
   unmount();
   vi.restoreAllMocks();
 });
+
+it("offers the review and lock commands only for the note on screen", async () => {
+  const user = userEvent.setup();
+  renderShell();
+  await user.click(await screen.findByText("Copper MVP"));
+  const sidebar = screen.getByRole("complementary", {
+    name: "Vault navigation",
+  });
+  const go = (name: RegExp) =>
+    user.click(within(sidebar).getByRole("button", { name }));
+  const options = async (words: string) => {
+    act(() => runCommand("command-palette"));
+    await user.type(await screen.findByRole("combobox"), words);
+    const found = screen
+      .queryAllByRole("option")
+      .map((option) => option.textContent);
+    await user.keyboard("{Escape}");
+    return found.join();
+  };
+  await go(/To-dos/);
+  expect(await options("lock file")).not.toContain("Lock file");
+  // Also with a shortcut of the user.
+  await act(async () => runCommand("lock-file"));
+  await act(async () => runCommand("toggle-review"));
+  expect(mocks.locks).toEqual([]);
+  expect(mocks.review.notes).toEqual([]);
+  // The note shows again, although no other one was opened.
+  await go(/All Notes/);
+  expect(await options("lock file")).toContain("Lock file");
+  await act(async () => runCommand("toggle-review"));
+  await waitFor(() => expect(mocks.review.notes).toHaveLength(1));
+  await act(async () => runCommand("lock-file"));
+  await waitFor(() => expect(mocks.locks).toHaveLength(1));
+});

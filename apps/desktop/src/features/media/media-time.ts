@@ -60,15 +60,18 @@ export function listenForMediaTime(
   vaultId: string,
   path: string,
   play: (seconds: number) => void,
-  isShown: () => boolean = () => true,
+  /** A player that is never seen takes nothing. */
+  stateOf: () => "shown" | "covered" | "unseen" = () => "shown",
 ) {
   const key = keyOf(vaultId, path);
-  const waiting = takeWaitingTime(vaultId, path);
+  const waiting =
+    stateOf() === "unseen" ? undefined : takeWaitingTime(vaultId, path);
   if (waiting !== undefined) play(waiting);
   const listen = (event: Event) => {
     const { detail } = event as CustomEvent<Asked>;
     if (detail.taken || detail.key !== key) return;
-    if (detail.onlyShown && !isShown()) return;
+    const state = stateOf();
+    if (state === "unseen" || (detail.onlyShown && state === "covered")) return;
     detail.taken = true;
     play(detail.seconds);
   };

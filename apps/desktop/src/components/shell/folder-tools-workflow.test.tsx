@@ -372,3 +372,24 @@ it("shows a folder as cards, and its new notes go there", async () => {
   );
   vi.restoreAllMocks();
 });
+
+it("calls the cards of a folder by its new name", async () => {
+  const user = userEvent.setup();
+  renderShell();
+  await user.click(
+    within(await menuOf(user, "Projects")).getByRole("menuitem", {
+      name: "Show as cards",
+    }),
+  );
+  expect(await screen.findByRole("region", { name: "Projects" })).toBeVisible();
+  await user.click(
+    within(await menuOf(user, "Projects")).getByRole("menuitem", {
+      name: "Rename",
+    }),
+  );
+  const field = await screen.findByRole("textbox", { name: /name/i });
+  await user.clear(field);
+  await user.type(field, "Work{Enter}");
+  expect(await screen.findByRole("region", { name: "Work" })).toBeVisible();
+  expect(screen.queryByRole("region", { name: "Projects" })).toBeNull();
+});

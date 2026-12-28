@@ -80,6 +80,7 @@ export function useAppShellCommands({
   vaultId,
   onDailyNote,
   lock,
+  lockable,
   reviewPath,
 }: {
   /** The note on screen, when it can be in review. */
@@ -112,6 +113,8 @@ export function useAppShellCommands({
   vaultId?: string;
   /** The lock that keeps the open file as it is. */
   lock?: string;
+  /** The open file, unless a page covers it. */
+  lockable?: string;
   /** Opens the note of today, or the one before or after the open one. */
   onDailyNote: (step: -1 | 0 | 1) => void;
 }) {
@@ -202,8 +205,7 @@ export function useAppShellCommands({
       ),
       ...(onRenameFile ? [registerCommand("rename-file", onRenameFile)] : []),
       registerCommand("lock-file", () => {
-        if (session.activePath)
-          requestApp("set-lock", { path: session.activePath, locked: true });
+        if (lockable) requestApp("set-lock", { path: lockable, locked: true });
       }),
       registerCommand("unlock-file", () => {
         if (lock) requestApp("set-lock", { path: lock, locked: false });
