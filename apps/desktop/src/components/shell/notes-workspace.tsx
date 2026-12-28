@@ -267,6 +267,9 @@ export function NotesWorkspace({
   };
   function renderPane(pane: (typeof panes)[number], index: number) {
     const focused = pane.focused;
+    // A page over the tabs can have editors of its own. Commands of the window
+    // must not reach the note under it.
+    const takesCommands = focused && !filled;
     const path = pane.activePath;
     const file = focused
       ? { kind: activeFileKind, archived: activeIsArchived }
@@ -430,13 +433,13 @@ export function NotesWorkspace({
                 {
                   path,
                   vaultId,
-                  focused,
+                  focused: takesCommands,
                   livePreview: livePreviewEnabled && !paneReading,
                   onOpen: onOpenLink ?? actions.openPinned,
                 },
                 <CopperEditor
                   reading={paneReading}
-                  focused={focused}
+                  focused={takesCommands}
                   onEdit={() => setPaneReading(false)}
                   onLink={onOpenLink ?? actions.openPinned}
                   key={`${vaultId}:${path}:${file.kind}`}

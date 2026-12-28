@@ -1,3 +1,4 @@
+import { EditorView } from "@codemirror/view";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { act } from "react";
@@ -220,4 +221,56 @@ it("offers the review and lock commands only for the note on screen", async () =
   await waitFor(() => expect(mocks.review.notes).toHaveLength(1));
   await act(async () => runCommand("lock-file"));
   await waitFor(() => expect(mocks.locks).toHaveLength(1));
+});
+
+it("changes only the day on screen, not the note under the week", async () => {
+  const user = userEvent.setup();
+  mocks.loadSession.mockResolvedValue({
+    tabs: [{ path: "root-note.md", preview: false }],
+    activePath: "root-note.md",
+    leftCollapsed: false,
+    rightCollapsed: true,
+    favorites: [],
+  });
+  mocks.readFile = (path) => {
+    if (path === "root-note.md") return "Under one.\n\nUnder two.\n";
+    if (path.includes(localDay())) return "Day one.\n\nDay two.\n";
+    throw Object.assign(new Error("gone"), { code: "not_found" });
+  };
+  renderShell({ realEditor: true });
+  const editor = (area: string) =>
+    waitFor(() => {
+      const found = document.querySelector<HTMLElement>(`${area} .cm-editor`);
+      const view = found && EditorView.findFromDOM(found);
+      if (!view) throw new Error(`no editor in ${area}`);
+      return view;
+    });
+  const under = await editor(".copper-editor-group");
+  await waitFor(() => expect(under.state.doc.toString()).toContain("Under"));
+  act(() => runCommand("daily-week"));
+  const day = await editor(".copper-week");
+  await waitFor(() => expect(day.state.doc.toString()).toContain("Day one"));
+  act(() => day.focus());
+
+  await user.keyboard("{Control>}{Alt>}x{/Alt}{/Control}");
+  await waitFor(() =>
+    expect(day.state.doc.toString()).not.toContain("Day one"),
+  );
+  act(() => runCommand("search-in-file"));
+  await waitFor(() => expect(day.dom.querySelector(".cm-search")).toBeTruthy());
+  expect(under.dom.querySelector(".cm-search")).toBeNull();
+  expect(under.state.doc.toString()).toBe("Under one.\n\nUnder two.\n");
+});
+
+it("shows the page of a command over an issue that is open", async () => {
+  const user = userEvent.setup();
+  renderShell();
+  await screen.findByText("Copper MVP");
+  act(() => runCommand("toggle-tasks"));
+  await user.click(await screen.findByText("Fast board"));
+  await screen.findByLabelText("Issue title");
+  act(() => runCommand("open-waiting"));
+  await waitFor(() =>
+    expect(screen.queryByLabelText("Issue title")).toBeNull(),
+  );
 });

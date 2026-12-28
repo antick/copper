@@ -158,11 +158,12 @@ const FOLDER_VIEW_NAV = "folder-view";
 
 export { uniqueNotePath } from "@/components/shell/use-note-workspace-actions";
 
+const folderOf = ({ filters }: SavedSearch) =>
+  filters?.find(({ property }) => property === "folder")?.value;
+
 /** The cards of a folder are called after it. */
 function renameFolderView(view: SavedSearch, from: string, to: string) {
   const [next] = renameSearchFolders([view], from, to);
-  const folderOf = ({ filters }: SavedSearch) =>
-    filters?.find(({ property }) => property === "folder")?.value;
   const folder = folderOf(next);
   return folder && folder !== folderOf(view)
     ? { ...next, name: folder.split("/").at(-1) ?? next.name }
@@ -420,12 +421,18 @@ export function AppShell({
       tag,
     );
   }
+  const cardsFolder =
+    nav === FOLDER_VIEW_NAV && folderView
+      ? (folderOf(folderView) ?? "")
+      : undefined;
   const noteActions = useNoteWorkspaceActions({
     activateNotes,
     vaultId,
     session,
-    nav,
-    folder,
+    // The list beside the cards of a folder is a list of that folder.
+    ...(cardsFolder === undefined
+      ? { nav, folder }
+      : { nav: "folder", folder: cardsFolder }),
     notes: allNotes.data ?? [],
     activeIsMarkdown,
     updateSession,

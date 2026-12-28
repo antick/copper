@@ -393,3 +393,22 @@ it("calls the cards of a folder by its new name", async () => {
   expect(await screen.findByRole("region", { name: "Work" })).toBeVisible();
   expect(screen.queryByRole("region", { name: "Projects" })).toBeNull();
 });
+
+it("puts a new note of the command into the folder shown as cards", async () => {
+  const user = userEvent.setup();
+  renderShell();
+  await user.click(
+    within(await menuOf(user, "Projects")).getByRole("menuitem", {
+      name: "Show as cards",
+    }),
+  );
+  await screen.findByRole("region", { name: "Projects" });
+  act(() => runCommand("new-note"));
+  await waitFor(() =>
+    expect(mocks.createFile).toHaveBeenCalledWith(
+      "demo",
+      "Projects/Untitled.md",
+      "",
+    ),
+  );
+});
