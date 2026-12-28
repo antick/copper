@@ -188,6 +188,43 @@ it("goes on with the next sentence when the current one is deleted", async () =>
   await waitFor(() => expect(readAloudNow().phase).toBe("off"));
 });
 
+it("stays at its place when the same sentence stands elsewhere too", async () => {
+  const { view } = setup("One. Notes. Two. Three. Notes. Four.\n");
+  const said = () => spoken.map(({ text }) => text.replace(/\W/g, ""));
+  const next = () => act(() => last().onend?.());
+  const change = (from: number, to: number, insert: string) => {
+    view.dispatch({ changes: { from, to, insert } });
+    act(() => void view.dom.dispatchEvent(new Event(OUTLINE_EVENT)));
+  };
+  const now = () => {
+    const { sentences, index } = readAloudNow();
+    return `${index} of ${sentences.length}`;
+  };
+  await start();
+  next();
+  change(5, 11, "My notes.");
+  await waitFor(() =>
+    expect(readAloudNow().sentences[1].text).toBe("My notes."),
+  );
+  expect(now()).toBe("1 of 6");
+  next();
+  next();
+  next();
+  expect(said()).toEqual(["One", "Notes", "Two", "Three", "Notes"]);
+  // The second one goes away while it is read.
+  const at = view.state.doc.toString().lastIndexOf("Notes. ");
+  change(at, at + 7, "");
+  await waitFor(() => expect(said().at(-1)).toBe("Four"));
+  expect(said()).toHaveLength(6);
+  // Text above moves it, and text below does not.
+  change(0, 0, "Notes. Four. ");
+  await waitFor(() => expect(now()).toBe("6 of 7"));
+  change(view.state.doc.length - 1, view.state.doc.length - 1, " Five.");
+  await waitFor(() => expect(now()).toBe("6 of 8"));
+  next();
+  expect(said().at(-1)).toBe("Five");
+});
+
 it("goes on in the reading view and back in the editor", async () => {
   const { view, read } = setup();
   await start();

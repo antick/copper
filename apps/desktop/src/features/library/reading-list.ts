@@ -190,7 +190,8 @@ export function useReadingItem(vaultId: string | undefined, path?: string) {
   /** The item that was opened. Its state can change while it stays open. */
   const opened = useRef<string>(undefined);
   useEffect(() => {
-    if (!path) opened.current = undefined;
+    // Another file came in between, so the item is opened again later.
+    if (opened.current !== path) opened.current = undefined;
     if (!vaultId || !path || !note || !state || opened.current === path) return;
     opened.current = path;
     saveReadingPlace(vaultId, path, {});

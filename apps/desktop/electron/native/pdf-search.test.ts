@@ -285,6 +285,33 @@ describe("text of PDFs", () => {
     expect(await paths("studies")).toEqual(["Library/guide.pdf"]);
   });
 
+  it("finds words that a line end breaks in a language without spaces", async () => {
+    write(
+      "Library/guide.pdf",
+      testPdf([
+        [
+          "植物需要充足的阳",
+          "光和水分。",
+          "カー",
+          "テンを開ける",
+          "한국",
+          "사람",
+        ],
+      ]),
+    );
+    indexVault(db, root);
+    await read();
+    for (const word of ["阳光", "充足的阳光", "カーテン"]) {
+      expect(await paths(word), word).toEqual(["Library/guide.pdf"]);
+      expect(await paths(word, { matchCase: true }), word).toEqual([
+        "Library/guide.pdf",
+      ]);
+    }
+    // Korean has spaces between its words.
+    expect(await paths("한국 사람", { matchCase: true })).toHaveLength(1);
+    expect(await paths("한국사람", { matchCase: true })).toEqual([]);
+  });
+
   it("says when an exact search did not look at every PDF", async () => {
     indexVault(db, root);
     await read();

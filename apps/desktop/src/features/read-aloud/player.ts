@@ -232,30 +232,33 @@ export function setReader(next: Partial<Pick<ReadAloud, "voice" | "speed">>) {
 export function changeSpokenText(source: string) {
   const sentences = spokenSentences(source);
   if (!sentences.length) return stopReading();
-  /** The place that has the sentence now, closest to where it was. */
-  const placeOf = (text: string | undefined, after = -1) => {
-    let place = -1;
-    sentences.forEach((sentence, at) => {
-      const closer =
-        place < 0 || Math.abs(at - now.index) < Math.abs(place - now.index);
-      if (at > after && sentence.text === text && closer) place = at;
-    });
-    return place;
-  };
-  const same = placeOf(now.sentences[now.index]?.text);
-  if (same >= 0) return show({ sentences, index: same });
-  // It was edited or deleted. The sentences around it tell which.
-  const firstPlace = (old: typeof sentences, after?: number) =>
-    old.map(({ text }) => placeOf(text, after)).find((at) => at >= 0);
-  const before = firstPlace(now.sentences.slice(0, now.index).reverse()) ?? -1;
-  const next =
-    firstPlace(now.sentences.slice(now.index + 1), before) ?? sentences.length;
-  const deleted = next === before + 1;
-  show({ sentences, index: Math.min(before + 1, sentences.length - 1) });
-  if (deleted && now.phase === "playing") {
-    if (next < sentences.length) speak(next);
-    else stopReading();
+  const { sentences: old, index } = now;
+  const most = Math.min(old.length, sentences.length);
+  // The same sentence can stand in many places, so only what is between the
+  // unchanged start and the unchanged end counts as changed.
+  let start = 0;
+  while (start < most && old[start].text === sentences[start].text) start += 1;
+  let rest = 0;
+  while (
+    rest < most - start &&
+    old[old.length - 1 - rest].text ===
+      sentences[sentences.length - 1 - rest].text
+  )
+    rest += 1;
+  if (index < start) return show({ sentences });
+  if (index >= old.length - rest)
+    return show({ sentences, index: index + sentences.length - old.length });
+  const changed = sentences.slice(start, sentences.length - rest);
+  if (changed.length) {
+    const same = changed.findIndex(({ text }) => text === old[index].text);
+    const at = same < 0 ? Math.min(index - start, changed.length - 1) : same;
+    return show({ sentences, index: start + at });
   }
+  // It is deleted, so the sentence after it is next.
+  show({ sentences, index: Math.min(start, sentences.length - 1) });
+  if (now.phase !== "playing") return;
+  if (rest) speak(start);
+  else stopReading();
 }
 
 /** Asks the note in front to be read. */

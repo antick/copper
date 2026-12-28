@@ -178,6 +178,21 @@ it("marks an unread item as reading when it opens, and only then", async () => {
   expect(mocks.update).toHaveBeenCalledTimes(1);
 });
 
+it("reads an item again that was marked as unread after it closed", async () => {
+  const at = (path: string) => (
+    <QueryClientProvider client={queryClient}>
+      <ReadingKeeper vaultId="v" path={path} />
+    </QueryClientProvider>
+  );
+  const { rerender } = render(at(unread.path));
+  await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1));
+  rerender(at("Other.md"));
+  mocks.items = [unread];
+  await act(() => queryClient.invalidateQueries());
+  rerender(at(unread.path));
+  await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(2));
+});
+
 it("leaves done items and those that are not on the list alone", async () => {
   mocks.items = [
     { ...pdf, state: "done" },
