@@ -8,6 +8,8 @@ interface AppRequests {
   /** Creates a note called after a name, such as a link without a note. */
   "new-note": { title: string; contents?: string; folder?: string };
   "open-note": { path: string };
+  /** Leaves the page or view that covers the open tabs. */
+  "show-tabs": Record<string, never>;
   /** Asks for a folder and moves files or folders there. */
   "move-files": { paths: string[]; onReturnFocus?: () => void };
   "duplicate-file": { path: string };

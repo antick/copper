@@ -8,6 +8,8 @@ const EVENT = "copper:media-time";
 interface Asked {
   key: string;
   seconds: number;
+  /** A player under another page only takes it when no other one does. */
+  onlyShown: boolean;
   taken: boolean;
 }
 const pending = new Map<string, number>();
@@ -36,10 +38,13 @@ export function playFrom(
   seconds: number,
 ): boolean {
   const key = keyOf(vaultId, path);
-  const detail: Asked = { key, seconds, taken: false };
-  window.dispatchEvent(new CustomEvent(EVENT, { detail }));
-  if (!detail.taken) pending.set(key, seconds);
-  return detail.taken;
+  for (const onlyShown of [true, false]) {
+    const detail: Asked = { key, seconds, onlyShown, taken: false };
+    window.dispatchEvent(new CustomEvent(EVENT, { detail }));
+    if (detail.taken) return true;
+  }
+  pending.set(key, seconds);
+  return false;
 }
 
 /** Takes a request that waits, for a window without a player for the file. */
@@ -55,6 +60,7 @@ export function listenForMediaTime(
   vaultId: string,
   path: string,
   play: (seconds: number) => void,
+  isShown: () => boolean = () => true,
 ) {
   const key = keyOf(vaultId, path);
   const waiting = takeWaitingTime(vaultId, path);
@@ -62,6 +68,7 @@ export function listenForMediaTime(
   const listen = (event: Event) => {
     const { detail } = event as CustomEvent<Asked>;
     if (detail.taken || detail.key !== key) return;
+    if (detail.onlyShown && !isShown()) return;
     detail.taken = true;
     play(detail.seconds);
   };

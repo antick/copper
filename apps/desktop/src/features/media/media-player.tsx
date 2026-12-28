@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { listenForMediaTime } from "@/features/media/media-time";
 import { mediaUrl } from "@/features/media/media-url";
 import { TranscribeControl } from "@/features/media/transcribe-control";
+import { requestApp } from "@/lib/app-requests";
 import { copper } from "@/lib/copper";
 import { fileName } from "@/lib/paths";
 import { kindOfName } from "../../../shared/file-kinds";
@@ -33,11 +34,16 @@ export function MediaPlayer({
   useEffect(() => {
     if (player.current) player.current.playbackRate = speed;
   }, [speed]);
-  useEffect(
-    () =>
-      listenForMediaTime(vaultId, path, (seconds) => {
+  useEffect(() => {
+    const isShown = () => !player.current?.closest("[hidden]");
+    return listenForMediaTime(
+      vaultId,
+      path,
+      (seconds) => {
         const element = player.current;
         if (!element) return;
+        // Sound without a player on screen could not be stopped.
+        if (!isShown()) requestApp("show-tabs", {});
         // Before the file is known, the place would be lost.
         const go = () => {
           element.currentTime = seconds;
@@ -49,9 +55,10 @@ export function MediaPlayer({
           element.addEventListener("loadedmetadata", () => setTimeout(go), {
             once: true,
           });
-      }),
-    [vaultId, path],
-  );
+      },
+      isShown,
+    );
+  }, [vaultId, path]);
   const name = fileName(path);
   if (failed)
     return (

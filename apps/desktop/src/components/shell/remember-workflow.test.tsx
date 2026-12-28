@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -8,6 +8,8 @@ import {
   renderShell,
   resetAppShellMocks,
 } from "@/components/shell/app-shell-test-harness";
+import { MediaPlayer } from "@/features/media/media-player";
+import { playFrom } from "@/features/media/media-time";
 import { moveDay } from "../../../shared/calendar";
 import { localDay } from "../../../shared/local-day";
 
@@ -143,4 +145,34 @@ it("does not change the review of a note behind Settings", async () => {
   await screen.findByRole("heading", { name: "Settings" });
   await act(async () => runCommand("toggle-review"));
   expect(mocks.review.notes).toEqual([]);
+});
+
+it("shows the tabs again when a recording under a page starts to play", async () => {
+  const play = vi
+    .spyOn(HTMLMediaElement.prototype, "play")
+    .mockResolvedValue(undefined);
+  vi.spyOn(HTMLMediaElement.prototype, "readyState", "get").mockReturnValue(4);
+  renderShell();
+  await screen.findByText("Copper MVP");
+  act(() => runCommand("daily-week"));
+  const next = await screen.findByRole("button", { name: "Next week" });
+  const tabs = document.querySelector<HTMLElement>(".copper-editor-group");
+  expect(tabs).not.toBeVisible();
+  // The player of the active tab, and one on the page that covers it.
+  const { unmount } = render(<MediaPlayer vaultId="demo" path="Talk.webm" />, {
+    container: tabs?.appendChild(document.createElement("div")),
+  });
+  const other = render(<MediaPlayer vaultId="demo" path="Talk.webm" />);
+  act(() => void playFrom("demo", "Talk.webm", 5));
+  expect(play.mock.contexts).toEqual([
+    other.container.querySelector("audio, video"),
+  ]);
+  expect(next).toBeVisible();
+  other.unmount();
+  act(() => void playFrom("demo", "Talk.webm", 9));
+  expect(play).toHaveBeenCalledTimes(2);
+  await waitFor(() => expect(tabs).toBeVisible());
+  expect(screen.queryByRole("button", { name: "Next week" })).toBeNull();
+  unmount();
+  vi.restoreAllMocks();
 });

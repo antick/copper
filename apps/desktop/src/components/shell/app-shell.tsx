@@ -332,6 +332,7 @@ export function AppShell({
     setSettingsPage(page as SettingsPath);
     setSettingsOpen(true);
   });
+  useAppRequest("show-tabs", activateNotes);
   useAppRequest("open-note", ({ path }) => openLinkedPath(path));
 
   /** Opens an issue file in Tasks, or false when it is not an issue. */
