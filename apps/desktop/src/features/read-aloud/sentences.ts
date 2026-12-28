@@ -8,7 +8,13 @@ export interface Sentence {
   line: number;
   /** What is said, without marks, formulas and addresses. */
   text: string;
+  /** How many letters and digits of its paragraph stand before it. */
+  before: number;
 }
+
+export const LETTER = /[\p{L}\p{N}]/u;
+export const lettersOf = (text: string) =>
+  [...text].filter((sign) => LETTER.test(sign)).join("");
 
 /** Voices stop or lose their place in very long texts. */
 const LONGEST = 220;
@@ -19,7 +25,7 @@ interface Spoken {
   at: number[];
 }
 
-/** Keeps one group of each match, or nothing of it. */
+/** Keeps one group of each match, or nothing of it. A group needs the `d`. */
 function keep({ text, at }: Spoken, pattern: RegExp, group = 0): Spoken {
   let next = "";
   const places: number[] = [];
@@ -31,10 +37,9 @@ function keep({ text, at }: Spoken, pattern: RegExp, group = 0): Spoken {
   for (const match of text.matchAll(pattern)) {
     add(last, match.index);
     const kept = group ? match[group] : undefined;
-    if (kept) {
-      const from = match.index + match[0].lastIndexOf(kept);
-      add(from, from + kept.length);
-    }
+    // The same text can also stand in the address of a link.
+    const place = match.indices?.[group];
+    if (kept && place) add(...place);
     last = match.index + match[0].length;
   }
   add(last, text.length);
@@ -49,15 +54,15 @@ const INLINE: [RegExp, number?][] = [
   [/\$\$[\s\S]*?\$\$|\$(?![\s$])[^$\n]*?[^\s\\$]\$(?!\d)/g],
   // Dates and other fields of a to-do.
   [/\[[\w -]+::[^\]]*\]/g],
-  [/\[\[(?:[^\]|]*\|)?([^\]]+)\]\]/g, 1],
-  [/\[([^\]]*)\]\((?:<[^>]*>|[^)]*)\)/g, 1],
+  [/\[\[(?:[^\]|]*\|)?([^\]]+)\]\]/dg, 1],
+  [/\[([^\]]*)\]\((?:<[^>]*>|[^)]*)\)/dg, 1],
   [/<?https?:\/\/[^\s>)]+>?/g],
   [/<\/?[a-z][^>]*>/gi],
-  [/`+([^`]+)`+/g, 1],
+  [/`+([^`]+)`+/dg, 1],
   [/ \^[\w-]+(?=\s*$)/g],
   [/(?<!\\)(?:\*+|~~|==)/g],
   [/(?<![\p{L}\p{N}\\])_+|(?<!\\)_+(?![\p{L}\p{N}])/gu],
-  [/\\([!-/:-@[-`{-~])/g, 1],
+  [/\\([!-/:-@[-`{-~])/dg, 1],
 ];
 
 const LIST = /^\s*(?:[-*+]|\d+[.)])\s+(?:\[[^\]]\]\s+)?/;
@@ -168,6 +173,7 @@ export function spokenSentences(source: string): Sentence[] {
       block,
     );
     let place = 0;
+    let before = 0;
     const parts = [...segmenter.segment(text)].flatMap(({ segment }) =>
       pieces(segment),
     );
@@ -175,7 +181,7 @@ export function spokenSentences(source: string): Sentence[] {
       const start = place + part.length - part.trimStart().length;
       const end = place + part.trimEnd().length;
       place += part.length;
-      if (!/[\p{L}\p{N}]/u.test(part)) continue;
+      if (!LETTER.test(part)) continue;
       const from = at[start];
       for (; counted < from; counted++) if (source[counted] === "\n") line++;
       sentences.push({
@@ -183,7 +189,9 @@ export function spokenSentences(source: string): Sentence[] {
         to: at[end - 1] + 1,
         line,
         text: text.slice(start, end).replace(/\s+/g, " ").replaceAll(" ,", ","),
+        before,
       });
+      before += lettersOf(part).length;
     }
   }
   return sentences;

@@ -17,6 +17,18 @@ it("reads text without marks and knows where each sentence is", () => {
   );
 });
 
+it("knows the place of a label that its address has too", () => {
+  for (const [source, label] of [
+    ["- [example.com](https://example.com)\n", "example.com"],
+    ["[Shade](Shade.md)\n", "Shade"],
+    ["See [[Shade|Shade]]\n", "See [[Shade|Shade"],
+  ]) {
+    const [{ from, to }] = spokenSentences(source);
+    expect(source.slice(from, to)).toBe(label);
+    expect(from).toBe(source.indexOf(label));
+  }
+});
+
 it("leaves out code, formulas, pictures, comments and addresses", () => {
   expect(
     said(

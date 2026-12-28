@@ -1,7 +1,11 @@
 /** Marks the sentence that is read, in an editor and in the reading view. */
 import { StateEffect, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView } from "@codemirror/view";
-import type { Sentence } from "@/features/read-aloud/sentences";
+import {
+  LETTER,
+  lettersOf,
+  type Sentence,
+} from "@/features/read-aloud/sentences";
 
 export const READ_ALOUD_HIGHLIGHT = "copper-read-aloud";
 
@@ -66,14 +70,13 @@ export function editorFollows(view: EditorView): boolean {
   return Boolean(at && inView(at, view.scrollDOM));
 }
 
-const LETTER = /[\p{L}\p{N}]/u;
 /** What is not part of the text that is read. */
 const SILENT = "button, .katex, pre, sup.footnote-ref, .sr-only";
 
 /** The words of a sentence in a drawn block, whatever marks are between them. */
 export function sentenceRange(
   root: ParentNode,
-  { line, text }: Pick<Sentence, "line" | "text">,
+  { line, text, before }: Pick<Sentence, "line" | "text" | "before">,
 ): Range | null {
   const holds = (block: HTMLElement) =>
     Number(block.dataset.sourceStart) <= line &&
@@ -81,7 +84,7 @@ export function sentenceRange(
   const found = [...root.querySelectorAll<HTMLElement>("[data-source-start]")]
     .filter(holds)
     .reverse();
-  const wanted = [...text].filter((sign) => LETTER.test(sign)).join("");
+  const wanted = lettersOf(text);
   for (const block of found) {
     let letters = "";
     const places: { node: Text; at: number }[] = [];
@@ -100,8 +103,12 @@ export function sentenceRange(
         at += sign.length;
       }
     }
-    const start = letters.indexOf(wanted);
-    if (!wanted || start < 0) continue;
+    if (!wanted) continue;
+    // The same letters can stand in the paragraph more than once.
+    let start = letters.indexOf(wanted);
+    for (let next = start; next >= 0; next = letters.indexOf(wanted, next + 1))
+      if (Math.abs(next - before) < Math.abs(start - before)) start = next;
+    if (start < 0) continue;
     const from = places[start];
     const to = places[start + wanted.length - 1];
     const range = document.createRange();
