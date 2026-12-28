@@ -14,7 +14,8 @@ export interface ReadingPlace {
   when: number;
 }
 
-const prefix = (vaultId: string) => `read:${vaultId}:`;
+/** The reading view keeps its own scroll position under `read:`. */
+const prefix = (vaultId: string) => `reading-place:${vaultId}:`;
 
 export function readingPlace(
   vaultId: string,

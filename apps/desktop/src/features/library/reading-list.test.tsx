@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { queryClient } from "@/app/query-client";
 import { NoticeBar, showNotice } from "@/components/shell/notice";
+import { trackReader } from "@/features/editor/reading-location";
 import { savePage } from "@/features/library/pdf-last-page";
 import {
   ReadingKeeper,
@@ -18,6 +19,7 @@ import {
   renameReadingPlaces,
   saveReadingPlace,
 } from "@/features/library/reading-place";
+import { Reader } from "@/reader/reader";
 import type { ReadingItem } from "../../../shared/reading-list";
 
 const mocks = vi.hoisted(() => ({
@@ -246,6 +248,48 @@ it("keeps the place in a clipped page and goes back to it", async () => {
   scroll.remove();
 });
 
+it("keeps the place of a page in the reading view after it closes", async () => {
+  const open = () =>
+    render(
+      <Reader
+        identity={`v:${page.path}`}
+        name="shade.md"
+        source={"One\n\nTwo\n\nThree\n"}
+        edit={vi.fn()}
+        link={vi.fn()}
+        issue={vi.fn()}
+        reorder={vi.fn()}
+        image={async () => undefined}
+        track={(scroll, reveal, source) =>
+          trackReader("v", page.path, scroll, reveal, source)
+        }
+      />,
+    );
+  const scrollOf = ({ container }: ReturnType<typeof open>) =>
+    container.querySelector<HTMLElement>(".read-scroll") as HTMLElement;
+  const keeper = show(<ReadingKeeper vaultId="v" path={page.path} />);
+  await waitFor(() => expect(readingPlace("v", page.path)).not.toBeNull());
+  const first = open();
+  const scroll = scrollOf(first);
+  Object.defineProperties(scroll, {
+    scrollHeight: { value: 1000 },
+    clientHeight: { value: 200 },
+  });
+  scroll.scrollTop = 400;
+  scroll.dispatchEvent(new Event("scroll"));
+  await waitFor(() =>
+    expect(readingPlace("v", page.path)).toMatchObject({ part: 0.5 }),
+  );
+  first.unmount();
+  keeper.unmount();
+  expect(readingPlace("v", page.path)).toMatchObject({ part: 0.5 });
+
+  // Both places are there when it opens again.
+  show(<ReadingKeeper vaultId="v" path={page.path} />);
+  expect(scrollOf(open()).scrollTop).toBe(400);
+  expect(readingPlace("v", page.path)).toMatchObject({ part: 0.5 });
+});
+
 it("follows a renamed folder and survives damaged storage", () => {
   saveReadingPlace("v", "A/one.md", { part: 0.2, line: 7 });
   saveReadingPlace("v", "AB.md", { part: 0.3, line: 2 });
@@ -253,9 +297,9 @@ it("follows a renamed folder and survives damaged storage", () => {
   expect(readingPlace("v", "B/C/one.md")).toMatchObject({ line: 7 });
   expect(readingPlace("v", "A/one.md")).toBeNull();
   expect(readingPlace("v", "AB.md")).toMatchObject({ line: 2 });
-  localStorage.setItem("read:v:bad.md", "{");
+  localStorage.setItem("reading-place:v:bad.md", "{");
   expect(readingPlace("v", "bad.md")).toBeNull();
-  localStorage.setItem("read:v:odd.md", '{"part":7,"line":"x"}');
+  localStorage.setItem("reading-place:v:odd.md", '{"part":7,"line":"x"}');
   expect(readingPlace("v", "odd.md")).toEqual({ part: 1, line: 1, when: 0 });
 });
 
