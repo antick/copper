@@ -20,6 +20,28 @@ vi.mock("node:worker_threads", async (load) => {
   };
 });
 
+it("hands on an error of the index instead of calling the PDF unreadable", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "copper-pdf-text-"));
+  const file = path.join(dir, "a.pdf");
+  fs.writeFileSync(file, testPdf([["Hello"]]));
+  const reader = pdfTextReader();
+  try {
+    const busy = Object.assign(new Error("busy"), { code: "SQLITE_BUSY" });
+    const read = (onPages: () => boolean) =>
+      reader.read(file, () => undefined, onPages);
+    await expect(
+      read(() => {
+        throw busy;
+      }),
+    ).rejects.toBe(busy);
+    expect(await read(() => true)).toBe(true);
+  } finally {
+    reader.stop();
+    workers.length = 0;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 it("starts again when the worker ended between two PDFs", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "copper-pdf-text-"));
   const file = path.join(dir, "a.pdf");

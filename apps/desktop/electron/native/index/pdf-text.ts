@@ -75,10 +75,13 @@ export function pdfTextReader(limits: Partial<PdfTextLimits> = {}) {
     own.unref();
     return new Promise((resolve, reject) => {
       let opened = false;
-      const finish = (readable: boolean, broken = false) => {
+      const end = (broken: boolean) => {
         clearTimeout(timer);
         own.off("message", hear).off("error", fail).off("exit", fail);
         if (broken) stop();
+      };
+      const finish = (readable: boolean, broken = false) => {
+        end(broken);
         resolve(readable);
       };
       const timer = setTimeout(() => finish(opened, true), timeMs);
@@ -94,7 +97,8 @@ export function pdfTextReader(limits: Partial<PdfTextLimits> = {}) {
             if (!onPages(reply.pages)) finish(true, true);
           } else finish(reply.readable);
         } catch (error) {
-          finish(false, true);
+          // The PDF is fine. For example, the index can be busy.
+          end(true);
           reject(error);
         }
       };

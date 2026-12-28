@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import {
+  cutLoop,
   detectLanguage,
   END,
   FIRST_LANGUAGE,
@@ -67,7 +68,7 @@ it("splits text at its times and says where to go on", () => {
   expect(partsOf([...one.slice(0, 5), 8], read, 12)).toMatchObject(ended);
   expect(partsOf([...one.slice(0, 4), 8], read, 12)).toMatchObject(ended);
   // The same after words that went round in circles.
-  expect(partsOf([...one.slice(0, 5), 8], read, 30, true)).toMatchObject({
+  expect(partsOf([...one.slice(0, 5), 8], read, 30, "loop")).toMatchObject({
     parts: [{ text: "5 6" }, { from: 4, to: 30, text: "8" }],
     next: 30,
   });
@@ -75,6 +76,15 @@ it("splits text at its times and says where to go on", () => {
     parts: [{ from: 0, to: 30, text: "5 6" }],
     next: 30,
   });
+  // It had to stop, so the rest is heard again, also at the end.
+  const full = [at(0), 5, at(4), at(4), 6, at(8)];
+  for (const heard of [28, 30]) {
+    expect(partsOf(full, read, heard, "limit").next).toBe(8);
+    expect(partsOf([...full, at(8), 7], read, heard, "limit")).toMatchObject({
+      parts: [{ text: "5" }, { text: "6" }],
+      next: 8,
+    });
+  }
   expect(partsOf([], read, 30)).toEqual({ parts: [], next: 30 });
 });
 
@@ -83,6 +93,14 @@ it("notices text that goes round in circles", () => {
   expect(repeated([9, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3])).toBe(9);
   expect(repeated([5, 5, 5, 5])).toBe(0);
   expect(repeated(Array(8).fill(5))).toBe(7);
+});
+
+it("leaves a phrase once when it goes round with times", () => {
+  const phrase = (from: number) => [at(from), 1, 2, 3, at(from + 1)];
+  const tokens = [0, 1, 2, 3].flatMap(phrase);
+  expect(cutLoop(tokens)).toBe(true);
+  expect(tokens.filter((token) => token < END)).toEqual([1, 2, 3]);
+  expect(cutLoop(tokens)).toBe(false);
 });
 
 it("reads words of every language from bytes", () => {

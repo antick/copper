@@ -111,6 +111,16 @@ export function repeated(tokens: readonly number[]): number {
   return 0;
 }
 
+/**
+ * Takes the words of a loop out until they are there once. Returns whether
+ * there was one. Times stand between the words and do not count.
+ */
+export function cutLoop(tokens: number[]): boolean {
+  const extra = repeated(tokens);
+  for (let left = extra; left > 0; ) if ((tokens.pop() ?? 0) < END) left--;
+  return extra > 0;
+}
+
 /** Reads the bytes of words from the vocabulary of the model. */
 export function wordReader(vocabulary: Record<string, number>) {
   // Bytes that are no plain letters are written as letters from 256 up.
@@ -143,8 +153,8 @@ export function partsOf(
   read: (tokens: readonly number[]) => string,
   /** Seconds of sound that were heard. */
   heard: number,
-  /** Whether nothing of this sound is heard again, so all words count. */
-  last = heard < SPEECH_WINDOW_SECONDS - 0.01,
+  /** Why the text ends: the model was done, went in circles or had to stop. */
+  why: "done" | "loop" | "limit" = "done",
 ): Pick<SpokenText, "parts" | "next"> {
   const seconds = (token: number) => (token - FIRST_TIME) * TIME_STEP;
   const parts: SpokenText["parts"] = [];
@@ -168,11 +178,17 @@ export function partsOf(
       from = at;
     }
   }
+  // Nothing of this sound is heard again, so all words count.
+  const last =
+    why === "loop" || (why === "done" && heard < SPEECH_WINDOW_SECONDS - 0.01);
   if (words.length && (last || !closed)) add(heard);
   if (last) return { parts, next: heard };
   const end = tokens[tokens.length - 1];
   const before = tokens[tokens.length - 2];
   // Two times at the end open a part that the cut sound does not finish.
-  const cut = words.length > 0 || (end >= FIRST_TIME && before >= FIRST_TIME);
+  const cut =
+    why === "limit" ||
+    words.length > 0 ||
+    (end >= FIRST_TIME && before >= FIRST_TIME);
   return { parts, next: Math.max(1, cut && closed ? closed : heard) };
 }

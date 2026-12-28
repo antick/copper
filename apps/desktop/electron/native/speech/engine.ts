@@ -9,13 +9,13 @@ import {
   type SpokenText,
 } from "../../../shared/speech";
 import {
+  cutLoop,
   detectLanguage,
   END,
   likelihood,
   NO_SPEECH,
   nextToken,
   partsOf,
-  repeated,
   START,
   TRANSCRIBE,
   tokenOfLanguage,
@@ -26,7 +26,7 @@ import { MEL_BANDS, MEL_FRAMES, melOf } from "./mel";
 const LAYERS = 6;
 const HEADS = 8;
 const HEAD_SIZE = 64;
-/** Longer than anybody says in half a minute. */
+/** What the model can write at once. Fast speech can need more. */
 const MOST_TOKENS = 220;
 /** Below this there is only the hum of the room. */
 const SILENCE = 0.0015;
@@ -125,16 +125,17 @@ export async function loadSpeechEngine(
     let row = scores(prompt.length - 1);
     const tokens: number[] = [];
     let sure = 0;
-    let looped = false;
+    let why: "done" | "loop" | "limit" = "limit";
     while (tokens.length < MOST_TOKENS) {
       const next = nextToken(row, tokens);
       sure += next.sure;
-      if (next.token === END) break;
+      if (next.token === END) {
+        why = "done";
+        break;
+      }
       tokens.push(next.token);
-      const extra = repeated(tokens);
-      if (extra) {
-        tokens.splice(tokens.length - extra);
-        looped = true;
+      if (cutLoop(tokens)) {
+        why = "loop";
         break;
       }
       ({ memory, scores } = await step(state, [next.token], memory));
@@ -143,9 +144,7 @@ export async function loadSpeechEngine(
     // It would guess words for a noise.
     if (silent > 0.6 && sure / (tokens.length + 1) < -1)
       return { ...nothing, language: spoken };
-    // After a loop it goes on behind this sound.
-    const found = partsOf(tokens, read, heard, looped || undefined);
-    return { ...found, language: spoken };
+    return { ...partsOf(tokens, read, heard, why), language: spoken };
   }
   return { listen };
 }
