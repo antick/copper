@@ -1,13 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, FileText } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
 import { dateOfDay, weekOf } from "@/features/calendar/items";
 import { crossSections, LazyEditor } from "@/features/combined/lazy-editor";
 import { dailyPathOf } from "@/features/daily-week/daily-note";
 import { NewDay } from "@/features/daily-week/new-day";
-import { UnsavedDays, unsavedDay } from "@/features/daily-week/unsaved-days";
+import {
+  claimDay,
+  freeDay,
+  releaseDay,
+  UnsavedDays,
+} from "@/features/daily-week/unsaved-days";
+import { hasDocumentDraft } from "@/features/editor/document-drafts";
 import { useLocalDay } from "@/features/journal/use-local-day";
 import { useSettings } from "@/features/settings/settings-provider";
 import { vaultKeys } from "@/features/vault/queries";
@@ -76,7 +82,7 @@ export function WeekPane({
           </IconButton>
         </Tooltip>
       </header>
-      <UnsavedDays vaultId={vaultId} shown={paths} />
+      <UnsavedDays vaultId={vaultId} />
       <div className="copper-combined copper-week-days" ref={page}>
         {days.map((one, at) => {
           const path = paths[at] ?? "";
@@ -142,8 +148,13 @@ function Day({
   onOpen: (path: string) => void;
 }) {
   const [writing, setWriting] = useState(
-    () => unsavedDay(vaultId, path) !== undefined,
+    () => freeDay(vaultId, path) !== undefined,
   );
+  const [owner] = useState(() => ({}));
+  useLayoutEffect(() => {
+    claimDay(vaultId, path, owner);
+    return () => releaseDay(vaultId, path, owner);
+  }, [vaultId, path, owner]);
   const exists = useQuery({
     // The colon keeps the key apart from a folder with this name.
     queryKey: [...vaultKeys.notes(vaultId, ":daily"), path],
@@ -159,6 +170,17 @@ function Day({
     // A note can go away or come back while the page is closed.
     staleTime: 0,
   });
+  // The note of this day was there and went away, so the day begins again.
+  const [round, setRound] = useState(0);
+  const there = useRef(false);
+  useEffect(() => {
+    if (exists.data === undefined) return;
+    if (there.current && !exists.data && !hasDocumentDraft(vaultId, path)) {
+      setWriting(false);
+      setRound((count) => count + 1);
+    }
+    there.current = exists.data;
+  }, [exists.data, vaultId, path]);
   return (
     <div className="copper-week-note">
       {exists.isError ? (
@@ -175,6 +197,8 @@ function Day({
         />
       ) : (
         <NewDay
+          key={round}
+          owner={owner}
           vaultId={vaultId}
           path={path}
           day={day}
@@ -182,6 +206,7 @@ function Day({
           focused={focused}
           livePreview={livePreview}
           onStart={() => setWriting(true)}
+          onClear={() => setWriting(false)}
           onOpen={onOpen}
         />
       )}

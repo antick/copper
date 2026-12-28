@@ -143,6 +143,9 @@ export function hasDraftsElsewhere(vaultId?: string): boolean {
   }
 }
 
+export const hasDocumentDraft = (vaultId: string, path: string) =>
+  readDocumentDraft(documentDraftKey(vaultId, path)) !== undefined;
+
 export function hasDocumentDrafts(vaultId?: string) {
   return documentDraftTargets(vaultId).length > 0;
 }

@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { queryClient } from "@/app/query-client";
+import { NoticeBar } from "@/components/shell/notice";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { keepDay } from "@/features/daily-week/unsaved-days";
 import { WeekPane } from "@/features/daily-week/week-pane";
@@ -302,6 +303,119 @@ it("shows text whose day is not on the page, to save or discard it", async () =>
   await waitFor(() => expect(keptText()).toBe(""));
   expect(files.get("Daily/2026-12-31.md")).toBe("# Day\nImportant words");
   expect(screen.queryByRole("article")).toBeNull();
+});
+
+/** Text of Thursday that is kept, as the list or an earlier start left it. */
+const PATH = "Daily/2026-12-31.md";
+const later = (text = "Important words") =>
+  act(() => keepDay(vaultId, PATH, { text, start: "" }));
+const listed = () => screen.queryByRole("article", { name: PATH });
+const saveIt = (area: HTMLElement) =>
+  fireEvent.click(within(area).getByRole("button", { name: "Save the note" }));
+
+it("brings discarded text back also when its day is on the page now", async () => {
+  later();
+  show();
+  render(<NoticeBar />);
+  fireEvent.click(screen.getByRole("button", { name: "Next week" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
+  fireEvent.click(screen.getByRole("button", { name: "This week" }));
+  const field = await fieldOf("Thursday, December 31");
+  expect(field).toHaveValue("");
+  fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+  expect(listed()).toHaveTextContent("Important words");
+  // A new note of this day does not take the text with it.
+  write(field, "New");
+  await waitFor(() => expect(files.get(PATH)).toBe("New"));
+  await waitFor(() => expect(field).not.toBeInTheDocument());
+  expect(keptText()).toContain("Important words");
+  saveIt(listed() as HTMLElement);
+  await waitFor(() => expect(files.get(PATH)).toBe("New\nImportant words"));
+  await waitFor(() => expect(listed()).toBeNull());
+  expect(keptText()).toBe("");
+});
+
+it("joins text that came back with new text that can't be saved", async () => {
+  show();
+  const field = await fieldOf("Thursday, December 31");
+  later();
+  broken = "The disk is full";
+  write(field, "New");
+  await screen.findByRole("alert");
+  expect(field).toHaveValue("Important words\nNew");
+  expect(listed()).toBeNull();
+  broken = "";
+  saveIt(dayOf("Thursday, December 31"));
+  await waitFor(() => expect(files.get(PATH)).toBe("Important words\nNew"));
+});
+
+it("saves text once when its day opens during a slow save", async () => {
+  hold = true;
+  show();
+  fireEvent.click(screen.getByRole("button", { name: "Next week" }));
+  later();
+  saveIt(await screen.findByRole("article", { name: PATH }));
+  await waitFor(() => expect(release).toBeDefined());
+  fireEvent.click(screen.getByRole("button", { name: "This week" }));
+  expect(await fieldOf("Thursday, December 31")).toHaveValue("");
+  hold = false;
+  act(() => release?.());
+  await waitFor(() => expect(keptText()).toBe(""));
+  expect(listed()).toBeNull();
+  expect(files.get(PATH)).toBe("Important words");
+});
+
+it("lets the user write again when the note of a day goes away", async () => {
+  show();
+  const field = await fieldOf("Thursday, December 31");
+  write(field, "Hello");
+  await waitFor(() => expect(field).not.toBeInTheDocument());
+  await act(() => flushOpenDocuments(vaultId));
+  files.delete(PATH);
+  await act(() => queryClient.invalidateQueries());
+  const again = await fieldOf("Thursday, December 31");
+  expect(again).toHaveValue("");
+  write(again, "Once more");
+  await waitFor(() => expect(files.get(PATH)).toBe("Once more"));
+});
+
+it("shows the note of the day when its unsaved text is cleared", async () => {
+  later();
+  files.set(PATH, "Real note");
+  show();
+  const field = await fieldOf("Thursday, December 31");
+  expect(field).toHaveValue("Important words");
+  write(field, "");
+  await waitFor(() => expect(field).not.toBeInTheDocument());
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(
+    await within(dayOf("Thursday, December 31")).findByText("Real note"),
+  ).toBeVisible();
+  expect(files.get(PATH)).toBe("Real note");
+});
+
+it("keeps the text when the window closes during the first save", async () => {
+  hold = true;
+  const { unmount } = show();
+  const field = await fieldOf("Thursday, December 31");
+  write(field, "He");
+  await waitFor(() => expect(release).toBeDefined());
+  write(field, "Hello");
+  window.dispatchEvent(new Event("pagehide"));
+  expect(keptText()).toContain("Hello");
+  hold = false;
+  act(() => release?.());
+  await waitFor(() => expect(keptText()).toBe(""));
+  unmount();
+  await waitFor(() => expect(files.get(PATH)).toBe("Hello"));
+  // The window closed after the note was made with the first letters.
+  files.set(PATH, "He");
+  queryClient.clear();
+  later("Hello");
+  show();
+  await fieldOf("Thursday, December 31");
+  saveIt(dayOf("Thursday, December 31"));
+  await waitFor(() => expect(files.get(PATH)).toBe("Hello"));
 });
 
 it("adds to a note that another program made in the meantime", async () => {

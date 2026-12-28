@@ -800,6 +800,11 @@ Text of a day that could not be saved SHALL stay on this computer until the user
 - **WHEN** a day could not be saved and the user then changes the names of daily notes
 - **THEN** the week page shows the text with the path of its note, and the user can save or discard it
 
+#### Scenario: Undo after Discard
+
+- **WHEN** the user discards such text and takes that back
+- **THEN** the page shows the text again, also when its day is on the page by then
+
 #### Scenario: Saved while leaving
 
 - **WHEN** a save failed and works when the user leaves the page

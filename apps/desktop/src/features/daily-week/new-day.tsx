@@ -1,13 +1,22 @@
 import type { EditorView } from "@codemirror/view";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { showNotice } from "@/components/shell/notice";
 import { dailyNoteStart } from "@/features/daily-week/daily-note";
 import {
   blockingDays,
+  claimDay,
+  freeDay,
   joinDay,
   keepDay,
   notSaved,
+  startIn,
   unsavedDay,
 } from "@/features/daily-week/unsaved-days";
 import { CopperEditor } from "@/features/editor/copper-editor";
@@ -53,7 +62,9 @@ export function NewDay({
   label,
   focused,
   livePreview,
+  owner,
   onStart,
+  onClear,
   onOpen,
 }: {
   vaultId: string;
@@ -64,12 +75,18 @@ export function NewDay({
   livePreview: boolean;
   /** The user wrote something, so this stays in place of a plain editor. */
   onStart: () => void;
+  /** Nothing is left here to save. */
+  onClear: () => void;
+  /** Stands for this day where unsaved text is kept. */
+  owner: object;
   onOpen: (path: string) => void;
 }) {
   const client = useQueryClient();
   const settings = useSettings();
   const field = useRef<HTMLTextAreaElement>(null);
-  const [kept] = useState(() => unsavedDay(vaultId, path));
+  const [kept] = useState(() => freeDay(vaultId, path, owner));
+  /** Whether the text that is kept for this day is the one from here. */
+  const mine = useRef(kept !== undefined);
   const [value, setValue] = useState(kept?.text ?? "");
   const [made, setMade] = useState(false);
   const [ready, setReady] = useState(false);
@@ -89,12 +106,28 @@ export function NewDay({
   const composing = useRef(false);
 
   const whole = () => joinDay(start.current, typed.current);
-  const keep = () =>
-    keepDay(vaultId, path, {
-      text: typed.current,
-      start: start.current,
-      file: own.current,
-    });
+  const now = () => ({
+    text: typed.current,
+    start: start.current,
+    file: own.current,
+  });
+  /** Keeps the text for this day, or for the list when the day is gone. */
+  function keep() {
+    // Text that came back meanwhile stays, above the new one.
+    const other = mine.current ? undefined : unsavedDay(vaultId, path);
+    if (other && typed.current.trim()) {
+      typed.current = joinDay(other.text, typed.current);
+      setValue(typed.current);
+    }
+    if (other && !typed.current.trim()) return;
+    keepDay(vaultId, path, now(), live.current ? owner : undefined);
+    mine.current = typed.current.trim() !== "";
+  }
+  /** Only the text of this day is saved now. */
+  function forget() {
+    if (mine.current) keepDay(vaultId, path);
+    mine.current = false;
+  }
 
   /** Saves the field on top of the file, when it says more than the file. */
   function saveField() {
@@ -119,7 +152,7 @@ export function NewDay({
     try {
       const file = await copper.files.read(vaultId, path);
       // Another program can have made the note since the page looked.
-      if (file[0] !== own.current) start.current = file[0];
+      start.current = startIn(file[0], now());
       written.current = file;
     } catch (cause) {
       if ((cause as { code?: string }).code !== DOCUMENT_NOT_FOUND_CODE)
@@ -138,7 +171,7 @@ export function NewDay({
     }
     // The editor saves what comes from now on. Without a page there is none.
     if (!created.current || !live.current) await saveField();
-    keepDay(vaultId, path);
+    forget();
     client.setQueryData(fileKeys.detail(vaultId, path), written.current);
     setMade(true);
     await indexSavedFile(vaultId, path);
@@ -184,13 +217,17 @@ export function NewDay({
   const leave = useEffectEvent(() => {
     // The page closes before the editor has the text.
     if (!written.current) return;
-    void saveField().then(
-      () => keepDay(vaultId, path),
-      (cause: unknown) => {
-        keep();
-        showNotice({ text: `Couldn’t save the note: ${messageOf(cause)}` });
-      },
-    );
+    void saveField().then(forget, (cause: unknown) => {
+      keep();
+      showNotice({ text: `Couldn’t save the note: ${messageOf(cause)}` });
+    });
+  });
+  useLayoutEffect(() => {
+    if (mine.current) claimDay(vaultId, path, owner);
+  }, [vaultId, path, owner]);
+  const hide = useEffectEvent(() => {
+    // The window closes, and the first save is not done or the editor not ready.
+    if (work.current && !ready && typed.current.trim()) keep();
   });
   useEffect(() => {
     live.current = true;
@@ -208,8 +245,10 @@ export function NewDay({
         );
     };
     window.addEventListener("copper:flush-documents", flush);
+    window.addEventListener("pagehide", hide);
     return () => {
       live.current = false;
+      window.removeEventListener("pagehide", hide);
       leave();
       window.removeEventListener("copper:flush-documents", flush);
     };
@@ -238,6 +277,10 @@ export function NewDay({
             typed.current = event.target.value;
             setValue(event.target.value);
             if (problem) keep();
+            if (problem && !typed.current.trim() && !composing.current) {
+              setProblem("");
+              onClear();
+            }
             // A note that failed waits for the button.
             if (typed.current.trim() && !composing.current && !problem) begin();
           }}
