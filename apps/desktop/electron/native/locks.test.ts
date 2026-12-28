@@ -767,6 +767,104 @@ describe("Git", () => {
     },
   );
 
+  it.each([
+    [
+      "a note",
+      "Work/a.md",
+      (at: string) => renamePath(at, "Work/a.md", "Work/n.md"),
+      ["Work/n.md"],
+    ],
+    [
+      "a folder",
+      "Work",
+      (at: string) => renamePath(at, "Work", "Job"),
+      ["Job"],
+    ],
+    [
+      "each note of a folder that went to several places",
+      "Work",
+      (at: string) => {
+        fs.mkdirSync(path.join(at, "Old"));
+        renamePath(at, "Work/a.md", "Old/a.md");
+        renamePath(at, "Work/b.md", "b2.md");
+        fs.rmdirSync(path.join(at, "Work"));
+      },
+      ["Old/a.md", "b2.md"],
+    ],
+    [
+      "only the notes that moved to a folder with others",
+      "Work",
+      (at: string) => {
+        for (const name of ["a.md", "b.md"])
+          renamePath(at, `Work/${name}`, `Full/${name}`);
+        fs.rmdirSync(path.join(at, "Work"));
+      },
+      ["Full/a.md", "Full/b.md"],
+    ],
+    [
+      "a folder that one note left",
+      "Work",
+      (at: string) => renamePath(at, "Work/a.md", "a2.md"),
+      ["Work"],
+    ],
+  ])(
+    "keeps the lock of another computer on %s that this one renamed",
+    async (_what, locked, rename, expected) => {
+      const { local, remote } = makeLinkedClones();
+      const text = (name: string) =>
+        Array.from({ length: 9 }, (_, line) => `${name} ${line}\n`).join("");
+      try {
+        push(remote, () => {
+          for (const name of ["Work/a.md", "Work/b.md", "Full/c.md"]) {
+            fs.mkdirSync(path.dirname(path.join(remote, name)), {
+              recursive: true,
+            });
+            fs.writeFileSync(path.join(remote, name), text(name));
+          }
+        });
+        gitSetup(local, ["pull"]);
+        push(remote, () => setLock(remote, locked, true));
+        rename(local);
+        expect(await publishGitVault(local)).toMatchObject({ kind: "pushed" });
+        expect(readLocks(local)).toEqual(expected);
+        gitSetup(remote, ["pull"]);
+        expect(readLocks(remote)).toEqual(expected);
+      } finally {
+        fs.rmSync(path.dirname(local), { recursive: true, force: true });
+      }
+    },
+  );
+
+  it("gives no answer to a new note that is like a deleted one", () => {
+    const fresh = { path: "a.md", due: "2026-12-27", days: 0 };
+    const other = { path: "t2.md", due: "2026-12-29", days: 0 };
+    const answered = {
+      path: "a.md",
+      due: "2026-12-31",
+      days: 3,
+      last: "2026-12-28",
+    };
+    const text = (...notes: object[]) => vaultFileText({ version: 1, notes });
+    const write = (at: string, contents: string) =>
+      fs.writeFileSync(path.join(at, ".copper/review.json"), contents);
+    return both(
+      "review.json",
+      text(fresh),
+      (at) => {
+        // Git takes this for a rename.
+        fs.renameSync(path.join(at, "a.md"), path.join(at, "t2.md"));
+        write(at, text(other));
+      },
+      (at) => write(at, text(answered)),
+      (at) =>
+        expect(
+          JSON.parse(
+            fs.readFileSync(path.join(at, ".copper/review.json"), "utf8"),
+          ).notes,
+        ).toEqual([answered, other]),
+    );
+  });
+
   it("joins the history of an issue from two computers", () => {
     const line = (day: number, by: string) =>
       `${JSON.stringify({ at: `2026-12-0${day}T09:00:00.000Z`, by, field: "title" })}\n`;

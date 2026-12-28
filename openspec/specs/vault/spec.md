@@ -231,6 +231,11 @@ The user SHALL be able to lock a file or a folder. Copper SHALL refuse to change
 - **WHEN** two computers change the list of locks before they sync with Git
 - **THEN** both changes stay and no lock is lost
 
+#### Scenario: Renamed before the lock arrived
+
+- **WHEN** one computer locks a file or folder and another one renames it before they sync with Git
+- **THEN** the lock is on the new name
+
 #### Scenario: First lock comes from another computer
 
 - **WHEN** another computer changes a note, locks it and syncs with Git

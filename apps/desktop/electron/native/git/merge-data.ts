@@ -106,9 +106,13 @@ function followRenames(
     return found.length === 1 ? found[0] : undefined;
   };
   const names = new Map(
-    gone.flatMap(({ path }) => {
-      const now = added.find((note) => note.path === known.get(path));
-      return now ? [[path, now.path]] : [];
+    gone.flatMap((old) => {
+      const now = added.find((note) => note.path === known.get(old.path));
+      // Git also pairs a deleted note with a new one that is alike. A rename
+      // keeps the schedule until the next answer.
+      return now && (now.last || same({ ...now, path: old.path }, old))
+        ? [[old.path, now.path]]
+        : [];
     }),
   );
   const taken = new Set(names.values());
@@ -124,12 +128,58 @@ function followRenames(
   return [first, second];
 }
 
-/** The new names that Git found on each side, by the old ones. */
-export interface Renames {
-  ours: ReadonlyMap<string, string>;
-  theirs: ReadonlyMap<string, string>;
+/** What Git found on one side, as paths of the Vault. */
+export interface Moves {
+  /** The new names of files, by the old ones. */
+  names: ReadonlyMap<string, string>;
+  /** All files of this side. */
+  files: readonly string[];
 }
-const NO_RENAMES: Renames = { ours: new Map(), theirs: new Map() };
+export interface Renames {
+  ours: Moves;
+  theirs: Moves;
+}
+const NO_MOVES: Moves = { names: new Map(), files: [] };
+const NO_RENAMES: Renames = { ours: NO_MOVES, theirs: NO_MOVES };
+
+/**
+ * Where a locked item is on the side that renamed it. A folder has a new name
+ * when all its files moved to one new place. Else its files are locked there.
+ */
+function placesAfter(place: string, { names, files }: Moves): string[] {
+  const now = names.get(place);
+  if (now !== undefined) return [now];
+  const inside = `${place}/`;
+  const moved = [...names].filter(([from]) => from.startsWith(inside));
+  if (!moved.length || files.some((file) => file.startsWith(inside)))
+    return [place];
+  const targets = moved.map(([, to]) => to);
+  const folders = new Set(
+    moved.map(([from, to]) => {
+      const rest = from.slice(place.length);
+      return to.endsWith(rest) ? to.slice(0, -rest.length) : "";
+    }),
+  );
+  const [folder] = folders;
+  // Other files that were in the new folder before stay free.
+  return folders.size === 1 &&
+    folder &&
+    files.every(
+      (file) => !file.startsWith(`${folder}/`) || targets.includes(file),
+    )
+    ? [folder]
+    : targets;
+}
+
+/** Gives locks that the other side does not have the names from there. */
+const followMoves = (
+  locks: readonly string[],
+  other: readonly string[],
+  moves: Moves,
+) =>
+  locks.flatMap((place) =>
+    other.includes(place) ? [place] : placesAfter(place, moves),
+  );
 
 type Merge = (
   /** The last shared version, ours and theirs. */
@@ -138,11 +188,22 @@ type Merge = (
 ) => string;
 
 const MERGES: Record<string, Merge> = {
-  [LOCKS_FILE]: (sides) => {
+  [LOCKS_FILE]: (sides, renames) => {
     const [base, ours, theirs] = sides.map((text) =>
       text === null ? [] : parseLocks(text),
     );
-    return vaultFileText({ locked: joinTexts(base, ours, theirs) });
+    const before = followMoves(
+      followMoves(base, theirs, renames.theirs),
+      ours,
+      renames.ours,
+    );
+    return vaultFileText({
+      locked: joinTexts(
+        before,
+        followMoves(ours, theirs, renames.theirs),
+        followMoves(theirs, ours, renames.ours),
+      ),
+    });
   },
   [`${COPPER_DIR}/habits.json`]: (sides) => {
     const [base, ours, theirs] = sides.map((text) =>
@@ -157,8 +218,8 @@ const MERGES: Record<string, Merge> = {
     let [base, ours, theirs] = sides.map((text) =>
       text === null ? [] : parseReview(text).notes,
     );
-    [base, theirs] = followRenames(base, ours, theirs, renames.ours);
-    [base, ours] = followRenames(base, theirs, ours, renames.theirs);
+    [base, theirs] = followRenames(base, ours, theirs, renames.ours.names);
+    [base, ours] = followRenames(base, theirs, ours, renames.theirs.names);
     return vaultFileText({
       version: 1,
       notes: joinLists(base, ours, theirs, ({ path }) => path, joinReview).sort(

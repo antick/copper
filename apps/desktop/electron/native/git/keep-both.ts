@@ -1,8 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
+import { LOCKS_FILE } from "../../../shared/locks";
 import { assertUnlocked } from "../locks";
 import { toPosix } from "../path";
-import { isJoined, mergeData, REVIEW_FILE } from "./merge-data";
+import { isJoined, type Moves, mergeData, REVIEW_FILE } from "./merge-data";
 import { runGit } from "./run";
 import {
   absoluteInVault,
@@ -21,6 +22,7 @@ interface UnmergedEntry {
 /**
  * Joins Copper's own lists that both sides changed. Git can merge the lines of
  * such a file without a conflict, and still leave the same item in it twice.
+ * Locks and reviews follow a file that one side renamed.
  */
 export async function joinChangedData(
   root: string,
@@ -42,8 +44,8 @@ export async function joinChangedData(
     ]);
     return stdout.split("\0").filter(isJoined);
   };
-  /** Renames of a side in the folder of a Vault, as paths of that Vault. */
-  const renamed = async (side: string, vault: string) => {
+  /** What a side renamed in the folder of a Vault, as paths of that Vault. */
+  const movesOf = async (side: string, vault: string): Promise<Moves> => {
     const { stdout } = await runner(root, [
       "diff",
       "--name-status",
@@ -61,26 +63,48 @@ export async function joinChangedData(
       if (from.startsWith(vault) && to.startsWith(vault))
         names.set(from.slice(vault.length), to.slice(vault.length));
     }
-    return names;
+    if (!names.size) return { names, files: [] };
+    const all = await runner(root, [
+      "ls-tree",
+      "-r",
+      "-z",
+      "--name-only",
+      "--full-tree",
+      side,
+    ]);
+    const files = all.stdout
+      .split("\0")
+      .filter((file) => file.length > vault.length && file.startsWith(vault))
+      .map((file) => file.slice(vault.length));
+    return { names, files };
   };
+  const ours = new Set(await changed("HEAD"));
   const theirs = new Set(await changed("MERGE_HEAD"));
-  for (const file of await changed("HEAD")) {
-    if (!theirs.has(file)) continue;
-    const vault = file.endsWith(REVIEW_FILE)
-      ? file.slice(0, -REVIEW_FILE.length)
-      : undefined;
-    const merged = mergeData(
-      file,
-      await show(root, `${base}:${file}`, runner),
-      await show(root, `HEAD:${file}`, runner),
-      await show(root, `MERGE_HEAD:${file}`, runner),
+  for (const file of new Set([...ours, ...theirs])) {
+    const twice = ours.has(file) && theirs.has(file);
+    // A lock from one side also has to follow a rename on the other one.
+    if (!twice && !file.endsWith(LOCKS_FILE)) continue;
+    const kind = [LOCKS_FILE, REVIEW_FILE].find((name) => file.endsWith(name));
+    const vault = kind && file.slice(0, -kind.length);
+    const renames =
       vault === undefined
         ? undefined
         : {
-            ours: await renamed("HEAD", vault),
-            theirs: await renamed("MERGE_HEAD", vault),
-          },
-    );
+            ours: await movesOf("HEAD", vault),
+            theirs: await movesOf("MERGE_HEAD", vault),
+          };
+    const sides = [
+      await show(root, `${base}:${file}`, runner),
+      await show(root, `HEAD:${file}`, runner),
+      await show(root, `MERGE_HEAD:${file}`, runner),
+    ] as const;
+    if (!twice) {
+      const [changedSide, moves] = ours.has(file)
+        ? [sides[1], renames?.theirs]
+        : [sides[2], renames?.ours];
+      if (!changedSide || !moves?.names.size) continue;
+    }
+    const merged = mergeData(file, ...sides, renames);
     // A list that is damaged on one side stays as Git left it.
     if (merged === undefined) continue;
     writeVaultFile(root, file, Buffer.from(merged));

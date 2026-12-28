@@ -15,7 +15,7 @@ A locked file shows a bar with **Unlock**. To see every lock, run **Show locked 
 
 Copper saves the list in `.copper/locks.json` in your Vault. If this file is damaged, Copper stops all changes to your files until you fix or remove it.
 
-If two computers change the list before they sync with Git, Copper joins both changes.
+If two computers change the list before they sync with Git, Copper joins both changes. A lock follows a file or folder that the other computer renamed before the sync.
 
 ## Choose a template for a folder
 
