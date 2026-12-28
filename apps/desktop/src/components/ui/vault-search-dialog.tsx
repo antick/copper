@@ -69,11 +69,8 @@ export function VaultSearchDialog({
   const searching = Boolean(query.trim());
   const recent = useNoteList(vaultId, "all", "");
   const any = !exact && anyFor === query;
-  const found = usePassages(
-    vaultId,
-    query,
-    any ? { ...options, any } : options,
-  );
+  const asked = any ? { ...options, any } : options;
+  const found = usePassages(vaultId, query, asked);
   const parsed = parseNoteQuery(query);
   const words = textClauses(parsed).filter(({ not }) => !not);
   const canLoosen =
@@ -86,7 +83,7 @@ export function VaultSearchDialog({
   const { rows, expand } = useSearchRows(
     vaultId,
     query,
-    options,
+    asked,
     useMemo(
       () =>
         shownKind === "all"

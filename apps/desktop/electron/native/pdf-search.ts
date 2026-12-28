@@ -252,8 +252,7 @@ export async function exactPdfs(
       onLeftOut();
       break;
     }
-    // The sentences come first, because they are what a result shows.
-    pages.push({ ...row, body: `${row.body}\n${wholePage(row.body)}` });
+    pages.push(row);
   }
   let found: FoundLines[];
   try {
@@ -266,6 +265,27 @@ export async function exactPdfs(
     // The notes were quick enough, so their results still show.
     onLeftOut();
     return [];
+  }
+  // A match can also go over an added line end. A page is a very long line for
+  // some expressions, so this comes second and can take too long.
+  const rest = pages.flatMap(({ body }, index) =>
+    found[index].total || !body.includes("\n")
+      ? []
+      : [{ index, body: wholePage(body) }],
+  );
+  try {
+    const more = await scanTexts(
+      expression,
+      rest.map(({ body }) => body),
+      1,
+    );
+    rest.forEach(({ index, body }, at) => {
+      if (!more[at].total) return;
+      found[index] = more[at];
+      pages[index].body = body;
+    });
+  } catch {
+    onLeftOut();
   }
   const byFile = new Map<number, Passage[]>();
   pages.forEach(({ file, page, body }, index) => {

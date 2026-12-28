@@ -59,7 +59,7 @@ export const usePassages = (
 export const useNotePassages = (
   vaultId: string | undefined,
   text: string,
-  options: SearchOptions,
+  options: SearchOptions & { any?: boolean },
   paths: readonly string[],
 ) =>
   useQueries({

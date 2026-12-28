@@ -128,6 +128,24 @@ describe("Vault search", () => {
     expect(takeBoardItem("v", "Plan.canvas")).toBe("n1");
   });
 
+  it("loads more matches with any of the words when the user asked for that", async () => {
+    const user = userEvent.setup();
+    const answer = mocks.passages.getMockImplementation();
+    mocks.passages.mockImplementation(async (...search) =>
+      search[2].any ? answer?.(...search) : [],
+    );
+    await user.type(screen.getByRole("textbox"), "harbor frost");
+    await user.click(
+      await screen.findByRole("button", { name: "Match any word" }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "22 more matches" }),
+    );
+    await waitFor(() =>
+      expect(screen.getAllByText(/^Food · Line/)).toHaveLength(22),
+    );
+  });
+
   it("sends exact options and shows what is wrong", async () => {
     const user = userEvent.setup();
     await user.type(screen.getByRole("textbox"), "har(");

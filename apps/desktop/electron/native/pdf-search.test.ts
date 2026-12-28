@@ -314,10 +314,15 @@ describe("text of PDFs", () => {
         "Library/guide.pdf",
       ]);
     }
-    // The index finds the page, so the result names it and shows its text.
-    const [mixed] = await search("Python开发");
-    expect(mixed.passages[0]).toMatchObject({ page: 2 });
-    expect(mixed.passages[0].text).toContain("PDF文件");
+    // Words of another language stand in the text without a space.
+    for (const [word, match] of [
+      ["Python开发", "Python开发"],
+      ["Python", "Python"],
+      ["2024", "2024"],
+    ]) {
+      const [mixed] = await search(word);
+      expect(mixed.passages[0], word).toMatchObject({ page: 2, match });
+    }
     // Korean has spaces between its words.
     expect(await paths("한국 사람", { matchCase: true })).toHaveLength(1);
     expect(await paths("한국사람", { matchCase: true })).toEqual([]);
@@ -348,6 +353,26 @@ describe("text of PDFs", () => {
     const [grows] = await search("leaf grows", { matchCase: true });
     expect(grows.passages[0].text).toBe("3 the leaf grows.");
     expect(await search("fig. 3", { matchCase: true })).toEqual([]);
+  });
+
+  it("keeps the matches in sentences when whole pages take too long", async () => {
+    indexVault(db, root);
+    await read();
+    const index = openIndex(db);
+    const { id } = index.prepare("SELECT id FROM pdf_files").get() as {
+      id: number;
+    };
+    const add = index.prepare(
+      "INSERT INTO pdf_pages (file_id, page, body) VALUES (?, ?, ?)",
+    );
+    const line = "Water moves through the soil and the leaf grows slowly.\n";
+    index.transaction(() => {
+      for (let page = 10; page < 2_010; page += 1)
+        add.run(id, page, line.repeat(60));
+    })();
+    index.close();
+    const [found] = await search(".*firm ground", { pattern: true });
+    expect(found?.passages).toMatchObject([{ page: 1 }]);
   });
 
   it("says when an exact search did not look at every PDF", async () => {

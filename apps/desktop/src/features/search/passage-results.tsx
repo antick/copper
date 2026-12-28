@@ -5,6 +5,7 @@ import type { PassageHit } from "@/lib/copper/search";
 import type { SearchOptions } from "../../../shared/find-lines";
 import { parseNoteQuery, textClauses } from "../../../shared/note-query";
 import type { Passage } from "../../../shared/passage-search";
+import { startsUnspaced } from "../../../shared/unspaced";
 import "./passage-results.css";
 
 /** Passages that show before the rest is behind a count. */
@@ -28,7 +29,8 @@ export const passagePlace = ({ heading, page, line }: Passage) =>
     .join(" · ");
 
 /** Words that would be marked inside most others. */
-const isShort = (word: string) => /^\p{sc=Latin}{0,2}$/u.test(word);
+const isShort = (word: string) =>
+  /^[\p{L}\p{M}]{1,2}$/u.test(word) && !startsUnspaced(word);
 
 /** Words to mark in a PDF: those of the search, and what the page has. */
 export function searchWords(
@@ -75,7 +77,7 @@ export function searchRows(
 export function useSearchRows(
   vaultId: string | undefined,
   query: string,
-  options: SearchOptions,
+  options: SearchOptions & { any?: boolean },
   hits: readonly PassageHit[],
 ) {
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
