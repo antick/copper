@@ -229,7 +229,9 @@ function Sheet({
       applied || cleaning?.kind !== "split"
         ? at.column
         : (savedColumn(at.column) ?? cleaning.column);
-    focusCell({ row: 0, column });
+    const last = widthOf(applied ? result.table : saved) - 1;
+    // The last column can have been deleted.
+    focusCell({ row: 0, column: Math.max(0, Math.min(column, last)) });
   }
   const focusOn = (part: string) =>
     frame.current?.querySelector<HTMLElement>(part)?.focus();

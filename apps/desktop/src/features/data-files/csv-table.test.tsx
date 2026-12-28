@@ -480,3 +480,20 @@ it("shows the summary of a name also in a locked file", async () => {
     ),
   ).toBeVisible();
 });
+
+it("keeps the focus in the table when the last column is gone", async () => {
+  const user = userEvent.setup();
+  disk.text = "Name,Age\n Mina ,9\n";
+  show();
+  await user.click(await screen.findByRole("button", { name: "9" }));
+  await user.click(screen.getByRole("button", { name: "Column Age" }));
+  await user.click(
+    await screen.findByRole("menuitem", { name: "Delete column" }),
+  );
+  await user.click(screen.getByRole("button", { name: "Clean up" }));
+  await user.click(
+    await screen.findByRole("menuitem", { name: "Trim spaces…" }),
+  );
+  await user.click(await screen.findByRole("button", { name: "Cancel" }));
+  expect(screen.getByRole("button", { name: "Name" })).toHaveFocus();
+});
