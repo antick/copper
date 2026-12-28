@@ -163,11 +163,18 @@ const registry = () =>
   (globalThis.CSS as { highlights?: Registry } | undefined)?.highlights;
 
 let last: Range | null = null;
+/** The note that has the mark. Only one is read at a time. */
+let holder: unknown;
 export function markInReader(
+  owner: unknown,
   scroll: HTMLElement | null,
   sentence: Sentence | undefined,
 ) {
-  const before = last;
+  const mine = holder === owner;
+  // The mark is in another note, which has nothing to do with this one.
+  if (!sentence && !mine) return;
+  holder = sentence ? owner : undefined;
+  const before = mine ? last : null;
   last = scroll && sentence ? sentenceRange(scroll, sentence) : null;
   const HighlightClass = (
     globalThis as { Highlight?: new (range: Range) => unknown }

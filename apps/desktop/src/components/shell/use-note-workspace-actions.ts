@@ -71,6 +71,7 @@ import { fileName, fileStem } from "@/lib/paths";
 import { dayOfNote, neighborDay } from "../../../shared/daily-note";
 import { outlineDiagram } from "../../../shared/diagram";
 import { leftLocked } from "../../../shared/locks";
+import type { PropertyScalar } from "../../../shared/moved-value";
 import { NOTE_MOVED_CHANNEL } from "../../../shared/note-window";
 import type { WebClipResult } from "../../../shared/web-clip";
 
@@ -408,18 +409,39 @@ export function useNoteWorkspaceActions({
     }
   }
 
-  async function createNote(targetFolderOverride?: string, contents = "") {
+  /** Tags and other properties join those of the folder's template. */
+  async function createNote(
+    targetFolderOverride?: string,
+    properties: Record<string, PropertyScalar> = {},
+    tag?: string,
+  ) {
     if (!vaultId) return;
     const existing = new Set(notes.map((note) => note.path));
     const targetFolder =
       targetFolderOverride ?? (nav === "folder" ? folder : "");
     const path = uniqueNotePath(existing, targetFolder);
     try {
+      const template = await newNoteText(vaultId, path);
+      const lines = [
+        ...Object.entries(properties).map(
+          ([name, value]) =>
+            `${JSON.stringify(name)}: ${JSON.stringify(value)}`,
+        ),
+        ...(tag ? [`tags: [${JSON.stringify(tag)}]`] : []),
+      ];
       await copper.files.createFile(
         vaultId,
         path,
-        contents || (await newNoteText(vaultId, path)),
+        template || (lines.length ? `---\n${lines.join("\n")}\n---\n\n` : ""),
       );
+      if (template && lines.length) {
+        const { values } = await copper.properties.read(vaultId, path);
+        const tags = [values.tags ?? []].flat();
+        await copper.properties.update(vaultId, path, {
+          ...properties,
+          ...(tag ? { tags: [...new Set([...tags, tag])] } : {}),
+        });
+      }
       await indexSavedFile(vaultId, path);
       await refreshVaultData();
       openPinned(path);

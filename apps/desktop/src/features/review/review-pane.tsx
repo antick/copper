@@ -294,12 +294,19 @@ function Card({
     titled && !revealed,
   );
   const showButton = useRef<HTMLButtonElement>(null);
+  const laterButton = useRef<HTMLButtonElement>(null);
   const answers = useRef<HTMLFieldSetElement>(null);
   // The focus goes with the card, so that the keys work and a screen reader
   // tells about it.
+  // Space goes to the next note then, and takes nothing out of review.
   useEffect(() => {
-    (revealed ? answers.current : showButton.current)?.focus();
-  }, [revealed]);
+    (gone
+      ? laterButton.current
+      : revealed
+        ? answers.current
+        : showButton.current
+    )?.focus();
+  }, [gone, revealed]);
 
   if (gone)
     return (
@@ -309,13 +316,14 @@ function Card({
         <p role="alert">There is no file for this note anymore.</p>
         <div className="copper-review-actions">
           <button
+            key="remove"
             type="button"
             className="copper-review-show"
             onClick={() => void toggleReview(client, vaultId, path, title)}
           >
             Remove from review
           </button>
-          <button type="button" onClick={onLater}>
+          <button ref={laterButton} type="button" onClick={onLater}>
             Not now
           </button>
         </div>
@@ -344,6 +352,7 @@ function Card({
         </p>
         <div className="copper-review-actions">
           <button
+            key="show"
             ref={showButton}
             type="button"
             className="copper-review-show"

@@ -94,7 +94,7 @@ export function ProjectReviewPage({
     return (
       <article
         key={project.id}
-        className="copper-review-card"
+        className="copper-project-review-card"
         data-due={isDue || undefined}
         aria-label={project.title}
       >
@@ -127,7 +127,7 @@ export function ProjectReviewPage({
                   : ` · last change ${quiet} ${quiet === 1 ? "day" : "days"} ago`}
             </p>
             {open && !ready ? (
-              <p className="copper-review-note" role="note">
+              <p className="copper-project-review-note" role="note">
                 No issue is ready. The next step may be missing.
               </p>
             ) : null}

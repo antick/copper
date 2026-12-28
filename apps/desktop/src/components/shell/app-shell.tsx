@@ -400,17 +400,12 @@ export function AppShell({
       ),
       ...chosen,
     };
-    const lines = [
-      ...Object.entries(values).flatMap(([name, value]) =>
-        value !== ""
-          ? [`${JSON.stringify(name)}: ${JSON.stringify(value)}`]
-          : [],
-      ),
-      ...(tag ? [`tags: [${JSON.stringify(tag)}]`] : []),
-    ];
     void noteActions.createNote(
       filtered("folder") ?? "",
-      lines.length ? `---\n${lines.join("\n")}\n---\n\n` : "",
+      Object.fromEntries(
+        Object.entries(values).filter(([, value]) => value !== ""),
+      ),
+      tag,
     );
   }
   const noteActions = useNoteWorkspaceActions({

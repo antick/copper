@@ -7,6 +7,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { queryClient } from "@/app/query-client";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -250,6 +251,15 @@ describe("the review page", () => {
     field.remove();
     expect(screen.getByText("Reader of other.md")).toBeVisible();
     expect(sent("save_review")).toHaveLength(0);
+  });
+
+  it("takes nothing out with Space when the file of a note is gone", async () => {
+    put(note("lost.md", { due: moveDay(today, -9) }), note("other.md"));
+    show();
+    await screen.findByRole("alert");
+    await userEvent.keyboard(" ");
+    await screen.findByRole("heading", { name: "other" });
+    expect(saved("lost.md")).toBeDefined();
   });
 
   it("offers to take out a note that is gone, or to leave it for later", async () => {

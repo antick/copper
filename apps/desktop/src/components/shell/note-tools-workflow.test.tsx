@@ -188,6 +188,48 @@ it("creates a note that matches the filters of a view", async () => {
   );
 });
 
+it("adds the filters of a view to the folder's template", async () => {
+  const user = userEvent.setup();
+  mocks.readFile = () => "---\ntags: [plan]\n---\n\n## Agenda\n";
+  session({
+    folderTemplates: { Trips: "Templates/Trip.md" },
+    savedSearches: [
+      {
+        id: "s",
+        name: "Plans",
+        query: "",
+        view: "table",
+        filters: [
+          { property: "folder", test: "is", value: "Trips" },
+          { property: "status", test: "is", value: "active" },
+          { property: "tags", test: "is", value: "travel" },
+        ],
+      },
+    ],
+  });
+  mocks.readProperties.mockResolvedValueOnce({
+    raw: "",
+    body: "",
+    values: { tags: ["plan"] },
+  });
+  renderShell();
+  await user.click(await screen.findByRole("button", { name: /Plans/ }));
+  await screen.findByRole("table");
+  await user.click(screen.getByRole("button", { name: "New note" }));
+  await waitFor(() =>
+    expect(mocks.updateProperties).toHaveBeenCalledWith(
+      "demo",
+      "Trips/Untitled.md",
+      { status: "active", tags: ["plan", "travel"] },
+    ),
+  );
+  expect(mocks.createFile).toHaveBeenCalledWith(
+    "demo",
+    "Trips/Untitled.md",
+    "---\ntags: [plan]\n---\n\n## Agenda\n",
+  );
+});
+
 it("gives a folder an icon and color that the session remembers", async () => {
   const user = userEvent.setup();
   renderShell();

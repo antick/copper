@@ -80,6 +80,11 @@ const mocks = vi.hoisted(() => ({
   trashFile: vi.fn(async () => undefined),
   stayOnTop: vi.fn(async (on?: boolean) => on ?? false),
   updateProperties: vi.fn(async () => undefined),
+  readProperties: vi.fn(async () => ({
+    raw: "",
+    body: "",
+    values: {} as Record<string, unknown>,
+  })),
   moveNote: vi.fn(async () => undefined),
   exportNote: vi.fn(async (): Promise<"saved" | "canceled"> => "saved"),
 }));
@@ -304,7 +309,7 @@ vi.mock("@/lib/copper", () => ({
       listenToVaultEvents: async () => () => undefined,
     },
     properties: {
-      read: async () => ({ raw: "", body: "", values: {} }),
+      read: mocks.readProperties,
       update: mocks.updateProperties,
       move: mocks.moveNote,
     },

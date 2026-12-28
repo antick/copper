@@ -113,7 +113,7 @@ export function ReadAloudTarget({
         first || editorFollows(view),
       );
     if (!reading) {
-      markInReader(null, undefined);
+      markInReader(shown, null, undefined);
       return;
     }
     // The reading view draws itself a moment after it opens.
@@ -127,11 +127,11 @@ export function ReadAloudTarget({
         tries++ < 60
       )
         frame = requestAnimationFrame(draw);
-      else markInReader(scroll, sentence);
+      else markInReader(shown, scroll, sentence);
     };
     draw();
     return () => cancelAnimationFrame(frame);
   }, [view, sentence, reading]);
-  useEffect(() => () => markInReader(null, undefined), []);
+  useEffect(() => () => markInReader(shown, null, undefined), []);
   return null;
 }

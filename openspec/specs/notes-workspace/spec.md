@@ -824,6 +824,11 @@ The user SHALL be able to choose a template for a folder. New notes there and in
 - **WHEN** the user adds a note in Meetings, which uses the template Meeting
 - **THEN** the note starts with the filled template
 
+#### Scenario: New note in a view of a folder
+
+- **WHEN** the user adds a note in a view that filters on a folder with a template and on a property or tag
+- **THEN** the note starts with the filled template and has the property and the tag
+
 #### Scenario: Title that a file name can't have
 
 - **WHEN** the title of the new note has characters that its file name can't have

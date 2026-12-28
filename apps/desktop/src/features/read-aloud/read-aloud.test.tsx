@@ -344,3 +344,52 @@ it("marks sentences where the page shows more than what is read", () => {
     [17, "Yes"],
   ]);
 });
+
+it("keeps the mark of one note when another one is open", async () => {
+  const marks = new Map<string, { range: Range }>();
+  vi.stubGlobal("CSS", { highlights: marks });
+  vi.stubGlobal(
+    "Highlight",
+    class {
+      constructor(public range: Range) {}
+    },
+  );
+  const open = (name: string) => {
+    const doc = `${name} one. ${name} two.`;
+    const parent = document.createElement("div");
+    parent.className = "copper-editor-document";
+    const page = document.createElement("div");
+    page.className = "read-scroll";
+    page.append(renderDocument(doc, { sourceLines: true }).fragment);
+    parent.append(page);
+    document.body.append(parent);
+    return new EditorView({ state: EditorState.create({ doc }), parent });
+  };
+  const views = { Alpha: open("Alpha"), Beta: open("Beta") };
+  const ui = (focused: string, names: (keyof typeof views)[]) => (
+    <TooltipProvider>
+      {names.map((name) => (
+        <ReadAloudTarget
+          key={name}
+          vaultId="v"
+          path={`${name}.md`}
+          view={views[name]}
+          reading
+          focused={focused === name}
+        />
+      ))}
+    </TooltipProvider>
+  );
+  const mark = () => marks.get("copper-read-aloud")?.range.toString();
+  const { rerender } = render(ui("Beta", ["Alpha", "Beta"]));
+  await start();
+  expect(mark()).toBe("Beta one");
+  // The effects of the first note run before those of the one that ends.
+  rerender(ui("Alpha", ["Alpha", "Beta"]));
+  await start();
+  expect(mark()).toBe("Alpha one");
+  rerender(ui("Alpha", ["Alpha"]));
+  expect(mark()).toBe("Alpha one");
+  rerender(ui("Alpha", []));
+  expect(mark()).toBeUndefined();
+});

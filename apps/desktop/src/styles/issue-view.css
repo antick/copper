@@ -736,7 +736,7 @@ button.copper-issue-chip:hover,
 }
 
 .copper-waiting-card,
-.copper-review-card {
+.copper-project-review-card {
   display: grid;
   gap: 10px;
   padding: 12px 14px;
@@ -751,7 +751,7 @@ button.copper-issue-chip:hover,
   margin: 12px 0;
 }
 
-:is(.copper-waiting-card, .copper-review-card) > header {
+:is(.copper-waiting-card, .copper-project-review-card) > header {
   display: flex;
   min-width: 0;
   align-items: center;
@@ -759,14 +759,14 @@ button.copper-issue-chip:hover,
 }
 
 .copper-waiting-card > header > span,
-.copper-review-card > header > span {
+.copper-project-review-card > header > span {
   margin-left: auto;
   color: var(--text-tertiary);
   font-size: 12px;
   white-space: nowrap;
 }
 
-.copper-review-card[data-due] > header > span {
+.copper-project-review-card[data-due] > header > span {
   color: var(--accent);
 }
 
@@ -793,7 +793,7 @@ button.copper-issue-chip:hover,
   resize: vertical;
 }
 
-:is(.copper-waiting-card, .copper-review-card) > footer,
+:is(.copper-waiting-card, .copper-project-review-card) > footer,
 .copper-waiting-options {
   display: flex;
   flex-wrap: wrap;
@@ -813,13 +813,13 @@ button.copper-issue-chip:hover,
   background: var(--hover-bg);
 }
 
-.copper-review-card p {
+.copper-project-review-card p {
   margin: 0;
   color: var(--text-secondary);
   font-size: 12px;
 }
 
-.copper-review-card .copper-review-note {
+.copper-project-review-card .copper-project-review-note {
   padding: 6px 9px;
   border-radius: var(--radius-sm);
   background: var(--pill-orange-bg);
