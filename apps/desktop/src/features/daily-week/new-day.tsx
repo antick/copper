@@ -1,23 +1,13 @@
 import type { EditorView } from "@codemirror/view";
 import { useQueryClient } from "@tanstack/react-query";
-import {
-  useEffect,
-  useEffectEvent,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { showNotice } from "@/components/shell/notice";
 import { dailyNoteStart } from "@/features/daily-week/daily-note";
 import {
+  addUnsavedDay,
   blockingDays,
-  claimDay,
-  freeDay,
   joinDay,
-  keepDay,
   notSaved,
-  startIn,
-  unsavedDay,
 } from "@/features/daily-week/unsaved-days";
 import { CopperEditor } from "@/features/editor/copper-editor";
 import { fileKeys } from "@/features/editor/file-keys";
@@ -29,8 +19,6 @@ import type { DiskRevision } from "@/lib/copper/files";
 import { indexSavedFile } from "@/lib/copper/index-saved";
 import { messageOf } from "@/lib/message-of";
 import { DOCUMENT_NOT_FOUND_CODE } from "../../../shared/document-save";
-
-const NOT_YET = "The note is not saved yet.";
 
 // As for other notes, Copper does not close or restart over unsaved text.
 window.addEventListener("copper:flush-documents", (event) => {
@@ -62,9 +50,8 @@ export function NewDay({
   label,
   focused,
   livePreview,
-  owner,
   onStart,
-  onClear,
+  onFail,
   onOpen,
 }: {
   vaultId: string;
@@ -75,58 +62,55 @@ export function NewDay({
   livePreview: boolean;
   /** The user wrote something, so this stays in place of a plain editor. */
   onStart: () => void;
-  /** Nothing is left here to save. */
-  onClear: () => void;
-  /** Stands for this day where unsaved text is kept. */
-  owner: object;
+  /** The list of unsaved text has the text now, so the day begins again. */
+  onFail: () => void;
   onOpen: (path: string) => void;
 }) {
   const client = useQueryClient();
   const settings = useSettings();
   const field = useRef<HTMLTextAreaElement>(null);
-  const [kept] = useState(() => freeDay(vaultId, path, owner));
-  /** Whether the text that is kept for this day is the one from here. */
-  const mine = useRef(kept !== undefined);
-  const [value, setValue] = useState(kept?.text ?? "");
+  const [value, setValue] = useState("");
   const [made, setMade] = useState(false);
   const [ready, setReady] = useState(false);
-  const [problem, setProblem] = useState(value ? NOT_YET : "");
   /** What the field says now, also after the page closed. */
-  const typed = useRef(value);
-  const start = useRef(kept?.start ?? "");
+  const typed = useRef("");
+  const start = useRef("");
   const live = useRef(true);
   const work = useRef<Promise<void>>(undefined);
   /** What the file says, and whether it is a new one from here. */
   const written = useRef<[string, DiskRevision]>(undefined);
   const created = useRef(false);
   /** The last contents of the file that came from here. */
-  const own = useRef(kept?.file);
+  const own = useRef<string>(undefined);
   const saving = useRef<Promise<void>>(Promise.resolve());
   const editor = useRef<EditorView>(undefined);
   const composing = useRef(false);
+  /** The window closes, and the text is already kept for the next start. */
+  const closing = useRef(false);
 
   const whole = () => joinDay(start.current, typed.current);
-  const now = () => ({
-    text: typed.current,
-    start: start.current,
-    file: own.current,
-  });
-  /** Keeps the text for this day, or for the list when the day is gone. */
-  function keep() {
-    // Text that came back meanwhile stays, above the new one.
-    const other = mine.current ? undefined : unsavedDay(vaultId, path);
-    if (other && typed.current.trim()) {
-      typed.current = joinDay(other.text, typed.current);
-      setValue(typed.current);
-    }
-    if (other && !typed.current.trim()) return;
-    keepDay(vaultId, path, now(), live.current ? owner : undefined);
-    mine.current = typed.current.trim() !== "";
-  }
-  /** Only the text of this day is saved now. */
-  function forget() {
-    if (mine.current) keepDay(vaultId, path);
-    mine.current = false;
+  /** Hands the text to the list of unsaved text, with the cursor. */
+  function giveUp(cause: unknown) {
+    const day = {
+      text: typed.current,
+      start: start.current,
+      file: own.current,
+    };
+    const input = field.current;
+    const cursorFromEnd =
+      input && document.activeElement === input
+        ? input.value.length - input.selectionEnd
+        : undefined;
+    const problem =
+      cause instanceof TemplateCanceled
+        ? ""
+        : `Couldn’t save the note: ${messageOf(cause)}`;
+    // The list has it from now on, so leaving has nothing to save.
+    written.current = undefined;
+    if (!closing.current)
+      addUnsavedDay(vaultId, path, day, { problem, cursorFromEnd });
+    if (live.current) onFail();
+    else showNotice({ text: problem || "The note is not saved yet." });
   }
 
   /** Saves the field on top of the file, when it says more than the file. */
@@ -152,7 +136,7 @@ export function NewDay({
     try {
       const file = await copper.files.read(vaultId, path);
       // Another program can have made the note since the page looked.
-      start.current = startIn(file[0], now());
+      start.current = file[0];
       written.current = file;
     } catch (cause) {
       if ((cause as { code?: string }).code !== DOCUMENT_NOT_FOUND_CODE)
@@ -171,27 +155,18 @@ export function NewDay({
     }
     // The editor saves what comes from now on. Without a page there is none.
     if (!created.current || !live.current) await saveField();
-    forget();
     client.setQueryData(fileKeys.detail(vaultId, path), written.current);
     setMade(true);
-    await indexSavedFile(vaultId, path);
-    await client.invalidateQueries({ queryKey: ["vault", vaultId] });
+    // The text is safe now, whatever the lists do.
+    await indexSavedFile(vaultId, path)
+      .then(() => client.invalidateQueries({ queryKey: ["vault", vaultId] }))
+      .catch(() => undefined);
   }
 
   function begin() {
     if (work.current) return;
-    setProblem("");
     onStart();
-    work.current = make().catch((cause: unknown) => {
-      work.current = undefined;
-      keep();
-      const text =
-        cause instanceof TemplateCanceled
-          ? NOT_YET
-          : `Couldn’t save the note: ${messageOf(cause)}`;
-      setProblem(text);
-      if (!live.current) showNotice({ text });
-    });
+    work.current = make().catch(giveUp);
   }
 
   /** Gives the text and the cursor to the editor in one step. */
@@ -217,17 +192,18 @@ export function NewDay({
   const leave = useEffectEvent(() => {
     // The page closes before the editor has the text.
     if (!written.current) return;
-    void saveField().then(forget, (cause: unknown) => {
-      keep();
-      showNotice({ text: `Couldn’t save the note: ${messageOf(cause)}` });
-    });
+    void saveField().catch(giveUp);
   });
-  useLayoutEffect(() => {
-    if (mine.current) claimDay(vaultId, path, owner);
-  }, [vaultId, path, owner]);
   const hide = useEffectEvent(() => {
     // The window closes, and the first save is not done or the editor not ready.
-    if (work.current && !ready && typed.current.trim()) keep();
+    if (work.current && !ready && typed.current.trim()) {
+      closing.current = true;
+      addUnsavedDay(vaultId, path, {
+        text: typed.current,
+        start: start.current,
+        file: own.current,
+      });
+    }
   });
   useEffect(() => {
     live.current = true;
@@ -270,35 +246,16 @@ export function NewDay({
           onCompositionEnd={(event) => {
             composing.current = false;
             typed.current = event.currentTarget.value;
-            if (typed.current.trim() && !problem) begin();
+            if (typed.current.trim()) begin();
             handOver();
           }}
           onChange={(event) => {
             typed.current = event.target.value;
             setValue(event.target.value);
-            if (problem) keep();
-            if (problem && !typed.current.trim() && !composing.current) {
-              setProblem("");
-              onClear();
-            }
-            // A note that failed waits for the button.
-            if (typed.current.trim() && !composing.current && !problem) begin();
+            if (typed.current.trim() && !composing.current) begin();
           }}
         />
       )}
-      {problem ? (
-        <p role="alert" className="copper-week-problem">
-          {problem}{" "}
-          <button
-            type="button"
-            className="copper-text-button"
-            onClick={begin}
-            disabled={!value.trim()}
-          >
-            Save the note
-          </button>
-        </p>
-      ) : null}
       {made ? (
         <div className={ready ? undefined : "copper-week-loading"}>
           <CopperEditor

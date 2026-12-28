@@ -1,19 +1,23 @@
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, FileText } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
 import { dateOfDay, weekOf } from "@/features/calendar/items";
 import { crossSections, LazyEditor } from "@/features/combined/lazy-editor";
 import { dailyPathOf } from "@/features/daily-week/daily-note";
 import { NewDay } from "@/features/daily-week/new-day";
+import { UnsavedDays } from "@/features/daily-week/unsaved-days";
 import {
-  claimDay,
-  freeDay,
-  releaseDay,
-  UnsavedDays,
-} from "@/features/daily-week/unsaved-days";
-import { hasDocumentDraft } from "@/features/editor/document-drafts";
+  hasDocumentDraft,
+  onDraftChange,
+} from "@/features/editor/document-drafts";
 import { useLocalDay } from "@/features/journal/use-local-day";
 import { useSettings } from "@/features/settings/settings-provider";
 import { vaultKeys } from "@/features/vault/queries";
@@ -147,14 +151,7 @@ function Day({
   livePreview: boolean;
   onOpen: (path: string) => void;
 }) {
-  const [writing, setWriting] = useState(
-    () => freeDay(vaultId, path) !== undefined,
-  );
-  const [owner] = useState(() => ({}));
-  useLayoutEffect(() => {
-    claimDay(vaultId, path, owner);
-    return () => releaseDay(vaultId, path, owner);
-  }, [vaultId, path, owner]);
+  const [writing, setWriting] = useState(false);
   const exists = useQuery({
     // The colon keeps the key apart from a folder with this name.
     queryKey: [...vaultKeys.notes(vaultId, ":daily"), path],
@@ -170,24 +167,32 @@ function Day({
     // A note can go away or come back while the page is closed.
     staleTime: 0,
   });
-  // The note of this day was there and went away, so the day begins again.
+  /** An editor can still have text of a note that is gone. */
+  const draft = useSyncExternalStore(onDraftChange, () =>
+    hasDocumentDraft(vaultId, path),
+  );
+  /** Counts how often the day began again with an empty field. */
   const [round, setRound] = useState(0);
+  const beginAgain = useCallback(() => {
+    setWriting(false);
+    setRound((count) => count + 1);
+  }, []);
   const there = useRef(false);
   useEffect(() => {
-    if (exists.data === undefined) return;
-    if (there.current && !exists.data && !hasDocumentDraft(vaultId, path)) {
-      setWriting(false);
-      setRound((count) => count + 1);
+    if (exists.data) there.current = true;
+    else if (exists.data === false && there.current && !draft) {
+      there.current = false;
+      beginAgain();
     }
-    there.current = exists.data;
-  }, [exists.data, vaultId, path]);
+  }, [exists.data, draft, beginAgain]);
   return (
     <div className="copper-week-note">
-      {exists.isError ? (
+      {exists.isError && !writing ? (
         <p role="alert" className="copper-week-problem">
           Couldn’t read the note: {messageOf(exists.error)}
         </p>
-      ) : exists.data === undefined ? null : exists.data && !writing ? (
+      ) : !writing && exists.data === undefined ? null : !writing &&
+        (exists.data || draft) ? (
         <LazyEditor
           vaultId={vaultId}
           path={path}
@@ -198,7 +203,6 @@ function Day({
       ) : (
         <NewDay
           key={round}
-          owner={owner}
           vaultId={vaultId}
           path={path}
           day={day}
@@ -206,7 +210,7 @@ function Day({
           focused={focused}
           livePreview={livePreview}
           onStart={() => setWriting(true)}
-          onClear={() => setWriting(false)}
+          onFail={beginAgain}
           onOpen={onOpen}
         />
       )}

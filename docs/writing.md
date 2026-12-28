@@ -121,7 +121,7 @@ If you use the assistant, you can turn on **Ask a question about each note** in 
 
 Run **Open week of daily notes** from the command palette to read and write seven days on one page. A day without a note has an empty field. Copper makes the note from your template when you write the first letter.
 
-If Copper can't save a day, the text stays on this computer. The page shows it until you save, clear or discard it, also when you changed the folder or the names of your daily notes.
+If Copper can't save a day, the text stays on this computer. It moves to a list above the days, where you can go on writing, save it or discard it. The list stays when you changed the folder or the names of your daily notes.
 
 ## Turn a recording into text
 

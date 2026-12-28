@@ -793,12 +793,17 @@ Copper SHALL show the daily notes of a week on one page where each day can be ed
 
 ### Requirement: Unsaved text on the week page
 
-Text of a day that could not be saved SHALL stay on this computer until the user saves or clears it, and SHALL get into the note only once. The week page SHALL show such text also when its day is not on the page, with a way to save and to discard it.
+Text of a day that could not be saved SHALL stay on this computer until the user saves or clears it, and SHALL get into the note only once. The week page SHALL list such text above the days, also when its day is not on the page or its note can't be read. The user SHALL be able to edit, save and discard each text there.
 
 #### Scenario: Other names for daily notes
 
 - **WHEN** a day could not be saved and the user then changes the names of daily notes
 - **THEN** the week page shows the text with the path of its note, and the user can save or discard it
+
+#### Scenario: A save fails while the user types
+
+- **WHEN** the note of a day can't be made
+- **THEN** the text and the cursor move to the list, and typing goes on there
 
 #### Scenario: Undo after Discard
 
