@@ -163,6 +163,8 @@ vi.mock("pdfjs-dist/web/pdf_viewer.mjs", () => {
         return this.page;
       }
       set currentPageNumber(page: number) {
+        // As the real viewer, it does not tell about the page it is on.
+        if (page === this.page) return;
         this.page = page;
         this.container.scrollTop = (page - 1) * 1000 * mocks.scale;
         this.bus.dispatch("pagechanging", { pageNumber: page });
@@ -521,6 +523,23 @@ describe("two places", () => {
     expect(screen.getByRole("region", { name: "Pages" })).toHaveFocus();
     await user.click(button(/Results/));
     expect(viewer(0).currentPageNumber).toBe(2);
+  });
+
+  it("marks the chapter of the second place when it opens again", async () => {
+    const { user } = await setup();
+    await user.click(button("Contents"));
+    await user.click(button("Second place"));
+    await waitFor(() => expect(mocks.viewers).toHaveLength(2));
+    await user.click(pageField(1));
+    const chapter = () => button(/Results/).getAttribute("aria-current");
+    await user.clear(pageField(1));
+    await user.type(pageField(1), "4{Enter}");
+    expect(chapter()).not.toBeNull();
+    await user.click(button("Close second place"));
+    await user.click(button("Second place"));
+    await waitFor(() => expect(mocks.viewers).toHaveLength(3));
+    await user.click(pageField(1));
+    expect(chapter()).toBeNull();
   });
 
   it("has a divider that the keyboard moves", async () => {

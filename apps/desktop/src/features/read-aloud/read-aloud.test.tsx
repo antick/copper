@@ -158,6 +158,36 @@ it("follows text that changes while it is read", async () => {
   expect(last().text).toBe("Roofs do not.");
 });
 
+it("goes on with the next sentence when the current one is deleted", async () => {
+  const { view } = setup("Alpha one. Beta two. Gamma three. Delta four.\n");
+  const replace = (from: string, to: string) => {
+    const at = view.state.doc.toString().indexOf(from);
+    view.dispatch({
+      changes: { from: at, to: at + from.length, insert: to },
+    });
+    act(() => void view.dom.dispatchEvent(new Event(OUTLINE_EVENT)));
+  };
+  const said = () => spoken.map(({ text }) => text);
+  await start();
+  act(() => last().onend?.());
+  replace("Beta two. ", "");
+  await waitFor(() => expect(last().text).toBe("Gamma three."));
+  expect(marked(view)).toBe("Gamma three.");
+  // An edit of the sentence does not say it again, and skips nothing.
+  replace("Alpha one. Gamma three.", "Gamma three edited.");
+  await waitFor(() => expect(readAloudNow().index).toBe(0));
+  expect(said()).toHaveLength(3);
+  act(() => last().onend?.());
+  expect(said()).toEqual([
+    "Alpha one.",
+    "Beta two.",
+    "Gamma three.",
+    "Delta four.",
+  ]);
+  replace(" Delta four.", "");
+  await waitFor(() => expect(readAloudNow().phase).toBe("off"));
+});
+
 it("goes on in the reading view and back in the editor", async () => {
   const { view, read } = setup();
   await start();

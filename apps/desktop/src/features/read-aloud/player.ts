@@ -232,17 +232,30 @@ export function setReader(next: Partial<Pick<ReadAloud, "voice" | "speed">>) {
 export function changeSpokenText(source: string) {
   const sentences = spokenSentences(source);
   if (!sentences.length) return stopReading();
-  const text = now.sentences[now.index]?.text;
-  let index = Math.min(now.index, sentences.length - 1);
-  let best = Number.POSITIVE_INFINITY;
-  sentences.forEach((sentence, at) => {
-    const away = Math.abs(at - now.index);
-    if (sentence.text === text && away < best) {
-      best = away;
-      index = at;
-    }
-  });
-  show({ sentences, index });
+  /** The place that has the sentence now, closest to where it was. */
+  const placeOf = (text: string | undefined, after = -1) => {
+    let place = -1;
+    sentences.forEach((sentence, at) => {
+      const closer =
+        place < 0 || Math.abs(at - now.index) < Math.abs(place - now.index);
+      if (at > after && sentence.text === text && closer) place = at;
+    });
+    return place;
+  };
+  const same = placeOf(now.sentences[now.index]?.text);
+  if (same >= 0) return show({ sentences, index: same });
+  // It was edited or deleted. The sentences around it tell which.
+  const firstPlace = (old: typeof sentences, after?: number) =>
+    old.map(({ text }) => placeOf(text, after)).find((at) => at >= 0);
+  const before = firstPlace(now.sentences.slice(0, now.index).reverse()) ?? -1;
+  const next =
+    firstPlace(now.sentences.slice(now.index + 1), before) ?? sentences.length;
+  const deleted = next === before + 1;
+  show({ sentences, index: Math.min(before + 1, sentences.length - 1) });
+  if (deleted && now.phase === "playing") {
+    if (next < sentences.length) speak(next);
+    else stopReading();
+  }
 }
 
 /** Asks the note in front to be read. */

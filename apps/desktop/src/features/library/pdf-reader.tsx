@@ -288,6 +288,8 @@ export function PdfReader({
   function openSecond(start: PdfTarget | PdfPlace) {
     // The pane kept its last place when it closed.
     kept.second.current = null;
+    // The viewer tells about a page only when it is not the first.
+    setPages((now) => ({ ...now, second: 1 }));
     setSecond({ start });
   }
 
