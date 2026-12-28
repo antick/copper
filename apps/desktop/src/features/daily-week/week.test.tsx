@@ -10,6 +10,7 @@ import {
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { queryClient } from "@/app/query-client";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { keepDay } from "@/features/daily-week/unsaved-days";
 import { WeekPane } from "@/features/daily-week/week-pane";
 import { TemplateQuestions } from "@/features/templates/template-questions";
 import { flushOpenDocuments } from "@/lib/copper/events";
@@ -26,6 +27,10 @@ vi.mock("@/features/settings/settings-provider", async () => {
   return { useSettings: () => ({ ...defaultSettings, ...settings }) };
 });
 
+type Invoke = (
+  command: string,
+  args: Record<string, string>,
+) => Promise<unknown>;
 const vaultId = "a".repeat(64);
 const files = new Map<string, string>();
 let made: string[] = [];
@@ -93,6 +98,7 @@ const show = (onOpen = vi.fn()) =>
       </TooltipProvider>
     </QueryClientProvider>,
   );
+const keptText = () => Object.values({ ...localStorage }).join();
 const dayOf = (name: string) => screen.getByRole("region", { name });
 const fieldOf = (name: string) =>
   within(dayOf(name)).findByRole("textbox", { name });
@@ -216,6 +222,88 @@ it("does not repeat the text when only reading it back failed", async () => {
   expect(files.get("Daily/2026-12-31.md")).toBe("Hello");
 });
 
+it("does not repeat the text after leaving when only reading it back failed", async () => {
+  const { unmount } = show();
+  const field = await fieldOf("Thursday, December 31");
+  const desktop = window.copperDesktop as { invoke: Invoke };
+  const { invoke } = desktop;
+  desktop.invoke = async (command, args) => {
+    if (command === "read_file" && files.has(args.path ?? ""))
+      throw new Error("The drive is away");
+    return invoke(command, args);
+  };
+  write(field, "Hello");
+  await screen.findByRole("alert");
+  write(field, "Hello world");
+  unmount();
+  desktop.invoke = invoke;
+  show();
+  await fieldOf("Thursday, December 31");
+  fireEvent.click(screen.getByRole("button", { name: "Save the note" }));
+  await waitFor(() =>
+    expect(files.get("Daily/2026-12-31.md")).toBe("Hello world"),
+  );
+  await waitFor(() => expect(keptText()).toBe(""));
+});
+
+it("forgets the text when the save on leaving worked", async () => {
+  const { unmount } = show();
+  const field = await fieldOf("Thursday, December 31");
+  files.set("Daily/2026-12-31.md", "From my phone");
+  const desktop = window.copperDesktop as { invoke: Invoke };
+  const { invoke } = desktop;
+  desktop.invoke = async (command, args) => {
+    if (command === "save_file") throw new Error("The drive is away");
+    return invoke(command, args);
+  };
+  write(field, "Hi");
+  await screen.findByRole("alert");
+  expect(keptText()).toContain("Hi");
+  desktop.invoke = invoke;
+  unmount();
+  await waitFor(() => expect(keptText()).toBe(""));
+  expect(files.get("Daily/2026-12-31.md")).toBe("From my phone\nHi");
+  await expect(flushOpenDocuments(vaultId)).resolves.toBeUndefined();
+});
+
+it("shows text whose day is not on the page, to save or discard it", async () => {
+  broken = "The disk is full";
+  const { unmount } = show();
+  write(await fieldOf("Thursday, December 31"), "Important words");
+  await screen.findByRole("alert");
+  unmount();
+  // The notes get other names in Settings.
+  settings.dailyName = "DD-MM-YYYY";
+  show();
+  const left = await screen.findByRole("article", {
+    name: "Daily/2026-12-31.md",
+  });
+  expect(left).toHaveTextContent("Important words");
+  fireEvent.click(within(left).getByRole("button", { name: "Save the note" }));
+  expect(await within(left).findByRole("alert")).toHaveTextContent(
+    "The disk is full",
+  );
+  fireEvent.click(within(left).getByRole("button", { name: "Discard" }));
+  expect(left).not.toBeInTheDocument();
+  await expect(flushOpenDocuments(vaultId)).resolves.toBeUndefined();
+
+  act(() =>
+    keepDay(vaultId, "Daily/2026-12-31.md", {
+      text: "Important words",
+      start: "# Day\n",
+    }),
+  );
+  broken = "";
+  fireEvent.click(
+    within(
+      await screen.findByRole("article", { name: "Daily/2026-12-31.md" }),
+    ).getByRole("button", { name: "Save the note" }),
+  );
+  await waitFor(() => expect(keptText()).toBe(""));
+  expect(files.get("Daily/2026-12-31.md")).toBe("# Day\nImportant words");
+  expect(screen.queryByRole("article")).toBeNull();
+});
+
 it("adds to a note that another program made in the meantime", async () => {
   show();
   const field = await fieldOf("Thursday, December 31");
@@ -278,7 +366,9 @@ it("keeps the text of a failed save over a restart, and says so", async () => {
   );
   await expect(flushOpenDocuments("b".repeat(64))).resolves.toBeUndefined();
   unmount();
-  expect(Object.values({ ...localStorage })).toContain("Important words");
+  expect(keptText()).toContain("Important words");
+  // The browser storage outlives an update.
+  await expect(flushOpenDocuments()).resolves.toBeUndefined();
 });
 
 it("keeps the text when the last save on leaving fails", async () => {
@@ -290,9 +380,7 @@ it("keeps the text when the last save on leaving fails", async () => {
   write(field, "Hello world");
   files.set("Daily/2026-12-31.md", "H from my phone");
   unmount();
-  await waitFor(() =>
-    expect(Object.values({ ...localStorage })).toContain("Hello world"),
-  );
+  await waitFor(() => expect(keptText()).toContain("Hello world"));
   reads = Number.POSITIVE_INFINITY;
   show();
   expect(await fieldOf("Thursday, December 31")).toHaveValue("Hello world");

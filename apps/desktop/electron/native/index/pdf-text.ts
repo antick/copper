@@ -57,13 +57,18 @@ export function pdfTextReader(limits: Partial<PdfTextLimits> = {}) {
   ): Promise<boolean> {
     // Both ends of the output are dropped. A PDF can cause many warnings.
     if (!worker) {
-      worker = new Worker(workerFile(), {
+      const started = new Worker(workerFile(), {
         stdout: true,
         stderr: true,
         resourceLimits: { maxOldGenerationSizeMb: MEMORY_MB },
       });
       // An error between two files must not end Copper.
-      worker.on("error", () => undefined);
+      started.on("error", () => undefined);
+      // The next file then gets a new one.
+      started.on("exit", () => {
+        if (worker === started) worker = undefined;
+      });
+      worker = started;
     }
     const own = worker;
     // Reading never keeps Copper open.

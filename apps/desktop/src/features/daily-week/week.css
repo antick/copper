@@ -28,6 +28,37 @@
   color: var(--text-tertiary);
   cursor: default;
 }
+.copper-week-unsaved {
+  width: 100%;
+  max-width: 860px;
+  max-height: 40%;
+  flex: none;
+  margin: 0 auto;
+  padding: 0 24px;
+  overflow: auto;
+  font-size: 13px;
+}
+.copper-week-unsaved article {
+  padding: 10px 0;
+  border-top: 1px solid var(--border-subtle);
+}
+.copper-week-unsaved p {
+  margin: 0;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.copper-week-unsaved p[role="alert"] {
+  color: var(--pill-red-fg);
+}
+.copper-week-unsaved pre {
+  margin: 6px 0;
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.copper-week-unsaved button + button {
+  margin-left: 12px;
+}
 .copper-week-days.copper-combined {
   display: block;
   padding-bottom: 30vh;

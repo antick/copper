@@ -138,6 +138,23 @@ describe("writing with the assistant", () => {
     expect(screen.getByRole("link", { name: "b.md" })).toBeVisible();
   });
 
+  it("does not choose a PDF by itself, and names one that can't be read", async () => {
+    mock.passages.mockResolvedValueOnce([
+      { path: "scan.pdf", title: "Scan" },
+      { path: "b.md", title: "Trip" },
+    ]);
+    const user = setup({ kind: "ask" });
+    await user.type(screen.getByLabelText("Your question"), "trip");
+    await user.click(screen.getByRole("button", { name: "Find notes" }));
+    const pdf = await screen.findByRole("checkbox", { name: /^Scan/ });
+    expect(pdf).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: /^Trip/ })).toBeChecked();
+    await user.click(pdf);
+    await user.click(screen.getByRole("button", { name: "Ask with 2 notes" }));
+    expect(await screen.findByText(/^Scan: /)).toBeVisible();
+    expect(mock.run).not.toHaveBeenCalled();
+  });
+
   it("changes a note one accepted change at a time", async () => {
     const disk = { text: "---\nx: 1\n---\none\ntwo\nthree" };
     mock.read.mockImplementation(async () => [disk.text, { hash: disk.text }]);

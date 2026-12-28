@@ -143,6 +143,8 @@ export function partsOf(
   read: (tokens: readonly number[]) => string,
   /** Seconds of sound that were heard. */
   heard: number,
+  /** Whether nothing of this sound is heard again, so all words count. */
+  last = heard < SPEECH_WINDOW_SECONDS - 0.01,
 ): Pick<SpokenText, "parts" | "next"> {
   const seconds = (token: number) => (token - FIRST_TIME) * TIME_STEP;
   const parts: SpokenText["parts"] = [];
@@ -166,14 +168,11 @@ export function partsOf(
       from = at;
     }
   }
-  const last = tokens[tokens.length - 1];
+  if (words.length && (last || !closed)) add(heard);
+  if (last) return { parts, next: heard };
+  const end = tokens[tokens.length - 1];
   const before = tokens[tokens.length - 2];
   // Two times at the end open a part that the cut sound does not finish.
-  const cut = words.length > 0 || (last >= FIRST_TIME && before >= FIRST_TIME);
-  if (words.length && !closed) add(heard);
-  const next = cut && closed ? closed : heard;
-  return {
-    parts,
-    next: heard >= SPEECH_WINDOW_SECONDS - 0.01 ? Math.max(1, next) : heard,
-  };
+  const cut = words.length > 0 || (end >= FIRST_TIME && before >= FIRST_TIME);
+  return { parts, next: Math.max(1, cut && closed ? closed : heard) };
 }

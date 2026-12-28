@@ -3,6 +3,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { showNotice } from "@/components/shell/notice";
 import { dailyNoteStart } from "@/features/daily-week/daily-note";
+import {
+  blockingDays,
+  joinDay,
+  keepDay,
+  notSaved,
+  unsavedDay,
+} from "@/features/daily-week/unsaved-days";
 import { CopperEditor } from "@/features/editor/copper-editor";
 import { fileKeys } from "@/features/editor/file-keys";
 import { useSettings } from "@/features/settings/settings-provider";
@@ -14,56 +21,14 @@ import { indexSavedFile } from "@/lib/copper/index-saved";
 import { messageOf } from "@/lib/message-of";
 import { DOCUMENT_NOT_FOUND_CODE } from "../../../shared/document-save";
 
-/** Text of days that could not be saved. It stays until it is in a note. */
-const PREFIX = "copper:unsaved-day:";
-const keyOf = (vaultId: string, path: string) => `${PREFIX}${vaultId}:${path}`;
-/** For when the browser storage is full or turned off. */
-const memory = new Map<string, string>();
-function unsavedText(key: string): string {
-  try {
-    return memory.get(key) ?? localStorage.getItem(key) ?? "";
-  } catch {
-    return "";
-  }
-}
-/** Keeps the text. Blank text is nothing to keep. */
-function keepText(key: string, text: string) {
-  memory.delete(key);
-  try {
-    if (text.trim()) localStorage.setItem(key, text);
-    else localStorage.removeItem(key);
-  } catch {
-    memory.set(key, text.trim() ? text : "");
-  }
-}
-export const hasUnsavedDay = (vaultId: string, path: string) =>
-  unsavedText(keyOf(vaultId, path)) !== "";
-
-const notSaved = (path: string) =>
-  new Error(
-    `“${path}” is not saved yet. Open the week of daily notes, and save or clear it.`,
-  );
+const NOT_YET = "The note is not saved yet.";
 
 // As for other notes, Copper does not close or restart over unsaved text.
 window.addEventListener("copper:flush-documents", (event) => {
   const { detail } = event as CustomEvent<FlushDocumentsDetail>;
-  const start = `${PREFIX}${detail.vaultId === undefined ? "" : `${detail.vaultId}:`}`;
-  let keys = [...memory.keys()];
-  try {
-    keys = keys.concat(Object.keys(localStorage));
-  } catch {
-    // Only the memory holds text then.
-  }
-  const left = keys.find((key) => key.startsWith(start) && unsavedText(key));
-  if (left)
-    detail.enqueue(
-      Promise.reject(
-        notSaved(left.slice(left.indexOf(":", PREFIX.length) + 1)),
-      ),
-    );
+  const [left] = blockingDays(detail.vaultId);
+  if (left !== undefined) detail.enqueue(Promise.reject(notSaved(left)));
 });
-
-const NOT_YET = "The note is not saved yet.";
 
 /** The same day, at the time of now, for the times in a template. */
 function atTimeOfNow(day: Date): Date {
@@ -104,27 +69,32 @@ export function NewDay({
   const client = useQueryClient();
   const settings = useSettings();
   const field = useRef<HTMLTextAreaElement>(null);
-  const key = keyOf(vaultId, path);
-  const [value, setValue] = useState(() => unsavedText(key));
+  const [kept] = useState(() => unsavedDay(vaultId, path));
+  const [value, setValue] = useState(kept?.text ?? "");
   const [made, setMade] = useState(false);
   const [ready, setReady] = useState(false);
   const [problem, setProblem] = useState(value ? NOT_YET : "");
   /** What the field says now, also after the page closed. */
   const typed = useRef(value);
-  const start = useRef("");
+  const start = useRef(kept?.start ?? "");
   const live = useRef(true);
   const work = useRef<Promise<void>>(undefined);
   /** What the file says, and whether it is a new one from here. */
   const written = useRef<[string, DiskRevision]>(undefined);
   const created = useRef(false);
+  /** The last contents of the file that came from here. */
+  const own = useRef(kept?.file);
   const saving = useRef<Promise<void>>(Promise.resolve());
   const editor = useRef<EditorView>(undefined);
   const composing = useRef(false);
 
-  const whole = () => {
-    const before = start.current;
-    return `${before}${before && !before.endsWith("\n") ? "\n" : ""}${typed.current}`;
-  };
+  const whole = () => joinDay(start.current, typed.current);
+  const keep = () =>
+    keepDay(vaultId, path, {
+      text: typed.current,
+      start: start.current,
+      file: own.current,
+    });
 
   /** Saves the field on top of the file, when it says more than the file. */
   function saveField() {
@@ -139,6 +109,7 @@ export function NewDay({
             contents,
             await copper.files.save(vaultId, path, contents, hash),
           ];
+          own.current = contents;
         }
       });
     return saving.current;
@@ -148,7 +119,7 @@ export function NewDay({
     try {
       const file = await copper.files.read(vaultId, path);
       // Another program can have made the note since the page looked.
-      if (!created.current) start.current = file[0];
+      if (file[0] !== own.current) start.current = file[0];
       written.current = file;
     } catch (cause) {
       if ((cause as { code?: string }).code !== DOCUMENT_NOT_FOUND_CODE)
@@ -159,13 +130,15 @@ export function NewDay({
         path,
         atTimeOfNow(day),
       );
-      await copper.files.createFile(vaultId, path, whole());
+      const contents = whole();
+      await copper.files.createFile(vaultId, path, contents);
       created.current = true;
+      own.current = contents;
       written.current = await copper.files.read(vaultId, path);
     }
     // The editor saves what comes from now on. Without a page there is none.
     if (!created.current || !live.current) await saveField();
-    keepText(key, "");
+    keepDay(vaultId, path);
     client.setQueryData(fileKeys.detail(vaultId, path), written.current);
     setMade(true);
     await indexSavedFile(vaultId, path);
@@ -178,7 +151,7 @@ export function NewDay({
     onStart();
     work.current = make().catch((cause: unknown) => {
       work.current = undefined;
-      keepText(key, typed.current);
+      keep();
       const text =
         cause instanceof TemplateCanceled
           ? NOT_YET
@@ -210,10 +183,14 @@ export function NewDay({
 
   const leave = useEffectEvent(() => {
     // The page closes before the editor has the text.
-    void saveField().catch((cause: unknown) => {
-      keepText(key, typed.current);
-      showNotice({ text: `Couldn’t save the note: ${messageOf(cause)}` });
-    });
+    if (!written.current) return;
+    void saveField().then(
+      () => keepDay(vaultId, path),
+      (cause: unknown) => {
+        keep();
+        showNotice({ text: `Couldn’t save the note: ${messageOf(cause)}` });
+      },
+    );
   });
   useEffect(() => {
     live.current = true;
@@ -225,7 +202,8 @@ export function NewDay({
       )
         detail.enqueue(
           work.current.then(() => {
-            if (hasUnsavedDay(vaultId, path)) throw notSaved(path);
+            if (blockingDays(detail.vaultId).includes(path))
+              throw notSaved(path);
           }),
         );
     };
@@ -259,7 +237,7 @@ export function NewDay({
           onChange={(event) => {
             typed.current = event.target.value;
             setValue(event.target.value);
-            if (problem) keepText(key, event.target.value);
+            if (problem) keep();
             // A note that failed waits for the button.
             if (typed.current.trim() && !composing.current && !problem) begin();
           }}

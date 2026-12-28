@@ -692,6 +692,7 @@ export function AppShell({
   // As in the menu of the note. A page or a view hides the note of the tab.
   const reviewPath =
     workspaceMode === "notes" &&
+    !settingsOpen &&
     !viewOpen &&
     activeIsMarkdown &&
     session.activePath &&

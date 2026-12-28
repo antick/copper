@@ -51,7 +51,24 @@ export function readingItems(
       const name = nameOf(pdf.path);
       byName.set(name, byName.has(name) ? undefined : pdf);
     }
+    const sources = rows.flatMap((row) => {
+      const values = JSON.parse(row.frontmatter) as Record<string, unknown>;
+      return values.type === PDF_NOTE
+        ? [{ id: row.id, source: String(values.source ?? "") }]
+        : [];
+    });
+    /** The note of each PDF. One that names its place comes first. */
+    const pdfOf = new Map<number, (typeof pdfs)[number]>();
     const taken = new Set<string>();
+    const give = (id: number, pdf?: (typeof pdfs)[number]) => {
+      if (!pdf || taken.has(pdf.path)) return;
+      taken.add(pdf.path);
+      pdfOf.set(id, pdf);
+    };
+    for (const { id, source } of sources) give(id, byPath.get(source));
+    // Another program can have moved the PDF. Its reader repairs the note.
+    for (const { id, source } of sources)
+      if (!byPath.has(source)) give(id, byName.get(nameOf(source)));
     const body = db.prepare("SELECT body FROM note_texts WHERE id = ?").pluck();
     return rows.flatMap((row): ReadingItem[] => {
       const values = JSON.parse(row.frontmatter) as Record<string, unknown>;
@@ -75,11 +92,8 @@ export function readingItems(
           },
         ];
       }
-      const source = String(values.source ?? "");
-      // Another program can have moved the PDF. Its reader repairs the note.
-      const pdf = byPath.get(source) ?? byName.get(nameOf(source));
-      if (!pdf || taken.has(pdf.path)) return [];
-      taken.add(pdf.path);
+      const pdf = pdfOf.get(row.id);
+      if (!pdf) return [];
       return [
         {
           ...item,

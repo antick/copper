@@ -305,14 +305,21 @@ it("finds the recording in either kind of link, or adds the text at the end", ()
     "[0:41](a/My%20talk.webm#t=41)",
   ])
     expect(hasTranscript(own, "Note.md", file), own).toBe(false);
-  expect(withTranscript("![x](a/My%20talk.webm)\n\nMine\n", file, "T")).toBe(
+  const place = (contents: string, note = "Note.md") =>
+    withTranscript(contents, note, file, "T");
+  expect(place("![x](a/My%20talk.webm)\n\nMine\n")).toBe(
     "![x](a/My%20talk.webm)\n\nT\n\nMine\n",
   );
-  expect(withTranscript("![[My talk.webm]]", file, "T")).toBe(
-    "![[My talk.webm]]\n\nT\n",
+  expect(place("![[My talk.webm]]")).toBe("![[My talk.webm]]\n\nT\n");
+  expect(place("Mine\n")).toBe("Mine\n\nT\n");
+  expect(place("")).toBe("T\n");
+  // Another folder has a recording with the same name.
+  expect(place("![[b/My talk.webm]]\n![[a/My talk.webm]]")).toBe(
+    "![[b/My talk.webm]]\n![[a/My talk.webm]]\n\nT\n",
   );
-  expect(withTranscript("Mine\n", file, "T")).toBe("Mine\n\nT\n");
-  expect(withTranscript("", file, "T")).toBe("T\n");
+  expect(
+    place("![](My%20talk.webm)\n![](../a/My%20talk.webm)", "b/Note.md"),
+  ).toBe("![](My%20talk.webm)\n![](../a/My%20talk.webm)\n\nT\n");
 });
 
 it("plays from the time of a link, also when the player comes later", () => {

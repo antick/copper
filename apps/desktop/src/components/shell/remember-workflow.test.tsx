@@ -87,16 +87,24 @@ it("keeps the sections of Today in the session of the Vault", async () => {
 });
 
 it("changes the review only for the note on screen", async () => {
-  mocks.loadSession.mockResolvedValueOnce({
-    tabs: [{ path: "Inbox/copper.md", preview: false }],
-    activePath: "Inbox/copper.md",
-    favorites: [],
-  });
+  const user = userEvent.setup();
   renderShell();
-  await waitFor(() => expect(mocks.saveSession).toHaveBeenCalled());
+  await user.click(await screen.findByText("Copper MVP"));
+  await screen.findByRole("button", { name: "More file actions" });
+  // The week hides the note of the tab.
   act(() => runCommand("daily-week"));
   await screen.findByRole("button", { name: "Next week" });
   await act(async () => runCommand("toggle-review"));
-  // The week hides the note of the tab.
+  expect(mocks.review.notes).toEqual([]);
+});
+
+it("does not change the review of a note behind Settings", async () => {
+  const user = userEvent.setup();
+  renderShell();
+  await user.click(await screen.findByText("Copper MVP"));
+  await screen.findByRole("button", { name: "More file actions" });
+  act(() => runCommand("settings"));
+  await screen.findByRole("heading", { name: "Settings" });
+  await act(async () => runCommand("toggle-review"));
   expect(mocks.review.notes).toEqual([]);
 });

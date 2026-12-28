@@ -791,6 +791,20 @@ Copper SHALL show the daily notes of a week on one page where each day can be ed
 - **WHEN** the user writes on Wednesday
 - **THEN** the note of that day is created from the daily template
 
+### Requirement: Unsaved text on the week page
+
+Text of a day that could not be saved SHALL stay on this computer until the user saves or clears it, and SHALL get into the note only once. The week page SHALL show such text also when its day is not on the page, with a way to save and to discard it.
+
+#### Scenario: Other names for daily notes
+
+- **WHEN** a day could not be saved and the user then changes the names of daily notes
+- **THEN** the week page shows the text with the path of its note, and the user can save or discard it
+
+#### Scenario: Saved while leaving
+
+- **WHEN** a save failed and works when the user leaves the page
+- **THEN** the text is in the note once and nothing is left to save
+
 ### Requirement: Template for each folder
 
 The user SHALL be able to choose a template for a folder. New notes there and in folders below without their own template SHALL start from it.

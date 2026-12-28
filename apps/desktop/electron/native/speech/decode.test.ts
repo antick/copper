@@ -60,7 +60,17 @@ it("splits text at its times and says where to go on", () => {
   });
   expect(partsOf([at(0), 5, at(4), at(4)], read, 30).next).toBe(4);
   // At the end of the recording there is nothing more to hear.
-  expect(partsOf([...one.slice(0, 5), 8], read, 12).next).toBe(12);
+  const ended = {
+    parts: [{ text: "5 6" }, { from: 4, to: 12, text: "8" }],
+    next: 12,
+  };
+  expect(partsOf([...one.slice(0, 5), 8], read, 12)).toMatchObject(ended);
+  expect(partsOf([...one.slice(0, 4), 8], read, 12)).toMatchObject(ended);
+  // The same after words that went round in circles.
+  expect(partsOf([...one.slice(0, 5), 8], read, 30, true)).toMatchObject({
+    parts: [{ text: "5 6" }, { from: 4, to: 30, text: "8" }],
+    next: 30,
+  });
   expect(partsOf([at(0), 5, 6], read, 30)).toEqual({
     parts: [{ from: 0, to: 30, text: "5 6" }],
     next: 30,

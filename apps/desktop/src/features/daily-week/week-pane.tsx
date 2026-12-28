@@ -6,7 +6,8 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { dateOfDay, weekOf } from "@/features/calendar/items";
 import { crossSections, LazyEditor } from "@/features/combined/lazy-editor";
 import { dailyPathOf } from "@/features/daily-week/daily-note";
-import { hasUnsavedDay, NewDay } from "@/features/daily-week/new-day";
+import { NewDay } from "@/features/daily-week/new-day";
+import { UnsavedDays, unsavedDay } from "@/features/daily-week/unsaved-days";
 import { useLocalDay } from "@/features/journal/use-local-day";
 import { useSettings } from "@/features/settings/settings-provider";
 import { vaultKeys } from "@/features/vault/queries";
@@ -75,6 +76,7 @@ export function WeekPane({
           </IconButton>
         </Tooltip>
       </header>
+      <UnsavedDays vaultId={vaultId} shown={paths} />
       <div className="copper-combined copper-week-days" ref={page}>
         {days.map((one, at) => {
           const path = paths[at] ?? "";
@@ -139,7 +141,9 @@ function Day({
   livePreview: boolean;
   onOpen: (path: string) => void;
 }) {
-  const [writing, setWriting] = useState(() => hasUnsavedDay(vaultId, path));
+  const [writing, setWriting] = useState(
+    () => unsavedDay(vaultId, path) !== undefined,
+  );
   const exists = useQuery({
     // The colon keeps the key apart from a folder with this name.
     queryKey: [...vaultKeys.notes(vaultId, ":daily"), path],

@@ -216,7 +216,7 @@ export async function exactPdfs(
        FROM pdf_pages p JOIN pdf_files f ON f.id = p.file_id
        WHERE ${where} ${known ? "AND p.body LIKE @like ESCAPE '\\'" : ""}
        ORDER BY f.mtime_ns DESC, p.file_id, p.page
-       ${known ? `LIMIT ${EXACT_PAGES}` : ""}`,
+       ${known ? `LIMIT ${EXACT_PAGES + 1}` : ""}`,
     )
     .iterate({
       path,
@@ -224,7 +224,10 @@ export async function exactPdfs(
     }) as Iterable<(typeof pages)[number]>;
   for (const row of rows) {
     letters += row.body.length;
-    if (letters > EXPRESSION_LETTERS) {
+    if (
+      letters > EXPRESSION_LETTERS ||
+      (known && pages.length === EXACT_PAGES)
+    ) {
       onLeftOut();
       break;
     }

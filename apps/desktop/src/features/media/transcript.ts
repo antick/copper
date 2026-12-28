@@ -65,13 +65,7 @@ export function transcriptOf(
 }
 
 const nameOf = (path: string) => path.split("/").at(-1) ?? path;
-const decoded = (text: string) => {
-  try {
-    return decodeURIComponent(text);
-  } catch {
-    return text;
-  }
-};
+const folderOf = (path: string) => path.split("/").slice(0, -1).join("/");
 
 /**
  * Whether the note already has the text of this recording. Only lines as
@@ -82,7 +76,7 @@ export function hasTranscript(
   note: string,
   recording: string,
 ): boolean {
-  const folder = note.split("/").slice(0, -1).join("/");
+  const folder = folderOf(note);
   return [
     ...contents.matchAll(/^\[\d+(?::\d\d){1,2}\]\(<?([^)>]*)#t=\d+>?\) \S/gm),
   ].some(
@@ -93,16 +87,25 @@ export function hasTranscript(
 /** Puts the text below the recording. Nothing that is there changes. */
 export function withTranscript(
   contents: string,
+  note: string,
   recording: string,
   transcript: string,
 ): string {
   const name = nameOf(recording);
   const lines = contents.split("\n");
-  const at = lines.findIndex((line) =>
-    [
-      ...line.matchAll(/!\[\[([^\]|#]+)[^\]]*\]\]|!\[[^\]]*\]\(<?([^)>#]+)/g),
-    ].some(([, wiki, link]) => nameOf(wiki ?? decoded(link)).trim() === name),
+  const lineWith = (is: (file: string) => boolean) =>
+    lines.findIndex((line) =>
+      [
+        ...line.matchAll(/!\[\[([^\]|#]+)[^\]]*\]\]|!\[[^\]]*\]\(<?([^)>#]+)/g),
+      ].some(([, wiki, link]) => is((wiki ?? linkedPath(link)).trim())),
+    );
+  // Another folder can have a recording with the same name.
+  const exact = lineWith(
+    (file) =>
+      file === recording ||
+      resolveVaultPath(folderOf(note), file) === recording,
   );
+  const at = exact < 0 ? lineWith((file) => nameOf(file) === name) : exact;
   if (at < 0)
     return `${contents.trimEnd()}${contents.trim() ? "\n\n" : ""}${transcript}\n`;
   const after = lines.slice(at + 1);

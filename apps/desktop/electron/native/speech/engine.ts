@@ -143,8 +143,9 @@ export async function loadSpeechEngine(
     // It would guess words for a noise.
     if (silent > 0.6 && sure / (tokens.length + 1) < -1)
       return { ...nothing, language: spoken };
-    const found = partsOf(tokens, read, heard);
-    return { ...found, ...(looped ? { next: heard } : {}), language: spoken };
+    // After a loop it goes on behind this sound.
+    const found = partsOf(tokens, read, heard, looped || undefined);
+    return { ...found, language: spoken };
   }
   return { listen };
 }

@@ -201,7 +201,7 @@ async function place(
   const text = transcriptOf(note, recording, parts);
   try {
     await changeNote(client, vaultId, note, (contents) =>
-      withTranscript(contents, recording, text),
+      withTranscript(contents, note, recording, text),
     );
     showNotice({
       text: `The text of the recording is in ${fileStem(note)}.`,

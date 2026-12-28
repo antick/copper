@@ -77,6 +77,18 @@ it("finds a PDF that another program moved, and leaves out one that is gone", ()
   expect(readingItems(db).map((item) => item.path)).toEqual(["New/paper.pdf"]);
 });
 
+it("gives a PDF to the note that names its place", () => {
+  write("Library/paper.pdf", testPdf([["one"]]));
+  write("real.md", pdfNote("Library/paper.pdf", "reading: reading\n"));
+  write("left.md", pdfNote("Old/paper.pdf", "reading: unread\n"));
+  // The newest note comes first.
+  fs.utimesSync(path.join(root, "real.md"), 1_000, 1_000);
+  indexVault(db, root);
+  expect(readingItems(db)).toMatchObject([
+    { note: "real.md", state: "reading" },
+  ]);
+});
+
 it("does not put an old PDF on the list when it gets a note", () => {
   write("old.pdf", testPdf([["one"]]));
   createCompanionNote(root, "old.pdf", "2026-12-28");

@@ -300,6 +300,32 @@ describe("text of PDFs", () => {
     expect(leftOut).toHaveBeenCalledTimes(1);
   });
 
+  it("says when words on too many pages hide an exact match", async () => {
+    indexVault(db, root);
+    await read();
+    const index = openIndex(db);
+    const { id } = index.prepare("SELECT id FROM pdf_files").get() as {
+      id: number;
+    };
+    const add = index.prepare(
+      "INSERT INTO pdf_pages (file_id, page, body) VALUES (?, ?, ?)",
+    );
+    index.transaction(() => {
+      for (let page = 10; page < 5_009; page += 1) add.run(id, page, "with");
+      add.run(id, 6_000, "IT");
+    })();
+    const leftOut = vi.fn();
+    const find = () =>
+      searchPassages(db, "IT", { matchCase: true }, {}, leftOut);
+    // Exactly as many pages as are read.
+    expect(await find()).toHaveLength(1);
+    expect(leftOut).not.toHaveBeenCalled();
+    add.run(id, 9, "with");
+    index.close();
+    await find();
+    expect(leftOut).toHaveBeenCalledTimes(1);
+  });
+
   it("does not collect listeners on the worker", async () => {
     const warned = vi.fn();
     process.on("warning", warned);
