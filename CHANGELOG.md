@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0 — Unreleased
+## 0.5.0 — 2026-12-28
 
 ### Added
 
@@ -99,10 +99,6 @@
 - Fold sections and follow numbered equation references in reading mode. Export selected notes in a folder to one HTML document or PDF with linked contents.
 - Save local passage annotations, turn them into tasks and review optional Assistant suggestions across selected notes.
 - Check affected links before a rename or move and undo the latest reviewed rename from its notice.
-
-- Use Focus to run Pomodoro sessions, a stopwatch or a countdown. Start from a note or issue to link the session automatically.
-- Plan time blocks, compare tracked time with task estimates, review weekly totals and optionally include a daily summary in Journal.
-- Enable the global timer shortcut separately for each Vault on each device. Focus history lives in `.copper/focus.json`.
 - Turn on an optional AI assistant in Settings → Assistant. Connect your ChatGPT plan, your Claude plan through your own Claude Code, an API key (Anthropic, OpenAI, OpenRouter, DeepSeek, Gemini, Mistral, Groq or xAI), Ollama, or any OpenAI-compatible server. Keys are encrypted with your system's secure storage. See [docs/assistant.md](docs/assistant.md) for what is sent and where.
 - Summarize notes, PDFs and Journal entries with five templates and links to the pages or entries used, explain selected text, get tag, folder and issue suggestions to accept one by one, and summarize web links in a note.
 - Schedule daily or weekly Journal recaps, written as notes with links to each entry. Each one covers everything since the recap before it. A recap that fails for a temporary reason is tried again.
@@ -219,6 +215,14 @@
 - Links to files dropped into a note in a folder now open, and names with spaces or brackets work.
 - Count links with their own text, such as `[[Note|label]]`, as backlinks.
 - Offer to reload or keep your version when a note, Journal entry or drawing changed on disk. The desktop app lost the reason for the failed save and showed only a message.
+
+## 0.4.0 — 2026-12-21
+
+### Added
+
+- Use Focus to run Pomodoro sessions, a stopwatch or a countdown. Start from a note or issue to link the session automatically.
+- Plan time blocks, compare tracked time with task estimates, review weekly totals and optionally include a daily summary in Journal.
+- Enable the global timer shortcut separately for each Vault on each device. Focus history lives in `.copper/focus.json`.
 
 ## 0.3.0 — 2026-12-20
 

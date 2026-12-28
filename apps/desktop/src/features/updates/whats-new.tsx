@@ -11,7 +11,7 @@ import "./whats-new.css";
 
 /** The main changes of a version. The changelog has all of them. */
 export const WHATS_NEW = {
-  version: "0.4.0",
+  version: "0.5.0",
   changes: [
     {
       title: "Plan your days",
@@ -20,13 +20,33 @@ export const WHATS_NEW = {
     },
     {
       title: "Find and connect notes",
-      text: "Search needs every word and takes filters. Put live lists in notes, show a note in another one with ![[Note]], and see all links on a map.",
+      text: "Search needs every word, takes filters and looks inside PDFs. Put live lists in notes, show a note in another one with ![[Note]], and see all links on a map.",
       short: true,
     },
     {
       title: "Write long texts",
       text: "Edit several notes as one page, then export them to PDF, Word, ePub or a website.",
       short: true,
+    },
+    {
+      title: "Work on issues step by step",
+      text: "Issues and to-dos can repeat. Split an issue into sub-issues, say what blocks it, and see which ones you can start now.",
+      short: false,
+    },
+    {
+      title: "Remember what you read",
+      text: "Review notes at growing intervals, keep habits, and go on in your PDFs and clipped pages from the reading list.",
+      short: false,
+    },
+    {
+      title: "Listen and speak",
+      text: "Copper reads notes aloud and turns recordings into text on your computer.",
+      short: false,
+    },
+    {
+      title: "Keep files as they are",
+      text: "Lock a note or folder so that Copper and connected AI tools can’t change, move or delete it.",
+      short: false,
     },
     {
       title: "Formulas, tables and sums in place",
