@@ -66,8 +66,8 @@ say so.
 
 On macOS and Linux, the system SHALL let `copper` list Vaults, search, read files and add notes,
 issues, Journal entries and boards without opening a window. It SHALL reach only Vaults that were
-opened in Copper, and SHALL NOT change the text of existing files or
-delete them.
+opened in Copper. It SHALL NOT delete files or change the text of notes, and SHALL change issues only
+with the issue commands.
 
 #### Scenario: Copper is open
 

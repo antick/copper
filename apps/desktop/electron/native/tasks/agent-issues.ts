@@ -31,7 +31,6 @@ export interface IssueListOptions {
   status?: string;
   project?: string;
   label?: string;
-  claimedBy?: string;
   limit?: number;
 }
 
@@ -200,7 +199,7 @@ export function agentIssues(place: AgentPlace) {
       const all = visible();
       const ready = readyTest(listIssues(db));
       const project = options.project ? projectOf(options.project).id : null;
-      const { status, label, claimedBy } = options;
+      const { status, label } = options;
       const { finished } = statusReader(db);
       return all
         .filter(
@@ -208,8 +207,7 @@ export function agentIssues(place: AgentPlace) {
             (!options.ready || ready(issue)) &&
             (status ? issue.status === status : !finished(issue)) &&
             (!project || issue.project === project) &&
-            (!label || issue.labels.includes(label)) &&
-            (!claimedBy || issue.claimedBy === claimedBy),
+            (!label || issue.labels.includes(label)),
         )
         .sort(
           (a, b) =>
