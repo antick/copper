@@ -15,6 +15,7 @@ import type { GitHostKind, GitRunner } from "./types";
 
 interface UnmergedEntry {
   path: string;
+  base: Buffer | null;
   ours: Buffer | null;
   theirs: Buffer | null;
 }
@@ -86,6 +87,9 @@ export async function joinChangedData(
     const twice = ours.has(file) && theirs.has(file);
     // A lock from one side also has to follow a rename on the other one.
     if (!twice && !file.endsWith(LOCKS_FILE)) continue;
+    // Git moved the list with its folder, and joined it there.
+    const listed = await runner(root, ["ls-files", "-z", "--", file]);
+    if (!listed.stdout) continue;
     const kind = [LOCKS_FILE, REVIEW_FILE].find((name) => file.endsWith(name));
     const vault = kind && file.slice(0, -kind.length);
     const renames =
@@ -125,10 +129,17 @@ export async function applyKeepBoth(
   const suffix = sidecarSuffix(host);
   const siblings: string[] = [];
   for (const entry of entries) {
-    const { ours, theirs } = entry;
-    // One of Copper's own lists is of no use under another name.
-    if (!ours && theirs && isJoined(entry.path)) {
-      writeVaultFile(root, entry.path, theirs);
+    const { base, ours, theirs } = entry;
+    // One of Copper's own lists is of no use under another name. This one is in
+    // a folder that was renamed, so it was not joined before.
+    const list =
+      theirs && isJoined(entry.path)
+        ? ours
+          ? mergeData(entry.path, base, ours, theirs)
+          : theirs
+        : undefined;
+    if (list !== undefined) {
+      writeVaultFile(root, entry.path, Buffer.from(list));
       await runner(root, ["add", "--", entry.path]);
       continue;
     }
@@ -172,6 +183,7 @@ async function unmergedEntries(
   for (const filePath of paths) {
     entries.push({
       path: toPosix(filePath),
+      base: await show(root, `:1:${filePath}`, runner),
       ours: await show(root, `:2:${filePath}`, runner),
       theirs: await show(root, `:3:${filePath}`, runner),
     });

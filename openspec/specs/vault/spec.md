@@ -236,6 +236,11 @@ The user SHALL be able to lock a file or a folder. Copper SHALL refuse to change
 - **WHEN** one computer locks a file or folder and syncs, and another one renamed it before it got the lock
 - **THEN** the lock is on the new name after the next sync
 
+#### Scenario: Renamed folder of a Vault inside
+
+- **WHEN** one computer renames the folder of a Vault inside this one and another one changes its locks or its review before they sync
+- **THEN** the changes of both are in the new folder, and the old one stays away
+
 #### Scenario: Renamed before the lock was synced
 
 - **WHEN** a rename from another computer arrives for a file that is locked here

@@ -867,6 +867,119 @@ describe("Git", () => {
     }
   });
 
+  describe("a Vault inside, whose folder was renamed", () => {
+    const note = (at: string, more = {}) => ({
+      path: at,
+      due: "2026-12-28",
+      days: 0,
+      ...more,
+    });
+    const answer = { due: "2026-12-31", days: 3, last: "2026-12-28" };
+    const review = (...notes: object[]) => vaultFileText({ version: 1, notes });
+    const line = (day: number) =>
+      `${JSON.stringify({ at: `2026-12-0${day}T09:00:00.000Z`, field: "title" })}\n`;
+    const REVIEW = ".copper/review.json";
+    const HISTORY = ".copper/tasks/activity/A-1.jsonl";
+    const sync = async (
+      theirs: (at: string) => void,
+      ours: (at: string) => void,
+      check: (at: string) => void,
+      lists: Record<string, string> = {},
+    ) => {
+      const { local, remote } = makeLinkedClones();
+      try {
+        push(remote, () => {
+          const at = path.join(remote, "Inner");
+          for (const [name, text] of Object.entries({
+            "a.md": "a text\n",
+            "b.md": "b text\n",
+            "c.md": "c text\n",
+            ".copper/x.json": "{}\n",
+            ...lists,
+          })) {
+            fs.mkdirSync(path.dirname(path.join(at, name)), {
+              recursive: true,
+            });
+            fs.writeFileSync(path.join(at, name), text);
+          }
+        });
+        gitSetup(local, ["pull"]);
+        push(remote, () => theirs(path.join(remote, "Inner")));
+        renamePath(local, "Inner", "In2");
+        ours(path.join(local, "In2"));
+        expect(await publishGitVault(local)).toMatchObject({
+          kind: "pushed",
+          siblingPaths: [],
+        });
+        gitSetup(remote, ["pull"]);
+        for (const at of [local, remote]) {
+          expect(gitSetup(at, ["ls-files", "Inner"])).toBe("");
+          check(path.join(at, "In2"));
+        }
+      } finally {
+        fs.rmSync(path.dirname(local), { recursive: true, force: true });
+      }
+    };
+    const notesOf = (at: string) =>
+      JSON.parse(fs.readFileSync(path.join(at, REVIEW), "utf8")).notes;
+
+    it("does not come back when the other computer changed its lists", () =>
+      sync(
+        (at) => {
+          fs.writeFileSync(
+            path.join(at, REVIEW),
+            review(note("a.md", answer), note("b.md"), note("c.md")),
+          );
+          fs.appendFileSync(path.join(at, HISTORY), line(3));
+        },
+        () => {},
+        (at) => {
+          expect(notesOf(at)).toEqual([
+            note("a.md", answer),
+            note("b.md"),
+            note("c.md"),
+          ]);
+          expect(readActivity(at, "A-1")).toHaveLength(3);
+        },
+        {
+          [REVIEW]: review(note("a.md"), note("b.md"), note("c.md")),
+          [HISTORY]: line(1) + line(2),
+        },
+      ));
+
+    it("joins answers that Git can't join", () =>
+      sync(
+        (at) =>
+          fs.writeFileSync(
+            path.join(at, REVIEW),
+            review(note("a.md", answer), note("b.md"), note("c.md")),
+          ),
+        (at) =>
+          fs.writeFileSync(
+            path.join(at, REVIEW),
+            review(
+              note("a.md", { due: "2026-12-29" }),
+              note("b.md", answer),
+              note("c.md"),
+            ),
+          ),
+        (at) =>
+          expect(notesOf(at)).toEqual([
+            note("a.md", answer),
+            note("b.md", answer),
+            note("c.md"),
+          ]),
+        { [REVIEW]: review(note("a.md"), note("b.md"), note("c.md")) },
+      ));
+
+    it("keeps the first locks of both computers", () =>
+      sync(
+        (at) => setLock(at, "a.md", true),
+        (at) => setLock(at, "b.md", true),
+        (at) => expect(readLocks(at)).toEqual(["a.md", "b.md"]),
+      ));
+  });
+
   it("gives no answer to a new note that is like a deleted one", () => {
     const fresh = { path: "a.md", due: "2026-12-27", days: 0 };
     const other = { path: "t2.md", due: "2026-12-29", days: 0 };
