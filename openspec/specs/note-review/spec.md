@@ -39,6 +39,11 @@ The user SHALL be able to add a note to review. When it is due, Copper SHALL sho
 - **WHEN** one computer adds a note to review and another one renames the note or its folder before a sync
 - **THEN** the note is under review with its new name
 
+#### Scenario: A deleted day and the next one
+
+- **WHEN** one computer adds a daily note to review and another one deletes it and creates the note of another day before a sync
+- **THEN** the note of the other day is not under review
+
 #### Scenario: Note in a hidden folder
 
 - **WHEN** the folder of a note under review is hidden

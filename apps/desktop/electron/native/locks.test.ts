@@ -914,6 +914,44 @@ describe("Git", () => {
     );
   });
 
+  it("does not move the schedule of a deleted day to the next day", async () => {
+    const { local, remote } = makeLinkedClones();
+    const text = (day: string) =>
+      `# ${day}\n\n## Plan\n\n- [ ] Inbox\n- [ ] Mail\n\n## Notes\n\n## Done\n`;
+    try {
+      push(remote, () =>
+        fs.writeFileSync(
+          path.join(remote, "2026-12-01.md"),
+          text("2026-12-01"),
+        ),
+      );
+      gitSetup(local, ["pull"]);
+      push(remote, () => {
+        fs.rmSync(path.join(remote, "2026-12-01.md"));
+        fs.writeFileSync(
+          path.join(remote, "2026-12-02.md"),
+          text("2026-12-02"),
+        );
+      });
+      // Git takes this for a rename.
+      expect(
+        gitSetup(remote, ["diff", "--name-status", "-M", "HEAD~1", "HEAD"]),
+      ).toMatch(/^R/);
+      const { revision } = reviewFile.read(local);
+      reviewFile.write(
+        local,
+        vaultFileText(addToReview(NO_REVIEW, "2026-12-01.md", "2026-12-26")),
+        revision,
+      );
+      expect(await publishGitVault(local)).toMatchObject({ kind: "pushed" });
+      expect(
+        reviewFile.read(local).data?.notes.map((note) => note.path),
+      ).toEqual(["2026-12-01.md"]);
+    } finally {
+      fs.rmSync(path.dirname(local), { recursive: true, force: true });
+    }
+  });
+
   it("keeps the first lock of a Vault inside, whose folder was renamed", async () => {
     const { local, remote } = makeLinkedClones();
     try {

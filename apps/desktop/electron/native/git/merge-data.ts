@@ -82,6 +82,15 @@ const joinReview = (
 };
 
 /**
+ * Names that differ only in their numbers, such as those of two days. Notes of
+ * one template look like a rename to Git when one goes and the next one comes.
+ */
+function inOneSeries(from: string, to: string): boolean {
+  const [one, two] = [from, to].map((file) => file.split("/").at(-1) ?? "");
+  return one !== two && one.replace(/\d+/g, "0") === two.replace(/\d+/g, "0");
+}
+
+/**
  * Gives a note its new name in the lists of the other side, so that a rename
  * on one computer and an answer on the other one meet. Git knows most renames.
  * Any other renamed note has the same schedule. Without an answer yet, or with
@@ -118,7 +127,11 @@ function followRenames(
   // The other side can have added a note before it knew the new name.
   for (const { path } of without(other, base)) {
     const now = known.get(path);
-    if (now && ![...moved, ...other].some((note) => note.path === now))
+    if (
+      now &&
+      !inOneSeries(path, now) &&
+      ![...moved, ...other].some((note) => note.path === now)
+    )
       names.set(path, now);
   }
   const taken = new Set(names.values());
