@@ -354,7 +354,13 @@ export function TasksWorkspace({
       onClear={() => showView()}
       onSave={(name) => {
         const id = taskTabId();
-        onViewsChange([...views, { id, name, ...viewState }]);
+        // A view stands outside of the project, so it names the project.
+        const own =
+          destination === "project" && project
+            ? { ...rules, projects: [project] }
+            : rules;
+        setRules(own);
+        onViewsChange([...views, { id, name, ...viewState, rules: own }]);
         // The filters are already the ones of the new view.
         setShownView(id);
         openSavedView(id);

@@ -231,6 +231,32 @@ it("filters, saves the filters as a view and opens it again", async () => {
   ).not.toBeInTheDocument();
 });
 
+it("saves a view inside a project with only its issues", async () => {
+  store.issues.push(make("T-5", { project: "site" }));
+  const user = open({ kind: "project", project: "site", view: "issues" });
+  await screen.findByText("Title T-5");
+  await user.click(screen.getByRole("button", { name: /^Filter/ }));
+  await user.click(
+    await screen.findByRole("menuitemcheckbox", { name: "Ready now" }),
+  );
+  await user.keyboard("{Escape}");
+  expect(rows()).toEqual(["T-5"]);
+  await user.click(screen.getByRole("button", { name: "Save view" }));
+  await user.type(
+    screen.getByRole("textbox", { name: "Name of the view" }),
+    "Site now{Enter}",
+  );
+  const views = await screen.findByRole("list", { name: "Issue views" });
+  const view = within(views).getByRole("button", { name: "Site now" });
+  expect(view).toHaveAttribute("data-selected", "true");
+  await waitFor(() => expect(rows()).toEqual(["T-5"]));
+  // The same after another page.
+  await user.click(screen.getByRole("button", { name: "All issues" }));
+  await waitFor(() => expect(rows()).toHaveLength(5));
+  await user.click(view);
+  await waitFor(() => expect(rows()).toEqual(["T-5"]));
+});
+
 it("offers to clear filters that leave nothing", async () => {
   store.issues = [make("T-1", { status: "backlog" })];
   const user = open();
@@ -433,7 +459,11 @@ it("shows a description that another program wrote, but keeps typed text", async
   // The event of a save by Copper changes nothing.
   await outside("Mine");
   expect(editor).toBeInTheDocument();
+  editor.focus();
   await outside("From a tool");
+  expect(editor).toHaveFocus();
+  await user.keyboard("c");
+  expect(screen.queryByRole("dialog", { name: /New issue/ })).toBeNull();
   expect(await description()).toHaveTextContent("From a tool");
   await user.click(screen.getByRole("button", { name: "Close issue" }));
   await outside("Later");

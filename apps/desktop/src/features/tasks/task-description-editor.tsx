@@ -21,6 +21,7 @@ import {
   createCopperEditor,
   setCopperEditorCalculations,
   setCopperEditorSpellCheck,
+  syncCopperEditorDocument,
 } from "@/features/editor/create-editor";
 import {
   applyMarkdownFormat,
@@ -127,24 +128,23 @@ export const TaskDescriptionEditor = forwardRef<
     return () => window.removeEventListener("copper:flush-documents", flush);
   }, [persisted, scheduleSave, vaultId]);
 
-  /** Counts the texts that came from outside. Each gets a new editor. */
-  const [version, setVersion] = useState(0);
   useEffect(
     () =>
       onTaskText((text) => {
         if (!persisted || text.vaultId !== vaultId || text.id !== documentId)
           return;
         const next = taskDescription(text.body).replace(/\r\n?/g, "\n");
-        const now = viewRef.current?.state.doc.toString() ?? "";
+        const view = viewRef.current;
+        if (!view) return;
+        const now = view.state.doc.toString();
         // Copper's own saves are heard too. Text of the user is never replaced.
         if (next.trim() === now.trim() || scheduleSave.hasPending()) return;
         initialBody.current = next;
-        setVersion((count) => count + 1);
+        syncCopperEditorDocument(view, next);
       }),
     [documentId, persisted, scheduleSave, vaultId],
   );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new version has another first text.
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
@@ -167,7 +167,7 @@ export const TaskDescriptionEditor = forwardRef<
       view.destroy();
       viewRef.current = null;
     };
-  }, [ariaLabel, documentId, persisted, scheduleSave, version]);
+  }, [ariaLabel, documentId, persisted, scheduleSave]);
 
   useEffect(() => {
     if (viewRef.current)

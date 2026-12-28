@@ -189,6 +189,11 @@ The user SHALL be able to combine status, priority, label, project, due and plan
 - **WHEN** the user filters by a label and saves the view as Design
 - **THEN** Design stands under Pinned and shows the same issues after a restart
 
+#### Scenario: Save a view inside a project
+
+- **WHEN** the user saves a view while a project is open
+- **THEN** the view shows only issues of this project
+
 #### Scenario: Label is gone
 
 - **WHEN** a saved view names a label that no issue has
