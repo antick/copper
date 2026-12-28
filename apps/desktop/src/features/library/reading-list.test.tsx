@@ -4,6 +4,10 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { queryClient } from "@/app/query-client";
 import { NoticeBar, showNotice } from "@/components/shell/notice";
+import {
+  requestNoteHeading,
+  requestNoteLine,
+} from "@/features/editor/note-heading-requests";
 import { trackReader } from "@/features/editor/reading-location";
 import { savePage } from "@/features/library/pdf-last-page";
 import {
@@ -164,25 +168,56 @@ it("starts a page again in the reading view when it is unread again", async () =
   expect(localStorage.getItem(`read:v:${page.path}`)).toBeNull();
 });
 
+function fakeObservers() {
+  const observers: (() => void)[] = [];
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(private run: () => void) {}
+      observe = () => observers.push(this.run);
+      unobserve = () => {};
+      disconnect = () => {
+        const at = observers.indexOf(this.run);
+        if (at >= 0) observers.splice(at, 1);
+      };
+    },
+  );
+  return observers;
+}
+
+it.each([
+  ["line", () => requestNoteLine("v", page.path, { line: 40, raw: "Text" })],
+  ["heading", () => requestNoteHeading("v", page.path, "Water")],
+])(
+  "opens a page that is unread again at the %s that was asked for",
+  async (_what, ask) => {
+    const observers = fakeObservers();
+    const scroll = document.createElement("div");
+    let shown = 0;
+    Object.defineProperty(scroll, "clientHeight", { get: () => shown });
+    const stop = followReading("v", page.path, scroll);
+    try {
+      await act(() => changeReadingState(queryClient, "v", page, "unread"));
+      expect(observers).toHaveLength(1);
+      ask();
+      scroll.scrollTop = 1500;
+      shown = 200;
+      for (const run of [...observers]) run();
+      expect(scroll.scrollTop).toBe(1500);
+    } finally {
+      stop();
+      vi.unstubAllGlobals();
+    }
+  },
+);
+
 it.each([
   ["under a page", 0],
   ["on screen", 200],
 ])(
   "starts a page again whose tab is %s, and can undo it",
   async (_where, height) => {
-    const observers: (() => void)[] = [];
-    vi.stubGlobal(
-      "ResizeObserver",
-      class {
-        constructor(private run: () => void) {}
-        observe = () => observers.push(this.run);
-        unobserve = () => {};
-        disconnect = () => {
-          const at = observers.indexOf(this.run);
-          if (at >= 0) observers.splice(at, 1);
-        };
-      },
-    );
+    const observers = fakeObservers();
     const scroll = document.createElement("div");
     scroll.innerHTML =
       '<p data-source-start="1"></p><p data-source-start="40"></p>';
@@ -226,6 +261,28 @@ it("says when a state can’t be saved", async () => {
   );
   expect(await screen.findByText(/The file is read-only/)).toBeVisible();
   expect(screen.getByRole("button", { name: "Reading 2" })).toBeVisible();
+});
+
+it("shows the place that was asked for once a page no longer covers the reading view", () => {
+  const observers = fakeObservers();
+  const tab = document.createElement("div");
+  tab.hidden = true;
+  tab.innerHTML = "<div><h2>Water</h2></div>";
+  const scroll = tab.firstElementChild as HTMLElement;
+  const jumped = vi.fn();
+  (scroll.firstElementChild as HTMLElement).scrollIntoView = jumped;
+  const stop = trackReader("v", page.path, scroll, vi.fn(), "## Water\n");
+  try {
+    requestNoteHeading("v", page.path, "Water");
+    expect(jumped).not.toHaveBeenCalled();
+    tab.hidden = false;
+    for (const run of [...observers]) run();
+    expect(jumped).toHaveBeenCalledOnce();
+    expect(observers).toEqual([]);
+  } finally {
+    stop();
+    vi.unstubAllGlobals();
+  }
 });
 
 it("explains an empty list", async () => {

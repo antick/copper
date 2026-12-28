@@ -175,13 +175,24 @@ function goBack(vaultId: string, path: string) {
   });
 }
 
+/** Files under a page that go to their start when they show again. */
+const waiting = new Map<string, ResizeObserver>();
+
+/** The user asked for a place in a file, so it does not go to its start. */
+export function stopWaitingForStart(vaultId: string, path: string) {
+  const key = keyOf(vaultId, path);
+  waiting.get(key)?.disconnect();
+  waiting.delete(key);
+}
+
 /**
  * Shows an open file from its start. The tab can be under a page, where it
  * can't scroll, so then it waits until the tab shows again. Returns how to
  * take it back.
  */
 export function showFromStart(vaultId: string, path: string): () => void {
-  const scroll = open.get(keyOf(vaultId, path));
+  const key = keyOf(vaultId, path);
+  const scroll = open.get(key);
   if (!scroll) return () => undefined;
   const toStart = () => {
     scroll.scrollTop = 0;
@@ -192,12 +203,14 @@ export function showFromStart(vaultId: string, path: string): () => void {
   }
   const shown = new ResizeObserver(() => {
     if (!scroll.clientHeight) return;
-    shown.disconnect();
+    stopWaitingForStart(vaultId, path);
     toStart();
   });
+  stopWaitingForStart(vaultId, path);
+  waiting.set(key, shown);
   shown.observe(scroll);
   return () => {
-    shown.disconnect();
+    stopWaitingForStart(vaultId, path);
     goBack(vaultId, path);
   };
 }

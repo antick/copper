@@ -304,6 +304,7 @@ Copper SHALL list Library items as unread, reading or done with how far the user
 
 - **WHEN** the user marks a clipped page as unread
 - **THEN** it opens at its start the next time, also when its tab is still open
+- **AND** a search result or a link to a heading still opens at its place
 
 #### Scenario: Old item
 
