@@ -73,6 +73,7 @@ import { outlineDiagram } from "../../../shared/diagram";
 import { leftLocked } from "../../../shared/locks";
 import type { PropertyScalar } from "../../../shared/moved-value";
 import { NOTE_MOVED_CHANNEL } from "../../../shared/note-window";
+import { propertyTags } from "../../../shared/tags";
 import type { WebClipResult } from "../../../shared/web-clip";
 
 const UNCHECKED =
@@ -435,12 +436,22 @@ export function useNoteWorkspaceActions({
         template || (lines.length ? `---\n${lines.join("\n")}\n---\n\n` : ""),
       );
       if (template && lines.length) {
-        const { values } = await copper.properties.read(vaultId, path);
-        const tags = [values.tags ?? []].flat();
-        await copper.properties.update(vaultId, path, {
-          ...properties,
-          ...(tag ? { tags: [...new Set([...tags, tag])] } : {}),
-        });
+        try {
+          const { values } = await copper.properties.read(vaultId, path);
+          const tags = propertyTags(values.tags);
+          await copper.properties.update(vaultId, path, {
+            ...properties,
+            ...(tag ? { tags: [...new Set([...tags, tag])] } : {}),
+          });
+        } catch (error) {
+          // The note is there already, so it opens as any other.
+          showNotice({
+            text: operationError(
+              "The note doesn’t have the properties of the view",
+              error,
+            ),
+          });
+        }
       }
       await indexSavedFile(vaultId, path);
       await refreshVaultData();

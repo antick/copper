@@ -21,7 +21,7 @@ If two computers change the list before they sync with Git, Copper joins both ch
 
 Right-click a folder and choose **Template for new notes…**. New notes in this folder start from it, also in folders below that have no template of their own. Daily notes use it when you have not chosen a daily template.
 
-If the template is gone, the note starts empty and Copper says why. A new note in a view that sets properties does not use the folder's template.
+If the template is gone, the note starts empty and Copper says why. A new note in a view of the folder starts from the template too, and also gets the properties and the tag that the view filters on.
 
 ## Show notes as cards
 

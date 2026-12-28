@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   getAppShellMocks,
   renderShell,
@@ -188,46 +188,67 @@ it("creates a note that matches the filters of a view", async () => {
   );
 });
 
-it("adds the filters of a view to the folder's template", async () => {
-  const user = userEvent.setup();
-  mocks.readFile = () => "---\ntags: [plan]\n---\n\n## Agenda\n";
-  session({
-    folderTemplates: { Trips: "Templates/Trip.md" },
-    savedSearches: [
-      {
-        id: "s",
-        name: "Plans",
-        query: "",
-        view: "table",
-        filters: [
-          { property: "folder", test: "is", value: "Trips" },
-          { property: "status", test: "is", value: "active" },
-          { property: "tags", test: "is", value: "travel" },
-        ],
-      },
-    ],
-  });
-  mocks.readProperties.mockResolvedValueOnce({
-    raw: "",
-    body: "",
-    values: { tags: ["plan"] },
-  });
-  renderShell();
-  await user.click(await screen.findByRole("button", { name: /Plans/ }));
-  await screen.findByRole("table");
-  await user.click(screen.getByRole("button", { name: "New note" }));
-  await waitFor(() =>
-    expect(mocks.updateProperties).toHaveBeenCalledWith(
-      "demo",
-      "Trips/Untitled.md",
-      { status: "active", tags: ["plan", "travel"] },
-    ),
+describe("a new note in a view of a folder with a template", () => {
+  const TEXT = "---\ntags: plan, work\n---\n\n## Agenda\n";
+  const addNote = async () => {
+    const user = userEvent.setup();
+    mocks.readFile = () => TEXT;
+    session({
+      folderTemplates: { Trips: "Templates/Trip.md" },
+      savedSearches: [
+        {
+          id: "s",
+          name: "Plans",
+          query: "",
+          view: "table",
+          filters: [
+            { property: "folder", test: "is", value: "Trips" },
+            { property: "status", test: "is", value: "active" },
+            { property: "tags", test: "is", value: "travel" },
+          ],
+        },
+      ],
+    });
+    renderShell();
+    await user.click(await screen.findByRole("button", { name: /Plans/ }));
+    await screen.findByRole("table");
+    await user.click(screen.getByRole("button", { name: "New note" }));
+  };
+
+  it.each([[["plan", "work"]], ["plan, work"], ["plan work"]])(
+    "adds the filters of the view to the tags %j",
+    async (tags) => {
+      mocks.readProperties.mockResolvedValueOnce({
+        raw: "",
+        body: "",
+        values: { tags },
+      });
+      await addNote();
+      await waitFor(() =>
+        expect(mocks.updateProperties).toHaveBeenCalledWith(
+          "demo",
+          "Trips/Untitled.md",
+          { status: "active", tags: ["plan", "work", "travel"] },
+        ),
+      );
+      expect(mocks.createFile).toHaveBeenCalledWith(
+        "demo",
+        "Trips/Untitled.md",
+        TEXT,
+      );
+    },
   );
-  expect(mocks.createFile).toHaveBeenCalledWith(
-    "demo",
-    "Trips/Untitled.md",
-    "---\ntags: [plan]\n---\n\n## Agenda\n",
-  );
+
+  it("opens the note when its properties can't change", async () => {
+    mocks.readProperties.mockRejectedValueOnce(new Error("Invalid line 2"));
+    await addNote();
+    expect(
+      await screen.findByText(/doesn’t have the properties of the view/),
+    ).toBeVisible();
+    expect(
+      await screen.findByRole("tab", { name: /Untitled/ }),
+    ).toBeInTheDocument();
+  });
 });
 
 it("gives a folder an icon and color that the session remembers", async () => {
