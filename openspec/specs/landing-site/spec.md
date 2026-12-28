@@ -10,9 +10,9 @@ The retained Astro landing app describes Copper Notes and Tasks and provides dow
 
 The system SHALL build the landing app with the Astro toolchain in the `@copper/landing` workspace package as part of the monorepo turbo pipeline.
 
-#### Scenario: CI landing build
+#### Scenario: Landing build
 
-- **WHEN** CI runs the production build for the landing package
+- **WHEN** the production build runs for the landing package
 - **THEN** static output is generated without requiring the Electron runtime
 
 ### Requirement: Hero and product sections
@@ -39,5 +39,5 @@ The system SHALL include automated tests that validate production landing output
 
 #### Scenario: Landing test job
 
-- **WHEN** the landing tests run in CI via the monorepo test pipeline
+- **WHEN** the landing tests run via the monorepo test pipeline
 - **THEN** site output checks in `apps/landing/tests` pass

@@ -137,7 +137,7 @@ The project SHALL measure the built app for start, first index, search, a 1 MB n
 #### Scenario: Slower search
 
 - **WHEN** a change makes a search slower than its limit
-- **THEN** CI fails and names the number
+- **THEN** `test:speed` fails and names the number
 
 ### Requirement: Notes in their own windows
 

@@ -483,7 +483,7 @@ function dispatchCommand(cmd: string, args?: Record<string, unknown>): unknown {
         name: "Copper",
         // `?whats-new` shows the card that comes after an update.
         version: new URLSearchParams(window.location.search).has("whats-new")
-          ? "0.4.0"
+          ? "0.5.0"
           : "0.1.0",
         platform: "macos",
       };
