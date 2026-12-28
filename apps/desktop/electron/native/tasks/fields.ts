@@ -150,9 +150,14 @@ export function headingTitle(body: string, fallback: string): string {
   return heading?.replace(/^#\s+/, "").trim() || fallback;
 }
 
+/** The text without its title, which can have other text above it. */
+export const withoutHeading = (body: string) =>
+  body.replace(/^#\s+.*$\s*/m, "");
+
 export function replaceHeading(body: string, title: string): string {
   if (/^#\s+/m.test(body)) {
-    return body.replace(/^#\s+.*$/m, `# ${title}`);
+    // A title can have signs such as `$&`, which mean something in a text.
+    return body.replace(/^#\s+.*$/m, () => `# ${title}`);
   }
   const prefix = `# ${title}\n`;
   return body.length > 0 ? `${prefix}\n${body}` : `${prefix}`;

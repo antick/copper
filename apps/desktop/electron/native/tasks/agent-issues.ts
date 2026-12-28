@@ -2,12 +2,13 @@
 import { isDay, TODO_PRIORITIES } from "../../../shared/note-todos";
 import { CopperError } from "../errors";
 import { ISSUE_PRIORITIES, type IssuePriority } from "./constants";
-import { headingTitle, replaceHeading } from "./fields";
-import { isFinished, statusCategory, statusReader } from "./issue-status";
+import { headingTitle, replaceHeading, withoutHeading } from "./fields";
+import { statusCategory, statusReader } from "./issue-status";
 import { claimIssue, handToUser, releaseIssue } from "./issue-work";
 import { listProjects } from "./project-service";
 import {
   addIssueComment,
+  addsNext,
   createIssue,
   getIssue,
   listIssues,
@@ -85,7 +86,7 @@ function textOf(sent: string, title: string | undefined, now?: TaskIssue) {
   const heading = headingTitle(body, "");
   const has = [title, now?.title].some((one) => one?.trim() === heading);
   // The heading of a file is the title. A new file gets it from its title.
-  if (!now) return has ? body.replace(/^#\s+.*$\s*/m, "") : body;
+  if (!now) return has ? withoutHeading(body) : body;
   const next = title?.trim() ?? now.title;
   return `${has ? replaceHeading(body, next) : `# ${next}\n\n${body}`}\n`;
 }
@@ -259,14 +260,7 @@ export function agentIssues(place: AgentPlace) {
         const next = inputOf(input, issue);
         if (!Object.keys(next).length)
           throw CopperError.invalid("Say what to change");
-        const after = { ...issue, ...next } as TaskIssue;
-        // The end of a repeating issue adds the next one.
-        if (
-          after.repeat &&
-          !isFinished(db, issue) &&
-          isFinished(db, after, "completed")
-        )
-          place.assertCanAdd?.();
+        if (addsNext(db, issue, next)) place.assertCanAdd?.();
         return updateIssue(root, db, issue.id, next, by);
       }),
     comment: (id: string, text: string) =>

@@ -461,6 +461,9 @@ describe("issues", () => {
     expect(app.use("update_issue", end).error).toBe(true);
     expect(read("Chores/water.md")).toContain("status: todo");
     expect(listIssues(db()).map(({ id: issue }) => issue)).toEqual(["DO-1"]);
+    // Also when it was canceled before.
+    app.use("update_issue", { id: "DO-1", status: "canceled" });
+    expect(app.use("update_issue", end).error).toBe(true);
     // Without the repeat it can end.
     expect(app.use("update_issue", { ...end, repeat: "" }).error).toBeFalsy();
   });
@@ -485,6 +488,9 @@ describe("issues", () => {
     expect(edit({ title: "Fix sign-in" })).toBe(
       "Intro\n\n# Fix sign-in\n\nText!!",
     );
+    // These signs mean something in a replacement.
+    edit({ title: "Show $$ and $& here" });
+    expect(edit()).toBe("Intro\n\n# Show $$ and $& here\n\nText!!!!");
     app.use("create_issue", { title: "Next", body: "Why\n\n# Next\n\nHow" });
     const next = listIssues(db()).find(({ title }) => title === "Next");
     expect(getIssue(root, next?.id ?? "").body?.trim()).toBe(

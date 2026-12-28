@@ -55,6 +55,7 @@ import {
   type IssueExtras,
   readExtras,
   replaceHeading,
+  withoutHeading,
   writeExtras,
 } from "./fields";
 import { allocateIssueId, slugifyTitle } from "./ids";
@@ -414,8 +415,7 @@ function updateIssueInternal(
 /** The text of an issue for its next round: nothing is ticked. */
 function freshBody(body: string): string {
   const inFence = fenceTracker();
-  return body
-    .replace(/^\s*#\s+[^\r\n]+(?:\r?\n)*/, "")
+  return withoutHeading(body)
     .split("\n")
     .map((line) =>
       inFence(line)
@@ -478,7 +478,9 @@ type End = Pick<TaskIssue, "claimedBy" | "claimedAt" | "waiting">;
 const ended = new Map<string, End>();
 const endedKey = (root: string, id: string) => JSON.stringify([root, id]);
 
-function rememberEnd(root: string, before: TaskIssue) {
+function rememberEnd(root: string, dbPath: string, before: TaskIssue) {
+  // The end of canceled work is known already.
+  if (isFinished(dbPath, before)) return;
   const { id, claimedBy, claimedAt, waiting } = before;
   if (claimedBy || waiting)
     ended.set(endedKey(root, id), { claimedBy, claimedAt, waiting });
@@ -519,11 +521,23 @@ function finishing(
     status: input.status,
     project: input.project === undefined ? before.project : input.project,
   };
-  if (isFinished(dbPath, before) || !isFinished(dbPath, after)) return;
   const completed =
     after.status !== "canceled" && isFinished(dbPath, after, "completed");
-  return endOf(before, completed, input);
+  const end = endOf(before, completed, input);
+  if (!isFinished(dbPath, before))
+    return isFinished(dbPath, after) ? end : undefined;
+  // Canceled work kept its repeat, which goes on when it was done after all.
+  return end.repeat === null && !isFinished(dbPath, before, "completed")
+    ? end
+    : undefined;
 }
+
+/** Whether this change ends a repeating issue, so that the next one is added. */
+export const addsNext = (
+  dbPath: string,
+  before: TaskIssue,
+  input: UpdateIssueInput,
+) => finishing(dbPath, before, input)?.repeat === null;
 
 /** Only completed work repeats, not canceled work. */
 function endOf(
@@ -564,7 +578,7 @@ export function updateIssue(
       undefined,
       by,
     );
-    if (planned) rememberEnd(root, first);
+    if (planned) rememberEnd(root, dbPath, first);
     return changed;
   }
   return withCreationLock(dbPath, () => {
@@ -580,7 +594,7 @@ export function updateIssue(
         (snapshot) => writes.push(snapshot),
         by,
       );
-      if (end) rememberEnd(root, before);
+      if (end) rememberEnd(root, dbPath, before);
       return end?.repeat === null
         ? withNext(
             root,
@@ -785,7 +799,7 @@ function placeIssue(
         { status, rank, ...end },
         onWrite,
       );
-      if (end) rememberEnd(root, before);
+      if (end) rememberEnd(root, dbPath, before);
       return end?.repeat === null
         ? withNext(root, dbPath, { ...moved, repeat: before.repeat })
         : moved;

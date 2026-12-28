@@ -138,6 +138,11 @@ An issue SHALL be able to repeat by day, week, month or year, counted from its d
 
 When a column is archived into a finished one, or its kind changes to a finished one, its open issues SHALL finish like any other: a repeat goes on in a new issue, and claims and questions end.
 
+#### Scenario: Canceled work was done after all
+
+- **WHEN** a repeating issue goes from Canceled to Done
+- **THEN** the next issue is added once
+
 #### Scenario: Archive a column into Done
 
 - **WHEN** the user archives a column with a weekly issue and moves its issues to Done

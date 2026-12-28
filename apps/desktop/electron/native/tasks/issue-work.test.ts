@@ -398,6 +398,32 @@ describe("repeating issues", () => {
     expect(canceled.repeat).toBeDefined();
   });
 
+  it.each([updateIssue, moveIssue])(
+    "goes on once when canceled work was done after all",
+    (change) => {
+      const issue = monthly();
+      change(root, db, issue.id, { status: "canceled" });
+      expect(change(root, db, issue.id, { status: "done" }).next).toBeDefined();
+      expect(getIssue(root, issue.id).repeat).toBeUndefined();
+      change(root, db, issue.id, { status: "canceled" });
+      change(root, db, issue.id, { status: "done" });
+      expect(listIssues(db)).toHaveLength(2);
+    },
+  );
+
+  it("has its title once when text stands above it", () => {
+    const issue = add("Water", { repeat: "every week" });
+    const file = path.join(root, issue.path);
+    fs.writeFileSync(
+      file,
+      source(issue.id).replace("# Water", "Intro\n\n# Water\n\n- [x] one"),
+    );
+    const { next } = updateIssue(root, db, issue.id, { status: "done" });
+    expect(getIssue(root, next?.id ?? "").body?.trim()).toBe(
+      "# Water\n\nIntro\n\n- [ ] one",
+    );
+  });
+
   it("takes the change back when the next issue can’t be saved", () => {
     const issue = monthly();
     for (const name of ["openSync", "writeFileSync", "linkSync"] as const) {
