@@ -24,7 +24,12 @@ overrides:
   zod: ">=4.6.7 <5"
   fast-uri: ">=3.1.9 <4"
   cross-spawn: ">=7.1.0 <8"
-  tar: ">=8.0.2 <9"
+  # GHSA-q6pp-gp3x-fc7h, GHSA-qxp6-2fh7-hvwj, GHSA-4fq2-59rh-c7cw, GHSA-q375-c72j-q2hj,
+  # GHSA-h4px-73qx-fmc4 and the uname/gname fix of 8.2.3: tar 7 has no patched release, and
+  # app-builder-lib 26.18.1 (latest stable) and node-gyp 12 (via @electron/rebuild 4.2.1) still
+  # require tar ^7. Both work with tar 8 (node-gyp through its patch). Drop when electron-builder
+  # 27 is stable and @electron/rebuild moves to node-gyp 13 with tar 8.2.3 or newer.
+  tar: ">=8.2.3 <9"
   ws: ">=8.23.0 <9"
   # GHSA-rfgr-cjwv-66j6: app-builder-lib 26.18.1 and electron-updater 6.8.x (latest included) pin
   # semver ~7.7.3, and no 7.7.x patch exists. 7.8 keeps the same API. Drop when they allow 7.8.6.
