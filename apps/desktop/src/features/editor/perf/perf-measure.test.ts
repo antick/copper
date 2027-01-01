@@ -6,8 +6,8 @@ import { generateMarkdown } from "@/features/editor/perf/generate-markdown";
 /**
  * CPU time of this thread in milliseconds. A dispatch does its work on this
  * thread without waiting for anything. Elapsed time would also count the time
- * that other programs and test workers keep the thread off a core. Node before
- * 23.9 cannot tell the CPU time of a thread, so there it is the elapsed time.
+ * that other programs and test workers keep the thread off a core. On Node
+ * versions without `process.threadCpuUsage` it is the elapsed time.
  */
 function threadCpuMs() {
   const used = process.threadCpuUsage?.();

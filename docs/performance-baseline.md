@@ -20,7 +20,7 @@ jsdom does not paint a WebView. These numbers prove the **input path stays cheap
 
 Average of 10 insert-at-start transactions after editor create:
 
-The test checks the CPU time of the editor's thread (`typeMs`) against its limits, so time spent waiting for a busy computer does not count. A keystroke that waits without using the CPU is therefore seen only in the elapsed time, which the test prints (`typeElapsedMs`) but does not check. Node before 23.9 cannot tell the CPU time of a thread, so there the limits check the elapsed time. The keystroke numbers below are elapsed time.
+The test checks the CPU time of the editor's thread (`typeMs`) against its limits, so time spent waiting for a busy computer does not count. A keystroke that waits without using the CPU is therefore seen only in the elapsed time, which the test prints (`typeElapsedMs`) but does not check. On Node versions without `process.threadCpuUsage`, the limits check the elapsed time. The keystroke numbers below are elapsed time.
 
 | Fixture | Create | Keystroke dispatch | Scroll-into-view |
 |---|---:|---:|---:|
