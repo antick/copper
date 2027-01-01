@@ -3,6 +3,17 @@ import { describe, expect, it } from "vitest";
 import { createCopperEditor } from "@/features/editor/create-editor";
 import { generateMarkdown } from "@/features/editor/perf/generate-markdown";
 
+/**
+ * CPU time of this thread in milliseconds. A dispatch does its work on this
+ * thread without waiting for anything. Elapsed time would also count the time
+ * that other programs and test workers keep the thread off a core. Node before
+ * 23.9 cannot tell the CPU time of a thread, so there it is the elapsed time.
+ */
+function threadCpuMs() {
+  const used = process.threadCpuUsage?.();
+  return used ? (used.user + used.system) / 1000 : performance.now();
+}
+
 function measure(label: string, bytes: number) {
   const doc = generateMarkdown(bytes);
   const parent = document.createElement("div");
@@ -15,12 +26,14 @@ function measure(label: string, bytes: number) {
   const createMs = performance.now() - started;
 
   const typeStarted = performance.now();
+  const typeCpuStarted = threadCpuMs();
   for (let i = 0; i < 10; i += 1) {
     view.dispatch({
       changes: { from: 0, insert: "x" },
     });
   }
-  const typeMs = (performance.now() - typeStarted) / 10;
+  const typeMs = (threadCpuMs() - typeCpuStarted) / 10;
+  const typeElapsedMs = (performance.now() - typeStarted) / 10;
 
   const scrollStarted = performance.now();
   view.dispatch({
@@ -31,7 +44,7 @@ function measure(label: string, bytes: number) {
   view.destroy();
   parent.remove();
 
-  return { label, bytes, createMs, typeMs, scrollMs };
+  return { label, bytes, createMs, typeMs, typeElapsedMs, scrollMs };
 }
 
 describe("editor performance baseline", () => {
