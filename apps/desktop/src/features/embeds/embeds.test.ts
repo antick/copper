@@ -3,6 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type EmbedView, noteEmbed } from "@/features/embeds/embed-view";
 import { notePart } from "@/features/embeds/note-part";
 import { buildExportDocument } from "@/reader/export-document";
+// An embed imports these when it first shows a file. Loading them with this test
+// file keeps that work out of the time that a test waits for the embed.
+import "@/features/embeds/file-embed";
+import "@/features/embeds/react-view";
 
 const mocks = vi.hoisted(() => ({ read: vi.fn(), tree: vi.fn() }));
 vi.mock("@/lib/copper", () => ({
