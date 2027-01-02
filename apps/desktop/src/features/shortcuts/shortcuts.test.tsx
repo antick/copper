@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { commandFromKeyboard } from "@/app/commands/registry";
 import { createCopperEditor } from "@/features/editor/create-editor";
@@ -105,24 +105,36 @@ it("changes the keys of an editor that is open", () => {
   view.destroy();
 });
 
+/**
+ * A button in the one part of the settings that shows this text. A search by
+ * role works out the styles of each button it looks at, and the whole table
+ * has over a hundred, so it looks in that part alone.
+ */
+const buttonBy = (text: string, name: string | RegExp) => {
+  const part = screen
+    .getByText(text)
+    .closest<HTMLElement>("tr, .copper-hotkey-tools");
+  if (!part) throw new Error(`“${text}” is not in the shortcut settings`);
+  return within(part).getByRole("button", { name });
+};
+
 it("records keys, takes them from another command and resets", () => {
   const { rerender } = render(<HotkeysSettings place="app" platform="linux" />);
-  const change = (name: RegExp, key: KeyboardEvent) => {
-    fireEvent.click(screen.getByRole("button", { name }));
-    const button = screen.getByRole("button", { name: /Press the new keys/ });
+  const change = (label: string, name: RegExp, key: KeyboardEvent) => {
+    fireEvent.click(buttonBy(label, name));
+    const button = buttonBy("Press keys…", /Press the new keys/);
     act(() => {
       button.dispatchEvent(key);
     });
     rerender(<HotkeysSettings place="app" platform="linux" />);
   };
-  change(/^New note: Ctrl\+N/, down("s"));
+  change("New note", /^New note: Ctrl\+N/, down("s"));
   expect(saved.settings.shortcuts).toBe("");
   expect(screen.getByRole("status")).toHaveTextContent("Use Ctrl or Alt");
-  fireEvent.keyDown(
-    screen.getByRole("button", { name: /Press the new keys/ }),
-    { key: "Escape" },
-  );
-  change(/^New note: Ctrl\+N/, down("s", { ctrlKey: true }));
+  fireEvent.keyDown(buttonBy("Press keys…", /Press the new keys/), {
+    key: "Escape",
+  });
+  change("New note", /^New note: Ctrl\+N/, down("s", { ctrlKey: true }));
   expect(JSON.parse(saved.settings.shortcuts)).toEqual({
     save: "",
     "new-note": "Mod-s",
@@ -130,23 +142,19 @@ it("records keys, takes them from another command and resets", () => {
   expect(screen.getByRole("status")).toHaveTextContent(
     "“Save” used Ctrl+S and has no shortcut now.",
   );
-  fireEvent.click(
-    screen.getByRole("button", { name: "Reset the shortcut of Save" }),
-  );
+  fireEvent.click(buttonBy("Save", "Reset the shortcut of Save"));
   // Its first key goes back to it, so the other command loses it.
   expect(JSON.parse(saved.settings.shortcuts)).toEqual({ "new-note": "" });
   expect(screen.getByRole("status")).toHaveTextContent(
     "“New note” used Ctrl+S and has no shortcut now.",
   );
   rerender(<HotkeysSettings place="app" platform="linux" />);
-  fireEvent.click(
-    screen.getByRole("button", { name: "Reset the shortcut of New note" }),
-  );
+  fireEvent.click(buttonBy("New note", "Reset the shortcut of New note"));
   expect(saved.settings.shortcuts).toBe("");
   expect(screen.queryByRole("status")).toBeNull();
   rerender(<HotkeysSettings place="app" platform="linux" />);
-  change(/^New note: Ctrl\+N/, down("s", { ctrlKey: true }));
+  change("New note", /^New note: Ctrl\+N/, down("s", { ctrlKey: true }));
   rerender(<HotkeysSettings place="app" platform="linux" />);
-  fireEvent.click(screen.getByRole("button", { name: "Reset all" }));
+  fireEvent.click(buttonBy("Reset all", "Reset all"));
   expect(saved.settings.shortcuts).toBe("");
 });
